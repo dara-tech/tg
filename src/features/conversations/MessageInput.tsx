@@ -87,7 +87,7 @@ export function MessageInput({
   const [recSec, setRecSec]         = useState(0);
   const [inputFocused, setInputFocused] = useState(false);
 
-  const inputRef    = useRef<HTMLDivElement>(null);
+  const inputRef    = useRef<HTMLTextAreaElement>(null);
   const recorderRef = useRef<MediaRecorder | null>(null);
   const chunksRef   = useRef<BlobPart[]>([]);
   const timerRef    = useRef<ReturnType<typeof setInterval> | null>(null);
@@ -96,8 +96,8 @@ export function MessageInput({
   useEffect(() => {
     if (initialDraft && !editing) {
       setText(initialDraft);
-      if (inputRef.current && inputRef.current.innerText !== initialDraft) {
-        inputRef.current.innerText = initialDraft;
+      if (inputRef.current && inputRef.current.value !== initialDraft) {
+        inputRef.current.value = initialDraft;
       }
     }
   }, [initialDraft, editing]);
@@ -106,7 +106,7 @@ export function MessageInput({
     if (editing) {
       setText(editing.text);
       if (inputRef.current) {
-        inputRef.current.innerText = editing.text;
+        inputRef.current.value = editing.text;
         inputRef.current.focus();
       }
     }
@@ -126,18 +126,22 @@ export function MessageInput({
     setText('');
     onDraftChange?.('');
     if (inputRef.current) {
-      inputRef.current.innerText = '';
+      inputRef.current.value = '';
+      inputRef.current.style.height = 'auto';
     }
     setShowEmoji(false);
     setShowAi(false);
     setEnhancedResult(null);
   }, [text, onSend, onDraftChange]);
 
-  const handleInput = (e: React.FormEvent<HTMLDivElement>) => {
-    const rawVal = e.currentTarget.innerText || '';
-    const val = rawVal.endsWith('\n') ? rawVal.slice(0, -1) : rawVal;
+  const handleInput = (e: React.ChangeEvent<HTMLTextAreaElement>) => {
+    const val = e.currentTarget.value;
     setText(val);
     onDraftChange?.(val);
+    // Auto-resize textarea
+    const el = e.currentTarget;
+    el.style.height = 'auto';
+    el.style.height = Math.min(el.scrollHeight, 112) + 'px';
 
     if (Date.now() - lastTypedRef.current > 4000) {
       lastTypedRef.current = Date.now();
@@ -151,16 +155,16 @@ export function MessageInput({
       setText((t) => t + emoji);
       return;
     }
+    const start = el.selectionStart ?? el.value.length;
+    const end = el.selectionEnd ?? el.value.length;
+    const newVal = el.value.slice(0, start) + emoji + el.value.slice(end);
+    el.value = newVal;
+    el.selectionStart = el.selectionEnd = start + emoji.length;
+    el.style.height = 'auto';
+    el.style.height = Math.min(el.scrollHeight, 112) + 'px';
+    setText(newVal);
+    onDraftChange?.(newVal);
     el.focus();
-    try {
-      document.execCommand('insertText', false, emoji);
-    } catch {
-      el.innerText += emoji;
-    }
-    const rawVal = el.innerText || '';
-    const val = rawVal.endsWith('\n') ? rawVal.slice(0, -1) : rawVal;
-    setText(val);
-    onDraftChange?.(val);
   };
 
   const handleEnhance = async (tone: EnhanceTone) => {
@@ -201,8 +205,10 @@ export function MessageInput({
     setShowAi(false);
     toast('Enhanced text applied', 'success');
     if (inputRef.current) {
-      inputRef.current.innerText = enhancedResult;
+      inputRef.current.value = enhancedResult;
       inputRef.current.focus();
+      inputRef.current.style.height = 'auto';
+      inputRef.current.style.height = Math.min(inputRef.current.scrollHeight, 112) + 'px';
     }
   };
 
@@ -212,7 +218,8 @@ export function MessageInput({
     setText('');
     onDraftChange?.('');
     if (inputRef.current) {
-      inputRef.current.innerText = '';
+      inputRef.current.value = '';
+      inputRef.current.style.height = 'auto';
     }
     setEnhancedResult(null);
     setShowAi(false);
@@ -425,38 +432,27 @@ export function MessageInput({
 
             {/* Center Pill Input */}
             <div className="flex-1 min-w-0 min-h-[38px] rounded-[19px] bg-tg-surface/80 border border-tg-border/30 pl-3.5 pr-1.5 py-1 flex items-end gap-1 transition-all">
-              <div className="relative flex-1 min-w-0 flex items-center min-h-[28px] my-auto">
-                {!text && (
-                  <span className="absolute left-0 top-1 text-[16px] leading-[20px] text-tg-text-hint pointer-events-none select-none">
-                    {editing ? 'Edit message...' : 'Message'}
-                  </span>
-                )}
-                <div
-                  ref={inputRef}
-                  contentEditable
-                  role="textbox"
-                  aria-multiline="true"
-                  suppressContentEditableWarning
-                  enterKeyHint="send"
-                  autoCorrect="off"
-                  autoCapitalize="sentences"
-                  spellCheck={false}
-                  data-gramm="false"
-                  data-gramm_editor="false"
-                  data-enable-grammarly="false"
-                  onInput={handleInput}
-                  onFocus={() => setInputFocused(true)}
-                  onBlur={() => setInputFocused(false)}
-                  onKeyDown={(e) => {
-                    if (e.key === 'Enter' && !e.shiftKey) {
-                      e.preventDefault();
-                      handleSend();
-                    }
-                  }}
-                  className="w-full bg-transparent text-tg-text text-[16px] leading-[20px] focus:outline-none py-1 overflow-y-auto break-words scrollbar-none [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden select-text whitespace-pre-wrap outline-none"
-                  style={{ maxHeight: '112px' }}
-                />
-              </div>
+              <textarea
+                ref={inputRef}
+                value={text}
+                rows={1}
+                placeholder={editing ? 'Edit message...' : 'Message'}
+                enterKeyHint="send"
+                autoCorrect="off"
+                autoCapitalize="sentences"
+                spellCheck={false}
+                onChange={handleInput}
+                onFocus={() => setInputFocused(true)}
+                onBlur={() => setInputFocused(false)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' && !e.shiftKey) {
+                    e.preventDefault();
+                    handleSend();
+                  }
+                }}
+                className="flex-1 min-w-0 bg-transparent text-tg-text text-[16px] leading-[20px] focus:outline-none py-1 resize-none overflow-y-auto break-words placeholder:text-tg-text-hint scrollbar-none [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden select-text"
+                style={{ maxHeight: '112px', height: 'auto' }}
+              />
 
               {/* Gemini AI Enhancer Icon Button */}
               <button

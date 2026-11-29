@@ -28,6 +28,14 @@ export const useAuthStore = create<AuthState>()(
       setLoading: (isLoading) => set({ isLoading }),
       reset: () => set({ isAuthorized: false, userId: null, phone: '', phoneCodeHash: '' }),
     }),
-    { name: 'tg-auth', partialize: (s) => ({ isAuthorized: s.isAuthorized, userId: s.userId }) }
+    {
+      name: 'tg-auth',
+      partialize: (s) => ({
+        isAuthorized: s.isAuthorized,
+        userId: s.userId,
+        phone: s.phone,
+        phoneCodeHash: s.phoneCodeHash,
+      }),
+    }
   )
 );

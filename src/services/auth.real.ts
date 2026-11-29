@@ -25,6 +25,21 @@ export async function sendCode(phone: string): Promise<SentCode> {
   });
 }
 
+export async function resendCode(phone: string, phoneCodeHash?: string): Promise<SentCode> {
+  if (phoneCodeHash) {
+    try {
+      return await call<SentCode>('auth.resendCode', {
+        phone_number:    phone,
+        phone_code_hash: phoneCodeHash,
+      });
+    } catch {
+      // Fallback to fresh sendCode if resendCode rejects expired hash
+      return sendCode(phone);
+    }
+  }
+  return sendCode(phone);
+}
+
 export async function signIn(
   phone: string,
   phoneCodeHash: string,

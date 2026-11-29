@@ -884,7 +884,7 @@ function MediaContent({
   if (media.kind === 'sticker') {
     const isVideoSticker = Boolean(media.mimeType?.startsWith('video/'));
     return (
-      <div className="relative inline-block select-none">
+      <div className={clsx('relative inline-block select-none', hasBottomContent && 'p-2 pb-0.5')}>
         {blobUrl ? (
           isVideoSticker ? (
             <video
@@ -937,14 +937,15 @@ function MediaContent({
   }
 
   if (media.kind === 'video') {
-    const isFullWidth = Boolean(hasCaption);
+    const hasBottom = Boolean(hasCaption || hasBottomContent);
+    const isFullWidth = hasBottom;
     const radiusClass = hasHeader
-      ? hasCaption
+      ? hasBottom
         ? 'rounded-none'
         : isOut
         ? 'rounded-b-[18px] rounded-br-[5px]'
         : 'rounded-b-[18px] rounded-bl-[5px]'
-      : hasCaption
+      : hasBottom
       ? 'rounded-t-[18px]'
       : isOut
       ? 'rounded-[18px] rounded-br-[5px]'
@@ -1055,6 +1056,7 @@ function MediaContent({
     const locationLabel = (media as { title?: string }).title || `${lat.toFixed(4)}, ${long.toFixed(4)}`;
     const zoom = 15;
     const centerTile = latLngToTile(lat, long, zoom);
+    const hasBottom = Boolean(hasCaption || hasBottomContent);
     return (
       <button
         type="button"
@@ -1062,7 +1064,7 @@ function MediaContent({
         className={clsx(
           'block relative w-[260px] h-[155px] overflow-hidden shadow-sm text-left focus:outline-none active:scale-[0.99] transition-transform',
           isDarkMap ? 'bg-[#0f2936]' : 'bg-[#e8eef2]',
-          hasCaption
+          hasBottom
             ? 'w-full rounded-t-[18px]'
             : isOut
             ? 'rounded-[18px] rounded-br-[5px]'
@@ -1255,15 +1257,17 @@ export function MessageBubble({
   const hasFwd = Boolean(message.forwardedFrom);
   const hasSenderName = Boolean(showSenderName && !message.out && senderMeta?.name);
   const isAlbum = Boolean(message.albumMedia && message.albumMedia.length > 1);
+  const hasReactions = localReactions.length > 0;
   const isEdgeMedia = Boolean(
     !message.text &&
     !hasFwd &&
     !hasSenderName &&
+    !hasReactions &&
     (isAlbum || (message.media && ['photo', 'video', 'geo', 'sticker'].includes(message.media.kind)))
   );
   const isVoice = message.media?.kind === 'voice';
   const hasEdgeCaption = Boolean(
-    (message.text || hasFwd || hasSenderName) &&
+    (message.text || hasFwd || hasSenderName || hasReactions) &&
     (isAlbum || (message.media && ['photo', 'video', 'geo'].includes(message.media.kind)))
   );
   const hasCaption = Boolean((message.media || isAlbum) && message.text);
@@ -1316,10 +1320,10 @@ export function MessageBubble({
             variant={isEdgeMedia ? 'ghost' : message.out ? 'default' : 'secondary'}
             className={clsx(
               isEdgeMedia && 'shadow-none',
-              hasCaption
+              hasCaption || hasReactions
                 ? isChannel
                   ? 'w-full max-w-full'
-                  : 'w-fit min-w-[280px] sm:min-w-[320px] max-w-full'
+                  : 'w-fit min-w-[180px] sm:min-w-[220px] max-w-full'
                 : 'w-fit max-w-full'
             )}
             onContextMenu={openMenu}
@@ -1328,7 +1332,7 @@ export function MessageBubble({
             onTouchMove={() => { if (longPressTimer.current) clearTimeout(longPressTimer.current); }}
           >
             <BubbleContent className={clsx(
-              (isEdgeMedia || hasEdgeCaption) && '!p-0 overflow-hidden'
+              (isEdgeMedia || hasEdgeCaption || ((isAlbum || message.media) && hasReactions)) && '!p-0 overflow-hidden'
             )}>
               {hasSenderName && senderMeta?.name && (
                 <p
@@ -1382,6 +1386,7 @@ export function MessageBubble({
                   isOut={message.out}
                   status={message.status}
                   hasCaption={Boolean(message.text)}
+                  hasBottomContent={hasReactions}
                   hasHeader={hasFwd || hasSenderName}
                   onOpenMedia={onOpenMedia}
                 />
@@ -1392,6 +1397,7 @@ export function MessageBubble({
                   isOut={message.out}
                   status={message.status}
                   hasCaption={Boolean(message.text)}
+                  hasBottomContent={hasReactions}
                   hasHeader={hasFwd || hasSenderName}
                   onOpenMedia={onOpenMedia}
                   onOpenLocation={onOpenLocation}
@@ -1426,45 +1432,50 @@ export function MessageBubble({
                 </div>
               )}
             </BubbleContent>
-          </Bubble>
 
-          {localReactions.length > 0 && (
-            <div
-              className={clsx(
-                'flex flex-wrap items-center gap-1 -mt-2 z-10',
-                message.out ? 'justify-end pr-1.5' : 'justify-start pl-1.5'
-              )}
-            >
-              {localReactions.map((r) => {
-                const displayEmoji = r.emoji === '❤' ? '❤️' : r.emoji;
-                return (
-                  <button
-                    key={r.emoji}
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      handleReact(r.emoji);
-                    }}
-                    className={clsx(
-                      'h-6 px-2.5 rounded-full text-xs flex items-center gap-1.5 transition-all active:scale-95 shadow-sm backdrop-blur-md',
-                      r.chosen
-                        ? 'bg-tg-blue text-white ring-1 ring-white/20'
-                        : 'bg-tg-surface/90 border border-tg-border/30 text-tg-text hover:bg-tg-surface'
-                    )}
-                  >
-                    <span
-                      className="text-[13px] leading-none"
-                      style={{ fontFamily: '"Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif' }}
+            {hasReactions && (
+              <BubbleReactions
+                align={message.out ? 'end' : 'start'}
+                className={clsx(
+                  'px-3.5 pb-2 pt-1 gap-1.5',
+                  (hasCaption || message.text) ? 'pt-0.5' : 'pt-1.5'
+                )}
+              >
+                {localReactions.map((r) => {
+                  const displayEmoji = r.emoji === '❤' ? '❤️' : r.emoji;
+                  return (
+                    <button
+                      key={r.emoji}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        handleReact(r.emoji);
+                      }}
+                      className={clsx(
+                        'h-6 px-2.5 rounded-full text-xs flex items-center gap-1.5 transition-all active:scale-95 shadow-xs',
+                        message.out
+                          ? r.chosen
+                            ? 'bg-white text-tg-blue font-bold shadow-xs'
+                            : 'bg-black/15 hover:bg-black/25 text-white/95 border border-white/20'
+                          : r.chosen
+                          ? 'bg-tg-blue/15 text-tg-blue border border-tg-blue/35 font-bold shadow-xs'
+                          : 'bg-tg-surface/90 border border-tg-border/30 text-tg-text hover:bg-tg-surface'
+                      )}
                     >
-                      {displayEmoji}
-                    </span>
-                    <span className="text-[11px] font-semibold leading-none tabular-nums">
-                      {r.count}
-                    </span>
-                  </button>
-                );
-              })}
-            </div>
-          )}
+                      <span
+                        className="text-[13px] leading-none"
+                        style={{ fontFamily: '"Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif' }}
+                      >
+                        {displayEmoji}
+                      </span>
+                      <span className="text-[11px] font-semibold leading-none tabular-nums">
+                        {r.count}
+                      </span>
+                    </button>
+                  );
+                })}
+              </BubbleReactions>
+            )}
+          </Bubble>
         </div>
       </div>
 

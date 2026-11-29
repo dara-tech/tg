@@ -286,10 +286,7 @@ export default function PhotographyScreen() {
       const ctx = c.getContext('2d');
       if (ctx) {
         ctx.drawImage(v, 0, 0);
-        // Apply AI Auto Light effect directly to captured frame
-        if (lightingMode !== 'off') {
-          applyLightingToCanvas(ctx, c.width, c.height, lightingMode, lightingIntensity, ambientLux);
-        }
+        // Preserve pure raw frame so liveLightingFilter renders 1:1 without double-filtering
         const snapUrl = c.toDataURL('image/jpeg', 0.98);
         setCapturedImageSrc(snapUrl);
         setIsLiveCamera(false);
@@ -333,6 +330,7 @@ export default function PhotographyScreen() {
       await exportComposedPhotograph(sourceImageRef.current, selectedCrop, {
         format: 'image/jpeg',
         quality: 0.98,
+        cssFilter: liveLightingFilter,
         lightingMode,
         lightingIntensity,
         ambientLux,

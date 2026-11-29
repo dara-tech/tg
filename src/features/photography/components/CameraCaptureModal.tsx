@@ -81,10 +81,10 @@ export const CameraCaptureModal: React.FC<CameraCaptureModalProps> = ({
     const ctx = canvas.getContext('2d');
     if (!ctx) return;
 
-    ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
     if (autoLightOn) {
-      applyLightingToCanvas(ctx, canvas.width, canvas.height, 'auto', 1.0, 0.4);
+      ctx.filter = 'brightness(1.18) contrast(1.08) saturate(1.08)';
     }
+    ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
 
     canvas.toBlob(
       (blob) => {

@@ -5,6 +5,7 @@ export interface ExportOptions {
   format: 'image/jpeg' | 'image/png' | 'image/webp';
   quality: number; // 0.1 to 1.0
   customFilename?: string;
+  cssFilter?: string;
   lightingMode?: LightingMode;
   lightingIntensity?: number;
   ambientLux?: number;
@@ -34,6 +35,13 @@ export async function exportComposedPhotograph(
   const ctx = exportCanvas.getContext('2d');
   if (!ctx) throw new Error('Could not get export context');
 
+  // Apply EXACT same GPU shader filter as live viewfinder for 100% consistency
+  if (options.cssFilter && options.cssFilter !== 'none') {
+    try {
+      ctx.filter = options.cssFilter;
+    } catch {}
+  }
+
   // Draw crisp high resolution crop
   ctx.drawImage(
     sourceImage,
@@ -47,8 +55,12 @@ export async function exportComposedPhotograph(
     pxH
   );
 
-  // Apply chosen AI Auto Light effect if active
-  if (options.lightingMode && options.lightingMode !== 'off') {
+  // If ctx.filter was not supported or not applied, fallback to CPU tone curve
+  if (
+    (!ctx.filter || ctx.filter === 'none') &&
+    options.lightingMode &&
+    options.lightingMode !== 'off'
+  ) {
     applyLightingToCanvas(
       ctx,
       pxW,

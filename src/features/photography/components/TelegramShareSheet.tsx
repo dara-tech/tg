@@ -1,7 +1,8 @@
 'use client';
 import React, { useState, useMemo } from 'react';
-import { X, Search, Send, CheckCircle2, FileText, Image as ImageIcon, Sparkles, RefreshCw } from 'lucide-react';
+import { X, Search, Send, Sparkles, RefreshCw } from 'lucide-react';
 import { useDialogsStore, type NormalizedDialog } from '@/store/dialogs.store';
+import { Avatar } from '@/components/ui/Avatar';
 
 interface TelegramShareSheetProps {
   isOpen: boolean;
@@ -20,16 +21,16 @@ export const TelegramShareSheet: React.FC<TelegramShareSheetProps> = ({
 }) => {
   const dialogs = useDialogsStore((s) => s.dialogs);
   const [searchQuery, setSearchQuery] = useState('');
-  const [asDocument, setAsDocument] = useState(true); // Default to FULL QUALITY (Uncompressed original document)
-  const [caption, setCaption] = useState('📸 AI Smart Camera Pro Shot');
+  const [asDocument, setAsDocument] = useState(true); // Default to FULL QUALITY (100% RAW)
+  const [caption, setCaption] = useState('AI Smart Camera Pro Shot');
   const [selectedDialogId, setSelectedDialogId] = useState<string | null>(null);
 
   const filteredDialogs = useMemo(() => {
-    if (!searchQuery.trim()) return dialogs.slice(0, 20);
+    if (!searchQuery.trim()) return dialogs.slice(0, 25);
     const q = searchQuery.toLowerCase();
     return dialogs
       .filter((d) => d.title.toLowerCase().includes(q) || d.id.toLowerCase().includes(q))
-      .slice(0, 20);
+      .slice(0, 25);
   }, [dialogs, searchQuery]);
 
   if (!isOpen) return null;
@@ -40,29 +41,30 @@ export const TelegramShareSheet: React.FC<TelegramShareSheetProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-[200] bg-black/75 backdrop-blur-md flex items-end sm:items-center justify-center p-0 sm:p-4 select-none animate-fadeIn">
+    <div className="fixed inset-0 z-[200] bg-black/80 backdrop-blur-md flex items-end sm:items-center justify-center p-0 sm:p-4 select-none animate-fadeIn">
       <div className="bg-[#1c1c1e] text-white rounded-t-3xl sm:rounded-3xl border border-white/15 w-full max-w-md overflow-hidden shadow-2xl flex flex-col max-h-[88vh] safe-bottom">
-        {/* Header */}
+        {/* Header (No Emojis) */}
         <div className="px-4 py-3.5 border-b border-white/10 flex items-center justify-between">
-          <div className="flex items-center gap-2">
-            <div className="w-7 h-7 rounded-full bg-[#0088cc] flex items-center justify-center shadow-sm">
-              <Send className="w-3.5 h-3.5 text-white fill-current -ml-0.5" />
+          <div className="flex items-center gap-2.5">
+            <div className="w-8 h-8 rounded-full bg-[#0088cc] flex items-center justify-center shadow-sm">
+              <Send className="w-4 h-4 text-white fill-current -ml-0.5" />
             </div>
             <h3 className="text-sm font-bold tracking-tight">Send to Telegram</h3>
           </div>
           <button
             onClick={onClose}
             disabled={isSending}
-            className="w-7 h-7 rounded-full bg-white/10 hover:bg-white/20 text-white flex items-center justify-center active:scale-95 transition-all disabled:opacity-40"
+            className="w-8 h-8 rounded-full bg-white/10 hover:bg-white/20 text-white flex items-center justify-center active:scale-95 transition-all disabled:opacity-40 cursor-pointer"
+            aria-label="Close"
           >
             <X className="w-4 h-4" />
           </button>
         </div>
 
-        {/* Quality Selector & Caption Box */}
-        <div className="p-3.5 bg-black/40 border-b border-white/10 space-y-2.5">
+        {/* Quality Selector, Caption & Search Section (Consistent Sizes, No Emojis) */}
+        <div className="p-3.5 bg-black/30 border-b border-white/10 space-y-2.5">
           {/* Full Quality Toggle Pill */}
-          <div className="flex items-center justify-between p-2 rounded-2xl bg-white/10 border border-white/15">
+          <div className="flex items-center justify-between p-2.5 rounded-2xl bg-white/10 border border-white/10">
             <div className="flex items-center gap-2.5">
               <div className="w-8 h-8 rounded-xl bg-amber-400/20 text-amber-300 flex items-center justify-center border border-amber-300/30">
                 <Sparkles className="w-4 h-4" />
@@ -70,7 +72,7 @@ export const TelegramShareSheet: React.FC<TelegramShareSheetProps> = ({
               <div>
                 <p className="text-xs font-bold text-white flex items-center gap-1.5">
                   <span>Full Original Quality</span>
-                  <span className="text-[9px] font-mono font-bold px-1.5 py-0.2 rounded-md bg-[#ffd60a] text-black">
+                  <span className="text-[9px] font-mono font-bold px-1.5 py-0.5 rounded-md bg-[#ffd60a] text-black">
                     100% RAW
                   </span>
                 </p>
@@ -83,7 +85,7 @@ export const TelegramShareSheet: React.FC<TelegramShareSheetProps> = ({
             <button
               type="button"
               onClick={() => setAsDocument((p) => !p)}
-              className={`w-11 h-6 rounded-full transition-colors relative flex items-center p-0.5 ${
+              className={`w-11 h-6 rounded-full transition-colors relative flex items-center p-0.5 cursor-pointer ${
                 asDocument ? 'bg-[#ffd60a]' : 'bg-white/20'
               }`}
             >
@@ -95,30 +97,30 @@ export const TelegramShareSheet: React.FC<TelegramShareSheetProps> = ({
             </button>
           </div>
 
-          {/* Caption Input */}
+          {/* Caption Input (Consistent height h-10, no emojis) */}
           <input
             type="text"
             value={caption}
             onChange={(e) => setCaption(e.target.value)}
-            placeholder="Add a caption..."
-            className="w-full px-3 py-2 rounded-xl bg-white/10 border border-white/15 text-xs text-white placeholder:text-white/40 focus:outline-none focus:border-[#ffd60a]"
+            placeholder="Add caption..."
+            className="w-full h-10 px-3.5 rounded-xl bg-white/10 border border-white/10 text-xs text-white placeholder:text-white/40 focus:outline-none focus:border-[#0088cc] focus:ring-1 focus:ring-[#0088cc]/30 transition-all"
           />
+
+          {/* Search Bar (Identical height h-10, consistent size) */}
+          <div className="relative w-full">
+            <Search className="w-4 h-4 text-white/40 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+            <input
+              type="text"
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              placeholder="Search chats, groups or contacts..."
+              className="w-full h-10 pl-10 pr-3.5 rounded-xl bg-white/10 border border-white/10 text-xs text-white placeholder:text-white/40 focus:outline-none focus:border-[#0088cc] focus:ring-1 focus:ring-[#0088cc]/30 transition-all"
+            />
+          </div>
         </div>
 
-        {/* Search Bar */}
-        <div className="px-3.5 pt-2.5 pb-1 relative">
-          <Search className="w-3.5 h-3.5 text-white/50 absolute left-6 top-1/2 -translate-y-1/2" />
-          <input
-            type="text"
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-            placeholder="Search chats, groups or contacts..."
-            className="w-full pl-8 pr-3 py-1.5 rounded-xl bg-white/10 border border-white/10 text-xs text-white placeholder:text-white/40 focus:outline-none focus:border-[#0088cc]"
-          />
-        </div>
-
-        {/* Chats List */}
-        <div className="p-2 space-y-1 overflow-y-auto flex-1 scrollbar-hide">
+        {/* Chats List with Real Profile Photos & Uniform Consistent Buttons */}
+        <div className="p-2.5 space-y-1 overflow-y-auto flex-1 scrollbar-hide">
           {filteredDialogs.length === 0 ? (
             <div className="py-8 text-center text-xs text-white/50">
               No conversations found.
@@ -130,28 +132,30 @@ export const TelegramShareSheet: React.FC<TelegramShareSheetProps> = ({
                 <div
                   key={dialog.id}
                   onClick={() => !isSending && handleSend(dialog)}
-                  className="p-2.5 rounded-2xl hover:bg-white/10 active:bg-white/15 transition-all flex items-center justify-between gap-3 cursor-pointer group"
+                  className="p-2.5 rounded-2xl hover:bg-white/5 active:bg-white/10 transition-colors flex items-center justify-between gap-3 cursor-pointer group"
                 >
                   <div className="flex items-center gap-3 min-w-0">
-                    {/* Avatar */}
-                    <div
-                      className="w-10 h-10 rounded-full flex items-center justify-center font-bold text-xs shrink-0 shadow-sm"
-                      style={{ backgroundColor: dialog.avatarColor || '#0088cc' }}
-                    >
-                      {dialog.avatarUrl ? (
-                        <img
-                          src={dialog.avatarUrl}
-                          alt={dialog.title}
-                          className="w-full h-full rounded-full object-cover"
-                        />
-                      ) : (
-                        dialog.avatarLetters || dialog.title[0] || '?'
-                      )}
-                    </div>
+                    {/* Real Profile Image / Avatar with Saved Messages & Channel Support */}
+                    <Avatar
+                      chatId={dialog.id}
+                      src={dialog.avatarUrl}
+                      letters={dialog.avatarLetters}
+                      color={dialog.avatarColor}
+                      online={dialog.isOnline}
+                      isSavedMessages={dialog.id === 'saved' || dialog.isSavedMessages}
+                      size="sm"
+                      peerType={dialog.peerType}
+                      peerId={dialog.peerId}
+                      accessHash={dialog.accessHash}
+                      hasPhoto={dialog.hasPhoto}
+                      photoId={dialog.photoId}
+                      dcId={dialog.dcId}
+                      className="shrink-0"
+                    />
 
                     {/* Chat Details */}
                     <div className="min-w-0">
-                      <p className="text-xs font-bold text-white truncate group-hover:text-[#ffd60a] transition-colors">
+                      <p className="text-xs font-semibold text-white truncate group-hover:text-[#ffd60a] transition-colors">
                         {dialog.title}
                       </p>
                       <p className="text-[10px] text-white/50 truncate">
@@ -164,19 +168,26 @@ export const TelegramShareSheet: React.FC<TelegramShareSheetProps> = ({
                     </div>
                   </div>
 
-                  {/* Send Action */}
+                  {/* Consistent Uniform Send Button (No Emojis) */}
                   <div className="shrink-0">
-                    {isSendingCurrent ? (
-                      <RefreshCw className="w-5 h-5 text-[#ffd60a] animate-spin" />
-                    ) : (
-                      <button
-                        type="button"
-                        className="py-1 px-3 rounded-full bg-white/10 group-hover:bg-[#0088cc] text-white text-[11px] font-bold flex items-center gap-1 transition-all"
-                      >
-                        <Send className="w-3 h-3 fill-current" />
-                        <span>Send</span>
-                      </button>
-                    )}
+                    <button
+                      type="button"
+                      disabled={isSending}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        if (!isSending) handleSend(dialog);
+                      }}
+                      className="h-8 min-w-[72px] px-3.5 rounded-full bg-[#0088cc] hover:bg-[#0088cc]/90 active:scale-95 text-white text-xs font-semibold flex items-center justify-center gap-1.5 transition-all shadow-xs disabled:opacity-50 cursor-pointer"
+                    >
+                      {isSendingCurrent ? (
+                        <RefreshCw className="w-3.5 h-3.5 text-white animate-spin" />
+                      ) : (
+                        <>
+                          <Send className="w-3 h-3 fill-current -ml-0.5" />
+                          <span>Send</span>
+                        </>
+                      )}
+                    </button>
                   </div>
                 </div>
               );

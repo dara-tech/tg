@@ -618,31 +618,21 @@ export default function PhotographyScreen() {
           ) : null}
         </div>
 
-        {/* Right Action: Save/Export & Send to Telegram (when photo active) or Gallery (when live) */}
+        {/* Right Action: Save/Export (when photo active) or Gallery (when live) */}
         {capturedImageSrc ? (
-          <div className="flex items-center gap-1.5">
-            <button
-              onClick={() => setIsTelegramShareOpen(true)}
-              className="px-2.5 py-1.5 rounded-full bg-[#0088cc] hover:bg-[#0088cc]/90 text-white text-xs font-bold flex items-center gap-1.5 active:scale-90 transition-transform shadow-xs cursor-pointer"
-              title="Send to Telegram in Full Quality"
-            >
-              <Send className="w-3.5 h-3.5 fill-current -ml-0.5" />
-              <span>Send</span>
-            </button>
-            <button
-              onClick={handleExport}
-              disabled={isExporting}
-              className="px-2.5 py-1.5 rounded-full bg-[#ffd60a] hover:bg-[#ffd60a]/90 text-black text-xs font-bold flex items-center gap-1.5 active:scale-90 transition-transform shadow-xs cursor-pointer"
-              title="Export Composed Photograph"
-            >
-              {isExporting ? (
-                <RefreshCw className="w-3.5 h-3.5 animate-spin" />
-              ) : (
-                <Download className="w-3.5 h-3.5" />
-              )}
-              <span>Save</span>
-            </button>
-          </div>
+          <button
+            onClick={handleExport}
+            disabled={isExporting}
+            className="px-3.5 py-1.5 rounded-full bg-[#ffd60a] hover:bg-[#ffd60a]/90 text-black text-xs font-bold flex items-center gap-1.5 active:scale-90 transition-transform shadow-xs cursor-pointer shrink-0"
+            title="Export Composed Photograph"
+          >
+            {isExporting ? (
+              <RefreshCw className="w-3.5 h-3.5 animate-spin" />
+            ) : (
+              <Download className="w-3.5 h-3.5" />
+            )}
+            <span>Save</span>
+          </button>
         ) : (
           <button
             onClick={() => fileInputRef.current?.click()}

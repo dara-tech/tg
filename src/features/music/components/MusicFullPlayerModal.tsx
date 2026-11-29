@@ -122,7 +122,7 @@ export function MusicFullPlayerModal() {
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex flex-col bg-tg-bg/95 backdrop-blur-3xl safe-top safe-bottom select-none animate-in slide-in-from-bottom duration-300">
+    <div className="fixed inset-0 z-50 flex flex-col bg-tg-bg/95 backdrop-blur-3xl select-none animate-in slide-in-from-bottom duration-300">
       {/* Background ambient album glow */}
       <div className="absolute inset-0 overflow-hidden pointer-events-none opacity-30 dark:opacity-20">
         <img
@@ -134,7 +134,7 @@ export function MusicFullPlayerModal() {
       </div>
 
       {/* ── Top Bar ── */}
-      <div className="relative z-10 flex items-center justify-between px-4 h-14 shrink-0">
+      <div className="relative z-10 flex items-center justify-between px-4 h-12 pt-[max(12px,env(safe-area-inset-top))] shrink-0">
         <button
           onClick={() => setFullPlayerOpen(false)}
           className="w-9 h-9 rounded-full bg-tg-surface/60 hover:bg-tg-surface text-tg-text flex items-center justify-center active:scale-95 transition-all cursor-pointer"
@@ -161,10 +161,10 @@ export function MusicFullPlayerModal() {
         </button>
       </div>
 
-      {/* ── Main Content Container ── */}
-      <div className="relative z-10 flex-1 flex flex-col items-center justify-between px-6 py-4 max-w-sm mx-auto w-full">
+      {/* ── Main Content Container (Consistent px-4 & max-w-md matching all stream views) ── */}
+      <div className="relative z-10 flex-1 flex flex-col items-center justify-between px-4 pt-2 pb-[max(20px,env(safe-area-inset-bottom))] max-w-md mx-auto w-full">
         {/* Large Album Artwork */}
-        <div className="w-full aspect-square max-w-[280px] sm:max-w-[320px] my-auto">
+        <div className="w-full aspect-square max-w-[320px] sm:max-w-[360px] my-auto px-2">
           <div
             className={clsx(
               'w-full h-full rounded-3xl overflow-hidden shadow-2xl transition-transform duration-500 relative',
@@ -187,7 +187,7 @@ export function MusicFullPlayerModal() {
         </div>
 
         {/* Track Title, Artist & Favorite */}
-        <div className="w-full flex items-center justify-between gap-3 mt-4 mb-2">
+        <div className="w-full flex items-center justify-between gap-3 px-1 mt-3 mb-2">
           <div className="min-w-0 flex-1">
             <h2 className="text-lg font-bold text-tg-text truncate tracking-tight">
               {currentTrack.title}
@@ -240,7 +240,7 @@ export function MusicFullPlayerModal() {
         </div>
 
         {/* ── Scrubber Slider ── */}
-        <div className="w-full space-y-1.5 my-3">
+        <div className="w-full space-y-1.5 px-1 my-2">
           <div className="relative w-full h-5 flex items-center">
             <input
               type="range"
@@ -262,7 +262,7 @@ export function MusicFullPlayerModal() {
         </div>
 
         {/* ── Audio Playback Controls ── */}
-        <div className="w-full flex items-center justify-between px-2 my-2">
+        <div className="w-full flex items-center justify-between px-1 my-2">
           {/* Shuffle */}
           <button
             onClick={toggleShuffle}
@@ -322,7 +322,7 @@ export function MusicFullPlayerModal() {
         </div>
 
         {/* ── Volume Slider ── */}
-        <div className="w-full flex items-center gap-3 px-3 my-2 text-tg-text-hint">
+        <div className="w-full flex items-center gap-3 px-1 my-2 text-tg-text-hint">
           <button
             onClick={() => setVolume(volume > 0 ? 0 : 1)}
             className="hover:text-tg-text cursor-pointer"

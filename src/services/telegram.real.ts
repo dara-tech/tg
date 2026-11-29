@@ -65,6 +65,7 @@ export interface MediaAttachment {
   fileReference?: Uint8Array;
   dcId?: number;
   thumbSize?: string;
+  originalSize?: string;
   mimeType?: string;
   fileName?: string;
   size?: number;
@@ -176,6 +177,7 @@ export interface StickerItem {
   dcId?: number;
   mimeType?: string;
   thumbSize?: string;
+  originalSize?: string;
   alt: string;
 }
 
@@ -255,24 +257,39 @@ export function parseMedia(
   if (!raw) return undefined;
 
   if (raw._ === 'messageMediaPhoto' && raw.photo) {
-    const sizes = (raw.photo.sizes ?? []).filter(
-      (s) => s.type && s.type !== 'i' && (s as { _?: string })._ !== 'photoStrippedSize'
+    const rawSizes = (raw.photo.sizes ?? []).filter(
+      (s) => s.type && (s as { _?: string })._ !== 'photoStrippedSize'
     );
-    const preferred =
-      sizes.find((s) => s.type === 'x') ??
-      sizes.find((s) => s.type === 'm') ??
-      sizes.find((s) => s.type === 'y') ??
-      sizes.find((s) => s.type === 's') ??
-      sizes[sizes.length - 1];
+    // Sort descending by resolution (w * h) or file size to identify the highest original quality
+    const sortedSizes = [...rawSizes].sort((a, b) => {
+      const areaA = (a.w || 0) * (a.h || 0) || (a.size || 0);
+      const areaB = (b.w || 0) * (b.h || 0) || (b.size || 0);
+      return areaB - areaA;
+    });
+
+    // Best original resolution: prioritize 'w' (2560px), 'y' (1280px), or the highest resolution available
+    const highestRes =
+      sortedSizes.find((s) => s.type === 'w') ??
+      sortedSizes.find((s) => s.type === 'y') ??
+      sortedSizes[0] ??
+      rawSizes[rawSizes.length - 1];
+
+    const thumb =
+      rawSizes.find((s) => s.type === 'm') ??
+      rawSizes.find((s) => s.type === 's') ??
+      rawSizes[0];
+
     return {
       kind: 'photo',
       id: String(raw.photo.id),
       accessHash: String(raw.photo.access_hash ?? accessHash ?? '0'),
       fileReference: raw.photo.file_reference,
       dcId: raw.photo.dc_id,
-      thumbSize: preferred?.type || 'm',
-      width: preferred?.w,
-      height: preferred?.h,
+      thumbSize: thumb?.type || 'm',
+      originalSize: highestRes?.type || 'w',
+      width: highestRes?.w || thumb?.w,
+      height: highestRes?.h || thumb?.h,
+      size: highestRes?.size,
       messageId,
       chatId,
     };
@@ -1369,7 +1386,7 @@ const mediaPending = new Map<string, Promise<string | null>>();
 async function fetchFileBytes(
   location: Record<string, unknown>,
   dcId?: number,
-  maxBytes = 32 * 1024 * 1024
+  maxBytes = 512 * 1024 * 1024
 ): Promise<Uint8Array | null> {
   const chunkSize = 512 * 1024;
   const chunks: Uint8Array[] = [];
@@ -1451,8 +1468,10 @@ export async function downloadMediaUrl(media: MediaAttachment, thumbOnly = false
     (media.kind === 'sticker' && (Boolean(media.thumbSize) || media.mimeType === 'application/x-tgsticker')) ||
     (thumbOnly && media.kind === 'video' && Boolean(media.thumbSize));
 
-  const targetThumb = thumbOnly ? 's' : (media.thumbSize || 'x');
-  const cacheKey = `${media.kind}_${media.id}_${thumbOnly ? `thumb_${targetThumb}` : targetThumb}`;
+  // If thumbOnly: use quick thumbnail 'm'
+  // If NOT thumbOnly (viewing photo or in media viewer): prioritize highest original resolution ('w', 'y', originalSize)
+  const targetThumb = thumbOnly ? (media.thumbSize || 'm') : (media.originalSize || media.thumbSize || 'w');
+  const cacheKey = `${media.kind}_${media.id}_${thumbOnly ? 'thumb' : 'orig'}_${targetThumb}`;
   if (mediaBlobCache.has(cacheKey)) return mediaBlobCache.get(cacheKey)!;
   if (mediaPending.has(cacheKey)) return mediaPending.get(cacheKey)!;
 
@@ -1467,7 +1486,7 @@ export async function downloadMediaUrl(media: MediaAttachment, thumbOnly = false
               id: media.id,
               access_hash: media.accessHash,
               file_reference: fileRef ?? currentFileRef,
-              thumb_size: thumb || media.thumbSize || 'x',
+              thumb_size: thumb || media.originalSize || media.thumbSize || 'w',
             }
           : {
               _: 'inputDocumentFileLocation',
@@ -1479,7 +1498,7 @@ export async function downloadMediaUrl(media: MediaAttachment, thumbOnly = false
 
       const targetMaxBytes = thumbOnly
         ? 5 * 1024 * 1024
-        : Math.min(128 * 1024 * 1024, Math.max(media.size ?? 0, 32 * 1024 * 1024));
+        : Math.max(media.size ?? 0, 512 * 1024 * 1024);
 
       const fetchAttempt = async (loc: Record<string, unknown>, dcId?: number): Promise<Uint8Array | null> => {
         try {
@@ -1512,7 +1531,7 @@ export async function downloadMediaUrl(media: MediaAttachment, thumbOnly = false
       // 2. Fallback sizes on declared DC
       if (!bytes) {
         const fallbacks = isPhotoLocation
-          ? ['x', 'm', 'y', 's', 'w', 'a', 'b', 'c', 'd'].filter((s) => s !== targetThumb)
+          ? ['w', 'y', 'x', 'm', 's', 'a', 'b', 'c', 'd'].filter((s) => s !== targetThumb)
           : isDocThumb
           ? ['m', 's']
           : [];
@@ -1526,7 +1545,7 @@ export async function downloadMediaUrl(media: MediaAttachment, thumbOnly = false
       if (!bytes && media.dcId) {
         bytes = await fetchAttempt(makeLocation(targetThumb));
         if (!bytes) {
-          for (const fb of ['x', 'm', 'y', 's']) {
+          for (const fb of ['w', 'y', 'x', 'm', 's']) {
             bytes = await fetchAttempt(makeLocation(fb));
             if (bytes) break;
           }

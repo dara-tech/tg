@@ -600,6 +600,7 @@ function AlbumGrid({
   isOut,
   status,
   hasCaption,
+  hasBottomContent = false,
   hasHeader = false,
   onOpenMedia,
 }: {
@@ -608,6 +609,7 @@ function AlbumGrid({
   isOut: boolean;
   status?: string;
   hasCaption?: boolean;
+  hasBottomContent?: boolean;
   hasHeader?: boolean;
   onOpenMedia?: (src: string, type: 'image' | 'video') => void;
 }) {
@@ -626,7 +628,7 @@ function AlbumGrid({
     <div
       className={clsx(
         'relative flex flex-col gap-[2px] overflow-hidden bg-tg-bg-secondary',
-        hasCaption
+        hasCaption || hasBottomContent
           ? hasHeader
             ? 'w-full rounded-none'
             : 'w-full rounded-t-[18px]'
@@ -750,13 +752,14 @@ function getMediaBoxSize(w?: number, h?: number, isFullWidth = false, maxW = 380
 }
 
 function MediaContent({
-  media, time, isOut, status, hasCaption, hasHeader = false, onOpenMedia, onOpenLocation,
+  media, time, isOut, status, hasCaption, hasBottomContent = false, hasHeader = false, onOpenMedia, onOpenLocation,
 }: {
   media: MediaAttachment;
   time: string;
   isOut: boolean;
   status?: string;
   hasCaption?: boolean;
+  hasBottomContent?: boolean;
   hasHeader?: boolean;
   onOpenMedia?: (src: string, type: 'image' | 'video') => void;
   onOpenLocation?: (loc: { lat: number; long: number; title?: string }) => void;
@@ -809,14 +812,15 @@ function MediaContent({
   };
 
   if (media.kind === 'photo') {
-    const isFullWidth = Boolean(hasCaption);
+    const hasBottom = Boolean(hasCaption || hasBottomContent);
+    const isFullWidth = hasBottom;
     const radiusClass = hasHeader
-      ? hasCaption
+      ? hasBottom
         ? 'rounded-none'
         : isOut
         ? 'rounded-b-[18px] rounded-br-[5px]'
         : 'rounded-b-[18px] rounded-bl-[5px]'
-      : hasCaption
+      : hasBottom
       ? 'rounded-t-[18px]'
       : isOut
       ? 'rounded-[18px] rounded-br-[5px]'

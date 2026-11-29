@@ -273,8 +273,8 @@ export default function DriveScreen() {
       {!activeDrive ? (
         /* Empty State: Zero Channels Connected (ZERO MOCKUPS) */
         <div className="flex-1 flex flex-col items-center justify-center px-6 py-12 text-center space-y-4">
-          <div className="w-24 h-24 rounded-3xl overflow-hidden shadow-md border border-amber-400/30 bg-tg-surface p-2">
-            <img src="/icons/cloud-drive.png" alt="Cloud Drive" className="w-full h-full object-contain" />
+          <div className="w-24 h-24 flex items-center justify-center mx-auto">
+            <img src="/icons/cloud-drive.png" alt="Cloud Drive" className="w-full h-full object-contain drop-shadow-md" />
           </div>
 
           <div className="space-y-1.5 max-w-xs">
@@ -298,8 +298,8 @@ export default function DriveScreen() {
           <div className="bg-gradient-to-br from-amber-500/10 via-tg-surface to-tg-surface rounded-3xl p-4 border border-amber-500/20 shadow-xs space-y-3">
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-2.5">
-                <div className="w-10 h-10 rounded-2xl overflow-hidden shadow-xs border border-amber-400/30 bg-tg-surface p-1 shrink-0">
-                  <img src="/icons/cloud-drive.png" alt="Drive" className="w-full h-full object-contain" />
+                <div className="w-10 h-10 flex items-center justify-center shrink-0">
+                  <img src="/icons/cloud-drive.png" alt="Drive" className="w-full h-full object-contain drop-shadow-xs" />
                 </div>
                 <div>
                   <div className="flex items-center gap-1.5">
@@ -396,8 +396,8 @@ export default function DriveScreen() {
             </div>
           ) : filteredFiles.length === 0 ? (
             <div className="py-14 text-center space-y-3 bg-tg-surface/40 rounded-3xl border border-tg-border/20 p-6">
-              <div className="w-16 h-16 rounded-2xl overflow-hidden shadow-xs border border-amber-400/20 bg-tg-surface p-2 mx-auto">
-                <img src="/icons/cloud-drive.png" alt="Cloud Drive" className="w-full h-full object-contain" />
+              <div className="w-16 h-16 flex items-center justify-center mx-auto">
+                <img src="/icons/cloud-drive.png" alt="Cloud Drive" className="w-full h-full object-contain drop-shadow-xs" />
               </div>
               <div className="space-y-1">
                 <h3 className="text-sm font-bold text-tg-text">No Files Stored Yet</h3>

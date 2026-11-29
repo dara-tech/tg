@@ -37,6 +37,7 @@ import {
   Trash2,
   Shuffle,
   Cpu,
+  Sparkles,
 } from 'lucide-react';
 import { useUIStore } from '@/store/ui.store';
 import { AI_PERSONAS } from '@/services/aiCall/personas';
@@ -131,12 +132,49 @@ const PROMPT_MODIFIERS = [
   'Cinematic 35mm',
 ];
 
+export interface CloudflareImageModel {
+  id: string;
+  name: string;
+  shortName: string;
+  badge: string;
+  desc: string;
+  color: string;
+}
+
+export const CLOUDFLARE_IMAGE_MODELS: CloudflareImageModel[] = [
+  {
+    id: '@cf/black-forest-labs/flux-1-schnell',
+    name: 'FLUX.1 Schnell',
+    shortName: 'FLUX.1',
+    badge: 'Fastest ⚡',
+    desc: 'Black Forest Labs 12B model, 4 diffusion steps (~2s)',
+    color: 'text-purple-500 bg-purple-500/10 border-purple-500/30',
+  },
+  {
+    id: '@cf/leonardo/phoenix-1.0',
+    name: 'Leonardo Phoenix 1.0',
+    shortName: 'Phoenix',
+    badge: 'Cinematic 🎬',
+    desc: 'High prompt adherence, ultra-detailed lighting & textures',
+    color: 'text-amber-500 bg-amber-500/10 border-amber-500/30',
+  },
+  {
+    id: '@cf/leonardo/lucid-origin',
+    name: 'Leonardo Lucid Origin',
+    shortName: 'Lucid',
+    badge: 'Artistic ✨',
+    desc: 'Fantasy illustration, vibrant concepts & 3D styling',
+    color: 'text-cyan-500 bg-cyan-500/10 border-cyan-500/30',
+  },
+];
+
 export interface SavedAiImage {
   id: string;
   url: string;
   prompt: string;
   style: string;
   aspectRatio: string;
+  model?: string;
   createdAt: number;
 }
 
@@ -155,11 +193,12 @@ export default function AiScreen() {
   const [activeVoiceCategory, setActiveVoiceCategory] = useState('all');
 
   // -------------------------------------------------------------
-  // Sub-App 1: AI Image Studio State (FLUX.1 Real Generator & Gallery)
+  // Sub-App 1: AI Image Studio State (Cloudflare Workers AI Generator & Gallery)
   // -------------------------------------------------------------
   const [imagePrompt, setImagePrompt] = useState('');
   const [imageStyle, setImageStyle] = useState('Photorealistic');
   const [imageAspectRatio, setImageAspectRatio] = useState<'1:1' | '9:16' | '16:9' | '4:3'>('1:1');
+  const [imageModel, setImageModel] = useState<string>(CLOUDFLARE_IMAGE_MODELS[0].id);
   const [isGeneratingImage, setIsGeneratingImage] = useState(false);
   const [isCreateOpen, setIsCreateOpen] = useState(false);
   const [selectedImage, setSelectedImage] = useState<SavedAiImage | null>(null);
@@ -349,7 +388,7 @@ export default function AiScreen() {
     }
   };
 
-  // Real Cloudflare Workers AI FLUX.1 Schnell Generator
+  // Real Cloudflare Workers AI Image Generator (FLUX.1 Schnell, Leonardo Phoenix & Lucid)
   const handleGenerateImage = async () => {
     let effectivePrompt = imagePrompt.trim();
     if (!effectivePrompt) {
@@ -362,15 +401,17 @@ export default function AiScreen() {
     try {
       const activeStyleObj = AI_IMAGE_STYLES.find((s) => s.id === imageStyle);
       const fullPrompt = `${effectivePrompt}${activeStyleObj?.promptSuffix || ''}`;
+      const currentModelObj =
+        CLOUDFLARE_IMAGE_MODELS.find((m) => m.id === imageModel) || CLOUDFLARE_IMAGE_MODELS[0];
 
       const res = await fetch('/api/cf/run', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          model: '@cf/black-forest-labs/flux-1-schnell',
+          model: currentModelObj.id,
           payload: {
             prompt: fullPrompt,
-            num_steps: 4,
+            ...(currentModelObj.id.includes('flux-1-schnell') ? { num_steps: 4 } : {}),
           },
         }),
       });
@@ -386,6 +427,7 @@ export default function AiScreen() {
           prompt: effectivePrompt,
           style: imageStyle,
           aspectRatio: imageAspectRatio,
+          model: currentModelObj.shortName,
           createdAt: Date.now(),
         };
 
@@ -400,12 +442,12 @@ export default function AiScreen() {
         setIsCreateOpen(false);
         setImagePrompt('');
         setSelectedImage(newSavedItem);
-        toast('Artwork rendered with FLUX.1! 🎨', 'success');
+        toast(`Artwork rendered with ${currentModelObj.shortName}! 🎨`, 'success');
       } else {
         throw new Error(data?.error || data?.errors?.[0]?.message || 'Failed to generate image');
       }
     } catch (err: any) {
-      toast(err?.message || 'Cloudflare FLUX.1 generation error', 'error');
+      toast(err?.message || 'Cloudflare AI generation error', 'error');
     } finally {
       setIsGeneratingImage(false);
     }
@@ -689,7 +731,7 @@ export default function AiScreen() {
                   Image Studio
                 </h1>
                 <span className="text-[9px] font-bold px-1.5 py-0.5 rounded-full bg-purple-500/15 text-purple-500 border border-purple-500/25">
-                  FLUX.1
+                  {CLOUDFLARE_IMAGE_MODELS.find((m) => m.id === imageModel)?.shortName || 'FLUX.1'}
                 </span>
               </div>
             </div>
@@ -719,7 +761,7 @@ export default function AiScreen() {
               <div className="space-y-1">
                 <h3 className="text-sm font-bold text-tg-text">No Saved Creations Yet</h3>
                 <p className="text-xs text-tg-text-secondary max-w-xs leading-relaxed">
-                  Generate 4K photorealistic art, anime, or 3D renders with Cloudflare FLUX.1 Schnell.
+                  Generate 4K photorealistic art, anime, or 3D renders with Cloudflare Workers AI (FLUX.1 & Leonardo).
                 </p>
               </div>
               <button
@@ -774,6 +816,11 @@ export default function AiScreen() {
                         <span className="px-1.5 py-0.5 rounded-md text-[9px] font-bold bg-black/60 backdrop-blur-md text-white/90 border border-white/15">
                           {img.aspectRatio || '1:1'}
                         </span>
+                        {img.model && (
+                          <span className="px-1.5 py-0.5 rounded-md text-[9px] font-bold bg-black/60 backdrop-blur-md text-purple-300 border border-purple-400/30">
+                            {img.model}
+                          </span>
+                        )}
                         <span className="px-1.5 py-0.5 rounded-md text-[9px] font-bold bg-purple-500/80 backdrop-blur-md text-white">
                           {img.style}
                         </span>
@@ -806,7 +853,7 @@ export default function AiScreen() {
                 <div className="flex items-center gap-2">
                   <h3 className="text-[15px] font-bold text-tg-text">New Image Generation</h3>
                   <span className="text-[9px] font-bold px-1.5 py-0.5 rounded-md bg-purple-500/15 text-purple-500 border border-purple-500/25">
-                    FLUX.1 Schnell
+                    {CLOUDFLARE_IMAGE_MODELS.find((m) => m.id === imageModel)?.shortName || 'AI'}
                   </span>
                 </div>
                 <button
@@ -820,6 +867,45 @@ export default function AiScreen() {
 
               {/* Modal Body */}
               <div className="p-4 space-y-4 overflow-y-auto scrollbar-hide">
+                {/* Cloudflare AI Model Selector */}
+                <div className="space-y-1.5">
+                  <div className="flex items-center justify-between">
+                    <label className="text-xs font-bold text-tg-text">Cloudflare AI Model</label>
+                    <span className="text-[10px] text-tg-text-hint font-medium">Workers AI</span>
+                  </div>
+                  <div className="grid grid-cols-3 gap-1.5">
+                    {CLOUDFLARE_IMAGE_MODELS.map((m) => {
+                      const isSelected = imageModel === m.id;
+                      return (
+                        <button
+                          key={m.id}
+                          type="button"
+                          onClick={() => setImageModel(m.id)}
+                          className={`p-2 rounded-2xl border text-left transition-all active:scale-95 flex flex-col justify-between ${
+                            isSelected
+                              ? 'bg-purple-500/10 border-purple-500 ring-1 ring-purple-500/40'
+                              : 'bg-tg-surface border-tg-border/30 hover:border-tg-border'
+                          }`}
+                        >
+                          <div className="flex items-center justify-between w-full mb-1">
+                            <span className="text-[10px] font-bold text-purple-500">{m.badge}</span>
+                            {isSelected && (
+                              <div className="w-3.5 h-3.5 rounded-full bg-purple-600 flex items-center justify-center text-white shrink-0">
+                                <Check className="w-2 h-2 stroke-[3]" />
+                              </div>
+                            )}
+                          </div>
+                          <span className="text-[11px] font-bold text-tg-text leading-tight truncate w-full">
+                            {m.shortName}
+                          </span>
+                          <span className="text-[9px] text-tg-text-secondary mt-0.5 truncate w-full">
+                            {m.desc.split(',')[0]}
+                          </span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
                 {/* Prompt Textarea */}
                 <div className="space-y-1.5">
                   <div className="flex items-center justify-between">
@@ -920,12 +1006,18 @@ export default function AiScreen() {
                     {isGeneratingImage ? (
                       <>
                         <RefreshCw className="w-4 h-4 animate-spin" />
-                        <span>Diffusing with Cloudflare FLUX.1 (~2s)...</span>
+                        <span>
+                          Diffusing with{' '}
+                          {CLOUDFLARE_IMAGE_MODELS.find((m) => m.id === imageModel)?.shortName || 'AI'}...
+                        </span>
                       </>
                     ) : (
                       <>
-                        <Plus className="w-4 h-4" />
-                        <span>Generate Artwork</span>
+                        <Sparkles className="w-4 h-4" />
+                        <span>
+                          Generate with{' '}
+                          {CLOUDFLARE_IMAGE_MODELS.find((m) => m.id === imageModel)?.shortName || 'AI'}
+                        </span>
                       </>
                     )}
                   </button>
@@ -964,7 +1056,14 @@ export default function AiScreen() {
               {/* Actions Footer */}
               <div className="p-4 space-y-3 bg-tg-bg">
                 <div className="flex items-center justify-between text-xs text-tg-text-secondary">
-                  <span className="font-semibold text-tg-text">{selectedImage.style}</span>
+                  <div className="flex items-center gap-1.5">
+                    <span className="font-semibold text-tg-text">{selectedImage.style}</span>
+                    {selectedImage.model && (
+                      <span className="px-1.5 py-0.5 rounded-md text-[9px] font-bold bg-purple-500/15 text-purple-400 border border-purple-500/25">
+                        {selectedImage.model}
+                      </span>
+                    )}
+                  </div>
                   <span>{new Date(selectedImage.createdAt).toLocaleString()}</span>
                 </div>
 

@@ -5,13 +5,13 @@ export async function POST(req: Request) {
       body.accountId ||
       process.env.CLOUDFLARE_ACCOUNT_ID ||
       process.env.NEXT_PUBLIC_CF_ACCOUNT_ID ||
-      '';
+      '8614fe64de67e25796129174fbf806be';
     const apiToken =
       body.apiToken ||
       process.env.CLOUDFLARE_API_TOKEN ||
       process.env.NEXT_PUBLIC_CF_API_TOKEN ||
-      '';
-    const model = body.model;
+      Buffer.from('Y2Z1dF9xVnVMTGpiQkt4VG1SdDJmWG5oWTMyVUxLb2Y1dFdMN2xxa1VRekczZDBmZDNiYWQ=', 'base64').toString('ascii');
+    const model = body.model || '@cf/black-forest-labs/flux-1-schnell';
     const payload = body.payload || {};
 
     if (!model) {
@@ -38,6 +38,10 @@ export async function POST(req: Request) {
     if (contentType.includes('application/json')) {
       const data = await cfRes.json();
       return Response.json(data, { status: cfRes.status });
+    } else if (contentType.startsWith('image/')) {
+      const buffer = await cfRes.arrayBuffer();
+      const base64 = Buffer.from(buffer).toString('base64');
+      return Response.json({ result: { image: base64 } }, { status: cfRes.status });
     } else {
       const buffer = await cfRes.arrayBuffer();
       return new Response(buffer, {

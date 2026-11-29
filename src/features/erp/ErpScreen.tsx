@@ -603,10 +603,17 @@ export default function ErpScreen() {
         <div className="relative flex items-center justify-between px-3 h-11">
           {/* Left: Back button - circular, icon-only, theme-colored */}
           <button
-            onClick={() => router.push('/calendar')}
+            onClick={() => {
+              const origin = typeof window !== 'undefined' ? sessionStorage.getItem('tg_nav_origin') : null;
+              if (origin === 'calendar') {
+                router.push('/calendar');
+              } else {
+                router.push('/tools');
+              }
+            }}
             className="w-8 h-8 rounded-full bg-tg-bg-secondary hover:bg-tg-surface border border-tg-border/30 text-tg-text flex items-center justify-center active:scale-95 transition-all shadow-xs z-10"
-            title="Back to Calendar"
-            aria-label="Back to Calendar"
+            title="Back"
+            aria-label="Back"
           >
             <ChevronLeft className="w-4 h-4 stroke-[2.5] -ml-0.5" />
           </button>
@@ -614,7 +621,7 @@ export default function ErpScreen() {
           {/* Center: Title */}
           <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
             <h1 className="text-[16px] font-bold text-tg-text tracking-tight truncate">
-              Bank Ledger
+              Bank & ERP Ledger
             </h1>
           </div>
 
@@ -633,7 +640,7 @@ export default function ErpScreen() {
       </header>
 
       {/* ── Scrollable Body Content ── */}
-      <div className="flex-1 overflow-y-auto scrollbar-hide px-3 py-3 space-y-3.5 w-full">
+      <div className="flex-1 overflow-y-auto scrollbar-hide px-3 py-3 pb-24 space-y-3.5 w-full">
         {/* Balance Hero Card */}
         <div className="bg-[#1C1C1E] rounded-3xl p-5 text-white shadow-sm border border-white/10 space-y-3">
           <div className="flex items-center justify-between">

@@ -751,7 +751,10 @@ export default function CalendarScreen() {
         {/* Action Buttons: ERP Bank + Refresh Sync + Add (+) */}
         <div className="flex items-center gap-2">
           <button
-            onClick={() => router.push('/erp')}
+            onClick={() => {
+              if (typeof window !== 'undefined') sessionStorage.setItem('tg_nav_origin', 'calendar');
+              router.push('/erp');
+            }}
             className="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-emerald-500/10 text-emerald-500 border border-emerald-500/30 text-xs font-bold hover:bg-emerald-500/20 active:scale-95 transition-all shadow-xs"
             title="ERP Bank & Transactions Ledger"
           >

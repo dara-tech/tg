@@ -81,8 +81,6 @@ export function BottomNav() {
     pathname.startsWith('/profile/') ||
     pathname === '/auth' ||
     (pathname === '/' && !isAuthorized) ||
-    pathname === '/erp' ||
-    pathname === '/bank' ||
     pathname.startsWith('/camera') ||
     pathname.startsWith('/photography');
 
@@ -93,6 +91,8 @@ export function BottomNav() {
         pathname.startsWith('/tools') ||
         pathname.startsWith('/youtube') ||
         pathname.startsWith('/dailymotion') ||
+        pathname.startsWith('/erp') ||
+        pathname.startsWith('/bank') ||
         pathname.startsWith('/qr-scan') ||
         pathname.startsWith('/search')
       );

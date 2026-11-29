@@ -15,6 +15,24 @@ interface ToolAppItem {
 
 const APPS: ToolAppItem[] = [
   {
+    id: 'bank',
+    name: 'Bank App',
+    khmerName: 'ធនាគារ & ERP',
+    iconSrc: '/icons/bank-app.svg',
+    hoverBorder: 'group-hover:border-emerald-500/50',
+    hoverColor: 'group-hover:text-emerald-500',
+    route: '/erp',
+  },
+  {
+    id: 'camera',
+    name: 'AI Camera',
+    khmerName: 'ស្ទូឌីយោថតរូប AI',
+    iconSrc: '/icons/ai-camera.png',
+    hoverBorder: 'group-hover:border-sky-500/50',
+    hoverColor: 'group-hover:text-sky-500',
+    route: '/camera',
+  },
+  {
     id: 'youtube',
     name: 'YouTube',
     khmerName: 'យូធូប',
@@ -32,15 +50,6 @@ const APPS: ToolAppItem[] = [
     hoverColor: 'group-hover:text-[#0066dc]',
     route: '/dailymotion',
   },
-  {
-    id: 'camera',
-    name: 'AI Camera',
-    khmerName: 'ស្ទូឌីយោថតរូប AI',
-    iconSrc: '/icons/ai-camera.png',
-    hoverBorder: 'group-hover:border-sky-500/50',
-    hoverColor: 'group-hover:text-sky-500',
-    route: '/camera',
-  },
 ];
 
 export default function ToolsScreen() {
@@ -53,7 +62,9 @@ export default function ToolsScreen() {
     return APPS.filter(
       (app) =>
         app.name.toLowerCase().includes(q) ||
-        app.khmerName.toLowerCase().includes(q)
+        app.khmerName.toLowerCase().includes(q) ||
+        app.id.toLowerCase().includes(q) ||
+        (app.id === 'bank' && ('erp'.includes(q) || 'finance'.includes(q) || 'ledger'.includes(q)))
     );
   }, [searchQuery]);
 

@@ -26,6 +26,30 @@ export function MusicAudioController() {
   const iframeRef = useRef<HTMLIFrameElement>(null);
   const timerRef = useRef<NodeJS.Timeout | null>(null);
 
+  // Listen to postMessage from YouTube iframe
+  useEffect(() => {
+    const handleMessage = (e: MessageEvent) => {
+      try {
+        const data = typeof e.data === 'string' ? JSON.parse(e.data) : e.data;
+        if (data?.event === 'onStateChange') {
+          // 1: playing, 2: paused, 3: buffering, 0: ended
+          if (data.info === 1) {
+            useMusicStore.getState().setIsLoading(false);
+          } else if (data.info === 3) {
+            useMusicStore.getState().setIsLoading(true);
+          } else if (data.info === 0) {
+            useMusicStore.getState().playNext();
+          }
+        } else if (data?.event === 'initialDelivery') {
+          useMusicStore.getState().setIsLoading(false);
+        }
+      } catch {}
+    };
+
+    window.addEventListener('message', handleMessage);
+    return () => window.removeEventListener('message', handleMessage);
+  }, []);
+
   // Send command to YouTube iframe via postMessage
   const sendCommand = (func: string, args: any = '') => {
     try {

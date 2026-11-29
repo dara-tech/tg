@@ -9,6 +9,7 @@ interface MusicState {
   queue: MusicTrack[];
   queueIndex: number;
   isPlaying: boolean;
+  isLoading: boolean;
   currentTime: number;
   duration: number;
   volume: number;
@@ -26,6 +27,7 @@ interface MusicState {
 
   // Actions
   playTrack: (track: MusicTrack, newQueue?: MusicTrack[]) => void;
+  setIsLoading: (loading: boolean) => void;
   togglePlay: () => void;
   pause: () => void;
   resume: () => void;
@@ -55,6 +57,7 @@ export const useMusicStore = create<MusicState>()(
       queue: [],
       queueIndex: -1,
       isPlaying: false,
+      isLoading: false,
       currentTime: 0,
       duration: 0,
       volume: 1,
@@ -65,6 +68,8 @@ export const useMusicStore = create<MusicState>()(
       favorites: [],
       savedTracks: [],
       history: [],
+
+      setIsLoading: (loading) => set({ isLoading: loading }),
 
       playTrack: (track, newQueue) => {
         const currentQueue = newQueue && newQueue.length > 0 ? newQueue : get().queue;
@@ -87,6 +92,7 @@ export const useMusicStore = create<MusicState>()(
           queue: finalQueue,
           queueIndex: trackIndex,
           isPlaying: true,
+          isLoading: true,
           currentTime: 0,
           duration: track.durationSec || 200,
           history: updatedHistory,
@@ -161,6 +167,7 @@ export const useMusicStore = create<MusicState>()(
         set((state) => ({
           currentTime,
           duration: duration !== undefined ? duration : state.duration,
+          isLoading: currentTime > 0 ? false : state.isLoading,
         }));
       },
 

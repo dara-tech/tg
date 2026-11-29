@@ -34,6 +34,7 @@ export function MusicFullPlayerModal() {
   const {
     currentTrack,
     isPlaying,
+    isLoading,
     currentTime,
     duration,
     volume,
@@ -289,7 +290,9 @@ export function MusicFullPlayerModal() {
             className="w-16 h-16 rounded-full bg-tg-text text-tg-bg flex items-center justify-center active:scale-95 shadow-xl transition-all cursor-pointer"
             aria-label={isPlaying ? 'Pause' : 'Play'}
           >
-            {isPlaying ? (
+            {isLoading || (isPlaying && currentTime === 0) ? (
+              <Loader2 className="w-7 h-7 animate-spin text-tg-bg" />
+            ) : isPlaying ? (
               <Pause className="w-7 h-7 fill-current" />
             ) : (
               <Play className="w-7 h-7 fill-current ml-1" />

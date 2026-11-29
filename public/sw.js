@@ -1,4 +1,4 @@
-const CACHE_NAME = 'telegram-web-v3';
+const CACHE_NAME = 'telegram-web-v7';
 
 const PRECACHE_ASSETS = [
   '/',

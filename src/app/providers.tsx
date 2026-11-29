@@ -125,12 +125,12 @@ export function Providers({ children }: { children: React.ReactNode }) {
       }
       const root = document.documentElement;
       const baseHeight = Math.max(window.innerHeight, root.clientHeight);
-      const offsetTop = Math.max(0, vv.offsetTop);
-      const keyboardOpen = baseHeight - vv.height > 40 || offsetTop > 0;
+      // Real software keyboard on iOS is >= 140px. 
+      // The 44px Safari accessory bar alone must NOT trigger keyboard open state.
+      const keyboardOpen = baseHeight - vv.height > 120;
       if (keyboardOpen) {
         root.dataset.keyboard = 'open';
         root.style.setProperty('--app-height', `${vv.height}px`);
-        root.style.setProperty('--app-top', `${offsetTop}px`);
       } else {
         delete root.dataset.keyboard;
         root.style.removeProperty('--app-height');

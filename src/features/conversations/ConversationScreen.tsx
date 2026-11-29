@@ -1210,7 +1210,23 @@ export default function ConversationScreen() {
           dim={chatWallpaperDim}
           blur={chatWallpaperBlur}
         />
-        <div ref={scrollRef} onScroll={handleScroll} className="relative z-10 flex-1 overflow-y-auto overflow-x-hidden scrollbar-hide px-3 pt-2 pb-4">
+        <div
+          ref={scrollRef}
+          onScroll={(e) => {
+            handleScroll(e);
+            const active = document.activeElement as HTMLElement | null;
+            if (active && (active.tagName === 'INPUT' || active.tagName === 'TEXTAREA' || active.isContentEditable)) {
+              active.blur();
+            }
+          }}
+          onTouchStart={() => {
+            const active = document.activeElement as HTMLElement | null;
+            if (active && (active.tagName === 'INPUT' || active.tagName === 'TEXTAREA' || active.isContentEditable)) {
+              active.blur();
+            }
+          }}
+          className="relative z-10 flex-1 overflow-y-auto overflow-x-hidden scrollbar-hide px-3 pt-2 pb-4"
+        >
         {/* Inner flex-col with mt-auto so messages anchor to bottom when few messages exist, without flex-end scroll clipping */}
         <div className="min-h-full flex flex-col">
         <div className="mt-auto" />

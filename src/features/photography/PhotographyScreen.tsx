@@ -618,8 +618,8 @@ export default function PhotographyScreen() {
           ) : null}
         </div>
 
-        {/* Right Action: Save/Export (when photo active) or Gallery (when live, Consistent 36px Height) */}
-        <div className="flex items-center shrink-0">
+        {/* Right Action: Save/Export (only when photo captured in review mode) */}
+        <div className="flex items-center justify-end shrink-0 min-w-[36px]">
           {capturedImageSrc ? (
             <button
               onClick={handleExport}
@@ -635,14 +635,7 @@ export default function PhotographyScreen() {
               <span>Save</span>
             </button>
           ) : (
-            <button
-              onClick={() => fileInputRef.current?.click()}
-              className="h-9 px-3.5 rounded-full bg-white/10 hover:bg-white/20 text-white/90 text-xs font-semibold flex items-center justify-center gap-1.5 active:scale-90 transition-all border border-white/15 cursor-pointer shrink-0"
-              title="Open Photo Gallery"
-            >
-              <ImageIcon className="w-4 h-4 text-[#ffd60a]" />
-              <span>Gallery</span>
-            </button>
+            <div className="w-9 h-9" />
           )}
         </div>
 

@@ -44,15 +44,23 @@ export const IPHONE_OPTICAL_PRESETS: OpticalPreset[] = [
     activeLabel: '2',
     multiplier: 2.0,
     focalLength: '48mm',
-    description: 'Telephoto',
+    description: 'Fusion Telephoto',
   },
   {
-    id: '3x',
-    label: '3',
-    activeLabel: '3',
-    multiplier: 3.0,
-    focalLength: '77mm',
-    description: 'Telephoto Pro',
+    id: '4x',
+    label: '4',
+    activeLabel: '4',
+    multiplier: 4.0,
+    focalLength: '100mm',
+    description: '17 Pro Max Optical',
+  },
+  {
+    id: '8x',
+    label: '8',
+    activeLabel: '8',
+    multiplier: 8.0,
+    focalLength: '200mm',
+    description: '17 Pro Max Super Telephoto',
   },
 ];
 
@@ -135,10 +143,10 @@ export async function findPhysicalCameraDevice(
         /ultra[\s-]?wide|0\.5/i.test(d.label)
       );
       if (ultraWide) return ultraWide.deviceId;
-    } else if (zoomMultiplier >= 2.5) {
-      // Find Telephoto camera
+    } else if (zoomMultiplier >= 3.5) {
+      // Find Telephoto / Periscope camera for 4x / 8x
       const tele = videoInputs.find((d) =>
-        /telephoto|tele|3x|5x/i.test(d.label)
+        /telephoto|tele|periscope|tetraprism|4x|5x|8x/i.test(d.label)
       );
       if (tele) return tele.deviceId;
     } else {

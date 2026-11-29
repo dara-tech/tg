@@ -495,7 +495,7 @@ export default function PhotographyScreen() {
       const factor = dist / pinchDistanceRef.current;
       const targetZoom = Math.max(
         0.5,
-        Math.min(10, Math.round(initialPinchZoomRef.current * factor * 10) / 10)
+        Math.min(25, Math.round(initialPinchZoomRef.current * factor * 10) / 10)
       );
       handleSetOpticalZoom(targetZoom);
     }
@@ -912,14 +912,14 @@ export default function PhotographyScreen() {
             </div>
           )}
 
-          {/* Floating iPhone (x) Optical Zoom Control (.5, 1x, 2, 3) */}
+          {/* Floating iPhone 17 Pro Max (x) Optical Zoom Control (.5, 1, 2, 4, 8) */}
           {isLiveCamera && !cameraPermissionDenied && (
             <div className="absolute bottom-3 left-0 right-0 flex justify-center z-30 pointer-events-auto">
               <OpticalZoomSelector
                 currentZoom={opticalZoom}
                 onSelectZoom={handleSetOpticalZoom}
                 minZoom={0.5}
-                maxZoom={10}
+                maxZoom={25}
               />
             </div>
           )}

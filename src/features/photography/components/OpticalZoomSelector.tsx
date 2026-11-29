@@ -13,7 +13,7 @@ export const OpticalZoomSelector: React.FC<OpticalZoomSelectorProps> = ({
   currentZoom,
   onSelectZoom,
   minZoom = 0.5,
-  maxZoom = 10,
+  maxZoom = 25,
 }) => {
   const [showSlider, setShowSlider] = useState(false);
   const hideTimeoutRef = useRef<NodeJS.Timeout | null>(null);

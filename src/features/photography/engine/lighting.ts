@@ -29,13 +29,16 @@ export const LIGHTING_PRESETS: LightingPreset[] = [
     name: 'Smart HDR',
     khmerName: 'ពន្លឺស្វ័យប្រវត្តិ',
     badge: 'AI HDR',
-    description: 'Intelligently lifts dark shadows while protecting highlights',
+    description: 'Intelligently lifts dark shadows while protecting highlights and reflections',
     getCssFilter: (intensity, ambientLux) => {
-      // If ambient lux is low (e.g. < 0.35), boost more aggressively
-      const adaptiveLift = ambientLux < 0.35 ? 1 + (0.35 - ambientLux) * 1.8 * intensity : 1 + 0.25 * intensity;
-      const contrast = 1.05 + 0.1 * intensity;
-      const saturate = 1.06 + 0.08 * intensity;
-      return `brightness(${adaptiveLift.toFixed(2)}) contrast(${contrast.toFixed(2)}) saturate(${saturate.toFixed(2)})`;
+      // Natural exposure curve: Only lift if scene is genuinely low-light (< 0.38)
+      // In normal/well-lit scenes, preserve 100% natural colors and prevent highlight reflection glare!
+      if (ambientLux >= 0.38) {
+        return 'none';
+      }
+      const shadowLift = 1 + Math.min(0.20, (0.38 - ambientLux) * 0.8 * intensity);
+      const contrast = 1 + Math.min(0.05, (0.38 - ambientLux) * 0.2 * intensity);
+      return `brightness(${shadowLift.toFixed(2)}) contrast(${contrast.toFixed(2)})`;
     },
   },
   {

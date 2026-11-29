@@ -24,9 +24,9 @@ export const CompositionGrid: React.FC<CompositionGridProps> = ({
 
   return (
     <div className="absolute inset-0 pointer-events-none overflow-hidden select-none">
-      {/* Dimmed backdrop outside active crop box (Apple style cinematic letterbox) */}
+      {/* Dimmed backdrop outside active crop box (Subtle Apple-style letterbox without optical brightness illusion) */}
       <div
-        className="absolute inset-0 bg-black/60 transition-all duration-300 ease-out"
+        className="absolute inset-0 bg-black/25 transition-all duration-300 ease-out"
         style={{
           clipPath: `polygon(
             0% 0%, 100% 0%, 100% 100%, 0% 100%, 0% 0%,

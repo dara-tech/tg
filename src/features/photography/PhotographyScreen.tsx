@@ -24,7 +24,7 @@ import {
   Scan,
   Sun,
   Moon,
-  Sparkles,
+  Sunset,
   Send,
 } from 'lucide-react';
 import { useRouter } from 'next/navigation';
@@ -581,7 +581,7 @@ export default function PhotographyScreen() {
             title={`Auto Light: ${activeLightingPreset.name}. Tap to cycle`}
           >
             {lightingMode === 'golden' ? (
-              <Sparkles className="w-3.5 h-3.5 text-amber-500 fill-current" />
+              <Sunset className="w-3.5 h-3.5 text-amber-500 fill-current" />
             ) : lightingMode === 'night' ? (
               <Moon className="w-3.5 h-3.5 text-sky-400 fill-current" />
             ) : (

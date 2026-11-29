@@ -1,6 +1,6 @@
 'use client';
 import React, { useState, useMemo } from 'react';
-import { X, Search, Send, Sparkles, RefreshCw } from 'lucide-react';
+import { X, Search, Send, FileImage, RefreshCw } from 'lucide-react';
 import { useDialogsStore, type NormalizedDialog } from '@/store/dialogs.store';
 import { Avatar } from '@/components/ui/Avatar';
 
@@ -67,7 +67,7 @@ export const TelegramShareSheet: React.FC<TelegramShareSheetProps> = ({
           <div className="flex items-center justify-between p-2.5 rounded-2xl bg-white/10 border border-white/10">
             <div className="flex items-center gap-2.5">
               <div className="w-8 h-8 rounded-xl bg-amber-400/20 text-amber-300 flex items-center justify-center border border-amber-300/30">
-                <Sparkles className="w-4 h-4" />
+                <FileImage className="w-4 h-4" />
               </div>
               <div>
                 <p className="text-xs font-bold text-white flex items-center gap-1.5">

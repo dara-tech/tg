@@ -21,7 +21,7 @@ interface Props {
   onDraftChange?: (text: string) => void;
   onTyping?:     (action?: TypingActionType) => void;
   onSend:        (text: string) => void;
-  onSendFiles:   (files: FileList) => void;
+  onSendFiles:   (files: FileList, asDocument?: boolean) => void;
   onSendSticker?: (s: StickerItem) => void;
   onSendLocation?: (lat: number, long: number) => void;
   onSendContact?: (c: RealContactItem) => void;

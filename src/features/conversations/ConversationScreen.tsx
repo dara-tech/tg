@@ -802,7 +802,7 @@ export default function ConversationScreen() {
     }
   };
 
-  const handleSendFiles = async (files: FileList) => {
+  const handleSendFiles = async (files: FileList, asDocument = false) => {
     if (!isMTProtoConfigured() || !id) return;
     for (const file of Array.from(files)) {
       const tempId = Date.now() + Math.random();
@@ -810,15 +810,24 @@ export default function ConversationScreen() {
       const isVoice = file.name.startsWith('voice-') || file.type.startsWith('audio/');
       const isPhoto = file.type.startsWith('image/');
       const isVideo = file.type.startsWith('video/');
-      const kind = isVoice ? 'voice' : isPhoto ? 'photo' : isVideo ? 'video' : 'document';
+      const kind = isVoice
+        ? 'voice'
+        : asDocument
+        ? 'document'
+        : isPhoto
+        ? 'photo'
+        : isVideo
+        ? 'video'
+        : 'document';
+
       sendTyping(
         id,
         accessHash,
-        isPhoto
+        kind === 'photo'
           ? 'sendMessageUploadPhotoAction'
-          : isVideo
+          : kind === 'video'
           ? 'sendMessageUploadVideoAction'
-          : isVoice
+          : kind === 'voice'
           ? 'sendMessageUploadAudioAction'
           : 'sendMessageUploadDocumentAction'
       ).catch(() => {});
@@ -842,9 +851,9 @@ export default function ConversationScreen() {
         },
       ]);
       try {
-        await uploadAndSendMedia(id, file, accessHash);
+        await uploadAndSendMedia(id, file, accessHash, '', asDocument);
         setMessages(m => m.map(x => x.id === tempId ? { ...x, status: 'sent' } : x));
-        const label = isVoice ? 'Voice message' : isPhoto ? 'Photo' : isVideo ? 'Video' : file.name;
+        const label = kind === 'voice' ? 'Voice message' : kind === 'photo' ? 'Photo' : kind === 'video' ? 'Video' : file.name;
         updateLastMessage(id, label, Math.floor(Date.now() / 1000), true, false, {
           kind,
           id: String(tempId),

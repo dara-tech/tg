@@ -29,7 +29,7 @@ import clsx from 'clsx';
 interface AttachmentSheetProps {
   open: boolean;
   onClose: () => void;
-  onFileSelect: (files: FileList) => void;
+  onFileSelect: (files: FileList, asDocument?: boolean) => void;
   onSendLocation?: (lat: number, long: number) => void;
   onSendContact?: (contact: RealContactItem) => void;
   onSendPoll?: (question: string, options: string[]) => void;
@@ -581,7 +581,7 @@ export function AttachmentSheet({
           className="hidden"
           onChange={(e) => {
             if (e.target.files?.length) {
-              onFileSelect(e.target.files);
+              onFileSelect(e.target.files, false);
               resetAndClose();
             }
           }}
@@ -594,7 +594,7 @@ export function AttachmentSheet({
           className="hidden"
           onChange={(e) => {
             if (e.target.files?.length) {
-              onFileSelect(e.target.files);
+              onFileSelect(e.target.files, true);
               resetAndClose();
             }
           }}

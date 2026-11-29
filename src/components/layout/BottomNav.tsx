@@ -90,8 +90,20 @@ export function BottomNav() {
       return (
         pathname.startsWith('/tools') ||
         pathname.startsWith('/youtube') ||
-        pathname.startsWith('/dailymotion')
+        pathname.startsWith('/dailymotion') ||
+        pathname.startsWith('/qr-scan') ||
+        pathname.startsWith('/search') ||
+        (pathname.startsWith('/transcribe') && typeof window !== 'undefined' && sessionStorage.getItem('tg_nav_origin') === 'tools')
       );
+    if (href === '/ai')
+      return (
+        pathname.startsWith('/ai') ||
+        (pathname.startsWith('/transcribe') && (typeof window === 'undefined' || sessionStorage.getItem('tg_nav_origin') !== 'tools'))
+      );
+    if (href === '/calendar')
+      return pathname.startsWith('/calendar');
+    if (href === '/settings')
+      return pathname.startsWith('/settings') || pathname.startsWith('/profile');
     return pathname.startsWith(href);
   };
 

@@ -15,6 +15,15 @@ interface ToolAppItem {
 
 const APPS: ToolAppItem[] = [
   {
+    id: 'transcribe',
+    name: 'Voice Transcribe',
+    khmerName: 'សំឡេង ➔ អត្ថបទ',
+    iconSrc: '/avatars/translatorpro.png',
+    hoverBorder: 'group-hover:border-blue-500/50',
+    hoverColor: 'group-hover:text-blue-500',
+    route: '/transcribe',
+  },
+  {
     id: 'youtube',
     name: 'YouTube',
     khmerName: 'យូធូប',
@@ -113,7 +122,10 @@ export default function ToolsScreen() {
           {filteredApps.map((app) => (
             <button
               key={app.id}
-              onClick={() => router.push(app.route)}
+              onClick={() => {
+                if (typeof window !== 'undefined') sessionStorage.setItem('tg_nav_origin', 'tools');
+                router.push(app.route);
+              }}
               className="flex flex-col items-center text-center group active:scale-95 transition-transform focus:outline-none"
             >
               <div

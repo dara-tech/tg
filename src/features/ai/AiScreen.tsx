@@ -9,7 +9,6 @@ import {
   Check,
   X,
   Bot,
-  Sparkles,
   Mic,
   Languages,
   Image as ImageIcon,
@@ -21,7 +20,6 @@ import {
   Copy,
   Download,
   RefreshCw,
-  Wand2,
   ChevronRight,
   ExternalLink,
   Camera,
@@ -29,6 +27,16 @@ import {
   CheckSquare,
   Square,
   Share2,
+  Sliders,
+  Maximize2,
+  RotateCcw,
+  Zap,
+  Heart,
+  Layers,
+  Plus,
+  Trash2,
+  Shuffle,
+  Cpu,
 } from 'lucide-react';
 import { useUIStore } from '@/store/ui.store';
 import { AI_PERSONAS } from '@/services/aiCall/personas';
@@ -64,6 +72,76 @@ const VOICE_CATEGORIES = [
   { id: 'comedy', label: 'Fun & Casual' },
 ];
 
+const AI_IMAGE_STYLES = [
+  {
+    id: 'Photorealistic',
+    name: 'Realistic',
+    preview: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=240&auto=format&fit=crop&q=80',
+    promptSuffix: ', 8k photorealistic, hyper-detailed skin texture, Hasselblad 80mm lens, studio lighting',
+  },
+  {
+    id: 'Anime & Manga',
+    name: 'Anime',
+    preview: 'https://images.unsplash.com/photo-1578632767115-351597cf2477?w=240&auto=format&fit=crop&q=80',
+    promptSuffix: ', Makoto Shinkai aesthetic, vibrant anime art, detailed line art, luminous sky',
+  },
+  {
+    id: 'Cyberpunk Neon',
+    name: 'Cyberpunk',
+    preview: 'https://images.unsplash.com/photo-1607604276583-eef5d076aa5f?w=240&auto=format&fit=crop&q=80',
+    promptSuffix: ', cyberpunk neon lighting, volumetric fog, futuristic megacity reflections, octane render',
+  },
+  {
+    id: '3D Pixar',
+    name: '3D Pixar',
+    preview: 'https://images.unsplash.com/photo-1634017839464-5c339ebe3cb4?w=240&auto=format&fit=crop&q=80',
+    promptSuffix: ', cute 3D character, Disney Pixar style render, soft lighting, vibrant color palette, Unreal Engine 5',
+  },
+  {
+    id: 'Cinematic Film',
+    name: 'Cinematic',
+    preview: 'https://images.unsplash.com/photo-1518709268805-4e9042af9f23?w=240&auto=format&fit=crop&q=80',
+    promptSuffix: ', 35mm anamorphic film still, Christopher Nolan tone, dynamic composition, dramatic shadows',
+  },
+  {
+    id: 'Khmer Heritage',
+    name: 'Khmer Myth',
+    preview: 'https://images.unsplash.com/photo-1540959733332-eab4deabeeaf?w=240&auto=format&fit=crop&q=80',
+    promptSuffix: ', ornate royal Khmer apsara golden ornaments, Angkor temple atmosphere, mythological grandeur, epic fantasy',
+  },
+];
+
+const SURPRISE_PROMPTS = [
+  'Futuristic Angkor Wat temple surrounded by flying lotus drones and holographic waterfalls, 8k cinematic lighting',
+  'Cute 3D Pixar baby elephant wearing headphones walking through Phnom Penh riverside night market',
+  'A celestial Khmer dancer floating amongst incense clouds and glowing temple pillars at dawn, golden hour',
+  'Cyberpunk street food vendor in Phnom Penh night market with neon smoke, anamorphic lens, hyper-realistic',
+  'Aerial cinematic view of emerald glowing bioluminescent waves touching white sands on Koh Rong island',
+  'Hovering golden Khmer tuk-tuk flying through neon illuminated skyscrapers of future Phnom Penh 2077',
+];
+
+const PROMPT_MODIFIERS = [
+  '8K Octane',
+  'Volumetric Light',
+  'Cyberpunk Neon',
+  'Unreal Engine 5',
+  'Makoto Shinkai',
+  'Studio Portrait',
+  'Golden Hour',
+  'Cinematic 35mm',
+];
+
+export interface SavedAiImage {
+  id: string;
+  url: string;
+  prompt: string;
+  style: string;
+  aspectRatio: string;
+  createdAt: number;
+}
+
+const STORAGE_SAVED_IMAGES = 'tg_ai_saved_images_v2';
+
 export default function AiScreen() {
   const router = useRouter();
   const { startAiCall, setAiPersona, aiPersona } = useUIStore();
@@ -77,18 +155,24 @@ export default function AiScreen() {
   const [activeVoiceCategory, setActiveVoiceCategory] = useState('all');
 
   // -------------------------------------------------------------
-  // Sub-App 1: AI Image Studio State
+  // Sub-App 1: AI Image Studio State (FLUX.1 Real Generator & Gallery)
   // -------------------------------------------------------------
   const [imagePrompt, setImagePrompt] = useState('');
-  const [imageStyle, setImageStyle] = useState('Photorealistic 8K');
+  const [imageStyle, setImageStyle] = useState('Photorealistic');
+  const [imageAspectRatio, setImageAspectRatio] = useState<'1:1' | '9:16' | '16:9' | '4:3'>('1:1');
   const [isGeneratingImage, setIsGeneratingImage] = useState(false);
-  const [generatedImages, setGeneratedImages] = useState<string[]>([
-    'https://images.unsplash.com/photo-1618005182384-a83a8bd57fbe?w=800&auto=format&fit=crop&q=80',
-    'https://images.unsplash.com/photo-1634017839464-5c339ebe3cb4?w=800&auto=format&fit=crop&q=80',
-  ]);
-  const [activePreviewImage, setActivePreviewImage] = useState<string | null>(
-    'https://images.unsplash.com/photo-1618005182384-a83a8bd57fbe?w=800&auto=format&fit=crop&q=80'
-  );
+  const [isCreateOpen, setIsCreateOpen] = useState(false);
+  const [selectedImage, setSelectedImage] = useState<SavedAiImage | null>(null);
+
+  const [savedImages, setSavedImages] = useState<SavedAiImage[]>(() => {
+    if (typeof window === 'undefined') return [];
+    try {
+      const raw = localStorage.getItem(STORAGE_SAVED_IMAGES);
+      return raw ? JSON.parse(raw) : [];
+    } catch {
+      return [];
+    }
+  });
 
   // -------------------------------------------------------------
   // Sub-App 2: AI Translate & Grammar State
@@ -201,6 +285,19 @@ export default function AiScreen() {
       subAppId: 'voice',
     },
     {
+      id: 'ai_transcriber',
+      name: 'Voice Transcribe',
+      khmerName: 'សំឡេង ➔ អត្ថបទ',
+      tagline: 'Record or upload audio to transcribe & extract action items',
+      badge: 'Gemini',
+      badgeColor: 'bg-blue-600',
+      customIconSrc: '/avatars/translatorpro.png',
+      iconGradient: 'from-blue-500 via-indigo-600 to-violet-600',
+      category: 'core',
+      openMode: 'route',
+      route: '/transcribe',
+    },
+    {
       id: 'ai_image',
       name: 'Image Studio',
       khmerName: 'បង្កើតរូបភាព AI',
@@ -243,6 +340,7 @@ export default function AiScreen() {
 
   const handleLaunchApp = (app: CustomAiApp) => {
     if (app.openMode === 'route' && app.route) {
+      if (typeof window !== 'undefined') sessionStorage.setItem('tg_nav_origin', 'ai');
       router.push(app.route);
       return;
     }
@@ -251,25 +349,86 @@ export default function AiScreen() {
     }
   };
 
-  // Image Generation Handler
-  const handleGenerateImage = () => {
-    if (!imagePrompt.trim()) {
-      toast('Please enter a prompt', 'error');
-      return;
+  // Real Cloudflare Workers AI FLUX.1 Schnell Generator
+  const handleGenerateImage = async () => {
+    let effectivePrompt = imagePrompt.trim();
+    if (!effectivePrompt) {
+      effectivePrompt = SURPRISE_PROMPTS[Math.floor(Math.random() * SURPRISE_PROMPTS.length)];
+      setImagePrompt(effectivePrompt);
     }
+
     setIsGeneratingImage(true);
-    setTimeout(() => {
+
+    try {
+      const activeStyleObj = AI_IMAGE_STYLES.find((s) => s.id === imageStyle);
+      const fullPrompt = `${effectivePrompt}${activeStyleObj?.promptSuffix || ''}`;
+
+      const res = await fetch('/api/cf/run', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          model: '@cf/black-forest-labs/flux-1-schnell',
+          payload: {
+            prompt: fullPrompt,
+            num_steps: 4,
+          },
+        }),
+      });
+
+      const data = await res.json();
+      if (data?.result?.image) {
+        const rawImg = data.result.image;
+        const imgUrl = rawImg.startsWith('data:image/') ? rawImg : `data:image/jpeg;base64,${rawImg}`;
+
+        const newSavedItem: SavedAiImage = {
+          id: `img_${Date.now()}_${Math.random().toString(36).substring(2, 6)}`,
+          url: imgUrl,
+          prompt: effectivePrompt,
+          style: imageStyle,
+          aspectRatio: imageAspectRatio,
+          createdAt: Date.now(),
+        };
+
+        setSavedImages((prev) => {
+          const updated = [newSavedItem, ...prev];
+          try {
+            localStorage.setItem(STORAGE_SAVED_IMAGES, JSON.stringify(updated));
+          } catch {}
+          return updated;
+        });
+
+        setIsCreateOpen(false);
+        setImagePrompt('');
+        setSelectedImage(newSavedItem);
+        toast('Artwork rendered with FLUX.1! 🎨', 'success');
+      } else {
+        throw new Error(data?.error || data?.errors?.[0]?.message || 'Failed to generate image');
+      }
+    } catch (err: any) {
+      toast(err?.message || 'Cloudflare FLUX.1 generation error', 'error');
+    } finally {
       setIsGeneratingImage(false);
-      const newUrls = [
-        'https://images.unsplash.com/photo-1614741118887-7a4ee193a5fa?w=800&auto=format&fit=crop&q=80',
-        'https://images.unsplash.com/photo-1607604276583-eef5d076aa5f?w=800&auto=format&fit=crop&q=80',
-        'https://images.unsplash.com/photo-1634017839464-5c339ebe3cb4?w=800&auto=format&fit=crop&q=80',
-      ];
-      const randomUrl = newUrls[Math.floor(Math.random() * newUrls.length)];
-      setGeneratedImages((prev) => [randomUrl, ...prev]);
-      setActivePreviewImage(randomUrl);
-      toast('Artwork generated successfully! ✨', 'success');
-    }, 1800);
+    }
+  };
+
+  const handleDeleteSavedImage = (id: string) => {
+    setSavedImages((prev) => {
+      const updated = prev.filter((img) => img.id !== id);
+      try {
+        localStorage.setItem(STORAGE_SAVED_IMAGES, JSON.stringify(updated));
+      } catch {}
+      return updated;
+    });
+    if (selectedImage?.id === id) {
+      setSelectedImage(null);
+    }
+    toast('Image deleted', 'info');
+  };
+
+  const handleSurpriseMe = () => {
+    const randomP = SURPRISE_PROMPTS[Math.floor(Math.random() * SURPRISE_PROMPTS.length)];
+    setImagePrompt(randomP);
+    toast('Inspirational prompt applied', 'info');
   };
 
   // Translation Handler
@@ -357,30 +516,41 @@ export default function AiScreen() {
   if (activeSubApp === 'voice') {
     return (
       <div className="flex-1 flex flex-col h-full bg-tg-bg overflow-y-auto scrollbar-hide pb-24 select-none">
-        {/* Top App Header with Back button */}
-        <div className="px-4 pt-3 pb-2.5 safe-top border-b border-tg-border/20 sticky top-0 bg-tg-bg/95 backdrop-blur-xl z-20">
-          <div className="flex items-center justify-between mb-2">
+        {/* ── Top Header (Bank Style iOS Telegram Navigation Bar) ── */}
+        <header className="sticky top-0 z-20 shrink-0 bg-tg-bg/95 backdrop-blur-2xl border-b border-tg-border/15 safe-top">
+          <div className="relative flex items-center justify-between px-3 h-11">
+            {/* Left: Back button - circular, icon-only, theme-colored */}
             <button
               onClick={() => setActiveSubApp(null)}
-              className="flex items-center gap-1 text-tg-blue hover:opacity-80 active:scale-95 transition-all text-sm font-semibold -ml-1 py-1 pr-2"
+              className="w-8 h-8 rounded-full bg-tg-bg-secondary hover:bg-tg-surface border border-tg-border/30 text-tg-text flex items-center justify-center active:scale-95 transition-all shadow-xs z-10"
+              title="Back"
+              aria-label="Back"
             >
-              <ChevronLeft className="w-5 h-5" />
-              <span>Back</span>
+              <ChevronLeft className="w-4 h-4 stroke-[2.5] -ml-0.5" />
             </button>
-            <div className="flex items-center gap-2">
-              <div className="w-7 h-7 rounded-full overflow-hidden border border-tg-border/20 bg-tg-surface p-0.5">
-                <img src="/icons/ai-brain.png" alt="AI Call" className="w-full h-full object-contain" />
-              </div>
-              <h2 className="text-sm font-bold text-tg-text">AI Call</h2>
-            </div>
-            <button
-              onClick={() => router.push('/settings')}
-              className="w-8 h-8 rounded-full bg-tg-surface border border-tg-border/30 flex items-center justify-center text-tg-text-secondary hover:text-tg-text active:scale-95"
-            >
-              <SlidersHorizontal className="w-3.5 h-3.5" />
-            </button>
-          </div>
 
+            {/* Center: Title */}
+            <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
+              <h1 className="text-[16px] font-bold text-tg-text tracking-tight truncate">
+                AI Call
+              </h1>
+            </div>
+
+            {/* Right: Settings button - circular, theme-colored */}
+            <div className="flex items-center gap-1.5 z-10">
+              <button
+                onClick={() => router.push('/settings')}
+                className="w-8 h-8 rounded-full bg-tg-bg-secondary hover:bg-tg-surface border border-tg-border/30 text-tg-text flex items-center justify-center active:scale-95 transition-all shadow-xs"
+                title="Settings"
+                aria-label="Settings"
+              >
+                <SlidersHorizontal className="w-4 h-4" />
+              </button>
+            </div>
+          </div>
+        </header>
+
+        <div className="px-4 pt-3">
           {/* Search Bar */}
           <div className="relative mb-2">
             <Search className="w-4 h-4 text-tg-text-hint absolute left-3 top-1/2 -translate-y-1/2" />
@@ -495,172 +665,342 @@ export default function AiScreen() {
     );
   }
 
-  // 2. DEDICATED APP: AI IMAGE STUDIO
+  // 2. DEDICATED APP: AI IMAGE STUDIO (Cloudflare FLUX.1 Schnell & Saved Gallery)
   if (activeSubApp === 'image') {
     return (
-      <div className="flex-1 flex flex-col h-full bg-tg-bg overflow-y-auto scrollbar-hide pb-24 select-none">
-        {/* Top App Header with Back button */}
-        <div className="px-4 pt-3 pb-2.5 safe-top border-b border-tg-border/20 sticky top-0 bg-tg-bg/95 backdrop-blur-xl z-20 flex items-center justify-between">
-          <button
-            onClick={() => setActiveSubApp(null)}
-            className="flex items-center gap-1 text-tg-blue hover:opacity-80 active:scale-95 transition-all text-sm font-semibold -ml-1 py-1 pr-2"
-          >
-            <ChevronLeft className="w-5 h-5" />
-            <span>Back</span>
-          </button>
-          <div className="flex items-center gap-2">
-            <div className="w-7 h-7 rounded-xl overflow-hidden bg-gradient-to-br from-fuchsia-500 to-purple-600 p-0.5 flex items-center justify-center text-white">
-              <ImageIcon className="w-4 h-4" />
-            </div>
-            <h2 className="text-sm font-bold text-tg-text">Image Studio</h2>
-          </div>
-          <div className="w-8" />
-        </div>
+      <div className="flex-1 flex flex-col h-full bg-tg-bg overflow-y-auto scrollbar-hide pb-28 select-none">
+        {/* ── Top Header (Bank Style iOS Telegram Navigation Bar) ── */}
+        <header className="sticky top-0 z-30 shrink-0 bg-tg-bg/95 backdrop-blur-2xl border-b border-tg-border/15 safe-top">
+          <div className="relative flex items-center justify-between px-3 h-11">
+            {/* Left: Back button - circular, icon-only */}
+            <button
+              onClick={() => setActiveSubApp(null)}
+              className="w-8 h-8 rounded-full bg-tg-bg-secondary hover:bg-tg-surface border border-tg-border/30 text-tg-text flex items-center justify-center active:scale-95 transition-all shadow-xs z-10"
+              title="Back"
+              aria-label="Back"
+            >
+              <ChevronLeft className="w-4 h-4 stroke-[2.5] -ml-0.5" />
+            </button>
 
-        <div className="p-4 space-y-4 max-w-xl mx-auto w-full">
-          {/* Active Generated Image Preview */}
-          {activePreviewImage && (
-            <div className="rounded-2xl overflow-hidden border border-tg-border/30 bg-black aspect-square max-h-[340px] relative group shadow-md mx-auto w-full">
-              <img
-                src={activePreviewImage}
-                alt="AI Generated"
-                className="w-full h-full object-cover"
-              />
-              <div className="absolute bottom-3 left-3 right-3 flex items-center justify-between gap-2 p-2 rounded-xl bg-black/60 backdrop-blur-md border border-white/10 text-white">
-                <span className="text-xs truncate font-medium pl-1">
-                  {imagePrompt || 'Angkor Wat Cyberpunk 8K'}
+            {/* Center: Title & Model Badge */}
+            <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
+              <div className="flex items-center gap-1.5">
+                <h1 className="text-[16px] font-bold text-tg-text tracking-tight truncate">
+                  Image Studio
+                </h1>
+                <span className="text-[9px] font-bold px-1.5 py-0.5 rounded-full bg-purple-500/15 text-purple-500 border border-purple-500/25">
+                  FLUX.1
                 </span>
-                <div className="flex items-center gap-1 shrink-0">
-                  <a
-                    href={activePreviewImage}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="p-1.5 rounded-lg bg-white/20 hover:bg-white/30 text-white"
-                    title="Download"
-                  >
-                    <Download className="w-3.5 h-3.5" />
-                  </a>
-                  <button
-                    onClick={() => {
-                      navigator.clipboard.writeText(activePreviewImage);
-                      toast('Image link copied!', 'success');
-                    }}
-                    className="p-1.5 rounded-lg bg-white/20 hover:bg-white/30 text-white"
-                    title="Copy Link"
-                  >
-                    <Copy className="w-3.5 h-3.5" />
-                  </button>
-                </div>
               </div>
             </div>
-          )}
 
-          {/* Prompt Input Box */}
-          <div className="p-3.5 rounded-2xl bg-tg-bg-secondary border border-tg-border/30 space-y-2.5">
-            <label className="text-xs font-bold text-tg-text flex items-center justify-between">
-              <span>Prompt (ពិពណ៌នារូបភាពដែលចង់បង្កើត)</span>
-              <span className="text-[10px] text-tg-blue font-semibold">Flux / Imagen 3</span>
-            </label>
-            <textarea
-              value={imagePrompt}
-              onChange={(e) => setImagePrompt(e.target.value)}
-              placeholder="e.g. Majestic Angkor Wat temple at sunset, cyberpunk neon reflections, cinematic lighting, 8k..."
-              rows={3}
-              className="w-full bg-tg-surface border border-tg-border/30 rounded-xl p-3 text-xs text-tg-text placeholder:text-tg-text-hint focus:outline-none focus:border-tg-blue resize-none"
-            />
-
-            {/* Quick Prompt Suggestions */}
-            <div className="flex items-center gap-1.5 overflow-x-auto scrollbar-hide py-1">
-              {[
-                'Angkor Wat Cyberpunk 2050',
-                'Phnom Penh Skyline Sunset',
-                'Cute Baby Elephant in River',
-                'Khmer Traditional Royal Portrait',
-              ].map((chip) => (
-                <button
-                  key={chip}
-                  onClick={() => setImagePrompt(chip)}
-                  className="px-2.5 py-1 rounded-full text-[10px] font-medium bg-tg-surface border border-tg-border/25 text-tg-text-secondary hover:text-tg-text whitespace-nowrap active:scale-95"
-                >
-                  + {chip}
-                </button>
-              ))}
+            {/* Right: + Button to create new image */}
+            <div className="flex items-center gap-1.5 z-10">
+              <button
+                onClick={() => setIsCreateOpen(true)}
+                className="w-8 h-8 rounded-full bg-tg-bg-secondary hover:bg-tg-surface border border-tg-border/30 text-tg-text flex items-center justify-center active:scale-95 transition-all shadow-xs"
+                title="Create New Image"
+                aria-label="Create New Image"
+              >
+                <Plus className="w-4 h-4 text-tg-text" />
+              </button>
             </div>
+          </div>
+        </header>
 
-            {/* Style Selector */}
-            <div>
-              <span className="text-[11px] font-semibold text-tg-text-secondary mb-1.5 block">
-                Art Style
-              </span>
-              <div className="grid grid-cols-3 gap-1.5">
-                {[
-                  'Photorealistic 8K',
-                  'Anime / Manga',
-                  '3D Digital Art',
-                  'Cyberpunk Neon',
-                  'Oil Painting',
-                  'Vector Logo',
-                ].map((st) => (
-                  <button
-                    key={st}
-                    onClick={() => setImageStyle(st)}
-                    className={`py-1.5 px-2 rounded-xl text-xs font-medium border text-center transition-all ${
-                      imageStyle === st
-                        ? 'bg-tg-blue text-white border-tg-blue'
-                        : 'bg-tg-surface border-tg-border/30 text-tg-text-secondary hover:text-tg-text'
-                    }`}
+        {/* ── Main Gallery Body: Saved Images (Default View) ── */}
+        <div className="p-4 space-y-4 max-w-xl mx-auto w-full">
+          {savedImages.length === 0 ? (
+            /* Empty State */
+            <div className="py-16 px-6 rounded-3xl bg-tg-bg-secondary border border-tg-border/30 flex flex-col items-center justify-center text-center shadow-xs space-y-3">
+              <div className="w-16 h-16 rounded-2xl bg-tg-surface border border-tg-border/30 flex items-center justify-center text-purple-500 shadow-xs mb-1">
+                <ImageIcon className="w-8 h-8" />
+              </div>
+              <div className="space-y-1">
+                <h3 className="text-sm font-bold text-tg-text">No Saved Creations Yet</h3>
+                <p className="text-xs text-tg-text-secondary max-w-xs leading-relaxed">
+                  Generate 4K photorealistic art, anime, or 3D renders with Cloudflare FLUX.1 Schnell.
+                </p>
+              </div>
+              <button
+                onClick={() => setIsCreateOpen(true)}
+                className="mt-2 px-5 py-2.5 rounded-2xl bg-purple-600 hover:bg-purple-700 active:scale-95 text-white font-bold text-xs flex items-center gap-2 shadow-xs transition-all"
+              >
+                <Plus className="w-4 h-4" />
+                <span>Create First Image</span>
+              </button>
+            </div>
+          ) : (
+            /* Saved Images Grid */
+            <div className="space-y-3 animate-fadeIn">
+              <div className="flex items-center justify-between px-1">
+                <span className="text-xs font-bold text-tg-text">
+                  Saved Creations ({savedImages.length})
+                </span>
+                <button
+                  onClick={() => setIsCreateOpen(true)}
+                  className="px-2.5 py-1 rounded-xl bg-tg-bg-secondary hover:bg-tg-surface border border-tg-border/30 text-tg-text text-[11px] font-semibold flex items-center gap-1 active:scale-95 transition-all shadow-xs"
+                >
+                  <Plus className="w-3 h-3 text-purple-500" />
+                  <span>Generate New</span>
+                </button>
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                {savedImages.map((img) => (
+                  <div
+                    key={img.id}
+                    onClick={() => setSelectedImage(img)}
+                    className="group relative rounded-2xl overflow-hidden border border-tg-border/30 bg-tg-bg-secondary flex flex-col shadow-xs hover:border-purple-500/50 cursor-pointer active:scale-[0.99] transition-all"
                   >
-                    {st}
-                  </button>
+                    <div
+                      className={`relative w-full overflow-hidden bg-black/40 ${
+                        img.aspectRatio === '9:16'
+                          ? 'aspect-[9/16]'
+                          : img.aspectRatio === '16:9'
+                          ? 'aspect-[16/9]'
+                          : img.aspectRatio === '4:3'
+                          ? 'aspect-[4/3]'
+                          : 'aspect-square'
+                      }`}
+                    >
+                      <img
+                        src={img.url}
+                        alt={img.prompt}
+                        className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
+                        loading="lazy"
+                      />
+                      <div className="absolute top-2 left-2 flex items-center gap-1">
+                        <span className="px-1.5 py-0.5 rounded-md text-[9px] font-bold bg-black/60 backdrop-blur-md text-white/90 border border-white/15">
+                          {img.aspectRatio || '1:1'}
+                        </span>
+                        <span className="px-1.5 py-0.5 rounded-md text-[9px] font-bold bg-purple-500/80 backdrop-blur-md text-white">
+                          {img.style}
+                        </span>
+                      </div>
+                    </div>
+
+                    <div className="p-2.5 space-y-1">
+                      <p className="text-xs font-semibold text-tg-text line-clamp-2 leading-snug">
+                        {img.prompt}
+                      </p>
+                      <p className="text-[10px] text-tg-text-hint">
+                        {new Date(img.createdAt).toLocaleDateString(undefined, {
+                          month: 'short',
+                          day: 'numeric',
+                        })}
+                      </p>
+                    </div>
+                  </div>
                 ))}
               </div>
             </div>
-
-            {/* Generate CTA Button */}
-            <button
-              onClick={handleGenerateImage}
-              disabled={isGeneratingImage}
-              className="w-full py-3 rounded-xl bg-gradient-to-r from-fuchsia-600 via-purple-600 to-indigo-600 hover:opacity-95 active:scale-[0.99] text-white font-bold text-xs flex items-center justify-center gap-2 shadow-md transition-all disabled:opacity-50 mt-1"
-            >
-              {isGeneratingImage ? (
-                <>
-                  <RefreshCw className="w-4 h-4 animate-spin" />
-                  <span>Synthesizing 4K Image...</span>
-                </>
-              ) : (
-                <>
-                  <Wand2 className="w-4 h-4" />
-                  <span>Generate Artwork Now</span>
-                </>
-              )}
-            </button>
-          </div>
-
-          {/* Gallery History */}
-          <div>
-            <h4 className="text-xs font-bold text-tg-text mb-2 flex items-center gap-1.5">
-              <span>Recent Creations</span>
-              <span className="text-[10px] text-tg-text-hint font-normal">
-                ({generatedImages.length})
-              </span>
-            </h4>
-            <div className="grid grid-cols-3 gap-2">
-              {generatedImages.map((url, idx) => (
-                <div
-                  key={idx}
-                  onClick={() => setActivePreviewImage(url)}
-                  className={`rounded-xl overflow-hidden border aspect-square cursor-pointer transition-transform active:scale-95 ${
-                    activePreviewImage === url
-                      ? 'border-tg-blue ring-2 ring-tg-blue/40'
-                      : 'border-tg-border/30'
-                  }`}
-                >
-                  <img src={url} alt="Thumb" className="w-full h-full object-cover" />
+          )}
+        </div>
+        {/* ── CREATE NEW IMAGE MODAL / SHEET ── */}
+        {isCreateOpen && (
+          <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4 animate-fadeIn">
+            <div className="bg-tg-bg rounded-t-3xl sm:rounded-3xl border border-tg-border/30 w-full max-w-lg overflow-hidden shadow-2xl safe-bottom max-h-[90vh] flex flex-col">
+              {/* Modal Header */}
+              <div className="px-4 py-3 border-b border-tg-border/20 flex items-center justify-between">
+                <div className="flex items-center gap-2">
+                  <h3 className="text-[15px] font-bold text-tg-text">New Image Generation</h3>
+                  <span className="text-[9px] font-bold px-1.5 py-0.5 rounded-md bg-purple-500/15 text-purple-500 border border-purple-500/25">
+                    FLUX.1 Schnell
+                  </span>
                 </div>
-              ))}
+                <button
+                  onClick={() => !isGeneratingImage && setIsCreateOpen(false)}
+                  disabled={isGeneratingImage}
+                  className="w-7 h-7 rounded-full bg-tg-bg-secondary hover:bg-tg-surface text-tg-text flex items-center justify-center active:scale-95 disabled:opacity-40"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+
+              {/* Modal Body */}
+              <div className="p-4 space-y-4 overflow-y-auto scrollbar-hide">
+                {/* Prompt Textarea */}
+                <div className="space-y-1.5">
+                  <div className="flex items-center justify-between">
+                    <label className="text-xs font-bold text-tg-text">Prompt Description</label>
+                    <button
+                      type="button"
+                      onClick={handleSurpriseMe}
+                      className="px-2 py-0.5 rounded-lg text-[10px] font-semibold bg-purple-500/10 text-purple-500 hover:bg-purple-500/20 active:scale-95 transition-all flex items-center gap-1"
+                    >
+                      <Shuffle className="w-2.5 h-2.5" />
+                      <span>Surprise Me</span>
+                    </button>
+                  </div>
+                  <textarea
+                    value={imagePrompt}
+                    onChange={(e) => setImagePrompt(e.target.value)}
+                    placeholder="Describe your vision (e.g. Futuristic Angkor Wat illuminated by neon lotus flowers, cinematic lighting, 8k)..."
+                    rows={3}
+                    className="w-full bg-tg-surface border border-tg-border/30 rounded-2xl p-3 text-xs text-tg-text placeholder:text-tg-text-hint focus:outline-none focus:border-purple-500/60 focus:ring-1 focus:ring-purple-500/40 resize-none transition-all leading-relaxed"
+                  />
+                </div>
+
+                {/* Aspect Ratio Selector */}
+                <div className="space-y-1.5">
+                  <span className="text-xs font-bold text-tg-text block">Aspect Ratio</span>
+                  <div className="grid grid-cols-4 gap-1.5 p-1 rounded-2xl bg-tg-bg-secondary border border-tg-border/30">
+                    {(
+                      [
+                        { id: '1:1', label: '1:1' },
+                        { id: '16:9', label: '16:9' },
+                        { id: '9:16', label: '9:16' },
+                        { id: '4:3', label: '4:3' },
+                      ] as const
+                    ).map((ratio) => (
+                      <button
+                        key={ratio.id}
+                        type="button"
+                        onClick={() => setImageAspectRatio(ratio.id)}
+                        className={`py-1.5 rounded-xl text-xs font-bold text-center transition-all ${
+                          imageAspectRatio === ratio.id
+                            ? 'bg-tg-surface text-tg-text shadow-xs'
+                            : 'text-tg-text-secondary hover:text-tg-text'
+                        }`}
+                      >
+                        {ratio.label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                {/* Style Selector */}
+                <div className="space-y-1.5">
+                  <span className="text-xs font-bold text-tg-text block">Art Style</span>
+                  <div className="grid grid-cols-3 gap-2">
+                    {AI_IMAGE_STYLES.map((st) => {
+                      const isSelected = imageStyle === st.id;
+                      return (
+                        <button
+                          key={st.id}
+                          type="button"
+                          onClick={() => setImageStyle(st.id)}
+                          className={`relative rounded-xl overflow-hidden border aspect-[4/3] text-left transition-all active:scale-95 ${
+                            isSelected
+                              ? 'border-purple-500 ring-2 ring-purple-500/40'
+                              : 'border-tg-border/30 hover:border-tg-border'
+                          }`}
+                        >
+                          <img
+                            src={st.preview}
+                            alt={st.name}
+                            className="w-full h-full object-cover"
+                            loading="lazy"
+                          />
+                          <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/20 to-transparent flex items-end p-1.5">
+                            <span className="text-[11px] font-bold text-white leading-tight">
+                              {st.name}
+                            </span>
+                          </div>
+                          {isSelected && (
+                            <div className="absolute top-1 right-1 w-4 h-4 rounded-full bg-purple-600 flex items-center justify-center text-white">
+                              <Check className="w-2.5 h-2.5 stroke-[3]" />
+                            </div>
+                          )}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                {/* Generate Button */}
+                <div className="pt-2">
+                  <button
+                    type="button"
+                    onClick={handleGenerateImage}
+                    disabled={isGeneratingImage}
+                    className="w-full py-3.5 rounded-2xl bg-purple-600 hover:bg-purple-700 active:scale-[0.99] text-white font-bold text-xs flex items-center justify-center gap-2 shadow-xs transition-all disabled:opacity-50"
+                  >
+                    {isGeneratingImage ? (
+                      <>
+                        <RefreshCw className="w-4 h-4 animate-spin" />
+                        <span>Diffusing with Cloudflare FLUX.1 (~2s)...</span>
+                      </>
+                    ) : (
+                      <>
+                        <Plus className="w-4 h-4" />
+                        <span>Generate Artwork</span>
+                      </>
+                    )}
+                  </button>
+                </div>
+              </div>
             </div>
           </div>
-        </div>
+        )}
+
+        {/* ── IMAGE INSPECT / DETAIL MODAL ── */}
+        {selectedImage && (
+          <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-md flex items-center justify-center p-4 animate-fadeIn">
+            <div className="bg-tg-bg rounded-3xl border border-tg-border/30 w-full max-w-lg overflow-hidden shadow-2xl flex flex-col max-h-[90vh]">
+              {/* Header */}
+              <div className="px-4 py-3 border-b border-tg-border/20 flex items-center justify-between">
+                <span className="text-xs font-bold text-tg-text truncate max-w-[240px]">
+                  {selectedImage.prompt}
+                </span>
+                <button
+                  onClick={() => setSelectedImage(null)}
+                  className="w-7 h-7 rounded-full bg-tg-bg-secondary hover:bg-tg-surface text-tg-text flex items-center justify-center active:scale-95"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+
+              {/* Full Image Preview */}
+              <div className="relative bg-black flex items-center justify-center overflow-hidden max-h-[60vh]">
+                <img
+                  src={selectedImage.url}
+                  alt={selectedImage.prompt}
+                  className="w-full h-auto max-h-[60vh] object-contain"
+                />
+              </div>
+
+              {/* Actions Footer */}
+              <div className="p-4 space-y-3 bg-tg-bg">
+                <div className="flex items-center justify-between text-xs text-tg-text-secondary">
+                  <span className="font-semibold text-tg-text">{selectedImage.style}</span>
+                  <span>{new Date(selectedImage.createdAt).toLocaleString()}</span>
+                </div>
+
+                <div className="flex items-center gap-2">
+                  <button
+                    onClick={() => {
+                      navigator.clipboard.writeText(selectedImage.prompt);
+                      toast('Prompt copied to clipboard! 📋', 'success');
+                    }}
+                    className="flex-1 py-2.5 rounded-xl bg-tg-bg-secondary hover:bg-tg-surface border border-tg-border/30 text-tg-text text-xs font-semibold flex items-center justify-center gap-1.5 active:scale-95 transition-all"
+                  >
+                    <Copy className="w-3.5 h-3.5" />
+                    <span>Copy Prompt</span>
+                  </button>
+
+                  <a
+                    href={selectedImage.url}
+                    download="flux-creation.jpg"
+                    className="flex-1 py-2.5 rounded-xl bg-purple-600 hover:bg-purple-700 text-white text-xs font-semibold flex items-center justify-center gap-1.5 active:scale-95 transition-all text-center"
+                  >
+                    <Download className="w-3.5 h-3.5" />
+                    <span>Download</span>
+                  </a>
+
+                  <button
+                    onClick={() => handleDeleteSavedImage(selectedImage.id)}
+                    className="p-2.5 rounded-xl bg-rose-500/10 hover:bg-rose-500/20 text-rose-500 border border-rose-500/20 active:scale-95 transition-all"
+                    title="Delete Image"
+                  >
+                    <Trash2 className="w-4 h-4" />
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+        )}
       </div>
     );
   }
@@ -669,23 +1009,29 @@ export default function AiScreen() {
   if (activeSubApp === 'khmer') {
     return (
       <div className="flex-1 flex flex-col h-full bg-tg-bg overflow-y-auto scrollbar-hide pb-24 select-none">
-        {/* Top App Header with Back button */}
-        <div className="px-4 pt-3 pb-2.5 safe-top border-b border-tg-border/20 sticky top-0 bg-tg-bg/95 backdrop-blur-xl z-20 flex items-center justify-between">
-          <button
-            onClick={() => setActiveSubApp(null)}
-            className="flex items-center gap-1 text-tg-blue hover:opacity-80 active:scale-95 transition-all text-sm font-semibold -ml-1 py-1 pr-2"
-          >
-            <ChevronLeft className="w-5 h-5" />
-            <span>Back</span>
-          </button>
-          <div className="flex items-center gap-2">
-            <div className="w-7 h-7 rounded-xl overflow-hidden bg-gradient-to-br from-emerald-500 to-teal-600 p-0.5 flex items-center justify-center text-white">
-              <Languages className="w-4 h-4" />
+        {/* ── Top Header (Bank Style iOS Telegram Navigation Bar) ── */}
+        <header className="sticky top-0 z-20 shrink-0 bg-tg-bg/95 backdrop-blur-2xl border-b border-tg-border/15 safe-top">
+          <div className="relative flex items-center justify-between px-3 h-11">
+            {/* Left: Back button - circular, icon-only, theme-colored */}
+            <button
+              onClick={() => setActiveSubApp(null)}
+              className="w-8 h-8 rounded-full bg-tg-bg-secondary hover:bg-tg-surface border border-tg-border/30 text-tg-text flex items-center justify-center active:scale-95 transition-all shadow-xs z-10"
+              title="Back"
+              aria-label="Back"
+            >
+              <ChevronLeft className="w-4 h-4 stroke-[2.5] -ml-0.5" />
+            </button>
+
+            {/* Center: Title */}
+            <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
+              <h1 className="text-[16px] font-bold text-tg-text tracking-tight truncate">
+                AI Translate
+              </h1>
             </div>
-            <h2 className="text-sm font-bold text-tg-text">AI Translate</h2>
+
+            <div className="w-8 z-10" />
           </div>
-          <div className="w-8" />
-        </div>
+        </header>
 
         <div className="p-4 space-y-4 max-w-xl mx-auto w-full">
           {/* Action Tabs */}
@@ -735,7 +1081,7 @@ export default function AiScreen() {
                 </>
               ) : (
                 <>
-                  <Sparkles className="w-4 h-4" />
+                  <Languages className="w-4 h-4" />
                   <span>Execute Translation / Check</span>
                 </>
               )}
@@ -772,23 +1118,29 @@ export default function AiScreen() {
   if (activeSubApp === 'summarizer') {
     return (
       <div className="flex-1 flex flex-col h-full bg-tg-bg overflow-y-auto scrollbar-hide pb-24 select-none">
-        {/* Top App Header with Back button */}
-        <div className="px-4 pt-3 pb-2.5 safe-top border-b border-tg-border/20 sticky top-0 bg-tg-bg/95 backdrop-blur-xl z-20 flex items-center justify-between">
-          <button
-            onClick={() => setActiveSubApp(null)}
-            className="flex items-center gap-1 text-tg-blue hover:opacity-80 active:scale-95 transition-all text-sm font-semibold -ml-1 py-1 pr-2"
-          >
-            <ChevronLeft className="w-5 h-5" />
-            <span>Back</span>
-          </button>
-          <div className="flex items-center gap-2">
-            <div className="w-7 h-7 rounded-xl overflow-hidden bg-gradient-to-br from-amber-500 to-rose-500 p-0.5 flex items-center justify-center text-white">
-              <FileText className="w-4 h-4" />
+        {/* ── Top Header (Bank Style iOS Telegram Navigation Bar) ── */}
+        <header className="sticky top-0 z-20 shrink-0 bg-tg-bg/95 backdrop-blur-2xl border-b border-tg-border/15 safe-top">
+          <div className="relative flex items-center justify-between px-3 h-11">
+            {/* Left: Back button - circular, icon-only, theme-colored */}
+            <button
+              onClick={() => setActiveSubApp(null)}
+              className="w-8 h-8 rounded-full bg-tg-bg-secondary hover:bg-tg-surface border border-tg-border/30 text-tg-text flex items-center justify-center active:scale-95 transition-all shadow-xs z-10"
+              title="Back"
+              aria-label="Back"
+            >
+              <ChevronLeft className="w-4 h-4 stroke-[2.5] -ml-0.5" />
+            </button>
+
+            {/* Center: Title */}
+            <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
+              <h1 className="text-[16px] font-bold text-tg-text tracking-tight truncate">
+                Meeting Summarizer
+              </h1>
             </div>
-            <h2 className="text-sm font-bold text-tg-text">Meeting Summarizer</h2>
+
+            <div className="w-8 z-10" />
           </div>
-          <div className="w-8" />
-        </div>
+        </header>
 
         <div className="p-4 space-y-4 max-w-xl mx-auto w-full">
           {/* Discussion Input */}
@@ -897,23 +1249,29 @@ export default function AiScreen() {
   if (activeSubApp === 'vision') {
     return (
       <div className="flex-1 flex flex-col h-full bg-tg-bg overflow-y-auto scrollbar-hide pb-24 select-none">
-        {/* Top App Header with Back button */}
-        <div className="px-4 pt-3 pb-2.5 safe-top border-b border-tg-border/20 sticky top-0 bg-tg-bg/95 backdrop-blur-xl z-20 flex items-center justify-between">
-          <button
-            onClick={() => setActiveSubApp(null)}
-            className="flex items-center gap-1 text-tg-blue hover:opacity-80 active:scale-95 transition-all text-sm font-semibold -ml-1 py-1 pr-2"
-          >
-            <ChevronLeft className="w-5 h-5" />
-            <span>Back</span>
-          </button>
-          <div className="flex items-center gap-2">
-            <div className="w-7 h-7 rounded-xl overflow-hidden bg-gradient-to-br from-sky-500 to-indigo-600 p-0.5 flex items-center justify-center text-white">
-              <ScanText className="w-4 h-4" />
+        {/* ── Top Header (Bank Style iOS Telegram Navigation Bar) ── */}
+        <header className="sticky top-0 z-20 shrink-0 bg-tg-bg/95 backdrop-blur-2xl border-b border-tg-border/15 safe-top">
+          <div className="relative flex items-center justify-between px-3 h-11">
+            {/* Left: Back button - circular, icon-only, theme-colored */}
+            <button
+              onClick={() => setActiveSubApp(null)}
+              className="w-8 h-8 rounded-full bg-tg-bg-secondary hover:bg-tg-surface border border-tg-border/30 text-tg-text flex items-center justify-center active:scale-95 transition-all shadow-xs z-10"
+              title="Back"
+              aria-label="Back"
+            >
+              <ChevronLeft className="w-4 h-4 stroke-[2.5] -ml-0.5" />
+            </button>
+
+            {/* Center: Title */}
+            <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
+              <h1 className="text-[16px] font-bold text-tg-text tracking-tight truncate">
+                Vision & OCR Scanner
+              </h1>
             </div>
-            <h2 className="text-sm font-bold text-tg-text">Vision & OCR Scanner</h2>
+
+            <div className="w-8 z-10" />
           </div>
-          <div className="w-8" />
-        </div>
+        </header>
 
         <div className="p-4 space-y-4 max-w-xl mx-auto w-full">
           {/* Scanner action container */}

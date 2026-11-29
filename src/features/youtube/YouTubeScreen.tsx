@@ -40,7 +40,7 @@ export default function YouTubeScreen() {
   const [liveResults, setLiveResults] = useState<YouTubeVideo[] | null>(null);
 
   // Determine current active view (declared before effects to avoid TDZ ReferenceError)
-  const isWatchView = Boolean(currentVideo && playerMode !== 'closed' && liveResults === null);
+  const isWatchView = Boolean(currentVideo && playerMode !== 'closed');
 
   // Feed state
   const [activeCategory, setActiveCategory] = useState<CategoryFilter>('all');
@@ -56,6 +56,8 @@ export default function YouTubeScreen() {
     avatar?: string;
     id?: string;
     url?: string;
+    cover?: string;
+    subscribers?: string;
   } | null>(null);
   const [channelVideos, setChannelVideos] = useState<YouTubeVideo[]>([]);
   const [isLoadingChannel, setIsLoadingChannel] = useState(false);
@@ -297,6 +299,7 @@ export default function YouTubeScreen() {
       }
 
       setIsSearching(true);
+      closePlayer();
       try {
         const results = await searchYouTubeVideos(query);
         setLiveResults(results);
@@ -380,7 +383,7 @@ export default function YouTubeScreen() {
           isLoading={isLoadingChannel}
           onPlayVideo={handlePlayVideo}
         />
-      ) : isWatchView ? (
+      ) : isWatchView && currentVideo ? (
         <YouTubePlayerView
           currentVideo={currentVideo}
           upNextVideos={upNextVideos}

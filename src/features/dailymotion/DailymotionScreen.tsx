@@ -41,7 +41,7 @@ export default function DailymotionScreen() {
   const [searchDuration, setSearchDuration] = useState<DailymotionDurationOption>('all');
 
   // Active view evaluation (placed before effects to avoid TDZ ReferenceError)
-  const isWatchView = Boolean(currentVideo && playerMode !== 'closed' && searchResults === null);
+  const isWatchView = Boolean(currentVideo && playerMode !== 'closed');
 
   // Feed state
   const [activeCategory, setActiveCategory] = useState<DailymotionCategory>('all');
@@ -208,6 +208,7 @@ export default function DailymotionScreen() {
 
       setLastSearchQuery(query);
       setIsSearching(true);
+      closePlayer();
       try {
         const results = await searchDailymotionVideos(query, {
           page: 1,
@@ -223,7 +224,7 @@ export default function DailymotionScreen() {
         setIsSearching(false);
       }
     },
-    [searchSort, searchDuration, playVideo, scrollToTop]
+    [searchSort, searchDuration, playVideo, scrollToTop, closePlayer]
   );
 
   const handleSortChange = useCallback(

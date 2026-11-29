@@ -1,6 +1,7 @@
 'use client';
 import React, { useState, useRef, useEffect } from 'react';
-import { Camera, X, RefreshCw, SwitchCamera } from 'lucide-react';
+import { Camera, X, RefreshCw, SwitchCamera, Zap, ZapOff, Sun } from 'lucide-react';
+import { setDeviceTorch, applyLightingToCanvas } from '../engine/lighting';
 
 interface CameraCaptureModalProps {
   isOpen: boolean;
@@ -17,6 +18,8 @@ export const CameraCaptureModal: React.FC<CameraCaptureModalProps> = ({
   const [facingMode, setFacingMode] = useState<'user' | 'environment'>('environment');
   const [stream, setStream] = useState<MediaStream | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [flashOn, setFlashOn] = useState<boolean>(false);
+  const [autoLightOn, setAutoLightOn] = useState<boolean>(true);
 
   useEffect(() => {
     if (!isOpen) {
@@ -79,6 +82,10 @@ export const CameraCaptureModal: React.FC<CameraCaptureModalProps> = ({
     if (!ctx) return;
 
     ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+    if (autoLightOn) {
+      applyLightingToCanvas(ctx, canvas.width, canvas.height, 'auto', 1.0, 0.4);
+    }
+
     canvas.toBlob(
       (blob) => {
         if (blob) {
@@ -89,6 +96,14 @@ export const CameraCaptureModal: React.FC<CameraCaptureModalProps> = ({
       'image/jpeg',
       0.95
     );
+  };
+
+  const toggleFlash = async () => {
+    const next = !flashOn;
+    setFlashOn(next);
+    if (facingMode === 'environment') {
+      await setDeviceTorch(stream, next);
+    }
   };
 
   const toggleCamera = () => {
@@ -105,12 +120,40 @@ export const CameraCaptureModal: React.FC<CameraCaptureModalProps> = ({
           <Camera className="w-5 h-5 text-tg-blue" />
           <span className="text-sm font-bold">AI Smart Viewfinder</span>
         </div>
-        <button
-          onClick={onClose}
-          className="w-8 h-8 rounded-full bg-white/20 text-white flex items-center justify-center hover:bg-white/30 active:scale-95 transition-all"
-        >
-          <X className="w-4 h-4" />
-        </button>
+
+        <div className="flex items-center gap-2">
+          {/* Flash / Torch Toggle */}
+          <button
+            onClick={toggleFlash}
+            className={`w-8 h-8 rounded-full flex items-center justify-center transition-all ${
+              flashOn ? 'bg-[#ffd60a] text-black shadow-sm' : 'bg-white/20 text-white'
+            }`}
+            title="Torch Flash"
+          >
+            {flashOn ? <Zap className="w-4 h-4 fill-current" /> : <ZapOff className="w-4 h-4" />}
+          </button>
+
+          {/* Auto Light Toggle */}
+          <button
+            onClick={() => setAutoLightOn((p) => !p)}
+            className={`h-8 px-2 rounded-full flex items-center gap-1 text-[11px] font-bold transition-all ${
+              autoLightOn
+                ? 'bg-amber-400 text-black shadow-sm'
+                : 'bg-white/20 text-white/70'
+            }`}
+            title="Smart Auto HDR Light"
+          >
+            <Sun className={`w-3.5 h-3.5 ${autoLightOn ? 'fill-current' : ''}`} />
+            <span>HDR</span>
+          </button>
+
+          <button
+            onClick={onClose}
+            className="w-8 h-8 rounded-full bg-white/20 text-white flex items-center justify-center hover:bg-white/30 active:scale-95 transition-all"
+          >
+            <X className="w-4 h-4" />
+          </button>
+        </div>
       </div>
 
       {/* Main Viewfinder Box */}
@@ -127,7 +170,9 @@ export const CameraCaptureModal: React.FC<CameraCaptureModalProps> = ({
               ref={videoRef}
               playsInline
               muted
-              className="w-full h-full object-cover"
+              className={`w-full h-full object-cover transition-[filter] duration-300 ${
+                autoLightOn ? 'brightness-[1.18] contrast-[1.08] saturate-[1.08]' : ''
+              }`}
             />
 
             {/* Live Rule of Thirds Framing Guides */}

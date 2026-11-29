@@ -1,9 +1,13 @@
 import type { CropCandidate } from '../types';
+import { applyLightingToCanvas, type LightingMode } from './lighting';
 
 export interface ExportOptions {
   format: 'image/jpeg' | 'image/png' | 'image/webp';
   quality: number; // 0.1 to 1.0
   customFilename?: string;
+  lightingMode?: LightingMode;
+  lightingIntensity?: number;
+  ambientLux?: number;
 }
 
 /**
@@ -42,6 +46,18 @@ export async function exportComposedPhotograph(
     pxW,
     pxH
   );
+
+  // Apply chosen AI Auto Light effect if active
+  if (options.lightingMode && options.lightingMode !== 'off') {
+    applyLightingToCanvas(
+      ctx,
+      pxW,
+      pxH,
+      options.lightingMode,
+      options.lightingIntensity ?? 1.0,
+      options.ambientLux ?? 0.5
+    );
+  }
 
   return new Promise((resolve, reject) => {
     exportCanvas.toBlob(

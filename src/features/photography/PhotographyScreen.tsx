@@ -22,6 +22,9 @@ import {
   AlertCircle,
   Maximize2,
   Scan,
+  Sun,
+  Moon,
+  Sparkles,
 } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { toast } from '@/components/ui/Toast';
@@ -37,6 +40,13 @@ import { estimateDepth, renderDepthMapToCanvas } from './engine/depth';
 import { renderVirtualCamera } from './engine/camera';
 import { exportComposedPhotograph } from './engine/export';
 import { CompositionGrid } from './components/CompositionGrid';
+import {
+  LIGHTING_PRESETS,
+  type LightingMode,
+  analyzeFrameLuminance,
+  setDeviceTorch,
+  applyLightingToCanvas,
+} from './engine/lighting';
 
 type CameraMode = 'PHOTO' | 'RECOMPOSE' | '3D_CAMERA' | 'DEPTH';
 
@@ -55,6 +65,13 @@ export default function PhotographyScreen() {
   const [showDeepAnalysisHUD, setShowDeepAnalysisHUD] = useState<boolean>(true);
   const [aspectRatio, setAspectRatio] = useState<number>(4 / 3); // Default iPhone 4:3
   const [gridOverlay, setGridOverlay] = useState<'thirds' | 'golden' | 'center' | 'off'>('thirds');
+
+  // AI Auto Light & Exposure System
+  const [lightingMode, setLightingMode] = useState<LightingMode>('auto');
+  const [lightingIntensity, setLightingIntensity] = useState<number>(1.0);
+  const [ambientLux, setAmbientLux] = useState<number>(0.5);
+  const [isLowLight, setIsLowLight] = useState<boolean>(false);
+  const [screenFillLight, setScreenFillLight] = useState<boolean>(false);
 
   // Flash effect animation
   const [shutterFlashing, setShutterFlashing] = useState<boolean>(false);
@@ -140,6 +157,28 @@ export default function PhotographyScreen() {
       }
     };
   }, [isLiveCamera, startLiveFeed]);
+
+  // -------------------------------------------------------------
+  // Real-Time Ambient Lux Metering (Detects low-light in ~0.5s)
+  // -------------------------------------------------------------
+  useEffect(() => {
+    if (!isLiveCamera || cameraPermissionDenied) return;
+
+    const interval = setInterval(() => {
+      if (videoRef.current && videoRef.current.readyState >= 2) {
+        const lum = analyzeFrameLuminance(videoRef.current);
+        setAmbientLux(lum.lux);
+        setIsLowLight(lum.isLowLight);
+      }
+    }, 500);
+
+    return () => clearInterval(interval);
+  }, [isLiveCamera, cameraPermissionDenied]);
+
+  // Active lighting preset & live CSS filter calculation
+  const activeLightingPreset =
+    LIGHTING_PRESETS.find((p) => p.id === lightingMode) || LIGHTING_PRESETS[1];
+  const liveLightingFilter = activeLightingPreset.getCssFilter(lightingIntensity, ambientLux);
 
   // -------------------------------------------------------------
   // 2. Deep Analysis on Captured / Uploaded Photograph
@@ -247,6 +286,10 @@ export default function PhotographyScreen() {
       const ctx = c.getContext('2d');
       if (ctx) {
         ctx.drawImage(v, 0, 0);
+        // Apply AI Auto Light effect directly to captured frame
+        if (lightingMode !== 'off') {
+          applyLightingToCanvas(ctx, c.width, c.height, lightingMode, lightingIntensity, ambientLux);
+        }
         const snapUrl = c.toDataURL('image/jpeg', 0.98);
         setCapturedImageSrc(snapUrl);
         setIsLiveCamera(false);
@@ -290,6 +333,9 @@ export default function PhotographyScreen() {
       await exportComposedPhotograph(sourceImageRef.current, selectedCrop, {
         format: 'image/jpeg',
         quality: 0.98,
+        lightingMode,
+        lightingIntensity,
+        ambientLux,
       });
       toast('Photo exported in full resolution! 📸', 'success');
     } catch {
@@ -297,6 +343,32 @@ export default function PhotographyScreen() {
     } finally {
       setIsExporting(false);
     }
+  };
+
+  const handleToggleFlash = async () => {
+    const nextState = !flashOn;
+    setFlashOn(nextState);
+
+    if (cameraFacing === 'environment' && isLiveCamera) {
+      const ok = await setDeviceTorch(streamRef.current, nextState);
+      if (ok) {
+        toast(nextState ? 'Hardware Torch ON 🔦' : 'Torch OFF', 'info');
+      } else {
+        toast(nextState ? 'Flash ON ⚡' : 'Flash OFF', 'info');
+      }
+    } else {
+      setScreenFillLight(nextState);
+      toast(nextState ? 'Selfie Fill-Light ON 💡' : 'Fill-Light OFF', 'info');
+    }
+  };
+
+  const cycleLightingMode = () => {
+    const modes: LightingMode[] = ['auto', 'studio', 'golden', 'night', 'off'];
+    const currentIdx = modes.indexOf(lightingMode);
+    const nextMode = modes[(currentIdx + 1) % modes.length];
+    setLightingMode(nextMode);
+    const preset = LIGHTING_PRESETS.find((p) => p.id === nextMode);
+    toast(`${preset?.badge || 'LIGHT'}: ${preset?.name} active ✨`, 'info');
   };
 
   // Tap-to-focus on viewfinder
@@ -349,7 +421,7 @@ export default function PhotographyScreen() {
           paddingTop: 'max(env(safe-area-inset-top, 48px), 48px)',
         }}
       >
-        {/* Left: Retake (when photo captured) OR Back to AI Hub + Flash toggle */}
+        {/* Left: Retake (when photo captured) OR Back to AI Hub + Flash toggle + Auto Light quick button */}
         <div className="flex items-center gap-2">
           {capturedImageSrc ? (
             <button
@@ -371,14 +443,45 @@ export default function PhotographyScreen() {
             </button>
           )}
 
+          {/* Flash / Torch / Selfie Screen Fill Light */}
           <button
-            onClick={() => setFlashOn((p) => !p)}
+            onClick={handleToggleFlash}
             className={`w-9 h-9 rounded-full flex items-center justify-center transition-all ${
-              flashOn ? 'bg-[#ffd60a] text-black shadow-xs' : 'bg-white/10 text-white/70 hover:text-white'
+              flashOn || screenFillLight
+                ? 'bg-[#ffd60a] text-black shadow-xs'
+                : 'bg-white/10 text-white/70 hover:text-white'
             }`}
-            title="Flash"
+            title={cameraFacing === 'user' ? 'Selfie Screen Fill Light' : 'Hardware Flash / Torch'}
           >
-            {flashOn ? <Zap className="w-4 h-4 fill-current" /> : <ZapOff className="w-4 h-4" />}
+            {flashOn || screenFillLight ? (
+              <Zap className="w-4 h-4 fill-current" />
+            ) : (
+              <ZapOff className="w-4 h-4" />
+            )}
+          </button>
+
+          {/* AI Auto Light Quick Button */}
+          <button
+            onClick={cycleLightingMode}
+            className={`h-9 px-2.5 rounded-full flex items-center gap-1.5 transition-all text-xs font-bold ${
+              lightingMode !== 'off'
+                ? isLowLight
+                  ? 'bg-amber-400 text-black shadow-md ring-2 ring-amber-300/40 animate-pulse'
+                  : 'bg-white/15 text-[#ffd60a] border border-white/20'
+                : 'bg-white/10 text-white/60 hover:text-white'
+            }`}
+            title={`Auto Light: ${activeLightingPreset.name}. Tap to cycle`}
+          >
+            {lightingMode === 'golden' ? (
+              <Sparkles className="w-3.5 h-3.5 text-amber-500 fill-current" />
+            ) : lightingMode === 'night' ? (
+              <Moon className="w-3.5 h-3.5 text-sky-400 fill-current" />
+            ) : (
+              <Sun className={`w-3.5 h-3.5 ${lightingMode !== 'off' ? 'text-amber-500 fill-current' : ''}`} />
+            )}
+            <span className="text-[10px] uppercase tracking-wider font-mono">
+              {lightingMode === 'off' ? 'RAW' : activeLightingPreset.badge}
+            </span>
           </button>
         </div>
 
@@ -445,55 +548,82 @@ export default function PhotographyScreen() {
       {/* ── Slide-Down Pro Camera Controls Drawer (Compact & Centered) ── */}
       {showProDrawer && (
         <div
-          className="w-full px-3 py-2 bg-black border-b border-white/10 flex items-center justify-center gap-2.5 text-xs z-30 shrink-0"
+          className="w-full px-3 py-2.5 bg-black border-b border-white/10 flex flex-col items-center justify-center gap-2 text-xs z-30 shrink-0"
           style={{ backgroundColor: '#000000' }}
         >
-          {/* Aspect Ratio Selector */}
-          <div className="flex items-center gap-0.5 bg-white/10 p-0.5 rounded-full border border-white/15">
-            {[
-              { label: '4:3', val: 4 / 3 },
-              { label: '1:1', val: 1 },
-              { label: '16:9', val: 16 / 9 },
-            ].map((r) => {
-              const isSel = Math.abs(aspectRatio - r.val) < 0.01;
-              return (
-                <button
-                  key={r.label}
-                  onClick={() => setAspectRatio(r.val)}
-                  className={`px-2.5 py-1 rounded-full text-[10px] font-bold font-mono transition-all active:scale-95 ${
-                    isSel
-                      ? 'bg-[#ffd60a] text-black font-extrabold shadow-xs'
-                      : 'text-white/60 hover:text-white'
-                  }`}
-                >
-                  {r.label}
-                </button>
-              );
-            })}
+          {/* Row 1: Aspect Ratio & Grid Guides */}
+          <div className="flex items-center justify-center gap-2.5 w-full">
+            {/* Aspect Ratio Selector */}
+            <div className="flex items-center gap-0.5 bg-white/10 p-0.5 rounded-full border border-white/15">
+              {[
+                { label: '4:3', val: 4 / 3 },
+                { label: '1:1', val: 1 },
+                { label: '16:9', val: 16 / 9 },
+              ].map((r) => {
+                const isSel = Math.abs(aspectRatio - r.val) < 0.01;
+                return (
+                  <button
+                    key={r.label}
+                    onClick={() => setAspectRatio(r.val)}
+                    className={`px-2.5 py-1 rounded-full text-[10px] font-bold font-mono transition-all active:scale-95 ${
+                      isSel
+                        ? 'bg-[#ffd60a] text-black font-extrabold shadow-xs'
+                        : 'text-white/60 hover:text-white'
+                    }`}
+                  >
+                    {r.label}
+                  </button>
+                );
+              })}
+            </div>
+
+            <div className="w-[1px] h-3.5 bg-white/20 shrink-0" />
+
+            {/* Grid Guides Toggle */}
+            <div className="flex items-center gap-0.5 bg-white/10 p-0.5 rounded-full border border-white/15">
+              {[
+                { id: 'thirds', label: '3x3' },
+                { id: 'golden', label: 'Phi' },
+                { id: 'center', label: 'Center' },
+                { id: 'off', label: 'Off' },
+              ].map((g) => {
+                const isSel = gridOverlay === g.id;
+                return (
+                  <button
+                    key={g.id}
+                    onClick={() => setGridOverlay(g.id as any)}
+                    className={`px-2.5 py-1 rounded-full text-[10px] font-bold font-mono transition-all active:scale-95 ${
+                      isSel
+                        ? 'bg-[#ffd60a] text-black font-extrabold shadow-xs'
+                        : 'text-white/60 hover:text-white'
+                    }`}
+                  >
+                    {g.label}
+                  </button>
+                );
+              })}
+            </div>
           </div>
 
-          <div className="w-[1px] h-3.5 bg-white/20 shrink-0" />
-
-          {/* Grid Guides Toggle */}
-          <div className="flex items-center gap-0.5 bg-white/10 p-0.5 rounded-full border border-white/15">
-            {[
-              { id: 'thirds', label: '3x3' },
-              { id: 'golden', label: 'Phi' },
-              { id: 'center', label: 'Center' },
-              { id: 'off', label: 'Off' },
-            ].map((g) => {
-              const isSel = gridOverlay === g.id;
+          {/* Row 2: Pro Auto Light Styles Selector */}
+          <div className="flex items-center justify-center gap-1 bg-white/10 p-0.5 rounded-full border border-white/15 overflow-x-auto max-w-full scrollbar-hide">
+            <span className="text-[9px] font-mono text-white/50 pl-2 pr-1 uppercase">Light:</span>
+            {LIGHTING_PRESETS.map((preset) => {
+              const isSel = lightingMode === preset.id;
               return (
                 <button
-                  key={g.id}
-                  onClick={() => setGridOverlay(g.id as any)}
-                  className={`px-2.5 py-1 rounded-full text-[10px] font-bold font-mono transition-all active:scale-95 ${
+                  key={preset.id}
+                  onClick={() => {
+                    setLightingMode(preset.id);
+                    toast(`${preset.badge}: ${preset.name} active ✨`, 'info');
+                  }}
+                  className={`px-2.5 py-1 rounded-full text-[10px] font-bold font-mono whitespace-nowrap transition-all active:scale-95 ${
                     isSel
                       ? 'bg-[#ffd60a] text-black font-extrabold shadow-xs'
                       : 'text-white/60 hover:text-white'
                   }`}
                 >
-                  {g.label}
+                  {preset.badge}
                 </button>
               );
             })}
@@ -535,8 +665,23 @@ export default function PhotographyScreen() {
                 playsInline
                 muted
                 autoPlay
-                className="w-full h-full object-cover"
+                className="w-full h-full object-cover transition-[filter] duration-300"
+                style={{ filter: liveLightingFilter }}
               />
+
+              {/* Dynamic Low-Light Auto-Boost HUD Badge */}
+              {isLowLight && lightingMode !== 'off' && (
+                <div className="absolute top-3 left-3 z-20 flex items-center gap-1.5 px-3 py-1 rounded-full bg-black/75 backdrop-blur-md border border-amber-400/50 text-amber-300 text-[11px] font-bold shadow-lg animate-fadeIn">
+                  <Moon className="w-3.5 h-3.5 fill-current text-amber-400 animate-pulse" />
+                  <span>Low Light Auto-Boost ({activeLightingPreset.badge})</span>
+                </div>
+              )}
+
+              {/* Selfie Screen Fill Light (Retina Flash Ring Halo) */}
+              {screenFillLight && (
+                <div className="absolute inset-0 z-30 pointer-events-none border-[14px] sm:border-[22px] border-[#FFFDF5] shadow-[inset_0_0_100px_rgba(255,253,245,0.85)] animate-pulse" />
+              )}
+
               {/* Subtle Rule of Thirds camera grid lines */}
               {gridOverlay === 'thirds' && (
                 <div className="absolute inset-0 pointer-events-none">
@@ -586,7 +731,8 @@ export default function PhotographyScreen() {
               <img
                 src={capturedImageSrc}
                 alt="Captured Photograph"
-                className="max-h-[72vh] max-w-full object-contain block mx-auto"
+                className="max-h-[72vh] max-w-full object-contain block mx-auto transition-[filter] duration-300"
+                style={{ filter: liveLightingFilter }}
               />
 
               {/* Clean Apple Pro Framing Box */}
@@ -604,7 +750,8 @@ export default function PhotographyScreen() {
               <img
                 src={capturedImageSrc}
                 alt="Photograph"
-                className="max-h-[72vh] max-w-full object-contain block mx-auto"
+                className="max-h-[72vh] max-w-full object-contain block mx-auto transition-[filter] duration-300"
+                style={{ filter: liveLightingFilter }}
               />
             </div>
           )}

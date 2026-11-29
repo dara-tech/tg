@@ -121,21 +121,21 @@ export function CodeStep({ onNext, onBack }: { onNext: () => void; onBack: () =>
 
   return (
     <div className="flex flex-col items-center px-6 safe-top select-none">
-      <div className="mt-12 mb-8 flex flex-col items-center gap-3">
-        <div className="w-16 h-16 rounded-full bg-tg-blue/20 flex items-center justify-center">
-          <svg className="w-8 h-8 text-tg-blue" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M8 10h.01M12 10h.01M16 10h.01M9 16H5a2 2 0 01-2-2V6a2 2 0 012-2h14a2 2 0 012 2v8a2 2 0 01-2 2h-5l-5 5v-5z"/>
+      <div className="mt-12 mb-8 flex flex-col items-center gap-4">
+        <div className="w-20 h-20 rounded-2xl bg-gradient-to-tr from-sky-500 to-tg-blue flex items-center justify-center shadow-lg shadow-sky-500/25">
+          <svg className="w-10 h-10 text-white fill-none stroke-current" viewBox="0 0 24 24">
+            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.75} d="M8 10h.01M12 10h.01M16 10h.01M9 16H5a2 2 0 01-2-2V6a2 2 0 012-2h14a2 2 0 012 2v8a2 2 0 01-2 2h-5l-5 5v-5z"/>
           </svg>
         </div>
         <h1 className="text-tg-text text-2xl font-bold">{phone || 'Telegram Auth'}</h1>
-        <p className="text-tg-text-secondary text-sm text-center max-w-xs leading-relaxed">
+        <p className="text-tg-text-secondary text-sm text-center max-w-sm leading-relaxed">
           We&apos;ve sent a code to your other Telegram session or SMS. Enter it below.
         </p>
       </div>
 
       {/* ── Single-input overlay with 5 visual display slots (Zero flicker) ── */}
       <div
-        className="relative flex gap-3 mb-4 cursor-pointer"
+        className="relative flex gap-2.5 sm:gap-3 mb-6 cursor-pointer justify-center"
         onClick={() => inputRef.current?.focus()}
       >
         {/* Invisible single real input capturing all keyboard & paste events */}
@@ -164,7 +164,7 @@ export function CodeStep({ onNext, onBack }: { onNext: () => void; onBack: () =>
             <div
               key={i}
               className={clsx(
-                'w-12 h-14 rounded-xl flex items-center justify-center text-2xl font-bold bg-tg-surface border select-none transition-colors duration-150',
+                'w-12 h-14 sm:w-14 sm:h-16 rounded-xl flex items-center justify-center text-2xl font-bold bg-tg-surface border select-none transition-colors duration-150',
                 isCurrentSlot
                   ? 'border-tg-blue ring-2 ring-tg-blue/25 text-tg-text'
                   : digit
@@ -184,13 +184,13 @@ export function CodeStep({ onNext, onBack }: { onNext: () => void; onBack: () =>
 
       {/* Error message */}
       {error && (
-        <div className="text-tg-red text-sm mb-4 text-center max-w-xs animate-in fade-in duration-150">
+        <div className="w-full max-w-sm text-tg-red text-sm mb-4 text-center animate-in fade-in duration-150">
           {error}
         </div>
       )}
 
-      {/* Verify Button */}
-      <div className="w-full max-w-xs space-y-3">
+      {/* Actions container with identical padding, width and button heights */}
+      <div className="w-full max-w-sm space-y-4">
         <Button
           onClick={() => handleVerify(code)}
           loading={loading}
@@ -201,35 +201,31 @@ export function CodeStep({ onNext, onBack }: { onNext: () => void; onBack: () =>
         </Button>
 
         {/* Resend Code Button with Countdown */}
-        <button
+        <Button
           type="button"
+          variant="secondary"
           onClick={handleResend}
           disabled={resending || countdown > 0}
-          className={clsx(
-            'w-full py-2.5 rounded-xl border text-xs font-semibold flex items-center justify-center gap-1.5 transition-all',
-            countdown > 0
-              ? 'border-tg-border/30 text-tg-text-hint bg-transparent cursor-not-allowed'
-              : 'border-tg-blue/30 text-tg-blue bg-tg-blue/5 hover:bg-tg-blue/10 active:scale-98'
-          )}
+          className="w-full border border-tg-border/50 text-sm font-semibold"
         >
           {resending ? (
             <>
-              <RefreshCw className="w-3.5 h-3.5 animate-spin" />
+              <RefreshCw className="w-4 h-4 animate-spin text-tg-blue" />
               <span>Sending new code...</span>
             </>
           ) : countdown > 0 ? (
-            <span>Resend code in {countdown}s</span>
+            <span className="text-tg-text-hint">Resend code in {countdown}s</span>
           ) : (
             <>
-              <RotateCcw className="w-3.5 h-3.5" />
-              <span>Resend Code</span>
+              <RotateCcw className="w-4 h-4 text-tg-blue" />
+              <span className="text-tg-blue font-semibold">Resend Code</span>
             </>
           )}
-        </button>
+        </Button>
 
         <button
           onClick={onBack}
-          className="w-full text-center text-tg-text-hint hover:text-tg-text text-xs py-1 transition-colors"
+          className="w-full text-center text-tg-text-hint hover:text-tg-text text-sm py-2 transition-colors cursor-pointer"
         >
           Wrong number? Change phone number
         </button>

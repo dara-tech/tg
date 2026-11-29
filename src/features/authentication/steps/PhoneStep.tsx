@@ -44,12 +44,12 @@ export function PhoneStep({ onNext, onQr }: { onNext: () => void; onQr: () => vo
           </svg>
         </div>
         <h1 className="text-tg-text text-2xl font-bold">Telegram</h1>
-        <p className="text-tg-text-secondary text-sm text-center leading-relaxed">
+        <p className="text-tg-text-secondary text-sm text-center max-w-sm leading-relaxed">
           Please confirm your country code and enter your phone number.
         </p>
       </div>
 
-      <div className="w-full space-y-4">
+      <div className="w-full max-w-sm space-y-4">
         <Input
           type="tel"
           placeholder="+1 234 567 8900"

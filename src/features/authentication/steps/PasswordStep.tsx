@@ -45,20 +45,20 @@ export function PasswordStep({ onBack }: { onBack: () => void }) {
   };
 
   return (
-    <div className="flex flex-col items-center px-6 safe-top">
-      <div className="mt-12 mb-8 flex flex-col items-center gap-3">
-        <div className="w-16 h-16 rounded-full bg-tg-blue/20 flex items-center justify-center">
-          <svg className="w-8 h-8 text-tg-blue" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"/>
+    <div className="flex flex-col items-center px-6 safe-top select-none">
+      <div className="mt-12 mb-8 flex flex-col items-center gap-4">
+        <div className="w-20 h-20 rounded-2xl bg-gradient-to-tr from-sky-500 to-tg-blue flex items-center justify-center shadow-lg shadow-sky-500/25">
+          <svg className="w-10 h-10 text-white fill-none stroke-current" viewBox="0 0 24 24">
+            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.75} d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"/>
           </svg>
         </div>
         <h1 className="text-tg-text text-2xl font-bold">Two-Step Verification</h1>
-        <p className="text-tg-text-secondary text-sm text-center">
+        <p className="text-tg-text-secondary text-sm text-center max-w-sm leading-relaxed">
           Your account is protected with an additional password.
           {hint ? ` (Hint: ${hint})` : ''}
         </p>
       </div>
-      <div className="w-full space-y-4">
+      <div className="w-full max-w-sm space-y-4">
         <Input
           type="password"
           placeholder={hint ? `Password (${hint})` : 'Your password'}
@@ -69,7 +69,7 @@ export function PasswordStep({ onBack }: { onBack: () => void }) {
         />
         <Button onClick={handleSubmit} loading={loading}>Submit</Button>
       </div>
-      <button onClick={onBack} className="mt-4 text-tg-blue text-sm">Back</button>
+      <button onClick={onBack} className="mt-4 text-tg-blue text-sm hover:underline py-1">Back</button>
     </div>
   );
 }

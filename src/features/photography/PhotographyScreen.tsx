@@ -328,81 +328,66 @@ export default function PhotographyScreen() {
     >
       {/* ── Top Bar (Authentic iPhone Pro Camera, Icon-Only, Pure Black #000000) ── */}
       <header
-        className="px-4 py-2.5 z-30 flex items-center justify-between text-white bg-black shrink-0"
-        style={{ backgroundColor: '#000000' }}
+        className="w-full px-4 pb-2 z-30 flex items-center justify-between text-white bg-black shrink-0"
+        style={{
+          backgroundColor: '#000000',
+          paddingTop: 'max(env(safe-area-inset-top, 48px), 48px)',
+        }}
       >
-        <button
-          onClick={() => router.push('/ai')}
-          className="w-10 h-10 rounded-full flex items-center justify-center text-white/90 hover:text-white active:scale-90 transition-transform -ml-1"
-          aria-label="Back"
-        >
-          <ChevronLeft className="w-6 h-6" />
-        </button>
+        {/* Left: Back button + Flash toggle */}
+        <div className="flex items-center gap-2">
+          <button
+            onClick={() => router.push('/ai')}
+            className="w-9 h-9 rounded-full bg-white/10 flex items-center justify-center text-white/90 hover:text-white active:scale-90 transition-transform"
+            aria-label="Back to AI Hub"
+          >
+            <ChevronLeft className="w-5 h-5" />
+          </button>
 
-        {/* Center Pro Status Icons */}
-        <div className="flex items-center gap-3.5">
-          {/* Flash */}
           <button
             onClick={() => setFlashOn((p) => !p)}
-            className={`w-8 h-8 rounded-full flex items-center justify-center transition-colors ${
-              flashOn ? 'text-[#ffd60a]' : 'text-white/70 hover:text-white'
+            className={`w-9 h-9 rounded-full flex items-center justify-center transition-all ${
+              flashOn ? 'bg-[#ffd60a] text-black shadow-xs' : 'bg-white/10 text-white/70 hover:text-white'
             }`}
             title="Flash"
           >
-            {flashOn ? <Zap className="w-5 h-5 fill-current" /> : <ZapOff className="w-5 h-5" />}
+            {flashOn ? <Zap className="w-4 h-4 fill-current" /> : <ZapOff className="w-4 h-4" />}
           </button>
+        </div>
 
-          {/* Pro Settings Shelf Arrow */}
+        {/* Center: Pro Settings Chevron + Live / Composition Indicator */}
+        <div className="flex items-center gap-2.5">
           <button
             onClick={() => setShowProDrawer((p) => !p)}
-            className="w-7 h-7 rounded-full bg-white/10 flex items-center justify-center text-white/90 hover:bg-white/20 active:scale-95 transition-all"
+            className="w-8 h-8 rounded-full bg-white/10 flex items-center justify-center text-white/90 hover:bg-white/20 active:scale-95 transition-all"
             title="Pro Settings"
           >
             {showProDrawer ? <ChevronUp className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
           </button>
 
-          {/* Live Camera Toggle Button */}
-          <button
-            onClick={() => {
-              setCapturedImageSrc(null);
-              setIsLiveCamera(true);
-              setCameraMode('PHOTO');
-              startLiveFeed();
-            }}
-            className={`px-2.5 py-0.5 rounded-full text-[11px] font-bold tracking-wider transition-colors font-mono ${
-              isLiveCamera
-                ? 'bg-[#ffd60a] text-black shadow-xs'
-                : 'bg-white/15 text-white/80 hover:text-white'
-            }`}
-          >
-            LIVE
-          </button>
-
-          {/* Deep Analysis HUD Toggle */}
-          {capturedImageSrc && (
-            <button
-              onClick={() => setShowDeepAnalysisHUD((p) => !p)}
-              className={`px-2 py-0.5 rounded-full text-[11px] font-mono font-bold transition-all ${
-                showDeepAnalysisHUD
-                  ? 'bg-white/20 text-[#ffd60a] border border-[#ffd60a]/40'
-                  : 'bg-white/10 text-white/60'
-              }`}
-              title="Deep Analysis HUD"
-            >
-              CV HUD
-            </button>
+          {isLiveCamera ? (
+            <div className="px-2.5 py-0.5 rounded-full bg-[#ffd60a] text-black text-[11px] font-bold tracking-wider font-mono shadow-xs">
+              LIVE
+            </div>
+          ) : (
+            selectedCrop && (
+              <div className="px-2.5 py-0.5 rounded-full bg-white/15 border border-white/20 text-[11px] font-mono font-bold text-[#ffd60a]">
+                COMP {selectedCrop.compositionScore}%
+              </div>
+            )
           )}
         </div>
 
         {/* Right Action: Import Photo from Camera Roll / Gallery */}
         <button
           onClick={() => fileInputRef.current?.click()}
-          className="px-2.5 py-1 rounded-full bg-white/10 hover:bg-white/20 text-white/90 text-xs font-semibold flex items-center gap-1.5 active:scale-90 transition-transform border border-white/10"
+          className="px-3 py-1.5 rounded-full bg-white/10 hover:bg-white/20 text-white/90 text-xs font-semibold flex items-center gap-1.5 active:scale-90 transition-transform border border-white/10 cursor-pointer"
           title="Open Photo Gallery"
         >
           <ImageIcon className="w-3.5 h-3.5 text-[#ffd60a]" />
           <span>Gallery</span>
         </button>
+
         <input
           ref={fileInputRef}
           type="file"
@@ -601,45 +586,34 @@ export default function PhotographyScreen() {
               <div className="absolute -bottom-1 -left-1 w-2 h-2 border-b border-l border-[#ffd60a]" />
             </div>
           )}
-
-          {/* ── Deep Analysis HUD Overlay (Floating Pro Telemetry) ── */}
-          {!isLiveCamera && showDeepAnalysisHUD && selectedCrop && (
-            <div className="absolute top-3 inset-x-3 pointer-events-none z-20 flex flex-col items-center gap-1.5">
-              <div className="px-3.5 py-1 rounded-full bg-black/80 backdrop-blur-md border border-white/15 flex items-center gap-3 text-[11px] font-mono shadow-xl">
-                <span className="text-[#ffd60a] font-bold">
-                  {selectedCrop.presetName}: {selectedCrop.compositionScore}%
-                </span>
-                <span className="text-white/40">|</span>
-                <span className="text-white/75">
-                  Thirds: {Math.round((selectedCrop.scoreBreakdown.ruleOfThirdsScore || 0) * 100)}%
-                </span>
-                <span className="text-white/75">
-                  Headroom: {Math.round((selectedCrop.scoreBreakdown.headroomScore || 0) * 100)}%
-                </span>
-                <span className="text-white/75">
-                  Balance: {Math.round((selectedCrop.scoreBreakdown.balanceScore || 0) * 100)}%
-                </span>
-              </div>
-            </div>
-          )}
-
-          {/* ── Depth Telemetry HUD in DEPTH Mode ── */}
-          {!isLiveCamera && cameraMode === 'DEPTH' && depthResult && (
-            <div className="absolute top-3 inset-x-3 pointer-events-none z-20 flex flex-col items-center gap-1.5">
-              <div className="px-3.5 py-1 rounded-full bg-black/80 backdrop-blur-md border border-white/15 flex items-center gap-3 text-[11px] font-mono shadow-xl">
-                <span className="text-[#ffd60a] font-bold">DEPTH MAP</span>
-                <span className="text-white/40">|</span>
-                <span className="text-white/75">
-                  Confidence: {Math.round((depthResult.confidence || 0.9) * 100)}%
-                </span>
-                <span className="text-white/75">
-                  Separation: {depthResult.subjectDepth > 0 ? `${depthResult.subjectDepth.toFixed(1)}m` : 'Detected'}
-                </span>
-              </div>
-            </div>
-          )}
         </div>
       </div>
+
+      {/* ── Composition Score Telemetry Strip (Clean Apple Pro Metrics) ── */}
+      {!isLiveCamera && cameraMode === 'RECOMPOSE' && selectedCrop && (
+        <div
+          className="px-4 py-1 flex items-center justify-center gap-3 text-[11px] font-mono text-white/50 bg-black shrink-0 tracking-wider"
+          style={{ backgroundColor: '#000000' }}
+        >
+          <span>Thirds: <strong className="text-[#ffd60a] font-bold">{selectedCrop.scoreBreakdown.ruleOfThirds}%</strong></span>
+          <span>•</span>
+          <span>Headroom: <strong className="text-[#ffd60a] font-bold">{selectedCrop.scoreBreakdown.headroom}%</strong></span>
+          <span>•</span>
+          <span>Balance: <strong className="text-[#ffd60a] font-bold">{selectedCrop.scoreBreakdown.subjectBalance}%</strong></span>
+        </div>
+      )}
+
+      {/* ── Depth Telemetry in DEPTH Mode ── */}
+      {!isLiveCamera && cameraMode === 'DEPTH' && depthResult && (
+        <div
+          className="px-4 py-1 flex items-center justify-center gap-3 text-[11px] font-mono text-white/50 bg-black shrink-0 tracking-wider"
+          style={{ backgroundColor: '#000000' }}
+        >
+          <span>Confidence: <strong className="text-[#ffd60a] font-bold">{Math.round((depthResult.confidence || 0.9) * 100)}%</strong></span>
+          <span>•</span>
+          <span>Subject: <strong className="text-[#ffd60a] font-bold">{depthResult.subjectDepth > 0 ? `${depthResult.subjectDepth.toFixed(1)}m` : 'Detected'}</strong></span>
+        </div>
+      )}
 
       {/* ── AI Recommendation Minimal Framing Pills Strip ── */}
       {!isLiveCamera && cameraMode === 'RECOMPOSE' && candidates.length > 0 && (

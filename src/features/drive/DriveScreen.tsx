@@ -293,7 +293,7 @@ export default function DriveScreen() {
           </button>
         </div>
       ) : (
-        <div className="flex-1 overflow-y-auto scrollbar-hide px-3.5 py-3 space-y-3.5 pb-28 w-full">
+        <div className="flex-1 overflow-y-auto scrollbar-hide px-3.5 py-3 space-y-3.5 pb-28 w-full flex flex-col">
           {/* Drive Storage Capacity Banner */}
           <div className="bg-gradient-to-br from-amber-500/10 via-tg-surface to-tg-surface rounded-3xl p-4 border border-amber-500/20 shadow-xs space-y-3">
             <div className="flex items-center justify-between">
@@ -395,13 +395,13 @@ export default function DriveScreen() {
               <p className="text-xs text-tg-text-hint">Fetching files from Telegram Cloud Storage...</p>
             </div>
           ) : filteredFiles.length === 0 ? (
-            <div className="py-14 text-center space-y-3 bg-tg-surface/40 rounded-3xl border border-tg-border/20 p-6">
-              <div className="w-16 h-16 flex items-center justify-center mx-auto">
-                <img src="/icons/cloud-drive.png" alt="Cloud Drive" className="w-full h-full object-contain drop-shadow-xs" />
+            <div className="flex-1 min-h-[360px] flex flex-col items-center justify-center text-center space-y-4 bg-tg-surface/40 rounded-3xl border border-tg-border/20 p-6">
+              <div className="w-20 h-20 flex items-center justify-center mx-auto">
+                <img src="/icons/cloud-drive.png" alt="Cloud Drive" className="w-full h-full object-contain drop-shadow-sm" />
               </div>
-              <div className="space-y-1">
+              <div className="space-y-1.5 max-w-xs">
                 <h3 className="text-sm font-bold text-tg-text">No Files Stored Yet</h3>
-                <p className="text-xs text-tg-text-hint max-w-xs mx-auto">
+                <p className="text-xs text-tg-text-hint leading-relaxed">
                   {searchQuery
                     ? 'No matching files found. Clear search or try another keyword.'
                     : 'This storage channel is empty. Upload documents, photos, audio, or archives to store them permanently.'}
@@ -409,9 +409,9 @@ export default function DriveScreen() {
               </div>
               <button
                 onClick={() => fileInputRef.current?.click()}
-                className="px-4 py-2 rounded-xl bg-tg-blue text-white text-xs font-bold shadow-xs active:scale-95 transition-all inline-flex items-center gap-1.5 cursor-pointer"
+                className="px-5 py-2.5 rounded-xl bg-tg-blue text-white text-xs font-bold shadow-xs active:scale-95 transition-all inline-flex items-center gap-2 cursor-pointer"
               >
-                <Upload className="w-3.5 h-3.5" />
+                <Upload className="w-4 h-4" />
                 <span>Upload to Channel</span>
               </button>
             </div>

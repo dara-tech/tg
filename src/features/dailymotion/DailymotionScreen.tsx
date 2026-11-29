@@ -4,9 +4,13 @@ import { useRouter } from 'next/navigation';
 import {
   type DailymotionVideo,
   type DailymotionCategory,
+  type DailymotionSortOption,
+  type DailymotionDurationOption,
   fetchDailymotionVideos,
   searchDailymotionVideos,
   fetchDailymotionChannelInfo,
+  extractDailymotionId,
+  fetchDailymotionVideoById,
 } from '@/services/dailymotion.service';
 import { useDailymotionStore } from '@/store/dailymotion.store';
 
@@ -32,6 +36,9 @@ export default function DailymotionScreen() {
   const [isSearchOpen, setIsSearchOpen] = useState(false);
   const [isSearching, setIsSearching] = useState(false);
   const [searchResults, setSearchResults] = useState<DailymotionVideo[] | null>(null);
+  const [lastSearchQuery, setLastSearchQuery] = useState('');
+  const [searchSort, setSearchSort] = useState<DailymotionSortOption>('relevance');
+  const [searchDuration, setSearchDuration] = useState<DailymotionDurationOption>('all');
 
   // Active view evaluation (placed before effects to avoid TDZ ReferenceError)
   const isWatchView = Boolean(currentVideo && playerMode !== 'closed' && searchResults === null);
@@ -135,6 +142,7 @@ export default function DailymotionScreen() {
     }
     if (searchResults !== null) {
       setSearchResults(null);
+      setLastSearchQuery('');
       scrollToTop();
       return;
     }
@@ -161,6 +169,7 @@ export default function DailymotionScreen() {
         closePlayer();
       } else if (searchResults !== null) {
         setSearchResults(null);
+        setLastSearchQuery('');
       }
     };
 
@@ -168,15 +177,43 @@ export default function DailymotionScreen() {
     return () => window.removeEventListener('popstate', handlePopState);
   }, [isSearchOpen, selectedChannel, currentVideo, playerMode, searchResults, closePlayer]);
 
-  // ── Search Submission Handler ──
+  // ── Search Submission Handler (URL Direct Resolution & Query Execution) ──
   const handleSearchSubmit = useCallback(
-    async (rawQuery: string) => {
+    async (
+      rawQuery: string,
+      customSort: DailymotionSortOption = searchSort,
+      customDuration: DailymotionDurationOption = searchDuration
+    ) => {
       const query = rawQuery.trim();
       if (!query) return;
 
+      // Smart link paste: If user pasted a Dailymotion video link or raw video ID
+      const directVideoId = extractDailymotionId(query);
+      if (directVideoId) {
+        setIsSearching(true);
+        try {
+          const directVid = await fetchDailymotionVideoById(directVideoId);
+          if (directVid) {
+            setIsSearchOpen(false);
+            playVideo(directVid);
+            scrollToTop();
+            return;
+          }
+        } catch {
+          // fallback to search
+        } finally {
+          setIsSearching(false);
+        }
+      }
+
+      setLastSearchQuery(query);
       setIsSearching(true);
       try {
-        const results = await searchDailymotionVideos(query, 1);
+        const results = await searchDailymotionVideos(query, {
+          page: 1,
+          sort: customSort,
+          duration: customDuration,
+        });
         setSearchResults(results);
         setIsSearchOpen(false);
         scrollToTop();
@@ -186,7 +223,27 @@ export default function DailymotionScreen() {
         setIsSearching(false);
       }
     },
-    [scrollToTop]
+    [searchSort, searchDuration, playVideo, scrollToTop]
+  );
+
+  const handleSortChange = useCallback(
+    (newSort: DailymotionSortOption) => {
+      setSearchSort(newSort);
+      if (lastSearchQuery) {
+        handleSearchSubmit(lastSearchQuery, newSort, searchDuration);
+      }
+    },
+    [lastSearchQuery, searchDuration, handleSearchSubmit]
+  );
+
+  const handleDurationChange = useCallback(
+    (newDuration: DailymotionDurationOption) => {
+      setSearchDuration(newDuration);
+      if (lastSearchQuery) {
+        handleSearchSubmit(lastSearchQuery, searchSort, newDuration);
+      }
+    },
+    [lastSearchQuery, searchSort, handleSearchSubmit]
   );
 
   // ── Channel Navigation Handler ──
@@ -271,12 +328,13 @@ export default function DailymotionScreen() {
           setIsSearchOpen={setIsSearchOpen}
           selectedChannel={selectedChannel}
           onBack={handleBack}
-          onSearchSubmit={handleSearchSubmit}
+          onSearchSubmit={(q) => handleSearchSubmit(q)}
           onShuffle={() => loadCategory(activeCategory)}
           onLogoClick={() => {
             closePlayer();
             setSelectedChannel(null);
             setSearchResults(null);
+            setLastSearchQuery('');
             setActiveCategory('all');
             scrollToTop();
           }}
@@ -290,6 +348,7 @@ export default function DailymotionScreen() {
             onSelectCategory={(cat) => {
               setActiveCategory(cat);
               setSearchResults(null);
+              setLastSearchQuery('');
             }}
             savedCount={favorites.length}
           />
@@ -326,13 +385,20 @@ export default function DailymotionScreen() {
           isLoadingFeed={isLoadingFeed}
           isSearching={isSearching}
           searchResults={searchResults}
-          onResetSearch={() => setSearchResults(null)}
+          onResetSearch={() => {
+            setSearchResults(null);
+            setLastSearchQuery('');
+          }}
           activeCategory={activeCategory}
           currentVideoId={currentVideo?.id}
           isFavorite={isFavorite}
           onToggleFavorite={toggleFavorite}
           onPlayVideo={handlePlayVideo}
           onOpenChannel={handleOpenChannel}
+          currentSort={searchSort}
+          onChangeSort={handleSortChange}
+          currentDuration={searchDuration}
+          onChangeDuration={handleDurationChange}
         />
       )}
     </div>

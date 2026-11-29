@@ -32,6 +32,9 @@ export type DailymotionCategory =
   | 'sport'
   | 'favorites';
 
+export type DailymotionSortOption = 'relevance' | 'visited' | 'recent';
+export type DailymotionDurationOption = 'all' | 'short' | 'medium' | 'long';
+
 export const DAILYMOTION_CATEGORIES: { id: DailymotionCategory; label: string }[] = [
   { id: 'all', label: 'All' },
   { id: 'cinema', label: 'Movies & Drama' },
@@ -60,6 +63,38 @@ function formatViews(views: number): string {
   if (views >= 1_000_000) return `${(views / 1_000_000).toFixed(1)}M views`;
   if (views >= 1_000) return `${(views / 1_000).toFixed(1)}K views`;
   return `${views} views`;
+}
+
+/**
+ * Extracts Dailymotion Video ID from various URL formats:
+ * - https://www.dailymotion.com/video/x87jmdt
+ * - https://dai.ly/x87jmdt
+ * - https://www.dailymotion.com/embed/video/x87jmdt
+ * - https://geo.dailymotion.com/player/x8lr5.html?video=x87jmdt
+ * - Raw 7-character ID (starts with x followed by 6 alphanumeric characters)
+ */
+export function extractDailymotionId(urlOrId: string): string | null {
+  if (!urlOrId) return null;
+  const clean = urlOrId.trim();
+
+  // If already a standard Dailymotion video ID: 'x' followed by 5 to 7 alphanumeric characters
+  if (/^x[a-zA-Z0-9]{5,7}$/.test(clean)) {
+    return clean;
+  }
+
+  // Regex for dai.ly short URLs
+  const dailyShortMatch = clean.match(/dai\.ly\/([a-zA-Z0-9]+)/i);
+  if (dailyShortMatch) return dailyShortMatch[1];
+
+  // Regex for dailymotion.com/video/ID
+  const dmVideoMatch = clean.match(/dailymotion\.com\/(?:video|embed\/video)\/([a-zA-Z0-9]+)/i);
+  if (dmVideoMatch) return dmVideoMatch[1];
+
+  // Regex for query param ?video=ID
+  const queryParamMatch = clean.match(/[?&]video=([a-zA-Z0-9]+)/i);
+  if (queryParamMatch) return queryParamMatch[1];
+
+  return null;
 }
 
 const FALLBACK_VIDEOS: DailymotionVideo[] = [
@@ -159,17 +194,54 @@ export async function fetchDailymotionVideos(
   return FALLBACK_VIDEOS;
 }
 
+export interface SearchOptions {
+  page?: number;
+  sort?: DailymotionSortOption;
+  duration?: DailymotionDurationOption;
+}
+
 export async function searchDailymotionVideos(
   query: string,
-  page: number = 1
+  optionsOrPage: SearchOptions | number = 1
 ): Promise<DailymotionVideo[]> {
   try {
     const cleanQuery = query.trim();
     if (!cleanQuery) return [];
 
-    const url = `https://api.dailymotion.com/videos?search=${encodeURIComponent(
+    // Check if direct Dailymotion link
+    const directId = extractDailymotionId(cleanQuery);
+    if (directId) {
+      const directVideo = await fetchDailymotionVideoById(directId);
+      if (directVideo) return [directVideo];
+    }
+
+    const opts: SearchOptions =
+      typeof optionsOrPage === 'number'
+        ? { page: optionsOrPage }
+        : optionsOrPage;
+
+    const page = opts.page || 1;
+    let url = `https://api.dailymotion.com/videos?search=${encodeURIComponent(
       cleanQuery
     )}&fields=${VIDEO_FIELDS}&limit=24&page=${page}`;
+
+    // Sorting
+    if (opts.sort === 'visited') {
+      url += '&sort=visited';
+    } else if (opts.sort === 'recent') {
+      url += '&sort=recent';
+    } else {
+      url += '&sort=relevance';
+    }
+
+    // Duration filter
+    if (opts.duration === 'short') {
+      url += '&shorter_than=5';
+    } else if (opts.duration === 'long') {
+      url += '&longer_than=20';
+    } else if (opts.duration === 'medium') {
+      url += '&longer_than=5&shorter_than=20';
+    }
 
     const res = await fetch(url);
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
@@ -197,12 +269,69 @@ export async function searchDailymotionVideos(
   return [];
 }
 
+export async function fetchDailymotionVideoById(
+  videoId: string
+): Promise<DailymotionVideo | null> {
+  if (!videoId) return null;
+  try {
+    const res = await fetch(
+      `https://api.dailymotion.com/video/${encodeURIComponent(videoId)}?fields=${VIDEO_FIELDS}`
+    );
+    if (!res.ok) return null;
+    const item = await res.json();
+    if (item && item.id) {
+      return {
+        id: item.id,
+        title: item.title || 'Dailymotion Video',
+        channel: item['owner.screenname'] || 'Dailymotion Creator',
+        channelId: item['owner.id'] || '',
+        channelAvatar:
+          item['owner.avatar_360_url'] ||
+          `https://www.dailymotion.com/thumbnail/user/${item['owner.id']}`,
+        channelCover: item['owner.cover_url'] || undefined,
+        thumbnail: item.thumbnail_360_url || `https://www.dailymotion.com/thumbnail/video/${item.id}`,
+        duration: formatDuration(item.duration),
+        views: formatViews(item.views_total),
+        category: item.channel || 'video',
+      };
+    }
+  } catch {
+    // ignore
+  }
+  return null;
+}
+
+/**
+ * Fetch real-time live autocomplete suggestions
+ */
+export async function fetchDailymotionSuggestions(query: string): Promise<string[]> {
+  const clean = query.trim();
+  if (!clean || clean.length < 2) return [];
+
+  // Don't search suggestions if it's already a full URL or ID
+  if (extractDailymotionId(clean)) return [];
+
+  try {
+    const res = await fetch(`/api/dailymotion/suggest?q=${encodeURIComponent(clean)}`);
+    const contentType = res.headers.get('content-type') || '';
+    if (res.ok && contentType.includes('application/json')) {
+      const data = await res.json();
+      if (Array.isArray(data.suggestions)) {
+        return data.suggestions;
+      }
+    }
+  } catch {
+    // ignore
+  }
+
+  return [];
+}
+
 export async function fetchDailymotionChannelInfo(
   channelIdOrName: string
 ): Promise<DailymotionChannelDetails | null> {
   if (!channelIdOrName) return null;
   try {
-    // If it starts with 'x' followed by alphanumeric, it's likely a user ID
     const endpoint = `https://api.dailymotion.com/user/${encodeURIComponent(
       channelIdOrName
     )}?fields=id,screenname,avatar_360_url,cover_url,videos_total,views_total,followers_total,description,verified`;

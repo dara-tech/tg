@@ -1,6 +1,10 @@
 import React, { memo, useState } from 'react';
-import { Heart, Film } from 'lucide-react';
-import { type DailymotionVideo } from '@/services/dailymotion.service';
+import { Heart, Film, SlidersHorizontal, Eye, Clock, Flame } from 'lucide-react';
+import {
+  type DailymotionVideo,
+  type DailymotionSortOption,
+  type DailymotionDurationOption,
+} from '@/services/dailymotion.service';
 import { DailymotionFeedSkeleton } from './DailymotionSkeletons';
 
 interface DailymotionFeedViewProps {
@@ -20,6 +24,10 @@ interface DailymotionFeedViewProps {
     id?: string;
     cover?: string;
   }) => void;
+  currentSort?: DailymotionSortOption;
+  onChangeSort?: (sort: DailymotionSortOption) => void;
+  currentDuration?: DailymotionDurationOption;
+  onChangeDuration?: (duration: DailymotionDurationOption) => void;
 }
 
 export const DailymotionFeedView = memo(function DailymotionFeedView({
@@ -34,23 +42,110 @@ export const DailymotionFeedView = memo(function DailymotionFeedView({
   onToggleFavorite,
   onPlayVideo,
   onOpenChannel,
+  currentSort = 'relevance',
+  onChangeSort,
+  currentDuration = 'all',
+  onChangeDuration,
 }: DailymotionFeedViewProps) {
   const [failedAvatars, setFailedAvatars] = useState<Record<string, boolean>>({});
 
   return (
     <div className="px-3.5 py-2.5 max-w-2xl mx-auto w-full">
-      {/* Live Search Indicator */}
+      {/* ── Search Header & Filters Bar ── */}
       {searchResults !== null && (
-        <div className="flex items-center justify-between pb-3 px-0.5">
-          <span className="text-xs text-tg-text-hint font-medium">
-            Found <strong>{searchResults.length} videos</strong>
-          </span>
-          <button
-            onClick={onResetSearch}
-            className="text-xs text-[#0066dc] font-semibold hover:underline"
-          >
-            Reset Search
-          </button>
+        <div className="pb-3 px-0.5 space-y-2">
+          {/* Top row: Counter + Reset Button */}
+          <div className="flex items-center justify-between">
+            <span className="text-xs text-tg-text-hint font-medium">
+              Found <strong>{searchResults.length} videos</strong>
+            </span>
+            <button
+              onClick={onResetSearch}
+              className="text-xs text-[#0066dc] font-semibold hover:underline"
+            >
+              Reset Search
+            </button>
+          </div>
+
+          {/* Filter Chips (Dailymotion Search Parity: Sort & Duration) */}
+          <div className="flex items-center gap-1.5 overflow-x-auto scrollbar-hide py-0.5">
+            {/* Sort: Relevance */}
+            <button
+              onClick={() => onChangeSort && onChangeSort('relevance')}
+              className={`px-3 py-1 rounded-full text-[11px] font-semibold transition-all shrink-0 flex items-center gap-1 ${
+                currentSort === 'relevance'
+                  ? 'bg-[#0066dc] text-white shadow-xs'
+                  : 'bg-tg-surface text-tg-text-secondary border border-tg-border/25 hover:text-tg-text'
+              }`}
+            >
+              <SlidersHorizontal className="w-3 h-3" />
+              <span>Relevance</span>
+            </button>
+
+            {/* Sort: Most Viewed */}
+            <button
+              onClick={() => onChangeSort && onChangeSort('visited')}
+              className={`px-3 py-1 rounded-full text-[11px] font-semibold transition-all shrink-0 flex items-center gap-1 ${
+                currentSort === 'visited'
+                  ? 'bg-[#0066dc] text-white shadow-xs'
+                  : 'bg-tg-surface text-tg-text-secondary border border-tg-border/25 hover:text-tg-text'
+              }`}
+            >
+              <Eye className="w-3 h-3" />
+              <span>Most Viewed</span>
+            </button>
+
+            {/* Sort: Newest */}
+            <button
+              onClick={() => onChangeSort && onChangeSort('recent')}
+              className={`px-3 py-1 rounded-full text-[11px] font-semibold transition-all shrink-0 flex items-center gap-1 ${
+                currentSort === 'recent'
+                  ? 'bg-[#0066dc] text-white shadow-xs'
+                  : 'bg-tg-surface text-tg-text-secondary border border-tg-border/25 hover:text-tg-text'
+              }`}
+            >
+              <Clock className="w-3 h-3" />
+              <span>Newest</span>
+            </button>
+
+            <span className="text-tg-border/40 font-thin mx-0.5">|</span>
+
+            {/* Duration: All */}
+            <button
+              onClick={() => onChangeDuration && onChangeDuration('all')}
+              className={`px-2.5 py-1 rounded-full text-[11px] font-semibold transition-all shrink-0 ${
+                currentDuration === 'all'
+                  ? 'bg-tg-text text-tg-bg'
+                  : 'bg-tg-surface text-tg-text-secondary border border-tg-border/25 hover:text-tg-text'
+              }`}
+            >
+              All Durations
+            </button>
+
+            {/* Duration: Short (< 5 min) */}
+            <button
+              onClick={() => onChangeDuration && onChangeDuration('short')}
+              className={`px-2.5 py-1 rounded-full text-[11px] font-semibold transition-all shrink-0 ${
+                currentDuration === 'short'
+                  ? 'bg-tg-text text-tg-bg'
+                  : 'bg-tg-surface text-tg-text-secondary border border-tg-border/25 hover:text-tg-text'
+              }`}
+            >
+              Short (&lt; 5m)
+            </button>
+
+            {/* Duration: Long (> 20 min) */}
+            <button
+              onClick={() => onChangeDuration && onChangeDuration('long')}
+              className={`px-2.5 py-1 rounded-full text-[11px] font-semibold transition-all shrink-0 ${
+                currentDuration === 'long'
+                  ? 'bg-tg-text text-tg-bg'
+                  : 'bg-tg-surface text-tg-text-secondary border border-tg-border/25 hover:text-tg-text'
+              }`}
+            >
+              Movies/Long (&gt; 20m)
+            </button>
+          </div>
         </div>
       )}
 

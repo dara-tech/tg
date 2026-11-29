@@ -14,6 +14,74 @@ function apiDevMiddleware(env: Record<string, string>): Plugin {
 
         const url = new URL(req.url, `http://${req.headers.host || 'localhost'}`);
 
+        if (url.pathname === '/api/dailymotion/suggest' && req.method === 'GET') {
+          const q = url.searchParams.get('q') || '';
+          if (!q.trim() || q.trim().length < 2) {
+            res.statusCode = 200;
+            res.setHeader('Content-Type', 'application/json');
+            res.end(JSON.stringify({ suggestions: [] }));
+            return;
+          }
+          const clean = q.trim();
+          try {
+            const [dmRes, gRes] = await Promise.allSettled([
+              fetch(
+                `https://api.dailymotion.com/videos?search=${encodeURIComponent(clean)}&fields=title,tags,owner.screenname&limit=8`,
+                { headers: { 'User-Agent': 'Mozilla/5.0 (compatible; DailymotionClient/1.0)' } }
+              ).then((r) => r.json()),
+              fetch(
+                `https://suggestqueries.google.com/complete/search?client=firefox&q=${encodeURIComponent(clean)}`,
+                { headers: { 'User-Agent': 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7)' } }
+              ).then((r) => r.json()),
+            ]);
+
+            const suggestionsSet = new Set<string>();
+
+            if (dmRes.status === 'fulfilled' && Array.isArray((dmRes.value as any)?.list)) {
+              for (const item of (dmRes.value as any).list) {
+                if (item.title) {
+                  const cleanTitle = item.title
+                    .replace(/[#|•\-_\[\]\(\)]/g, ' ')
+                    .replace(/\s+/g, ' ')
+                    .trim();
+                  if (cleanTitle.toLowerCase().includes(clean.toLowerCase())) {
+                    suggestionsSet.add(cleanTitle.slice(0, 48));
+                  }
+                }
+                if (Array.isArray(item.tags)) {
+                  for (const t of item.tags) {
+                    if (typeof t === 'string' && t.toLowerCase().includes(clean.toLowerCase()) && t.length > 2) {
+                      suggestionsSet.add(t.toLowerCase());
+                    }
+                  }
+                }
+                const owner = item['owner.screenname'];
+                if (owner && typeof owner === 'string' && owner.toLowerCase().includes(clean.toLowerCase())) {
+                  suggestionsSet.add(owner);
+                }
+              }
+            }
+
+            if (gRes.status === 'fulfilled' && Array.isArray((gRes.value as any)?.[1])) {
+              for (const s of (gRes.value as any)[1]) {
+                if (typeof s === 'string' && s.trim()) {
+                  suggestionsSet.add(s.trim());
+                }
+              }
+            }
+
+            const suggestions = Array.from(suggestionsSet).slice(0, 8);
+            res.statusCode = 200;
+            res.setHeader('Content-Type', 'application/json');
+            res.end(JSON.stringify({ suggestions }));
+          } catch (err: any) {
+            res.statusCode = 200;
+            res.setHeader('Content-Type', 'application/json');
+            res.end(JSON.stringify({ suggestions: [] }));
+          }
+          return;
+        }
+
         if (url.pathname === '/api/youtube/suggest' && req.method === 'GET') {
           const q = url.searchParams.get('q') || '';
           if (!q.trim()) {
@@ -377,6 +445,106 @@ Enhanced Message:
               res.statusCode = 500;
               res.setHeader('Content-Type', 'application/json');
               res.end(JSON.stringify({ error: err?.message || 'Cloudflare proxy error' }));
+            }
+          });
+          return;
+        }
+
+        if (url.pathname === '/api/ai/transcribe' && req.method === 'POST') {
+          let bodyStr = '';
+          req.on('data', (chunk) => { bodyStr += chunk; });
+          req.on('end', async () => {
+            try {
+              const body = JSON.parse(bodyStr || '{}');
+              const { audioBase64, mimeType = 'audio/webm', textPrompt, sampleText } = body;
+              const geminiKey = env.GEMINI_API_KEY || process.env.GEMINI_API_KEY;
+
+              if (!geminiKey) {
+                res.statusCode = 500;
+                res.setHeader('Content-Type', 'application/json');
+                res.end(JSON.stringify({ error: 'Missing GEMINI_API_KEY' }));
+                return;
+              }
+
+              const systemInstruction = `You are an elite bilingual audio transcriber and executive summarizer for Telegram users in Cambodia.
+Your job is to transcribe audio accurately (in Khmer Unicode script if Khmer, or English if English) and extract structured executive notes.
+Output MUST be strict valid JSON with the following structure:
+{
+  "transcript": "Full text of what was said in the audio",
+  "summary": "Concise 2-3 sentence executive summary in Khmer or English",
+  "actionItems": [
+    "Task 1 that needs to be done",
+    "Task 2 that needs to be done"
+  ],
+  "keyDetails": [
+    "e.g. Budget/Amount: $500",
+    "e.g. Deadline: Next Friday",
+    "e.g. Contact/Person: Sokha"
+  ],
+  "language": "km" | "en" | "mixed"
+}`;
+
+              const parts: any[] = [];
+              if (audioBase64) {
+                const cleanBase64 = audioBase64.replace(/^data:[^;]+;base64,/, '');
+                parts.push({
+                  inlineData: {
+                    mimeType: mimeType.split(';')[0],
+                    data: cleanBase64,
+                  },
+                });
+                parts.push({ text: textPrompt || 'Transcribe this voice recording accurately, and extract summary and action items.' });
+              } else if (sampleText) {
+                parts.push({ text: `Analyze and transcribe the following spoken voice message text, then extract summary and action items:\n\n"${sampleText}"` });
+              } else {
+                res.statusCode = 400;
+                res.setHeader('Content-Type', 'application/json');
+                res.end(JSON.stringify({ error: 'No audio or text provided' }));
+                return;
+              }
+
+              const gRes = await fetch(
+                `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${geminiKey}`,
+                {
+                  method: 'POST',
+                  headers: { 'Content-Type': 'application/json' },
+                  body: JSON.stringify({
+                    systemInstruction: { parts: [{ text: systemInstruction }] },
+                    contents: [{ parts }],
+                    generationConfig: {
+                      responseMimeType: 'application/json',
+                    },
+                  }),
+                }
+              );
+
+              if (!gRes.ok) {
+                const errText = await gRes.text();
+                throw new Error(`Gemini API error: ${errText}`);
+              }
+
+              const gData = await gRes.json();
+              const rawJsonText = gData?.candidates?.[0]?.content?.parts?.[0]?.text || '{}';
+              let parsedResult: any = {};
+              try {
+                parsedResult = JSON.parse(rawJsonText);
+              } catch {
+                parsedResult = {
+                  transcript: rawJsonText,
+                  summary: 'Audio transcribed successfully',
+                  actionItems: [],
+                  keyDetails: [],
+                  language: 'km',
+                };
+              }
+
+              res.statusCode = 200;
+              res.setHeader('Content-Type', 'application/json');
+              res.end(JSON.stringify({ success: true, result: parsedResult }));
+            } catch (err: any) {
+              res.statusCode = 500;
+              res.setHeader('Content-Type', 'application/json');
+              res.end(JSON.stringify({ error: err?.message || 'Transcription failed' }));
             }
           });
           return;

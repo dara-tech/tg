@@ -82,7 +82,9 @@ export function BottomNav() {
     pathname === '/auth' ||
     (pathname === '/' && !isAuthorized) ||
     pathname === '/erp' ||
-    pathname === '/bank';
+    pathname === '/bank' ||
+    pathname.startsWith('/camera') ||
+    pathname.startsWith('/photography');
 
   const isTabActive = (href: string) => {
     if (href === '/dialogs') return pathname === '/' || pathname.startsWith('/dialogs');

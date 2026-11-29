@@ -18,7 +18,7 @@ const APPS: ToolAppItem[] = [
     id: 'music',
     name: 'Music',
     khmerName: 'តន្ត្រី',
-    iconSrc: '/icons/music.png',
+    iconSrc: '/icons/music.svg',
     hoverBorder: 'group-hover:border-rose-500/50',
     hoverColor: 'group-hover:text-rose-500',
     route: '/music',

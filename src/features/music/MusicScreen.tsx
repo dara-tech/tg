@@ -33,7 +33,7 @@ export default function MusicScreen() {
           <div className="flex items-center gap-2">
             <div className="w-6 h-6 rounded-lg overflow-hidden shrink-0 shadow-xs">
               <img
-                src="/icons/music.png"
+                src="/icons/music.svg"
                 alt="Music"
                 className="w-full h-full object-contain"
               />

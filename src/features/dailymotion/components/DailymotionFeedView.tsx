@@ -190,7 +190,10 @@ export const DailymotionFeedView = memo(function DailymotionFeedView({
                     alt={video.title}
                     className="w-full h-full object-cover group-hover:scale-[1.03] transition-transform duration-300 ease-out"
                     loading="lazy"
+                    decoding="async"
                     onError={(e) => {
+                      if (e.currentTarget.dataset.fallbackTried) return;
+                      e.currentTarget.dataset.fallbackTried = 'true';
                       e.currentTarget.src = `https://www.dailymotion.com/thumbnail/video/${video.id}`;
                     }}
                   />

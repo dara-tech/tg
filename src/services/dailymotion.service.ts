@@ -103,8 +103,8 @@ const FALLBACK_VIDEOS: DailymotionVideo[] = [
     title: 'A Rainha Loba da Lua Nunca Perdoa Full Movie English',
     channel: 'Dragonfly Junction Films',
     channelId: 'x6r4cim',
-    channelAvatar: 'https://images.unsplash.com/photo-1511671782779-c97d3d27a1d4?w=120&auto=format&fit=crop&q=80',
-    thumbnail: 'https://s2.dmcdn.net/v/hL9Jo1h2mbXjMOOY9/x360',
+    channelAvatar: 'https://images.unsplash.com/photo-1511671782779-c97d3d27a1d4?w=240&auto=format&fit=crop&q=80',
+    thumbnail: 'https://s2.dmcdn.net/v/hL9Jo1h2mbXjMOOY9/x720',
     duration: '1:15:29',
     views: '125K views',
     category: 'cinema',
@@ -114,8 +114,8 @@ const FALLBACK_VIDEOS: DailymotionVideo[] = [
     title: 'The Groom He Sent Instead - Complete Drama',
     channel: 'Fawn Cloister Tales',
     channelId: 'x6r4cim',
-    channelAvatar: 'https://images.unsplash.com/photo-1534447677768-be436bb09401?w=120&auto=format&fit=crop&q=80',
-    thumbnail: 'https://s1.dmcdn.net/v/hL9r61h2maxA9-FPY/x360',
+    channelAvatar: 'https://images.unsplash.com/photo-1534447677768-be436bb09401?w=240&auto=format&fit=crop&q=80',
+    thumbnail: 'https://s1.dmcdn.net/v/hL9r61h2maxA9-FPY/x720',
     duration: '36:39',
     views: '84K views',
     category: 'cinema',
@@ -125,8 +125,8 @@ const FALLBACK_VIDEOS: DailymotionVideo[] = [
     title: 'Shukk Ep (Full Episodes) - Short Drama',
     channel: 'Kite Arcade Stories',
     channelId: 'x6r4cim',
-    channelAvatar: 'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=120&auto=format&fit=crop&q=80',
-    thumbnail: 'https://s1.dmcdn.net/v/hL9YA1h2mbigkAY0l/x360',
+    channelAvatar: 'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=240&auto=format&fit=crop&q=80',
+    thumbnail: 'https://s1.dmcdn.net/v/hL9YA1h2mbigkAY0l/x720',
     duration: '39:55',
     views: '45K views',
     category: 'tv',
@@ -136,8 +136,8 @@ const FALLBACK_VIDEOS: DailymotionVideo[] = [
     title: 'Fated to Find You Again | Short Drama Full HD 720p',
     channel: 'KryssSDReelDramaThorne',
     channelId: 'x6r4cim',
-    channelAvatar: 'https://images.unsplash.com/photo-1500648767791-00dcc994a43e?w=120&auto=format&fit=crop&q=80',
-    thumbnail: 'https://s2.dmcdn.net/v/hL9M61h2mbDyMh25C/x360',
+    channelAvatar: 'https://images.unsplash.com/photo-1500648767791-00dcc994a43e?w=240&auto=format&fit=crop&q=80',
+    thumbnail: 'https://s2.dmcdn.net/v/hL9M61h2mbDyMh25C/x720',
     duration: '1:33:02',
     views: '230K views',
     category: 'tv',
@@ -145,7 +145,26 @@ const FALLBACK_VIDEOS: DailymotionVideo[] = [
 ];
 
 const VIDEO_FIELDS =
-  'id,title,thumbnail_360_url,duration,owner.id,owner.screenname,owner.avatar_360_url,owner.cover_url,views_total,channel';
+  'id,title,thumbnail_1080_url,thumbnail_720_url,thumbnail_480_url,thumbnail_360_url,thumbnail_url,duration,owner.id,owner.screenname,owner.avatar_720_url,owner.avatar_360_url,owner.cover_url,views_total,channel';
+
+function extractBestThumbnail(item: any): string {
+  return (
+    item.thumbnail_720_url ||
+    item.thumbnail_1080_url ||
+    item.thumbnail_url ||
+    item.thumbnail_480_url ||
+    item.thumbnail_360_url ||
+    `https://www.dailymotion.com/thumbnail/video/${item.id}`
+  );
+}
+
+function extractBestAvatar(item: any): string {
+  return (
+    item['owner.avatar_720_url'] ||
+    item['owner.avatar_360_url'] ||
+    (item['owner.id'] ? `https://www.dailymotion.com/thumbnail/user/${item['owner.id']}` : '')
+  );
+}
 
 export async function fetchDailymotionVideos(
   category: DailymotionCategory = 'all',
@@ -178,11 +197,9 @@ export async function fetchDailymotionVideos(
         title: item.title || 'Dailymotion Video',
         channel: item['owner.screenname'] || 'Dailymotion Creator',
         channelId: item['owner.id'] || '',
-        channelAvatar:
-          item['owner.avatar_360_url'] ||
-          `https://www.dailymotion.com/thumbnail/user/${item['owner.id']}`,
+        channelAvatar: extractBestAvatar(item),
         channelCover: item['owner.cover_url'] || undefined,
-        thumbnail: item.thumbnail_360_url || `https://www.dailymotion.com/thumbnail/video/${item.id}`,
+        thumbnail: extractBestThumbnail(item),
         duration: formatDuration(item.duration),
         views: formatViews(item.views_total),
         category: item.channel || category,
@@ -253,11 +270,9 @@ export async function searchDailymotionVideos(
         title: item.title || 'Dailymotion Video',
         channel: item['owner.screenname'] || 'Dailymotion Creator',
         channelId: item['owner.id'] || '',
-        channelAvatar:
-          item['owner.avatar_360_url'] ||
-          `https://www.dailymotion.com/thumbnail/user/${item['owner.id']}`,
+        channelAvatar: extractBestAvatar(item),
         channelCover: item['owner.cover_url'] || undefined,
-        thumbnail: item.thumbnail_360_url || `https://www.dailymotion.com/thumbnail/video/${item.id}`,
+        thumbnail: extractBestThumbnail(item),
         duration: formatDuration(item.duration),
         views: formatViews(item.views_total),
         category: item.channel || 'search',
@@ -285,11 +300,9 @@ export async function fetchDailymotionVideoById(
         title: item.title || 'Dailymotion Video',
         channel: item['owner.screenname'] || 'Dailymotion Creator',
         channelId: item['owner.id'] || '',
-        channelAvatar:
-          item['owner.avatar_360_url'] ||
-          `https://www.dailymotion.com/thumbnail/user/${item['owner.id']}`,
+        channelAvatar: extractBestAvatar(item),
         channelCover: item['owner.cover_url'] || undefined,
-        thumbnail: item.thumbnail_360_url || `https://www.dailymotion.com/thumbnail/video/${item.id}`,
+        thumbnail: extractBestThumbnail(item),
         duration: formatDuration(item.duration),
         views: formatViews(item.views_total),
         category: item.channel || 'video',
@@ -334,7 +347,7 @@ export async function fetchDailymotionChannelInfo(
   try {
     const endpoint = `https://api.dailymotion.com/user/${encodeURIComponent(
       channelIdOrName
-    )}?fields=id,screenname,avatar_360_url,cover_url,videos_total,views_total,followers_total,description,verified`;
+    )}?fields=id,screenname,avatar_720_url,avatar_360_url,cover_url,videos_total,views_total,followers_total,description,verified`;
 
     const res = await fetch(endpoint);
     if (res.ok) {
@@ -343,7 +356,7 @@ export async function fetchDailymotionChannelInfo(
         return {
           id: data.id,
           name: data.screenname || channelIdOrName,
-          avatar: data.avatar_360_url,
+          avatar: data.avatar_720_url || data.avatar_360_url,
           cover: data.cover_url,
           subscribers: data.followers_total ? `${data.followers_total} followers` : undefined,
           videosCount: data.videos_total,

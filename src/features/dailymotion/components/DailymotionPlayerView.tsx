@@ -280,7 +280,10 @@ export const DailymotionPlayerView = memo(function DailymotionPlayerView({
                   alt={video.title}
                   className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
                   loading="lazy"
+                  decoding="async"
                   onError={(e) => {
+                    if (e.currentTarget.dataset.fallbackTried) return;
+                    e.currentTarget.dataset.fallbackTried = 'true';
                     e.currentTarget.src = `https://www.dailymotion.com/thumbnail/video/${video.id}`;
                   }}
                 />

@@ -77,6 +77,21 @@ export function MusicFullPlayerModal() {
   const handleSeekCommit = () => {
     setIsSeeking(false);
     seekTo(seekValue);
+    if (typeof window !== 'undefined') {
+      window.dispatchEvent(new CustomEvent('music:seek', { detail: { time: seekValue } }));
+    }
+  };
+
+  const handleVolumeChange = (newVol: number) => {
+    setVolume(newVol);
+    if (typeof window !== 'undefined') {
+      window.dispatchEvent(new CustomEvent('music:volume', { detail: { volume: newVol } }));
+    }
+  };
+
+  const handleToggleMute = () => {
+    const nextVol = volume > 0 ? 0 : 1;
+    handleVolumeChange(nextVol);
   };
 
   const handleTelegramSave = async () => {
@@ -122,7 +137,7 @@ export function MusicFullPlayerModal() {
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex flex-col bg-tg-bg/95 backdrop-blur-3xl select-none animate-in slide-in-from-bottom duration-300">
+    <div className="fixed inset-0 z-50 flex flex-col bg-tg-bg/95 backdrop-blur-3xl safe-top select-none animate-in slide-in-from-bottom duration-300">
       {/* Background ambient album glow */}
       <div className="absolute inset-0 overflow-hidden pointer-events-none opacity-30 dark:opacity-20">
         <img
@@ -133,8 +148,8 @@ export function MusicFullPlayerModal() {
         <div className="absolute inset-0 bg-tg-bg/80" />
       </div>
 
-      {/* ── Top Bar ── */}
-      <div className="relative z-10 flex items-center justify-between px-4 h-12 pt-[max(12px,env(safe-area-inset-top))] shrink-0">
+      {/* ── Top Bar (Positioned below Dynamic Island via safe-top) ── */}
+      <div className="relative z-10 flex items-center justify-between px-4 h-12 shrink-0">
         <button
           onClick={() => setFullPlayerOpen(false)}
           className="w-9 h-9 rounded-full bg-tg-surface/60 hover:bg-tg-surface text-tg-text flex items-center justify-center active:scale-95 transition-all cursor-pointer"
@@ -324,18 +339,19 @@ export function MusicFullPlayerModal() {
         {/* ── Volume Slider ── */}
         <div className="w-full flex items-center gap-3 px-1 my-2 text-tg-text-hint">
           <button
-            onClick={() => setVolume(volume > 0 ? 0 : 1)}
+            onClick={handleToggleMute}
             className="hover:text-tg-text cursor-pointer"
+            aria-label={volume === 0 ? 'Unmute' : 'Mute'}
           >
-            {volume === 0 ? <VolumeX className="w-4 h-4" /> : <Volume2 className="w-4 h-4" />}
+            {volume === 0 ? <VolumeX className="w-4 h-4 text-rose-500" /> : <Volume2 className="w-4 h-4" />}
           </button>
           <input
             type="range"
             min={0}
             max={1}
-            step={0.05}
+            step={0.02}
             value={volume}
-            onChange={(e) => setVolume(parseFloat(e.target.value))}
+            onChange={(e) => handleVolumeChange(parseFloat(e.target.value))}
             className="w-full h-1 bg-tg-border/30 rounded-lg appearance-none cursor-pointer accent-tg-text-secondary focus:outline-none"
           />
           <Volume2 className="w-4 h-4 text-tg-text-secondary" />

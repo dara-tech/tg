@@ -1,12 +1,13 @@
 'use client';
-import { useState } from 'react';
-import { Search, X, Play, Heart, CloudDownload, Check, Music, Loader2 } from 'lucide-react';
+import { useState, useEffect, useRef } from 'react';
+import { Search, X, Play, Heart, CloudDownload, Check, Music, Loader2, Clipboard, Sparkles } from 'lucide-react';
 import {
   searchMusicTracks,
   extractYouTubeMusicId,
   convertAndSaveToTelegramStorage,
   type MusicTrack,
 } from '@/services/music.service';
+import { fetchSearchSuggestions } from '@/services/youtube.service';
 import { useMusicStore } from '@/store/music.store';
 import { toast } from '@/components/ui/Toast';
 import clsx from 'clsx';
@@ -31,6 +32,11 @@ export function MusicSearchView() {
   const [searched, setSearched] = useState(false);
   const [downloadingId, setDownloadingId] = useState<string | null>(null);
 
+  // Smart Search autocomplete states
+  const [suggestions, setSuggestions] = useState<string[]>([]);
+  const [showSuggestions, setShowSuggestions] = useState(false);
+  const searchBoxRef = useRef<HTMLDivElement>(null);
+
   const {
     currentTrack,
     isPlaying,
@@ -42,13 +48,46 @@ export function MusicSearchView() {
     removeTrackFromTelegram,
   } = useMusicStore();
 
+  // Close suggestions dropdown on outside click
+  useEffect(() => {
+    function handleClickOutside(e: MouseEvent) {
+      if (searchBoxRef.current && !searchBoxRef.current.contains(e.target as Node)) {
+        setShowSuggestions(false);
+      }
+    }
+    document.addEventListener('mousedown', handleClickOutside);
+    return () => document.removeEventListener('mousedown', handleClickOutside);
+  }, []);
+
+  // Live Smart Search suggestions debounced
+  useEffect(() => {
+    const q = query.trim();
+    if (q.length < 2 || extractYouTubeMusicId(q)) {
+      setSuggestions([]);
+      setShowSuggestions(false);
+      return;
+    }
+
+    const timer = setTimeout(async () => {
+      const list = await fetchSearchSuggestions(q);
+      setSuggestions(list);
+      if (list.length > 0) {
+        setShowSuggestions(true);
+      }
+    }, 180);
+
+    return () => clearTimeout(timer);
+  }, [query]);
+
   const handleSearch = async (term: string) => {
-    if (!term.trim()) return;
+    const cleanTerm = term.trim();
+    if (!cleanTerm) return;
+    setShowSuggestions(false);
     setLoading(true);
     setSearched(true);
 
     // Check if input is a YouTube URL
-    const videoId = extractYouTubeMusicId(term);
+    const videoId = extractYouTubeMusicId(cleanTerm);
     if (videoId) {
       const directTrack: MusicTrack = {
         id: videoId,
@@ -65,14 +104,31 @@ export function MusicSearchView() {
       return;
     }
 
-    const tracks = await searchMusicTracks(term);
+    const tracks = await searchMusicTracks(cleanTerm);
     setResults(tracks);
     setLoading(false);
   };
 
   const handleChipClick = (chip: string) => {
     setQuery(chip);
+    setShowSuggestions(false);
     handleSearch(chip);
+  };
+
+  const handleSelectSuggestion = (sugg: string) => {
+    setQuery(sugg);
+    setShowSuggestions(false);
+    handleSearch(sugg);
+  };
+
+  const handlePasteClipboard = async () => {
+    try {
+      const text = await navigator.clipboard.readText();
+      if (text) {
+        setQuery(text);
+        handleSearch(text);
+      }
+    } catch {}
   };
 
   const handleDownloadAndSave = async (e: React.MouseEvent, track: MusicTrack) => {
@@ -105,29 +161,72 @@ export function MusicSearchView() {
 
   return (
     <div className="space-y-4 px-4 pb-28">
-      {/* ── Search Input ── */}
-      <div className="relative">
+      {/* ── Smart Search Input & Autocomplete Dropdown ── */}
+      <div ref={searchBoxRef} className="relative z-30">
         <Search className="w-4 h-4 text-tg-text-hint absolute left-3.5 top-1/2 -translate-y-1/2" />
         <input
           type="text"
           value={query}
           onChange={(e) => setQuery(e.target.value)}
+          onFocus={() => {
+            if (suggestions.length > 0) setShowSuggestions(true);
+          }}
           onKeyDown={(e) => e.key === 'Enter' && handleSearch(query)}
           placeholder="Search songs, artists, or paste YouTube link..."
-          className="w-full bg-tg-surface rounded-2xl pl-10 pr-10 py-2.5 text-xs text-tg-text placeholder:text-tg-text-hint focus:outline-none focus:ring-1 focus:ring-rose-500 transition-all"
+          className="w-full bg-tg-surface rounded-2xl pl-10 pr-16 py-2.5 text-xs text-tg-text placeholder:text-tg-text-hint focus:outline-none focus:ring-1 focus:ring-rose-500 transition-all"
           autoFocus
         />
-        {query && (
-          <button
-            onClick={() => {
-              setQuery('');
-              setResults([]);
-              setSearched(false);
-            }}
-            className="absolute right-3 top-1/2 -translate-y-1/2 text-tg-text-hint hover:text-tg-text p-1 cursor-pointer"
-          >
-            <X className="w-4 h-4" />
-          </button>
+
+        <div className="absolute right-2.5 top-1/2 -translate-y-1/2 flex items-center gap-1">
+          {query ? (
+            <button
+              onClick={() => {
+                setQuery('');
+                setResults([]);
+                setSuggestions([]);
+                setShowSuggestions(false);
+                setSearched(false);
+              }}
+              className="text-tg-text-hint hover:text-tg-text p-1 cursor-pointer"
+              title="Clear"
+            >
+              <X className="w-4 h-4" />
+            </button>
+          ) : (
+            <button
+              onClick={handlePasteClipboard}
+              className="px-2 py-0.5 rounded-lg text-[10px] font-semibold bg-tg-bg-secondary hover:bg-tg-surface text-tg-text-hint hover:text-tg-text flex items-center gap-1 transition-all active:scale-95 cursor-pointer"
+              title="Paste from Clipboard"
+            >
+              <Clipboard className="w-3 h-3" />
+              <span>Paste</span>
+            </button>
+          )}
+        </div>
+
+        {/* ── Smart Search Autocomplete Dropdown ── */}
+        {showSuggestions && suggestions.length > 0 && (
+          <div className="absolute left-0 right-0 top-full mt-1.5 z-40 bg-tg-surface/95 backdrop-blur-2xl rounded-2xl shadow-2xl overflow-hidden divide-y divide-tg-border/10 animate-in fade-in zoom-in-95 duration-150">
+            <div className="px-3 py-1.5 bg-tg-bg-secondary/40 flex items-center justify-between text-[10px] font-bold text-tg-text-hint uppercase tracking-wider">
+              <span className="flex items-center gap-1">
+                <Sparkles className="w-3 h-3 text-rose-500" />
+                <span>Smart Suggestions</span>
+              </span>
+              <span>{suggestions.length} results</span>
+            </div>
+            {suggestions.map((sugg, i) => (
+              <div
+                key={i}
+                onClick={() => handleSelectSuggestion(sugg)}
+                className="flex items-center gap-2.5 px-3.5 py-2.5 hover:bg-rose-500/10 active:bg-rose-500/15 cursor-pointer transition-colors group"
+              >
+                <Search className="w-3.5 h-3.5 text-tg-text-hint group-hover:text-rose-500 transition-colors shrink-0" />
+                <span className="text-xs text-tg-text font-medium truncate flex-1 group-hover:text-rose-500 transition-colors">
+                  {sugg}
+                </span>
+              </div>
+            ))}
+          </div>
         )}
       </div>
 

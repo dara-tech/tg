@@ -72,6 +72,36 @@ export function MusicAudioController() {
     };
   }, [resume, pause]);
 
+  // Listen to music:seek and music:volume custom events from sliders
+  useEffect(() => {
+    const handleSeek = (e: any) => {
+      const time = e.detail?.time;
+      if (typeof time === 'number') {
+        sendCommand('seekTo', [time, true]);
+      }
+    };
+
+    const handleVolume = (e: any) => {
+      const vol = e.detail?.volume;
+      if (typeof vol === 'number') {
+        if (vol === 0) {
+          sendCommand('mute');
+          sendCommand('setVolume', [0]);
+        } else {
+          sendCommand('unMute');
+          sendCommand('setVolume', [Math.round(vol * 100)]);
+        }
+      }
+    };
+
+    window.addEventListener('music:seek', handleSeek as EventListener);
+    window.addEventListener('music:volume', handleVolume as EventListener);
+    return () => {
+      window.removeEventListener('music:seek', handleSeek as EventListener);
+      window.removeEventListener('music:volume', handleVolume as EventListener);
+    };
+  }, []);
+
   // Synchronize play/pause state with iframe
   useEffect(() => {
     if (isPlaying) {
@@ -83,7 +113,13 @@ export function MusicAudioController() {
 
   // Synchronize volume
   useEffect(() => {
-    sendCommand('setVolume', [Math.round(volume * 100)]);
+    if (volume === 0) {
+      sendCommand('mute');
+      sendCommand('setVolume', [0]);
+    } else {
+      sendCommand('unMute');
+      sendCommand('setVolume', [Math.round(volume * 100)]);
+    }
   }, [volume]);
 
   // Update MediaSession on iOS/Android lockscreen

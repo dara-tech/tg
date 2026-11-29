@@ -219,7 +219,7 @@ export default function DriveScreen() {
   const availableTelegramChannels = useMemo(() => getAvailableTelegramChannels(), []);
 
   return (
-    <div className="flex-1 flex flex-col h-full bg-tg-bg overflow-hidden select-none">
+    <div className="flex-1 min-h-0 flex flex-col h-full bg-tg-bg overflow-hidden select-none">
       {/* ── Top Header (Apple / Telegram Style iOS Navigation Bar) ── */}
       <header className="sticky top-0 z-20 shrink-0 bg-tg-bg/95 backdrop-blur-2xl border-b border-tg-border/15 safe-top">
         <div className="relative flex items-center justify-between px-3 h-12">
@@ -295,12 +295,12 @@ export default function DriveScreen() {
       ) : (
         <div
           className={clsx(
-            'flex-1 overflow-y-auto scrollbar-hide px-3.5 pt-3 space-y-3.5 w-full flex flex-col',
+            'flex-1 min-h-0 overflow-y-auto scrollbar-hide px-3.5 pt-3 space-y-3.5 w-full flex flex-col',
             filteredFiles.length === 0 ? 'pb-3.5' : 'pb-24'
           )}
         >
           {/* Drive Storage Capacity Banner */}
-          <div className="bg-gradient-to-br from-amber-500/10 via-tg-surface to-tg-surface rounded-3xl p-4 border border-amber-500/20 shadow-xs space-y-3">
+          <div className="shrink-0 bg-gradient-to-br from-amber-500/10 via-tg-surface to-tg-surface rounded-3xl p-4 border border-amber-500/20 shadow-xs space-y-3">
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-2.5">
                 <div className="w-10 h-10 flex items-center justify-center shrink-0">
@@ -347,7 +347,7 @@ export default function DriveScreen() {
           </div>
 
           {/* Search Bar */}
-          <div className="relative">
+          <div className="shrink-0 relative">
             <Search className="w-4 h-4 text-tg-text-hint absolute left-3 top-1/2 -translate-y-1/2" />
             <input
               type="text"
@@ -367,7 +367,7 @@ export default function DriveScreen() {
           </div>
 
           {/* Category Filter Pills */}
-          <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
+          <div className="shrink-0 flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
             {[
               { id: 'all', label: `All (${stats.totalFiles})` },
               { id: 'documents', label: `Docs (${stats.documentsCount})` },
@@ -400,7 +400,7 @@ export default function DriveScreen() {
               <p className="text-xs text-tg-text-hint">Fetching files from Telegram Cloud Storage...</p>
             </div>
           ) : filteredFiles.length === 0 ? (
-            <div className="flex-1 min-h-[360px] flex flex-col items-center justify-center text-center space-y-4 bg-tg-surface/40 rounded-3xl border border-tg-border/20 p-6">
+            <div className="flex-1 min-h-[460px] max-sm:min-h-[calc(100dvh-380px)] flex flex-col items-center justify-center text-center space-y-4 bg-tg-surface/40 rounded-3xl border border-tg-border/20 p-6">
               <div className="w-20 h-20 flex items-center justify-center mx-auto">
                 <img src="/icons/cloud-drive.png" alt="Cloud Drive" className="w-full h-full object-contain drop-shadow-sm" />
               </div>

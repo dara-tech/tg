@@ -4,6 +4,7 @@ import path from 'path';
 import fs from 'fs';
 import os from 'os';
 import { exec } from 'child_process';
+import { Ytdl } from '@distube/ytdl-core';
 import type { Plugin, ViteDevServer } from 'vite';
 
 function apiDevMiddleware(env: Record<string, string>): Plugin {
@@ -229,38 +230,33 @@ function apiDevMiddleware(env: Record<string, string>): Plugin {
             return;
           }
 
-          const tmpDir = os.tmpdir();
-          const targetFile = path.join(tmpDir, `music_${id}.mp3`);
+          try {
+            const ytdl = new Ytdl();
+            const stream = ytdl.download(`https://www.youtube.com/watch?v=${id}`, {
+              filter: (f: any) => f.hasAudio && !f.hasVideo,
+            });
 
-          if (fs.existsSync(targetFile)) {
-            const stat = fs.statSync(targetFile);
             res.statusCode = 200;
-            res.setHeader('Content-Type', 'audio/mpeg');
-            res.setHeader('Content-Length', stat.size);
-            res.setHeader('Content-Disposition', `attachment; filename="track_${id}.mp3"`);
-            const readStream = fs.createReadStream(targetFile);
-            readStream.pipe(res);
-            return;
-          }
+            res.setHeader('Content-Type', 'audio/mp4');
+            res.setHeader('Content-Disposition', `attachment; filename="track_${id}.m4a"`);
 
-          const cmd = `yt-dlp -x --audio-format mp3 --no-playlist -o "${targetFile}" "https://www.youtube.com/watch?v=${id}"`;
-          exec(cmd, { timeout: 40000 }, (err) => {
-            if (err || !fs.existsSync(targetFile)) {
-              console.error('[Music Convert] Conversion error:', err);
+            stream.pipe(res);
+            stream.on('error', (err: any) => {
+              console.error('[Music Convert] Stream error:', err);
+              if (!res.headersSent) {
+                res.statusCode = 500;
+                res.setHeader('Content-Type', 'application/json');
+                res.end(JSON.stringify({ error: 'Failed to extract audio' }));
+              }
+            });
+          } catch (err: any) {
+            console.error('[Music Convert] Error:', err);
+            if (!res.headersSent) {
               res.statusCode = 500;
               res.setHeader('Content-Type', 'application/json');
               res.end(JSON.stringify({ error: 'Failed to convert audio' }));
-              return;
             }
-
-            const stat = fs.statSync(targetFile);
-            res.statusCode = 200;
-            res.setHeader('Content-Type', 'audio/mpeg');
-            res.setHeader('Content-Length', stat.size);
-            res.setHeader('Content-Disposition', `attachment; filename="track_${id}.mp3"`);
-            const readStream = fs.createReadStream(targetFile);
-            readStream.pipe(res);
-          });
+          }
           return;
         }
 

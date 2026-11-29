@@ -113,9 +113,10 @@ export async function convertAndSaveToTelegramStorage(
       throw new Error('Invalid audio stream received');
     }
 
-    // Clean filename for storage
-    const cleanFileName = `${track.title.replace(/[\\/:*?"<>|]/g, '').trim()} - ${track.artist.replace(/[\\/:*?"<>|]/g, '').trim()}.mp3`;
-    const audioFile = new File([audioBlob], cleanFileName, { type: 'audio/mpeg' });
+    const mime = res.headers.get('content-type') || 'audio/mp4';
+    const ext = mime.includes('mpeg') || mime.includes('mp3') ? 'mp3' : 'm4a';
+    const cleanFileName = `${track.title.replace(/[\\/:*?"<>|]/g, '').trim()} - ${track.artist.replace(/[\\/:*?"<>|]/g, '').trim()}.${ext}`;
+    const audioFile = new File([audioBlob], cleanFileName, { type: mime });
 
     onProgress?.('Saving to Telegram Cloud Storage channel...');
 

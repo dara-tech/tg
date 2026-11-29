@@ -16,40 +16,31 @@ export default function MusicScreen() {
 
   return (
     <div className="flex-1 flex flex-col h-full bg-tg-bg overflow-hidden select-none relative">
-      {/* ── Top Header (Apple Music iOS Style) ── */}
-      <header className="sticky top-0 z-20 shrink-0 bg-tg-bg/95 backdrop-blur-2xl border-b border-tg-border/15 safe-top">
+      {/* ── Top Header (Apple Music iOS Style - Borderless) ── */}
+      <header className="sticky top-0 z-20 shrink-0 bg-tg-bg/95 backdrop-blur-2xl safe-top">
         <div className="flex items-center justify-between px-3 h-13">
           {/* Left: Back to Tools */}
           <button
             onClick={() => router.push('/tools')}
-            className="w-8 h-8 rounded-full bg-tg-bg-secondary hover:bg-tg-surface border border-tg-border/30 text-tg-text flex items-center justify-center active:scale-95 transition-all shadow-xs z-10 cursor-pointer"
+            className="w-8 h-8 rounded-full bg-tg-bg-secondary hover:bg-tg-surface text-tg-text flex items-center justify-center active:scale-95 transition-all shadow-xs z-10 cursor-pointer"
             title="Back to Tools"
             aria-label="Back to Tools"
           >
             <ChevronLeft className="w-4 h-4 stroke-[2.5] -ml-0.5" />
           </button>
 
-          {/* Center: Title & Icon */}
-          <div className="flex items-center gap-2">
-            <div className="w-6 h-6 rounded-lg overflow-hidden shrink-0 shadow-xs">
-              <img
-                src="/icons/music.svg"
-                alt="Music"
-                className="w-full h-full object-contain"
-              />
-            </div>
-            <h1 className="text-sm font-bold text-tg-text tracking-tight">Music</h1>
-          </div>
+          {/* Center: Title Only (No Icon) */}
+          <h1 className="text-base font-bold text-tg-text tracking-tight">Music</h1>
 
-          {/* Right: Tab Selector Pills */}
-          <div className="flex items-center gap-1 z-10">
+          {/* Right: Tab Selector Pills (Borderless) */}
+          <div className="flex items-center gap-1.5 z-10">
             <button
               onClick={() => setActiveTab('explore')}
               className={clsx(
-                'w-8 h-8 rounded-full flex items-center justify-center active:scale-95 transition-all cursor-pointer border',
+                'w-8 h-8 rounded-full flex items-center justify-center active:scale-95 transition-all cursor-pointer',
                 activeTab === 'explore'
-                  ? 'bg-rose-500 text-white border-rose-500 shadow-xs'
-                  : 'bg-tg-surface text-tg-text-secondary hover:text-tg-text border-tg-border/30'
+                  ? 'bg-rose-500 text-white shadow-xs font-bold'
+                  : 'bg-tg-surface text-tg-text-secondary hover:text-tg-text'
               )}
               title="Explore Music"
             >
@@ -59,10 +50,10 @@ export default function MusicScreen() {
             <button
               onClick={() => setActiveTab('search')}
               className={clsx(
-                'w-8 h-8 rounded-full flex items-center justify-center active:scale-95 transition-all cursor-pointer border',
+                'w-8 h-8 rounded-full flex items-center justify-center active:scale-95 transition-all cursor-pointer',
                 activeTab === 'search'
-                  ? 'bg-rose-500 text-white border-rose-500 shadow-xs'
-                  : 'bg-tg-surface text-tg-text-secondary hover:text-tg-text border-tg-border/30'
+                  ? 'bg-rose-500 text-white shadow-xs font-bold'
+                  : 'bg-tg-surface text-tg-text-secondary hover:text-tg-text'
               )}
               title="Search Music"
             >
@@ -72,10 +63,10 @@ export default function MusicScreen() {
             <button
               onClick={() => setActiveTab('library')}
               className={clsx(
-                'w-8 h-8 rounded-full flex items-center justify-center active:scale-95 transition-all cursor-pointer border',
+                'w-8 h-8 rounded-full flex items-center justify-center active:scale-95 transition-all cursor-pointer',
                 activeTab === 'library'
-                  ? 'bg-rose-500 text-white border-rose-500 shadow-xs'
-                  : 'bg-tg-surface text-tg-text-secondary hover:text-tg-text border-tg-border/30'
+                  ? 'bg-rose-500 text-white shadow-xs font-bold'
+                  : 'bg-tg-surface text-tg-text-secondary hover:text-tg-text'
               )}
               title="My Library"
             >

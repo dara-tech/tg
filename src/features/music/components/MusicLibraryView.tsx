@@ -64,8 +64,8 @@ export function MusicLibraryView() {
 
   return (
     <div className="space-y-4 px-4 pb-28">
-      {/* ── Sub Navigation Tabs ── */}
-      <div className="flex items-center gap-1.5 p-1 bg-tg-surface rounded-2xl border border-tg-border/30">
+      {/* ── Sub Navigation Tabs (Borderless) ── */}
+      <div className="flex items-center gap-1.5 p-1 bg-tg-surface rounded-2xl shadow-xs">
         <button
           onClick={() => setSubTab('telegram')}
           className={clsx(
@@ -106,9 +106,9 @@ export function MusicLibraryView() {
         </button>
       </div>
 
-      {/* ── Banner when on Telegram tab ── */}
+      {/* ── Banner when on Telegram tab (Borderless) ── */}
       {subTab === 'telegram' && (
-        <div className="bg-gradient-to-r from-sky-500/10 via-rose-500/10 to-tg-surface p-3.5 rounded-2xl border border-sky-500/20 flex items-center justify-between">
+        <div className="bg-gradient-to-r from-sky-500/10 via-rose-500/10 to-tg-surface p-3.5 rounded-2xl flex items-center justify-between shadow-xs">
           <div className="space-y-0.5">
             <h4 className="text-xs font-bold text-tg-text">Telegram Cloud Storage</h4>
             <p className="text-[11px] text-tg-text-hint">
@@ -134,9 +134,9 @@ export function MusicLibraryView() {
         </div>
       )}
 
-      {/* ── Empty State ── */}
+      {/* ── Empty State (Borderless) ── */}
       {activeList.length === 0 ? (
-        <div className="py-20 text-center space-y-3 bg-tg-surface/40 rounded-3xl border border-tg-border/20 p-6">
+        <div className="py-20 text-center space-y-3 bg-tg-surface/40 rounded-3xl p-6">
           <div className="w-16 h-16 rounded-3xl bg-rose-500/10 text-rose-500 flex items-center justify-center mx-auto shadow-xs">
             {subTab === 'telegram' ? (
               <Music className="w-8 h-8" />
@@ -164,7 +164,7 @@ export function MusicLibraryView() {
           </div>
         </div>
       ) : (
-        /* ── Track List ── */
+        /* ── Track List (Borderless) ── */
         <div className="space-y-1.5">
           {activeList.map((track, idx) => {
             const isCurrent = currentTrack?.id === track.id;
@@ -176,14 +176,14 @@ export function MusicLibraryView() {
                 key={`${track.id}-${idx}`}
                 onClick={() => playTrack(track, activeList)}
                 className={clsx(
-                  'flex items-center justify-between p-2.5 rounded-2xl transition-all cursor-pointer group active:scale-[0.99] border',
+                  'flex items-center justify-between p-2.5 rounded-2xl transition-all cursor-pointer group active:scale-[0.99]',
                   isCurrent
-                    ? 'bg-rose-500/10 border-rose-500/30'
-                    : 'bg-tg-surface/60 hover:bg-tg-surface border-tg-border/20'
+                    ? 'bg-rose-500/15'
+                    : 'bg-tg-surface/60 hover:bg-tg-surface'
                 )}
               >
                 <div className="flex items-center gap-3 min-w-0 flex-1">
-                  <div className="relative w-12 h-12 rounded-xl overflow-hidden bg-tg-bg-secondary shrink-0 shadow-xs border border-tg-border/20">
+                  <div className="relative w-12 h-12 rounded-xl overflow-hidden bg-tg-bg-secondary shrink-0 shadow-xs">
                     {track.thumbnail ? (
                       <img
                         src={track.thumbnail}

@@ -84,7 +84,7 @@ export function MusicExploreView() {
 
   return (
     <div className="space-y-5 pb-28">
-      {/* ── Category Pills (Real Dynamic Queries) ── */}
+      {/* ── Category Pills (Real Dynamic Queries - Borderless) ── */}
       <div className="flex items-center gap-1.5 overflow-x-auto scrollbar-hide px-4 pt-1">
         {MUSIC_CATEGORIES.map((cat) => {
           const isSel = selectedCategory === cat.id;
@@ -96,7 +96,7 @@ export function MusicExploreView() {
                 'px-3.5 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap transition-all active:scale-95 cursor-pointer shrink-0',
                 isSel
                   ? 'bg-rose-500 text-white font-bold shadow-xs'
-                  : 'bg-tg-surface text-tg-text-secondary hover:text-tg-text border border-tg-border/25'
+                  : 'bg-tg-surface text-tg-text-secondary hover:text-tg-text'
               )}
             >
               {cat.name}
@@ -105,9 +105,9 @@ export function MusicExploreView() {
         })}
       </div>
 
-      {/* ── Hero Featured Header Banner ── */}
+      {/* ── Hero Featured Header Banner (Borderless) ── */}
       <div className="px-4">
-        <div className="relative rounded-3xl overflow-hidden p-4 bg-gradient-to-br from-rose-500/20 via-tg-surface to-purple-600/20 border border-rose-500/20 shadow-xs flex items-center justify-between">
+        <div className="relative rounded-3xl overflow-hidden p-4 bg-gradient-to-br from-rose-500/20 via-tg-surface to-purple-600/20 shadow-xs flex items-center justify-between">
           <div className="space-y-1 max-w-[240px]">
             <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-rose-500 text-white inline-flex items-center gap-1">
               <Sparkles className="w-3 h-3" />
@@ -143,7 +143,7 @@ export function MusicExploreView() {
             {Array.from({ length: 6 }).map((_, i) => (
               <div
                 key={i}
-                className="flex items-center gap-3 p-2.5 rounded-2xl bg-tg-surface/40 border border-tg-border/15 animate-pulse"
+                className="flex items-center gap-3 p-2.5 rounded-2xl bg-tg-surface/40 animate-pulse"
               >
                 <div className="w-5 h-4 bg-tg-border/30 rounded" />
                 <div className="w-12 h-12 rounded-xl bg-tg-border/30 shrink-0" />
@@ -155,7 +155,7 @@ export function MusicExploreView() {
             ))}
           </div>
         ) : tracks.length === 0 ? (
-          <div className="py-16 text-center space-y-3 bg-tg-surface/40 rounded-3xl border border-tg-border/20 p-6">
+          <div className="py-16 text-center space-y-3 bg-tg-surface/40 rounded-3xl p-6">
             <Music className="w-8 h-8 text-rose-500 mx-auto opacity-70" />
             <p className="text-xs text-tg-text-hint">No tracks found. Try switching category.</p>
           </div>
@@ -173,10 +173,10 @@ export function MusicExploreView() {
                   key={track.id}
                   onClick={() => playTrack(track, tracks)}
                   className={clsx(
-                    'flex items-center justify-between p-2.5 rounded-2xl transition-all cursor-pointer group active:scale-[0.99] border',
+                    'flex items-center justify-between p-2.5 rounded-2xl transition-all cursor-pointer group active:scale-[0.99]',
                     isCurrent
-                      ? 'bg-rose-500/10 border-rose-500/30'
-                      : 'bg-tg-surface/60 hover:bg-tg-surface border-tg-border/20'
+                      ? 'bg-rose-500/15'
+                      : 'bg-tg-surface/60 hover:bg-tg-surface'
                   )}
                 >
                   {/* Left: Rank, Thumbnail, Info */}
@@ -190,7 +190,7 @@ export function MusicExploreView() {
                       {idx + 1}
                     </span>
 
-                    <div className="relative w-12 h-12 rounded-xl overflow-hidden bg-tg-bg-secondary shrink-0 shadow-xs border border-tg-border/20">
+                    <div className="relative w-12 h-12 rounded-xl overflow-hidden bg-tg-bg-secondary shrink-0 shadow-xs">
                       <img
                         src={track.thumbnail}
                         alt={track.title}

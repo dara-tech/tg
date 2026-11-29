@@ -70,7 +70,11 @@ export function KeepAliveTabs({ children }: { children: React.ReactNode }) {
           <SettingsScreen />
         </div>
       )}
-      {!activeTab && children}
+      {!activeTab && (
+        <div className="flex-1 min-h-0 flex flex-col h-full w-full">
+          {children}
+        </div>
+      )}
     </>
   );
 }

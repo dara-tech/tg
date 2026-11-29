@@ -59,6 +59,7 @@ type CameraMode = 'PHOTO' | 'RECOMPOSE' | '3D_CAMERA' | 'DEPTH';
 export default function PhotographyScreen() {
   const router = useRouter();
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const nativeCameraInputRef = useRef<HTMLInputElement>(null);
   const videoRef = useRef<HTMLVideoElement>(null);
 
   // iPhone Pro Camera State: Live Camera active by default!
@@ -72,8 +73,8 @@ export default function PhotographyScreen() {
   const [aspectRatio, setAspectRatio] = useState<number>(4 / 3); // Default iPhone 4:3
   const [gridOverlay, setGridOverlay] = useState<'thirds' | 'golden' | 'center' | 'off'>('thirds');
 
-  // AI Auto Light & Exposure System
-  const [lightingMode, setLightingMode] = useState<LightingMode>('auto');
+  // AI Auto Light & Exposure System: Default to 'off' (Raw Natural 100% True Color)
+  const [lightingMode, setLightingMode] = useState<LightingMode>('off');
   const [lightingIntensity, setLightingIntensity] = useState<number>(1.0);
   const [ambientLux, setAmbientLux] = useState<number>(0.5);
   const [isLowLight, setIsLowLight] = useState<boolean>(false);
@@ -135,8 +136,9 @@ export default function PhotographyScreen() {
       const stream = await navigator.mediaDevices.getUserMedia({
         video: {
           facingMode: cameraFacing,
-          width: { ideal: 1920 },
-          height: { ideal: 1080 },
+          width: { ideal: 4032, min: 1920 },
+          height: { ideal: 3024, min: 1080 },
+          aspectRatio: { ideal: 4 / 3 },
         },
         audio: false,
       });
@@ -290,38 +292,65 @@ export default function PhotographyScreen() {
   }, [cameraMode, depthResult]);
 
   // -------------------------------------------------------------
-  // Shutter Snap: Capture Real Frame from Device Camera
+  // Shutter Snap: Capture Real High-Resolution Frame from Device Camera
   // -------------------------------------------------------------
-  const handleShutter = () => {
+  const handleShutter = async () => {
     // 1. Shutter flash effect
     setShutterFlashing(true);
     setTimeout(() => setShutterFlashing(false), 120);
 
-    // 2. If in Live Camera mode, capture real video frame
-    if (isLiveCamera && videoRef.current) {
-      const v = videoRef.current;
-      const c = document.createElement('canvas');
-      const vw = v.videoWidth || 1920;
-      const vh = v.videoHeight || 1080;
-      c.width = vw;
-      c.height = vh;
-      const ctx = c.getContext('2d');
-      if (ctx) {
-        if (isHardwareZoom || opticalZoom <= 1.0) {
-          ctx.drawImage(v, 0, 0, vw, vh);
-        } else {
-          // Precise sensor crop zoom matching the live viewfinder 1:1
-          const crop = calculateSensorCrop(vw, vh, opticalZoom);
-          ctx.drawImage(v, crop.sx, crop.sy, crop.sw, crop.sh, 0, 0, vw, vh);
+    // 2. If in Live Camera mode, capture at full sensor resolution
+    if (isLiveCamera) {
+      // Method A: Hardware ImageCapture API (Full 12MP/24MP/48MP sensor photo with Apple ISP colors)
+      if (streamRef.current && (opticalZoom <= 1.0 || isHardwareZoom)) {
+        const track = streamRef.current.getVideoTracks()[0];
+        if (track && typeof (window as any).ImageCapture === 'function') {
+          try {
+            const capturer = new (window as any).ImageCapture(track);
+            const photoBlob = await capturer.takePhoto();
+            const snapUrl = URL.createObjectURL(photoBlob);
+            setCapturedImageSrc(snapUrl);
+            setIsLiveCamera(false);
+            setCameraMode('RECOMPOSE');
+            toast('Captured in full native resolution with original Apple colors', 'success');
+            return;
+          } catch (e) {
+            console.warn('ImageCapture.takePhoto fallback to canvas frame:', e);
+          }
         }
-        // Preserve pure raw frame so liveLightingFilter renders 1:1 without double-filtering
-        const snapUrl = c.toDataURL('image/jpeg', 0.98);
-        setCapturedImageSrc(snapUrl);
-        setIsLiveCamera(false);
-        setCameraMode('RECOMPOSE');
-        toast(`Captured at ${opticalZoom}x optical! Running Deep Composition Analysis...`, 'success');
       }
-      return;
+
+      // Method B: High-resolution frame grab from video track with Display P3 wide-gamut
+      if (videoRef.current) {
+        const v = videoRef.current;
+        const c = document.createElement('canvas');
+        const vw = v.videoWidth || 3840;
+        const vh = v.videoHeight || 2880;
+        c.width = vw;
+        c.height = vh;
+        let ctx: CanvasRenderingContext2D | null = null;
+        try {
+          ctx = c.getContext('2d', { colorSpace: 'display-p3' });
+        } catch {}
+        if (!ctx) ctx = c.getContext('2d');
+
+        if (ctx) {
+          if (isHardwareZoom || opticalZoom <= 1.0) {
+            ctx.drawImage(v, 0, 0, vw, vh);
+          } else {
+            // Precise sensor crop zoom matching the live viewfinder 1:1
+            const crop = calculateSensorCrop(vw, vh, opticalZoom);
+            ctx.drawImage(v, crop.sx, crop.sy, crop.sw, crop.sh, 0, 0, vw, vh);
+          }
+          // Preserve pure raw frame so liveLightingFilter renders 1:1 without double-filtering
+          const snapUrl = c.toDataURL('image/jpeg', 0.98);
+          setCapturedImageSrc(snapUrl);
+          setIsLiveCamera(false);
+          setCameraMode('RECOMPOSE');
+          toast(`Captured at ${opticalZoom}x! Running Deep Composition Analysis...`, 'success');
+        }
+        return;
+      }
     }
 
     // 3. If in photo / recompose mode with captured photo, prompt retake or export
@@ -567,6 +596,18 @@ export default function PhotographyScreen() {
               <ZapOff className="w-4 h-4" />
             )}
           </button>
+
+          {/* Native 48MP Apple Camera (Opens Real iPhone Camera with 100% Native Colors & Resolution) */}
+          {isLiveCamera && (
+            <button
+              onClick={() => nativeCameraInputRef.current?.click()}
+              className="h-9 px-2.5 rounded-full bg-white/10 hover:bg-white/20 text-white/90 active:scale-90 transition-all border border-white/15 cursor-pointer shrink-0 flex items-center gap-1 font-mono text-[11px] font-bold"
+              title="Shoot with Native 48MP iPhone Camera (Original Apple Colors & Resolution)"
+            >
+              <Camera className="w-3.5 h-3.5 text-[#ffd60a]" />
+              <span>48MP</span>
+            </button>
+          )}
         </div>
 
         {/* Center: Perfectly Mathematically Centered Status & Pro Drawer Trigger */}
@@ -640,6 +681,14 @@ export default function PhotographyScreen() {
           ref={fileInputRef}
           type="file"
           accept="image/*"
+          className="hidden"
+          onChange={handleFileUpload}
+        />
+        <input
+          ref={nativeCameraInputRef}
+          type="file"
+          accept="image/*"
+          capture="environment"
           className="hidden"
           onChange={handleFileUpload}
         />

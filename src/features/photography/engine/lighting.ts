@@ -189,12 +189,12 @@ export function applyLightingToCanvas(
 
   switch (mode) {
     case 'auto':
-      // Adaptive Smart HDR
-      gamma = ambientLux < 0.35 ? 0.68 - (0.35 - ambientLux) * 0.4 * intensity : 0.82;
-      gain = 1.08 + 0.15 * intensity;
-      colorTempR = 1.02;
-      colorTempG = 1.01;
-      colorTempB = 0.99;
+      // Adaptive Smart HDR: only lifts dark shadows, 100% preserves original color fidelity
+      gamma = ambientLux < 0.35 ? 0.78 - (0.35 - ambientLux) * 0.3 * intensity : 0.90;
+      gain = 1.04 + 0.08 * intensity;
+      colorTempR = 1.0;
+      colorTempG = 1.0;
+      colorTempB = 1.0;
       break;
 
     case 'studio':

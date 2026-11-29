@@ -78,11 +78,15 @@ export const CameraCaptureModal: React.FC<CameraCaptureModalProps> = ({
     const canvas = document.createElement('canvas');
     canvas.width = video.videoWidth || 1280;
     canvas.height = video.videoHeight || 720;
-    const ctx = canvas.getContext('2d');
+    let ctx: CanvasRenderingContext2D | null = null;
+    try {
+      ctx = canvas.getContext('2d', { colorSpace: 'display-p3' });
+    } catch {}
+    if (!ctx) ctx = canvas.getContext('2d');
     if (!ctx) return;
 
     if (autoLightOn) {
-      ctx.filter = 'brightness(1.18) contrast(1.08) saturate(1.08)';
+      ctx.filter = 'brightness(1.06) contrast(1.02)';
     }
     ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
 

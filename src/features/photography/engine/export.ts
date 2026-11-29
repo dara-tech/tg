@@ -44,7 +44,11 @@ export async function exportComposedPhotograph(
   const exportCanvas = document.createElement('canvas');
   exportCanvas.width = pxW;
   exportCanvas.height = pxH;
-  const ctx = exportCanvas.getContext('2d');
+  let ctx: CanvasRenderingContext2D | null = null;
+  try {
+    ctx = exportCanvas.getContext('2d', { colorSpace: 'display-p3' });
+  } catch {}
+  if (!ctx) ctx = exportCanvas.getContext('2d');
   if (!ctx) throw new Error('Could not get export context');
 
   // Apply EXACT same GPU shader filter as live viewfinder for 100% consistency
@@ -140,7 +144,11 @@ export async function getComposedPhotographBlob(
   const exportCanvas = document.createElement('canvas');
   exportCanvas.width = pxW;
   exportCanvas.height = pxH;
-  const ctx = exportCanvas.getContext('2d');
+  let ctx: CanvasRenderingContext2D | null = null;
+  try {
+    ctx = exportCanvas.getContext('2d', { colorSpace: 'display-p3' });
+  } catch {}
+  if (!ctx) ctx = exportCanvas.getContext('2d');
   if (!ctx) throw new Error('Could not get export context');
 
   if (options.cssFilter && options.cssFilter !== 'none') {

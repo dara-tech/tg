@@ -59,6 +59,8 @@ interface CustomAiApp {
   badgeColor?: string;
   customIconSrc: string;
   iconGradient: string;
+  hoverBorder?: string;
+  hoverColor?: string;
   category: 'core' | 'creative' | 'business';
   openMode: 'fullscreen' | 'route';
   subAppId?: SubAppId;
@@ -319,6 +321,8 @@ export default function AiScreen() {
       badgeColor: 'bg-rose-500',
       customIconSrc: '/icons/ai-brain.png',
       iconGradient: 'from-amber-400 via-rose-500 to-pink-500',
+      hoverBorder: 'group-hover:border-rose-500/50',
+      hoverColor: 'group-hover:text-rose-500',
       category: 'core',
       openMode: 'fullscreen',
       subAppId: 'voice',
@@ -332,6 +336,8 @@ export default function AiScreen() {
       badgeColor: 'bg-blue-600',
       customIconSrc: '/icons/voice-transcribe.png',
       iconGradient: 'from-blue-500 via-indigo-600 to-violet-600',
+      hoverBorder: 'group-hover:border-blue-500/50',
+      hoverColor: 'group-hover:text-blue-500',
       category: 'core',
       openMode: 'route',
       route: '/transcribe',
@@ -345,6 +351,8 @@ export default function AiScreen() {
       badgeColor: 'bg-purple-600',
       customIconSrc: '/avatars/cinedirector.png',
       iconGradient: 'from-fuchsia-500 via-purple-600 to-pink-600',
+      hoverBorder: 'group-hover:border-purple-500/50',
+      hoverColor: 'group-hover:text-purple-500',
       category: 'creative',
       openMode: 'fullscreen',
       subAppId: 'image',
@@ -358,6 +366,8 @@ export default function AiScreen() {
       badgeColor: 'bg-emerald-600',
       customIconSrc: '/avatars/grammarpolice.png',
       iconGradient: 'from-emerald-500 via-teal-500 to-green-600',
+      hoverBorder: 'group-hover:border-emerald-500/50',
+      hoverColor: 'group-hover:text-emerald-500',
       category: 'core',
       openMode: 'fullscreen',
       subAppId: 'khmer',
@@ -371,6 +381,8 @@ export default function AiScreen() {
       badgeColor: 'bg-amber-500',
       customIconSrc: '/avatars/dreamteller.svg',
       iconGradient: 'from-amber-500 via-orange-500 to-rose-500',
+      hoverBorder: 'group-hover:border-amber-500/50',
+      hoverColor: 'group-hover:text-amber-500',
       category: 'business',
       openMode: 'fullscreen',
       subAppId: 'summarizer',
@@ -1507,69 +1519,16 @@ export default function AiScreen() {
         </div>
       </div>
 
-      {/* ── Main Banking Dashboard Body ── */}
-      <div className="p-4 space-y-4 max-w-xl mx-auto w-full">
-        {/* Featured Spotlight Card */}
-        {!menuSearch && (
-          <div className="p-4 rounded-2xl bg-gradient-to-r from-blue-600/15 via-indigo-600/15 to-purple-600/15 border border-tg-blue/30 relative overflow-hidden shadow-xs">
-            <div className="relative z-10 space-y-2">
-              <div className="flex items-center gap-2">
-                <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-rose-500 text-white tracking-wide uppercase">
-                  Featured App
-                </span>
-                <span className="text-[11px] text-tg-blue font-semibold">
-                  AI Call & Voice Companions
-                </span>
-              </div>
-
-              <div>
-                <h3 className="text-base font-bold text-tg-text leading-tight">
-                  AI Call (Voice & Chat)
-                </h3>
-                <p className="text-xs text-tg-text-secondary mt-0.5 line-clamp-2">
-                  Real-time two-way voice companions with Bopha, Lily, Dara, Dev Lead & more.
-                </p>
-              </div>
-
-              <div className="flex items-center gap-2 pt-1">
-                <button
-                  onClick={() => setActiveSubApp('voice')}
-                  className="px-3.5 py-1.5 rounded-xl bg-tg-blue text-white text-xs font-bold flex items-center gap-1.5 shadow-xs hover:bg-tg-blue/90 active:scale-95 transition-all"
-                >
-                  <Mic className="w-3.5 h-3.5" />
-                  <span>Open AI Call</span>
-                </button>
-                <button
-                  onClick={() => {
-                    const defaultPersona = AI_PERSONAS.bopha || Object.values(AI_PERSONAS)[0];
-                    if (defaultPersona) handleStartCall(defaultPersona);
-                  }}
-                  className="px-3 py-1.5 rounded-xl bg-tg-surface border border-tg-border/40 text-tg-text text-xs font-semibold flex items-center gap-1.5 hover:bg-tg-surface/80 active:scale-95 transition-all"
-                >
-                  <span>Direct Call</span>
-                  <ArrowRight className="w-3 h-3 text-tg-text-hint" />
-                </button>
-              </div>
-            </div>
-
-            <div className="absolute right-2 -bottom-3 w-28 h-28 opacity-15 pointer-events-none">
-              <img src="/icons/ai-brain.png" alt="Decoration" className="w-full h-full object-contain" />
-            </div>
+      {/* ── App Launcher Grid (Exact Match to Tools Screen) ── */}
+      <div className="p-4 max-w-xl mx-auto w-full">
+        {filteredApps.length === 0 ? (
+          <div className="py-12 text-center space-y-2">
+            <p className="text-xs font-semibold text-tg-text">No apps found</p>
+            <p className="text-[11px] text-tg-text-hint">
+              Try searching for &quot;Call&quot;, &quot;Image&quot;, or &quot;Translate&quot;
+            </p>
           </div>
-        )}
-
-        {/* ── Section: AI Services (Banking App 4-Column Grid) ── */}
-        <div className="space-y-3">
-          <div className="flex items-center justify-between px-1">
-            <h3 className="text-xs font-bold text-tg-text tracking-wide uppercase">
-              AI Services Directory
-            </h3>
-            <span className="text-[11px] text-tg-text-hint font-medium">
-              {filteredApps.length} Apps
-            </span>
-          </div>
-
-          {/* 4-Column Banking Icon Grid */}
+        ) : (
           <div className="grid grid-cols-4 gap-y-4 gap-x-2">
             {filteredApps.map((app) => (
               <button
@@ -1578,118 +1537,36 @@ export default function AiScreen() {
                 className="flex flex-col items-center text-center group active:scale-95 transition-transform focus:outline-none"
               >
                 {/* Squircle Custom Icon Container */}
-                <div className="relative w-15 h-15 sm:w-16 sm:h-16 rounded-[22px] p-0.5 shadow-sm border border-tg-border/30 bg-tg-surface group-hover:border-tg-blue/50 transition-colors flex items-center justify-center overflow-hidden">
-                  {/* Subtle Gradient Glow */}
-                  <div
-                    className={`absolute inset-0 bg-gradient-to-br ${app.iconGradient} opacity-20 group-hover:opacity-30 transition-opacity`}
+                <div
+                  className={`relative w-16 h-16 rounded-[22px] p-2.5 shadow-sm border border-tg-border/30 bg-tg-surface ${
+                    app.hoverBorder || 'group-hover:border-tg-blue/50'
+                  } transition-all flex items-center justify-center overflow-hidden`}
+                >
+                  <img
+                    src={app.customIconSrc}
+                    alt={app.name}
+                    className="w-full h-full object-contain drop-shadow-xs group-hover:scale-105 transition-transform"
+                    onError={(e) => {
+                      (e.currentTarget as HTMLElement).style.display = 'none';
+                    }}
                   />
-
-                  {/* Custom Icon Image */}
-                  <div className="relative w-full h-full rounded-[18px] overflow-hidden flex items-center justify-center p-1.5">
-                    <img
-                      src={app.customIconSrc}
-                      alt={app.name}
-                      className="w-full h-full object-contain rounded-xl drop-shadow-xs"
-                      onError={(e) => {
-                        (e.currentTarget as HTMLElement).style.display = 'none';
-                      }}
-                    />
-                  </div>
-
-                  {/* Corner Badge */}
-                  {app.badge && (
-                    <span
-                      className={`absolute top-1 right-1 px-1 py-0.2 rounded-full text-[8px] font-extrabold text-white leading-tight ${
-                        app.badgeColor || 'bg-tg-blue'
-                      } shadow-xs`}
-                    >
-                      {app.badge}
-                    </span>
-                  )}
                 </div>
 
                 {/* App Label Underneath */}
-                <span className="text-xs font-bold text-tg-text mt-1.5 group-hover:text-tg-blue transition-colors line-clamp-1 w-full px-0.5">
+                <span
+                  className={`text-xs font-semibold text-tg-text mt-1.5 ${
+                    app.hoverColor || 'group-hover:text-tg-blue'
+                  } transition-colors line-clamp-1 w-full px-0.5`}
+                >
                   {app.name}
                 </span>
-                <span className="text-[10px] text-tg-text-hint line-clamp-1 w-full px-0.5 font-medium">
+                <span className="text-[10px] text-tg-text-hint font-medium line-clamp-1 w-full px-0.5">
                   {app.khmerName}
                 </span>
               </button>
             ))}
           </div>
-        </div>
-
-        {/* ── Section: Quick Highlights ── */}
-        <div className="pt-2 space-y-2.5">
-          <div className="flex items-center justify-between px-1">
-            <h3 className="text-xs font-bold text-tg-text tracking-wide uppercase">
-              Quick Highlights
-            </h3>
-          </div>
-
-          <div className="grid grid-cols-2 gap-2.5">
-            {/* Quick Card 1: AI Call */}
-            <div
-              onClick={() => setActiveSubApp('voice')}
-              className="p-3 rounded-2xl bg-tg-bg-secondary border border-tg-border/25 hover:border-tg-border/60 cursor-pointer active:scale-[0.98] transition-all flex items-center gap-2.5"
-            >
-              <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-amber-400 via-rose-500 to-pink-500 p-1 flex items-center justify-center text-white shrink-0">
-                <Mic className="w-5 h-5" />
-              </div>
-              <div className="min-w-0">
-                <h4 className="text-xs font-bold text-tg-text truncate">AI Call</h4>
-                <p className="text-[10px] text-tg-text-hint truncate">Voice Companions</p>
-              </div>
-            </div>
-
-            {/* Quick Card 2: Image Studio */}
-            <div
-              onClick={() => setActiveSubApp('image')}
-              className="p-3 rounded-2xl bg-tg-bg-secondary border border-tg-border/25 hover:border-tg-border/60 cursor-pointer active:scale-[0.98] transition-all flex items-center gap-2.5"
-            >
-              <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-fuchsia-500 to-purple-600 p-1 flex items-center justify-center text-white shrink-0">
-                <ImageIcon className="w-5 h-5" />
-              </div>
-              <div className="min-w-0">
-                <h4 className="text-xs font-bold text-tg-text truncate">Image Studio</h4>
-                <p className="text-[10px] text-tg-text-hint truncate">បង្កើតរូបភាព 4K</p>
-              </div>
-            </div>
-
-            {/* Quick Card 3: AI Translate */}
-            <div
-              onClick={() => setActiveSubApp('khmer')}
-              className="p-3 rounded-2xl bg-tg-bg-secondary border border-tg-border/25 hover:border-tg-border/60 cursor-pointer active:scale-[0.98] transition-all flex items-center gap-2.5"
-            >
-              <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-emerald-500 to-teal-600 p-1 flex items-center justify-center text-white shrink-0">
-                <Languages className="w-5 h-5" />
-              </div>
-              <div className="min-w-0">
-                <h4 className="text-xs font-bold text-tg-text truncate">AI Translate</h4>
-                <p className="text-[10px] text-tg-text-hint truncate">បកប្រែ & អក្ខរាវិរុទ្ធ</p>
-              </div>
-            </div>
-
-            {/* Quick Card 4: Voice Transcribe */}
-            <div
-              onClick={() => router.push('/transcribe')}
-              className="p-3 rounded-2xl bg-tg-bg-secondary border border-tg-border/25 hover:border-tg-border/60 cursor-pointer active:scale-[0.98] transition-all flex items-center gap-2.5"
-            >
-              <div className="w-10 h-10 rounded-xl bg-tg-surface border border-tg-border/20 p-1 flex items-center justify-center shrink-0 overflow-hidden shadow-xs">
-                <img
-                  src="/icons/voice-transcribe.png"
-                  alt="Voice Transcribe"
-                  className="w-full h-full object-contain"
-                />
-              </div>
-              <div className="min-w-0">
-                <h4 className="text-xs font-bold text-tg-text truncate">Voice Transcribe</h4>
-                <p className="text-[10px] text-tg-text-hint truncate">សំឡេង ➔ អត្ថបទ</p>
-              </div>
-            </div>
-          </div>
-        </div>
+        )}
       </div>
     </div>
   );

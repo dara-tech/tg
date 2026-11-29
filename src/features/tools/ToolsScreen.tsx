@@ -15,6 +15,15 @@ interface ToolAppItem {
 
 const APPS: ToolAppItem[] = [
   {
+    id: 'music',
+    name: 'Music',
+    khmerName: 'តន្ត្រី',
+    iconSrc: '/icons/music.png',
+    hoverBorder: 'group-hover:border-rose-500/50',
+    hoverColor: 'group-hover:text-rose-500',
+    route: '/music',
+  },
+  {
     id: 'drive',
     name: 'Cloud Drive',
     khmerName: 'ថាសផ្ទុក Cloud',
@@ -74,6 +83,7 @@ export default function ToolsScreen() {
         app.khmerName.toLowerCase().includes(q) ||
         app.id.toLowerCase().includes(q) ||
         (app.id === 'bank' && ('erp'.includes(q) || 'finance'.includes(q) || 'ledger'.includes(q))) ||
+        (app.id === 'music' && ('song'.includes(q) || 'audio'.includes(q) || 'player'.includes(q) || 'podcast'.includes(q))) ||
         (app.id === 'drive' && ('cloud'.includes(q) || 'storage'.includes(q) || 'channel'.includes(q) || 'file'.includes(q)))
     );
   }, [searchQuery]);

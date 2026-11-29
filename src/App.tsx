@@ -3,6 +3,7 @@ import { Routes, Route, Navigate, useParams } from 'react-router-dom';
 import { Providers } from './app/providers';
 import { KeepAliveTabs } from './components/layout/KeepAliveTabs';
 import { BottomNav } from './components/layout/BottomNav';
+import { SwipeNavigation } from './components/layout/SwipeNavigation';
 
 import HomePage from './app/page';
 import ChatListScreen from './features/chat-list/ChatListScreen';
@@ -99,6 +100,9 @@ export default function App() {
 
         {/* Global bottom navigation */}
         <BottomNav />
+
+        {/* Global edge swipe back and tab swipe gesture */}
+        <SwipeNavigation />
       </div>
     </Providers>
   );

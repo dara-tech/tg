@@ -1562,6 +1562,20 @@ export default function AiScreen() {
                 <p className="text-[10px] text-tg-text-hint truncate">បកប្រែ & អក្ខរាវិរុទ្ធ</p>
               </div>
             </div>
+
+            {/* Quick Card 4: Voice Transcribe */}
+            <div
+              onClick={() => router.push('/transcribe')}
+              className="p-3 rounded-2xl bg-tg-bg-secondary border border-tg-border/25 hover:border-tg-border/60 cursor-pointer active:scale-[0.98] transition-all flex items-center gap-2.5"
+            >
+              <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-blue-500 via-indigo-600 to-violet-600 p-1 flex items-center justify-center text-white shrink-0">
+                <FileText className="w-5 h-5" />
+              </div>
+              <div className="min-w-0">
+                <h4 className="text-xs font-bold text-tg-text truncate">Voice Transcribe</h4>
+                <p className="text-[10px] text-tg-text-hint truncate">សំឡេង ➔ អត្ថបទ</p>
+              </div>
+            </div>
           </div>
         </div>
       </div>

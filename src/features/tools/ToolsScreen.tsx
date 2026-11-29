@@ -15,15 +15,6 @@ interface ToolAppItem {
 
 const APPS: ToolAppItem[] = [
   {
-    id: 'transcribe',
-    name: 'Voice Transcribe',
-    khmerName: 'សំឡេង ➔ អត្ថបទ',
-    iconSrc: '/avatars/translatorpro.png',
-    hoverBorder: 'group-hover:border-blue-500/50',
-    hoverColor: 'group-hover:text-blue-500',
-    route: '/transcribe',
-  },
-  {
     id: 'youtube',
     name: 'YouTube',
     khmerName: 'យូធូប',

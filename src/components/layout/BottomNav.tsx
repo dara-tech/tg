@@ -92,13 +92,12 @@ export function BottomNav() {
         pathname.startsWith('/youtube') ||
         pathname.startsWith('/dailymotion') ||
         pathname.startsWith('/qr-scan') ||
-        pathname.startsWith('/search') ||
-        (pathname.startsWith('/transcribe') && typeof window !== 'undefined' && sessionStorage.getItem('tg_nav_origin') === 'tools')
+        pathname.startsWith('/search')
       );
     if (href === '/ai')
       return (
         pathname.startsWith('/ai') ||
-        (pathname.startsWith('/transcribe') && (typeof window === 'undefined' || sessionStorage.getItem('tg_nav_origin') !== 'tools'))
+        pathname.startsWith('/transcribe')
       );
     if (href === '/calendar')
       return pathname.startsWith('/calendar');

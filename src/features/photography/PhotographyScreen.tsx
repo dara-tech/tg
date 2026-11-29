@@ -355,26 +355,24 @@ export default function PhotographyScreen() {
           </button>
         </div>
 
-        {/* Center: Pro Settings Chevron + Live / Composition Indicator */}
-        <div className="flex items-center gap-2.5">
+        {/* Center: Pro Settings Chevron & Live Badge */}
+        <div className="flex items-center gap-2">
           <button
             onClick={() => setShowProDrawer((p) => !p)}
-            className="w-8 h-8 rounded-full bg-white/10 flex items-center justify-center text-white/90 hover:bg-white/20 active:scale-95 transition-all"
+            className={`w-8 h-8 rounded-full flex items-center justify-center transition-all ${
+              showProDrawer
+                ? 'bg-[#ffd60a] text-black shadow-xs'
+                : 'bg-white/10 text-white/90 hover:bg-white/20'
+            }`}
             title="Pro Settings"
           >
             {showProDrawer ? <ChevronUp className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
           </button>
 
-          {isLiveCamera ? (
+          {isLiveCamera && (
             <div className="px-2.5 py-0.5 rounded-full bg-[#ffd60a] text-black text-[11px] font-bold tracking-wider font-mono shadow-xs">
               LIVE
             </div>
-          ) : (
-            selectedCrop && (
-              <div className="px-2.5 py-0.5 rounded-full bg-white/15 border border-white/20 text-[11px] font-mono font-bold text-[#ffd60a]">
-                COMP {selectedCrop.compositionScore}%
-              </div>
-            )
           )}
         </div>
 
@@ -397,14 +395,14 @@ export default function PhotographyScreen() {
         />
       </header>
 
-      {/* ── Slide-Down Pro Camera Controls Drawer (Consistent Apple Pro Styling) ── */}
+      {/* ── Slide-Down Pro Camera Controls Drawer (Compact & Centered) ── */}
       {showProDrawer && (
         <div
-          className="px-4 py-2.5 bg-black border-b border-white/10 flex items-center justify-center gap-3 text-xs z-30 shrink-0"
+          className="w-full px-3 py-2 bg-black border-b border-white/10 flex items-center justify-center gap-2.5 text-xs z-30 shrink-0"
           style={{ backgroundColor: '#000000' }}
         >
-          {/* Aspect Ratio Selector (4:3 | 1:1 | 16:9) */}
-          <div className="flex items-center gap-1 bg-white/10 p-1 rounded-full border border-white/15 backdrop-blur-md">
+          {/* Aspect Ratio Selector */}
+          <div className="flex items-center gap-0.5 bg-white/10 p-0.5 rounded-full border border-white/15">
             {[
               { label: '4:3', val: 4 / 3 },
               { label: '1:1', val: 1 },
@@ -415,9 +413,9 @@ export default function PhotographyScreen() {
                 <button
                   key={r.label}
                   onClick={() => setAspectRatio(r.val)}
-                  className={`px-3 py-1 rounded-full text-[11px] font-bold font-mono transition-all active:scale-95 ${
+                  className={`px-2.5 py-1 rounded-full text-[10px] font-bold font-mono transition-all active:scale-95 ${
                     isSel
-                      ? 'bg-[#ffd60a] text-black shadow-xs font-extrabold'
+                      ? 'bg-[#ffd60a] text-black font-extrabold shadow-xs'
                       : 'text-white/60 hover:text-white'
                   }`}
                 >
@@ -427,11 +425,13 @@ export default function PhotographyScreen() {
             })}
           </div>
 
-          {/* Grid Guides Toggle (Thirds | Golden | Center | Off) */}
-          <div className="flex items-center gap-1 bg-white/10 p-1 rounded-full border border-white/15 backdrop-blur-md">
+          <div className="w-[1px] h-3.5 bg-white/20 shrink-0" />
+
+          {/* Grid Guides Toggle */}
+          <div className="flex items-center gap-0.5 bg-white/10 p-0.5 rounded-full border border-white/15">
             {[
-              { id: 'thirds', label: 'Thirds' },
-              { id: 'golden', label: 'Golden' },
+              { id: 'thirds', label: '3x3' },
+              { id: 'golden', label: 'Phi' },
               { id: 'center', label: 'Center' },
               { id: 'off', label: 'Off' },
             ].map((g) => {
@@ -440,9 +440,9 @@ export default function PhotographyScreen() {
                 <button
                   key={g.id}
                   onClick={() => setGridOverlay(g.id as any)}
-                  className={`px-3 py-1 rounded-full text-[11px] font-bold font-mono transition-all active:scale-95 ${
+                  className={`px-2.5 py-1 rounded-full text-[10px] font-bold font-mono transition-all active:scale-95 ${
                     isSel
-                      ? 'bg-[#ffd60a] text-black shadow-xs font-extrabold'
+                      ? 'bg-[#ffd60a] text-black font-extrabold shadow-xs'
                       : 'text-white/60 hover:text-white'
                   }`}
                 >
@@ -595,52 +595,31 @@ export default function PhotographyScreen() {
         </div>
       </div>
 
-      {/* ── Composition Score Telemetry Strip (Clean Apple Pro Metrics) ── */}
-      {!isLiveCamera && cameraMode === 'RECOMPOSE' && selectedCrop && (
-        <div
-          className="px-4 py-1 flex items-center justify-center gap-3 text-[11px] font-mono text-white/50 bg-black shrink-0 tracking-wider"
-          style={{ backgroundColor: '#000000' }}
-        >
-          <span>Thirds: <strong className="text-[#ffd60a] font-bold">{selectedCrop.scoreBreakdown.ruleOfThirds}%</strong></span>
-          <span>•</span>
-          <span>Headroom: <strong className="text-[#ffd60a] font-bold">{selectedCrop.scoreBreakdown.headroom}%</strong></span>
-          <span>•</span>
-          <span>Balance: <strong className="text-[#ffd60a] font-bold">{selectedCrop.scoreBreakdown.subjectBalance}%</strong></span>
-        </div>
-      )}
-
-      {/* ── Depth Telemetry in DEPTH Mode ── */}
-      {!isLiveCamera && cameraMode === 'DEPTH' && depthResult && (
-        <div
-          className="px-4 py-1 flex items-center justify-center gap-3 text-[11px] font-mono text-white/50 bg-black shrink-0 tracking-wider"
-          style={{ backgroundColor: '#000000' }}
-        >
-          <span>Confidence: <strong className="text-[#ffd60a] font-bold">{Math.round((depthResult.confidence || 0.9) * 100)}%</strong></span>
-          <span>•</span>
-          <span>Subject: <strong className="text-[#ffd60a] font-bold">{depthResult.subjectDepth > 0 ? `${depthResult.subjectDepth.toFixed(1)}m` : 'Detected'}</strong></span>
-        </div>
-      )}
-
-      {/* ── AI Recommendation Minimal Framing Pills Strip ── */}
+      {/* ── Smart AI Framing Recommendations Carousel ── */}
       {!isLiveCamera && cameraMode === 'RECOMPOSE' && candidates.length > 0 && (
         <div
-          className="px-4 py-1.5 flex items-center justify-center gap-2 overflow-x-auto scrollbar-hide z-20 bg-black shrink-0"
+          className="px-4 py-2 flex items-center justify-center gap-2 overflow-x-auto scrollbar-hide z-20 bg-black shrink-0"
           style={{ backgroundColor: '#000000' }}
         >
           {candidates.map((c, idx) => {
             const isSel = selectedCropIndex === idx;
+            const displayName = c.presetName
+              .replace(' Symmetry', '')
+              .replace(' Narrative', '')
+              .replace('Intimate ', '');
+
             return (
               <button
                 key={c.id}
                 onClick={() => setSelectedCropIndex(idx)}
-                className={`py-1.5 px-3 rounded-full text-xs font-semibold flex items-center gap-1.5 transition-all active:scale-95 whitespace-nowrap ${
+                className={`py-1.5 px-3.5 rounded-full text-xs font-semibold flex items-center gap-2 transition-all active:scale-95 whitespace-nowrap ${
                   isSel
-                    ? 'bg-[#ffd60a] text-black font-bold shadow-md'
-                    : 'bg-white/10 text-white/75 hover:text-white border border-white/10'
+                    ? 'bg-[#ffd60a] text-black font-extrabold shadow-md scale-105'
+                    : 'bg-white/10 text-white/70 hover:text-white border border-white/10'
                 }`}
               >
-                <span>{c.presetName}</span>
-                <span className={`text-[10px] font-mono ${isSel ? 'text-black/80 font-bold' : 'text-[#ffd60a]'}`}>
+                <span>{displayName}</span>
+                <span className={`text-[11px] font-mono ${isSel ? 'text-black/80 font-black' : 'text-[#ffd60a]'}`}>
                   {c.compositionScore}%
                 </span>
               </button>

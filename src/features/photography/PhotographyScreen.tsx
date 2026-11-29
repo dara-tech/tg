@@ -397,53 +397,59 @@ export default function PhotographyScreen() {
         />
       </header>
 
-      {/* ── Slide-Down Pro Camera Controls Drawer ── */}
+      {/* ── Slide-Down Pro Camera Controls Drawer (Consistent Apple Pro Styling) ── */}
       {showProDrawer && (
         <div
-          className="px-4 py-2 bg-[#121214] border-b border-white/10 flex items-center justify-around text-xs z-30 shrink-0"
-          style={{ backgroundColor: '#121214' }}
+          className="px-4 py-2.5 bg-black border-b border-white/10 flex items-center justify-center gap-3 text-xs z-30 shrink-0"
+          style={{ backgroundColor: '#000000' }}
         >
-          {/* Aspect Ratio Selector */}
-          <div className="flex items-center gap-1.5 bg-black/80 p-1 rounded-xl border border-white/10">
+          {/* Aspect Ratio Selector (4:3 | 1:1 | 16:9) */}
+          <div className="flex items-center gap-1 bg-white/10 p-1 rounded-full border border-white/15 backdrop-blur-md">
             {[
               { label: '4:3', val: 4 / 3 },
               { label: '1:1', val: 1 },
               { label: '16:9', val: 16 / 9 },
-            ].map((r) => (
-              <button
-                key={r.label}
-                onClick={() => setAspectRatio(r.val)}
-                className={`px-2.5 py-1 rounded-lg text-[10px] font-bold font-mono transition-all ${
-                  aspectRatio === r.val
-                    ? 'bg-[#ffd60a] text-black shadow-xs'
-                    : 'text-white/60 hover:text-white'
-                }`}
-              >
-                {r.label}
-              </button>
-            ))}
+            ].map((r) => {
+              const isSel = Math.abs(aspectRatio - r.val) < 0.01;
+              return (
+                <button
+                  key={r.label}
+                  onClick={() => setAspectRatio(r.val)}
+                  className={`px-3 py-1 rounded-full text-[11px] font-bold font-mono transition-all active:scale-95 ${
+                    isSel
+                      ? 'bg-[#ffd60a] text-black shadow-xs font-extrabold'
+                      : 'text-white/60 hover:text-white'
+                  }`}
+                >
+                  {r.label}
+                </button>
+              );
+            })}
           </div>
 
-          {/* Grid Guides Toggle */}
-          <div className="flex items-center gap-1 bg-black/80 p-1 rounded-xl border border-white/10">
+          {/* Grid Guides Toggle (Thirds | Golden | Center | Off) */}
+          <div className="flex items-center gap-1 bg-white/10 p-1 rounded-full border border-white/15 backdrop-blur-md">
             {[
-              { id: 'thirds', label: '# 3rds' },
-              { id: 'golden', label: 'ϕ Gold' },
-              { id: 'center', label: '+ Center' },
-              { id: 'off', label: 'OFF' },
-            ].map((g) => (
-              <button
-                key={g.id}
-                onClick={() => setGridOverlay(g.id as any)}
-                className={`px-2 py-1 rounded-lg text-[10px] font-bold font-mono transition-all ${
-                  gridOverlay === g.id
-                    ? 'bg-white text-black'
-                    : 'text-white/60 hover:text-white'
-                }`}
-              >
-                {g.label}
-              </button>
-            ))}
+              { id: 'thirds', label: 'Thirds' },
+              { id: 'golden', label: 'Golden' },
+              { id: 'center', label: 'Center' },
+              { id: 'off', label: 'Off' },
+            ].map((g) => {
+              const isSel = gridOverlay === g.id;
+              return (
+                <button
+                  key={g.id}
+                  onClick={() => setGridOverlay(g.id as any)}
+                  className={`px-3 py-1 rounded-full text-[11px] font-bold font-mono transition-all active:scale-95 ${
+                    isSel
+                      ? 'bg-[#ffd60a] text-black shadow-xs font-extrabold'
+                      : 'text-white/60 hover:text-white'
+                  }`}
+                >
+                  {g.label}
+                </button>
+              );
+            })}
           </div>
         </div>
       )}

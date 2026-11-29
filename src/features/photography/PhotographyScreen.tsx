@@ -25,6 +25,7 @@ import {
   Sun,
   Moon,
   Sparkles,
+  Send,
 } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { toast } from '@/components/ui/Toast';
@@ -38,8 +39,11 @@ import { analyzeImage } from './engine/analysis';
 import { generateCompositionSuggestions } from './engine/composition';
 import { estimateDepth, renderDepthMapToCanvas } from './engine/depth';
 import { renderVirtualCamera } from './engine/camera';
-import { exportComposedPhotograph } from './engine/export';
+import { exportComposedPhotograph, getComposedPhotographBlob } from './engine/export';
 import { CompositionGrid } from './components/CompositionGrid';
+import { TelegramShareSheet } from './components/TelegramShareSheet';
+import { uploadAndSendMedia } from '@/services/telegram.real';
+import type { NormalizedDialog } from '@/store/dialogs.store';
 import {
   LIGHTING_PRESETS,
   type LightingMode,
@@ -95,6 +99,8 @@ export default function PhotographyScreen() {
   const [depthIntensity, setDepthIntensity] = useState<number>(0.85);
 
   const [isExporting, setIsExporting] = useState<boolean>(false);
+  const [isTelegramShareOpen, setIsTelegramShareOpen] = useState<boolean>(false);
+  const [isSendingToTelegram, setIsSendingToTelegram] = useState<boolean>(false);
 
   // References
   const sourceImageRef = useRef<HTMLImageElement | null>(null);
@@ -343,6 +349,44 @@ export default function PhotographyScreen() {
     }
   };
 
+  const handleSendToTelegram = async (dialog: NormalizedDialog, asDocument: boolean, captionText: string) => {
+    if (!sourceImageRef.current) {
+      toast('No image available to send', 'error');
+      return;
+    }
+
+    setIsSendingToTelegram(true);
+    try {
+      const blob = await getComposedPhotographBlob(sourceImageRef.current, selectedCrop, {
+        format: 'image/jpeg',
+        quality: 1.0, // 100% full original quality
+        cssFilter: liveLightingFilter,
+        lightingMode,
+        lightingIntensity,
+        ambientLux,
+      });
+
+      const filename = `AI_Photo_${Date.now()}.jpg`;
+      const file = new File([blob], filename, { type: 'image/jpeg' });
+
+      await uploadAndSendMedia(
+        dialog.id,
+        file,
+        dialog.accessHash || '0',
+        captionText,
+        asDocument // true sends uncompressed document (100% full original quality)
+      );
+
+      toast(`Sent to ${dialog.title} in full quality! 🚀`, 'success');
+      setIsTelegramShareOpen(false);
+    } catch (err: unknown) {
+      console.error('Failed to send photograph to Telegram:', err);
+      toast('Failed to send photograph to Telegram', 'error');
+    } finally {
+      setIsSendingToTelegram(false);
+    }
+  };
+
   const handleToggleFlash = async () => {
     const nextState = !flashOn;
     setFlashOn(nextState);
@@ -419,17 +463,16 @@ export default function PhotographyScreen() {
           paddingTop: 'max(env(safe-area-inset-top, 48px), 48px)',
         }}
       >
-        {/* Left: Retake (when photo captured) OR Back to AI Hub + Flash toggle + Auto Light quick button */}
+        {/* Left: Retake (Icon-Only, when photo captured) OR Back to AI Hub + Flash toggle + Auto Light quick button */}
         <div className="flex items-center gap-2">
           {capturedImageSrc ? (
             <button
               onClick={handleRetake}
-              className="h-8 px-2.5 rounded-full bg-white/10 hover:bg-white/20 text-white flex items-center gap-1.5 active:scale-90 transition-transform border border-white/15 text-xs font-semibold"
+              className="w-9 h-9 rounded-full bg-white/10 hover:bg-white/20 text-white flex items-center justify-center active:scale-90 transition-transform border border-white/15 cursor-pointer"
               title="Retake Photograph"
               aria-label="Retake Photograph"
             >
-              <RotateCcw className="w-3.5 h-3.5 text-[#ffd60a]" />
-              <span>Retake</span>
+              <RotateCcw className="w-4 h-4 text-[#ffd60a]" />
             </button>
           ) : (
             <button
@@ -508,21 +551,31 @@ export default function PhotographyScreen() {
           ) : null}
         </div>
 
-        {/* Right Action: Save/Export (when photo active) or Gallery (when live) */}
+        {/* Right Action: Save/Export & Send to Telegram (when photo active) or Gallery (when live) */}
         {capturedImageSrc ? (
-          <button
-            onClick={handleExport}
-            disabled={isExporting}
-            className="px-3 py-1.5 rounded-full bg-[#ffd60a] hover:bg-[#ffd60a]/90 text-black text-xs font-bold flex items-center gap-1.5 active:scale-90 transition-transform shadow-xs cursor-pointer"
-            title="Export Composed Photograph"
-          >
-            {isExporting ? (
-              <RefreshCw className="w-3.5 h-3.5 animate-spin" />
-            ) : (
-              <Download className="w-3.5 h-3.5" />
-            )}
-            <span>Save</span>
-          </button>
+          <div className="flex items-center gap-1.5">
+            <button
+              onClick={() => setIsTelegramShareOpen(true)}
+              className="px-2.5 py-1.5 rounded-full bg-[#0088cc] hover:bg-[#0088cc]/90 text-white text-xs font-bold flex items-center gap-1.5 active:scale-90 transition-transform shadow-xs cursor-pointer"
+              title="Send to Telegram in Full Quality"
+            >
+              <Send className="w-3.5 h-3.5 fill-current -ml-0.5" />
+              <span>Send</span>
+            </button>
+            <button
+              onClick={handleExport}
+              disabled={isExporting}
+              className="px-2.5 py-1.5 rounded-full bg-[#ffd60a] hover:bg-[#ffd60a]/90 text-black text-xs font-bold flex items-center gap-1.5 active:scale-90 transition-transform shadow-xs cursor-pointer"
+              title="Export Composed Photograph"
+            >
+              {isExporting ? (
+                <RefreshCw className="w-3.5 h-3.5 animate-spin" />
+              ) : (
+                <Download className="w-3.5 h-3.5" />
+              )}
+              <span>Save</span>
+            </button>
+          </div>
         ) : (
           <button
             onClick={() => fileInputRef.current?.click()}
@@ -914,16 +967,15 @@ export default function PhotographyScreen() {
         className="px-8 py-5 flex items-center justify-around z-30 bg-black shrink-0 w-full"
         style={{ backgroundColor: '#000000' }}
       >
-        {/* Left: Retake Button (when photo captured) OR Device Photo Gallery (when in live camera) */}
+        {/* Left: Retake Button (Icon-Only, when photo captured) OR Device Photo Gallery (when in live camera) */}
         {capturedImageSrc ? (
           <button
             onClick={handleRetake}
-            className="w-12 h-12 min-w-[48px] min-h-[48px] max-w-[48px] max-h-[48px] rounded-full bg-white/15 hover:bg-white/25 text-white flex flex-col items-center justify-center active:scale-90 transition-transform shadow-md shrink-0 border border-white/15"
+            className="w-12 h-12 min-w-[48px] min-h-[48px] max-w-[48px] max-h-[48px] rounded-full bg-white/15 hover:bg-white/25 text-white flex items-center justify-center active:scale-90 transition-transform shadow-md shrink-0 border border-white/15 cursor-pointer"
             title="Retake Photograph"
             aria-label="Retake Photograph"
           >
             <RotateCcw className="w-5 h-5 text-[#ffd60a]" />
-            <span className="text-[8px] font-mono font-bold text-white/90 leading-tight">Retake</span>
           </button>
         ) : (
           <button
@@ -963,31 +1015,42 @@ export default function PhotographyScreen() {
           )}
         </button>
 
-        {/* Right: Camera Flip (Live) or Save Download (When photo captured) */}
+        {/* Right: Camera Flip (Live) or Send to Telegram in Full Quality (When photo captured) */}
         <button
           onClick={() => {
             if (isLiveCamera) {
               toggleCameraFacing();
             } else if (capturedImageSrc) {
-              handleExport();
+              setIsTelegramShareOpen(true);
             } else {
               fileInputRef.current?.click();
             }
           }}
-          className="w-12 h-12 min-w-[48px] min-h-[48px] max-w-[48px] max-h-[48px] rounded-full bg-white/15 text-white flex flex-col items-center justify-center active:scale-90 transition-transform shadow-md hover:bg-white/25 shrink-0 border border-white/15"
+          className={`w-12 h-12 min-w-[48px] min-h-[48px] max-w-[48px] max-h-[48px] rounded-full flex items-center justify-center active:scale-90 transition-transform shadow-md shrink-0 border cursor-pointer ${
+            !isLiveCamera && capturedImageSrc
+              ? 'bg-[#0088cc] hover:bg-[#0088cc]/90 border-[#0088cc]/50 text-white'
+              : 'bg-white/15 hover:bg-white/25 border-white/15 text-white'
+          }`}
           style={{ width: '48px', height: '48px', minWidth: '48px', minHeight: '48px' }}
-          title={isLiveCamera ? 'Flip Camera' : 'Download / Save Photo'}
+          title={isLiveCamera ? 'Flip Camera' : 'Send to Telegram in Full Quality'}
+          aria-label={isLiveCamera ? 'Flip Camera' : 'Send to Telegram in Full Quality'}
         >
           {isLiveCamera ? (
             <SwitchCamera className="w-5 h-5 text-white" />
           ) : (
-            <>
-              <Download className="w-5 h-5 text-[#ffd60a]" />
-              <span className="text-[8px] font-mono font-bold text-white/90 leading-tight">Save</span>
-            </>
+            <Send className="w-5 h-5 text-white fill-current -ml-0.5" />
           )}
         </button>
       </footer>
+
+      {/* ── Send to Telegram Full-Quality Sheet ── */}
+      <TelegramShareSheet
+        isOpen={isTelegramShareOpen}
+        onClose={() => setIsTelegramShareOpen(false)}
+        onSendToChat={handleSendToTelegram}
+        isSending={isSendingToTelegram}
+        previewUrl={capturedImageSrc}
+      />
     </div>
   );
 }

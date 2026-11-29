@@ -2346,7 +2346,13 @@ export async function importRealContact(phone: string, firstName: string, lastNa
   });
 }
 
-export async function uploadAndSendMedia(chatId: string, file: File, accessHash = '0') {
+export async function uploadAndSendMedia(
+  chatId: string,
+  file: File,
+  accessHash = '0',
+  caption = '',
+  asDocument = false
+) {
   const fileId = Math.floor(Math.random() * Number.MAX_SAFE_INTEGER);
   const chunkSize = 512 * 1024;
   const parts = Math.max(1, Math.ceil(file.size / chunkSize));
@@ -2370,7 +2376,8 @@ export async function uploadAndSendMedia(chatId: string, file: File, accessHash 
       duration: 0,
     });
   }
-  const media = isImage
+  // If asDocument is true, send as uncompressed document preserving 100% full original resolution
+  const media = (isImage && !asDocument)
     ? { _: 'inputMediaUploadedPhoto', file: inputFile }
     : {
         _: 'inputMediaUploadedDocument',
@@ -2382,7 +2389,7 @@ export async function uploadAndSendMedia(chatId: string, file: File, accessHash 
   return call('messages.sendMedia', {
     peer: buildInputPeer(chatId, accessHash),
     media,
-    message: '',
+    message: caption,
     random_id: Math.floor(Math.random() * Number.MAX_SAFE_INTEGER),
   });
 }

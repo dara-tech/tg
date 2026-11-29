@@ -17,17 +17,29 @@ export interface ExportOptions {
  */
 export async function exportComposedPhotograph(
   sourceImage: HTMLImageElement | HTMLCanvasElement,
-  crop: CropCandidate,
+  crop?: CropCandidate | null,
   options: ExportOptions = { format: 'image/jpeg', quality: 0.95 }
 ): Promise<string> {
   const origW = 'naturalWidth' in sourceImage ? sourceImage.naturalWidth : sourceImage.width;
   const origH = 'naturalHeight' in sourceImage ? sourceImage.naturalHeight : sourceImage.height;
 
+  const actualCrop: CropCandidate = crop || {
+    presetId: 'original',
+    presetName: 'Original Shot',
+    x: 0,
+    y: 0,
+    width: 1,
+    height: 1,
+    aspectRatio: origW / origH,
+    score: 1,
+    reasons: ['Full frame composition'],
+  };
+
   // Calculate pixel bounds from normalized crop
-  const pxX = Math.round(crop.x * origW);
-  const pxY = Math.round(crop.y * origH);
-  const pxW = Math.round(crop.width * origW);
-  const pxH = Math.round(crop.height * origH);
+  const pxX = Math.round(actualCrop.x * origW);
+  const pxY = Math.round(actualCrop.y * origH);
+  const pxW = Math.round(actualCrop.width * origW);
+  const pxH = Math.round(actualCrop.height * origH);
 
   const exportCanvas = document.createElement('canvas');
   exportCanvas.width = pxW;
@@ -83,12 +95,82 @@ export async function exportComposedPhotograph(
         const a = document.createElement('a');
         const ext = options.format === 'image/png' ? 'png' : options.format === 'image/webp' ? 'webp' : 'jpg';
         a.href = url;
-        a.download = options.customFilename || `ai_recomposed_${crop.presetName.toLowerCase().replace(/\s+/g, '_')}_${Date.now()}.${ext}`;
+        a.download = options.customFilename || `ai_recomposed_${actualCrop.presetName.toLowerCase().replace(/\s+/g, '_')}_${Date.now()}.${ext}`;
         document.body.appendChild(a);
         a.click();
         document.body.removeChild(a);
 
         resolve(url);
+      },
+      options.format,
+      options.quality
+    );
+  });
+}
+
+/**
+ * Renders the chosen crop framing at full original source resolution
+ * and returns the high-quality Blob without downloading.
+ */
+export async function getComposedPhotographBlob(
+  sourceImage: HTMLImageElement | HTMLCanvasElement,
+  crop?: CropCandidate | null,
+  options: ExportOptions = { format: 'image/jpeg', quality: 1.0 }
+): Promise<Blob> {
+  const origW = 'naturalWidth' in sourceImage ? sourceImage.naturalWidth : sourceImage.width;
+  const origH = 'naturalHeight' in sourceImage ? sourceImage.naturalHeight : sourceImage.height;
+
+  const actualCrop: CropCandidate = crop || {
+    presetId: 'original',
+    presetName: 'Original Shot',
+    x: 0,
+    y: 0,
+    width: 1,
+    height: 1,
+    aspectRatio: origW / origH,
+    score: 1,
+    reasons: ['Full frame composition'],
+  };
+
+  const pxX = Math.round(actualCrop.x * origW);
+  const pxY = Math.round(actualCrop.y * origH);
+  const pxW = Math.round(actualCrop.width * origW);
+  const pxH = Math.round(actualCrop.height * origH);
+
+  const exportCanvas = document.createElement('canvas');
+  exportCanvas.width = pxW;
+  exportCanvas.height = pxH;
+  const ctx = exportCanvas.getContext('2d');
+  if (!ctx) throw new Error('Could not get export context');
+
+  if (options.cssFilter && options.cssFilter !== 'none') {
+    try {
+      ctx.filter = options.cssFilter;
+    } catch {}
+  }
+
+  ctx.drawImage(sourceImage, pxX, pxY, pxW, pxH, 0, 0, pxW, pxH);
+
+  if (
+    (!ctx.filter || ctx.filter === 'none') &&
+    options.lightingMode &&
+    options.lightingMode !== 'off'
+  ) {
+    applyLightingToCanvas(
+      ctx,
+      pxW,
+      pxH,
+      options.lightingMode,
+      options.lightingIntensity ?? 1.0,
+      options.ambientLux ?? 0.5
+    );
+  }
+
+  return new Promise((resolve, reject) => {
+    exportCanvas.toBlob(
+      (blob) => {
+        if (!blob) reject(new Error('Export blob creation failed'));
+        else resolve(blob);
       },
       options.format,
       options.quality

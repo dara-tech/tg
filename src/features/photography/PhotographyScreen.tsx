@@ -345,7 +345,7 @@ export default function PhotographyScreen() {
     if (!streamRef.current) {
       startLiveFeed();
     }
-    toast('Live camera ready for new shot 📸', 'info');
+    toast('Live camera ready for new shot', 'info');
   };
 
   const handleExport = async () => {
@@ -363,7 +363,7 @@ export default function PhotographyScreen() {
         lightingIntensity,
         ambientLux,
       });
-      toast('Photo exported in full resolution! 📸', 'success');
+      toast('Photo exported in full resolution', 'success');
     } catch {
       toast('Export failed', 'error');
     } finally {
@@ -399,7 +399,7 @@ export default function PhotographyScreen() {
         asDocument // true sends uncompressed document (100% full original quality)
       );
 
-      toast(`Sent to ${dialog.title} in full quality! 🚀`, 'success');
+      toast(`Sent to ${dialog.title} in full quality`, 'success');
       setIsTelegramShareOpen(false);
     } catch (err: unknown) {
       console.error('Failed to send photograph to Telegram:', err);
@@ -416,13 +416,13 @@ export default function PhotographyScreen() {
     if (cameraFacing === 'environment' && isLiveCamera) {
       const ok = await setDeviceTorch(streamRef.current, nextState);
       if (ok) {
-        toast(nextState ? 'Hardware Torch ON 🔦' : 'Torch OFF', 'info');
+        toast(nextState ? 'Hardware Torch ON' : 'Torch OFF', 'info');
       } else {
-        toast(nextState ? 'Flash ON ⚡' : 'Flash OFF', 'info');
+        toast(nextState ? 'Flash ON' : 'Flash OFF', 'info');
       }
     } else {
       setScreenFillLight(nextState);
-      toast(nextState ? 'Selfie Fill-Light ON 💡' : 'Fill-Light OFF', 'info');
+      toast(nextState ? 'Selfie Fill-Light ON' : 'Fill-Light OFF', 'info');
     }
   };
 
@@ -432,7 +432,7 @@ export default function PhotographyScreen() {
     const nextMode = modes[(currentIdx + 1) % modes.length];
     setLightingMode(nextMode);
     const preset = LIGHTING_PRESETS.find((p) => p.id === nextMode);
-    toast(`${preset?.badge || 'LIGHT'}: ${preset?.name} active ✨`, 'info');
+    toast(`${preset?.badge || 'LIGHT'}: ${preset?.name} active`, 'info');
   };
 
   // Tap-to-focus on viewfinder
@@ -455,7 +455,7 @@ export default function PhotographyScreen() {
         setIsLiveCamera(false);
         setCapturedImageSrc(url);
         setCameraMode('RECOMPOSE');
-        toast('Photograph imported from Gallery! 📸', 'success');
+        toast('Photograph imported from Gallery', 'info');
       }
     };
     reader.readAsDataURL(file);
@@ -522,16 +522,16 @@ export default function PhotographyScreen() {
         padding: 0,
       }}
     >
-      {/* ── Top Bar (Authentic iPhone Pro Camera, Icon-Only, Pure Black #000000) ── */}
+      {/* ── Top Bar (Authentic iPhone Pro Camera, Balanced Geometry, Pure Black #000000) ── */}
       <header
-        className="w-full px-4 pb-2 z-30 flex items-center justify-between text-white bg-black shrink-0"
+        className="w-full px-4 pb-2 z-30 flex items-center justify-between text-white bg-black shrink-0 relative"
         style={{
           backgroundColor: '#000000',
           paddingTop: 'max(env(safe-area-inset-top, 48px), 48px)',
         }}
       >
-        {/* Left: Retake (Icon-Only, when photo captured) OR Back to AI Hub + Flash toggle + Auto Light quick button */}
-        <div className="flex items-center gap-1.5 shrink-0">
+        {/* Left: Retake (Icon-Only, when photo captured) OR Back to AI Hub + Flash toggle */}
+        <div className="flex items-center gap-1.5 shrink-0 z-10">
           {capturedImageSrc ? (
             <button
               onClick={handleRetake}
@@ -567,34 +567,10 @@ export default function PhotographyScreen() {
               <ZapOff className="w-4 h-4" />
             )}
           </button>
-
-          {/* AI Auto Light Quick Button */}
-          <button
-            onClick={cycleLightingMode}
-            className={`h-9 px-3 rounded-full flex items-center gap-1.5 transition-all text-xs font-bold border border-white/15 cursor-pointer shrink-0 ${
-              lightingMode !== 'off'
-                ? isLowLight
-                  ? 'bg-amber-400 text-black shadow-md ring-2 ring-amber-300/40 animate-pulse'
-                  : 'bg-white/15 text-[#ffd60a] border-white/20'
-                : 'bg-white/10 text-white/60 hover:text-white'
-            }`}
-            title={`Auto Light: ${activeLightingPreset.name}. Tap to cycle`}
-          >
-            {lightingMode === 'golden' ? (
-              <Sunset className="w-4 h-4 text-amber-500 fill-current" />
-            ) : lightingMode === 'night' ? (
-              <Moon className="w-4 h-4 text-sky-400 fill-current" />
-            ) : (
-              <Sun className={`w-4 h-4 ${lightingMode !== 'off' ? 'text-amber-500 fill-current' : ''}`} />
-            )}
-            <span className="text-[11px] uppercase tracking-wider font-mono">
-              {lightingMode === 'off' ? 'RAW' : activeLightingPreset.badge}
-            </span>
-          </button>
         </div>
 
-        {/* Center: Pro Settings Chevron & Live / Recompose Badge (Consistent 36px Height) */}
-        <div className="flex items-center gap-1.5 shrink-0">
+        {/* Center: Perfectly Mathematically Centered Status & Pro Drawer Trigger */}
+        <div className="absolute left-1/2 -translate-x-1/2 flex items-center gap-1.5 z-10 pointer-events-auto">
           <button
             onClick={() => setShowProDrawer((p) => !p)}
             className={`w-9 h-9 min-w-[36px] min-h-[36px] rounded-full flex items-center justify-center transition-all border border-white/15 cursor-pointer shrink-0 ${
@@ -618,8 +594,8 @@ export default function PhotographyScreen() {
           ) : null}
         </div>
 
-        {/* Right Action: Save/Export (only when photo captured in review mode) */}
-        <div className="flex items-center justify-end shrink-0 min-w-[36px]">
+        {/* Right: Auto Light Preset (when Live) OR Save Button (when Review) */}
+        <div className="flex items-center justify-end shrink-0 z-10">
           {capturedImageSrc ? (
             <button
               onClick={handleExport}
@@ -635,7 +611,28 @@ export default function PhotographyScreen() {
               <span>Save</span>
             </button>
           ) : (
-            <div className="w-9 h-9" />
+            <button
+              onClick={cycleLightingMode}
+              className={`h-9 px-3 rounded-full flex items-center gap-1.5 transition-all text-xs font-bold border border-white/15 cursor-pointer shrink-0 ${
+                lightingMode !== 'off'
+                  ? isLowLight
+                    ? 'bg-amber-400 text-black shadow-md ring-2 ring-amber-300/40 animate-pulse'
+                    : 'bg-white/15 text-[#ffd60a] border-white/20'
+                  : 'bg-white/10 text-white/60 hover:text-white'
+              }`}
+              title={`Auto Light: ${activeLightingPreset.name}. Tap to cycle`}
+            >
+              {lightingMode === 'golden' ? (
+                <Sunset className="w-4 h-4 text-amber-500 fill-current" />
+              ) : lightingMode === 'night' ? (
+                <Moon className="w-4 h-4 text-sky-400 fill-current" />
+              ) : (
+                <Sun className={`w-4 h-4 ${lightingMode !== 'off' ? 'text-amber-500 fill-current' : ''}`} />
+              )}
+              <span className="text-[11px] uppercase tracking-wider font-mono">
+                {lightingMode === 'off' ? 'RAW' : activeLightingPreset.badge}
+              </span>
+            </button>
           )}
         </div>
 
@@ -718,7 +715,7 @@ export default function PhotographyScreen() {
                   key={preset.id}
                   onClick={() => {
                     setLightingMode(preset.id);
-                    toast(`${preset.badge}: ${preset.name} active ✨`, 'info');
+                    toast(`${preset.badge}: ${preset.name} active`, 'info');
                   }}
                   className={`px-2.5 py-1 rounded-full text-[10px] font-bold font-mono whitespace-nowrap transition-all active:scale-95 ${
                     isSel

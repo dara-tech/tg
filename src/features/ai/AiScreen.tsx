@@ -709,10 +709,10 @@ export default function AiScreen() {
         </header>
 
         {/* ── Main Gallery Body: Saved Images (Default View) ── */}
-        <div className="p-4 space-y-4 max-w-xl mx-auto w-full">
+        <div className={`p-4 max-w-xl mx-auto w-full flex-1 flex flex-col ${savedImages.length === 0 ? 'justify-center items-center -mt-8' : 'space-y-4'}`}>
           {savedImages.length === 0 ? (
-            /* Empty State */
-            <div className="py-16 px-6 rounded-3xl bg-tg-bg-secondary border border-tg-border/30 flex flex-col items-center justify-center text-center shadow-xs space-y-3">
+            /* Empty State: Centered in viewport */
+            <div className="w-full py-12 px-6 rounded-3xl bg-tg-bg-secondary border border-tg-border/30 flex flex-col items-center justify-center text-center shadow-xs space-y-3.5">
               <div className="w-16 h-16 rounded-2xl bg-tg-surface border border-tg-border/30 flex items-center justify-center text-purple-500 shadow-xs mb-1">
                 <ImageIcon className="w-8 h-8" />
               </div>
@@ -724,7 +724,7 @@ export default function AiScreen() {
               </div>
               <button
                 onClick={() => setIsCreateOpen(true)}
-                className="mt-2 px-5 py-2.5 rounded-2xl bg-purple-600 hover:bg-purple-700 active:scale-95 text-white font-bold text-xs flex items-center gap-2 shadow-xs transition-all"
+                className="mt-2 px-6 py-3 rounded-2xl bg-purple-600 hover:bg-purple-700 active:scale-95 text-white font-bold text-xs flex items-center gap-2 shadow-xs transition-all"
               >
                 <Plus className="w-4 h-4" />
                 <span>Create First Image</span>

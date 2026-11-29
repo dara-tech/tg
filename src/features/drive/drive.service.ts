@@ -4,9 +4,9 @@ import type { StorageDrive, DriveFile, DriveStats, FileCategory } from './types'
 import { isMTProtoConfigured, fetchRealHistory, uploadAndSendMedia, deleteRealMessages } from '@/services/telegram.real';
 import { useDialogsStore } from '@/store/dialogs.store';
 
-const DRIVES_STORAGE_KEY = 'tg_cloud_drives_v2';
-const ACTIVE_DRIVE_ID_KEY = 'tg_active_cloud_drive_id_v2';
-const FILES_CACHE_KEY_PREFIX = 'tg_drive_files_cache_v2_';
+const DRIVES_STORAGE_KEY = 'tg_cloud_drives_v3';
+const ACTIVE_DRIVE_ID_KEY = 'tg_active_cloud_drive_id_v3';
+const FILES_CACHE_KEY_PREFIX = 'tg_drive_files_v3_';
 
 export function formatBytes(bytes: number): string {
   if (!bytes || bytes === 0) return '0 B';
@@ -33,98 +33,15 @@ export function getFileCategory(extension: string): DriveFile['category'] {
   return 'other';
 }
 
-const DEFAULT_STARTER_DRIVES: StorageDrive[] = [
-  {
-    id: 'primary-cloud-vault',
-    name: 'Main Cloud Drive',
-    description: 'Primary Unlimited Storage Bucket',
-    isCustomChannel: false,
-    avatarColor: 'bg-emerald-500',
-    avatarLetters: 'MD',
-    createdAt: Date.now() - 86400000 * 7,
-  },
-];
-
-const SAMPLE_DEMO_FILES: DriveFile[] = [
-  {
-    id: 'demo-f1',
-    messageId: 101,
-    driveId: 'primary-cloud-vault',
-    name: 'Quarterly_Financial_Report_2026.pdf',
-    size: 4850000,
-    sizeFormatted: '4.6 MB',
-    extension: 'pdf',
-    category: 'documents',
-    mimeType: 'application/pdf',
-    uploadedAt: Date.now() - 3600000 * 4,
-    uploadedDateFormatted: 'Today, 4 hours ago',
-  },
-  {
-    id: 'demo-f2',
-    messageId: 102,
-    driveId: 'primary-cloud-vault',
-    name: 'Brand_Assets_Master_Pack.zip',
-    size: 284000000,
-    sizeFormatted: '270.8 MB',
-    extension: 'zip',
-    category: 'archives',
-    mimeType: 'application/zip',
-    uploadedAt: Date.now() - 86400000,
-    uploadedDateFormatted: 'Yesterday',
-  },
-  {
-    id: 'demo-f3',
-    messageId: 103,
-    driveId: 'primary-cloud-vault',
-    name: 'Khmer_New_Year_Keynote.mp4',
-    size: 890000000,
-    sizeFormatted: '848.7 MB',
-    extension: 'mp4',
-    category: 'media',
-    mimeType: 'video/mp4',
-    uploadedAt: Date.now() - 86400000 * 2,
-    uploadedDateFormatted: '2 days ago',
-  },
-  {
-    id: 'demo-f4',
-    messageId: 104,
-    driveId: 'primary-cloud-vault',
-    name: 'Voice_Memo_Strategy_Meeting.m4a',
-    size: 15400000,
-    sizeFormatted: '14.7 MB',
-    extension: 'm4a',
-    category: 'audio',
-    mimeType: 'audio/mp4',
-    uploadedAt: Date.now() - 86400000 * 3,
-    uploadedDateFormatted: '3 days ago',
-  },
-  {
-    id: 'demo-f5',
-    messageId: 105,
-    driveId: 'primary-cloud-vault',
-    name: 'Customer_Ledger_Export.xlsx',
-    size: 1250000,
-    sizeFormatted: '1.2 MB',
-    extension: 'xlsx',
-    category: 'documents',
-    mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
-    uploadedAt: Date.now() - 86400000 * 5,
-    uploadedDateFormatted: '5 days ago',
-  },
-];
-
 export function getConnectedDrives(): StorageDrive[] {
-  if (typeof window === 'undefined') return DEFAULT_STARTER_DRIVES;
+  if (typeof window === 'undefined') return [];
   try {
     const raw = localStorage.getItem(DRIVES_STORAGE_KEY);
-    if (!raw) {
-      localStorage.setItem(DRIVES_STORAGE_KEY, JSON.stringify(DEFAULT_STARTER_DRIVES));
-      return DEFAULT_STARTER_DRIVES;
-    }
+    if (!raw) return [];
     const parsed = JSON.parse(raw);
-    return Array.isArray(parsed) && parsed.length > 0 ? parsed : DEFAULT_STARTER_DRIVES;
+    return Array.isArray(parsed) ? parsed : [];
   } catch {
-    return DEFAULT_STARTER_DRIVES;
+    return [];
   }
 }
 
@@ -137,13 +54,12 @@ export function saveConnectedDrives(drives: StorageDrive[]) {
   }
 }
 
-export function getActiveDriveId(): string {
-  if (typeof window === 'undefined') return DEFAULT_STARTER_DRIVES[0].id;
+export function getActiveDriveId(): string | null {
+  if (typeof window === 'undefined') return null;
   try {
-    const id = localStorage.getItem(ACTIVE_DRIVE_ID_KEY);
-    return id || DEFAULT_STARTER_DRIVES[0].id;
+    return localStorage.getItem(ACTIVE_DRIVE_ID_KEY);
   } catch {
-    return DEFAULT_STARTER_DRIVES[0].id;
+    return null;
   }
 }
 
@@ -159,7 +75,7 @@ export function setActiveDriveId(id: string) {
 export function getAvailableTelegramChannels(): Array<{ id: string; title: string; accessHash?: string }> {
   const dialogs = useDialogsStore.getState().dialogs;
   return dialogs
-    .filter((d) => d.peerType === 'channel' || d.id.startsWith('-100') || d.title.toLowerCase().includes('channel') || d.title.toLowerCase().includes('drive') || d.title.toLowerCase().includes('storage'))
+    .filter((d) => d.peerType === 'channel' || d.id.startsWith('-100'))
     .map((d) => ({
       id: d.id,
       title: d.title || 'Storage Channel',
@@ -167,16 +83,10 @@ export function getAvailableTelegramChannels(): Array<{ id: string; title: strin
 }
 
 export function getCachedDriveFiles(driveId: string): DriveFile[] {
-  if (typeof window === 'undefined') return SAMPLE_DEMO_FILES;
+  if (typeof window === 'undefined' || !driveId) return [];
   try {
     const raw = localStorage.getItem(`${FILES_CACHE_KEY_PREFIX}${driveId}`);
-    if (!raw) {
-      if (driveId === DEFAULT_STARTER_DRIVES[0].id) {
-        localStorage.setItem(`${FILES_CACHE_KEY_PREFIX}${driveId}`, JSON.stringify(SAMPLE_DEMO_FILES));
-        return SAMPLE_DEMO_FILES;
-      }
-      return [];
-    }
+    if (!raw) return [];
     return JSON.parse(raw);
   } catch {
     return [];

@@ -18,9 +18,9 @@ const APPS: ToolAppItem[] = [
     id: 'drive',
     name: 'Cloud Drive',
     khmerName: 'ថាសផ្ទុក Cloud',
-    iconSrc: '/icons/cloud-drive.svg',
-    hoverBorder: 'group-hover:border-sky-500/50',
-    hoverColor: 'group-hover:text-sky-500',
+    iconSrc: '/icons/cloud-drive.png',
+    hoverBorder: 'group-hover:border-amber-400/50',
+    hoverColor: 'group-hover:text-amber-500',
     route: '/drive',
   },
   {

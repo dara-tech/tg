@@ -52,9 +52,9 @@ export default function DriveScreen() {
 
   // Storage drives & active drive
   const [drives, setDrives] = useState<StorageDrive[]>(getConnectedDrives);
-  const [activeDriveId, setActiveDriveIdState] = useState<string>(getActiveDriveId);
+  const [activeDriveId, setActiveDriveIdState] = useState<string | null>(getActiveDriveId);
   const [files, setFiles] = useState<DriveFile[]>([]);
-  const [loading, setLoading] = useState<boolean>(true);
+  const [loading, setLoading] = useState<boolean>(false);
   const [uploading, setUploading] = useState<boolean>(false);
   const [uploadProgress, setUploadProgress] = useState<number>(0);
 
@@ -72,8 +72,9 @@ export default function DriveScreen() {
   const [customChannelName, setCustomChannelName] = useState('');
   const [customChannelId, setCustomChannelId] = useState('');
 
-  // Active drive object
+  // Active drive object (NO MOCKUPS: null if user hasn't added any channel)
   const activeDrive = useMemo(() => {
+    if (drives.length === 0) return null;
     return drives.find((d) => d.id === activeDriveId) || drives[0];
   }, [drives, activeDriveId]);
 
@@ -238,7 +239,7 @@ export default function DriveScreen() {
             className="flex items-center gap-1.5 px-3 py-1 rounded-full bg-tg-surface border border-tg-border/40 hover:bg-tg-bg-secondary active:scale-98 transition-all max-w-[220px] shadow-xs cursor-pointer"
             title="Switch Storage Drive / Channel"
           >
-            <Cloud className="w-4 h-4 text-sky-500 shrink-0" />
+            <img src="/icons/cloud-drive.png" alt="Cloud Drive" className="w-4 h-4 object-contain rounded-md shrink-0" />
             <span className="text-xs font-bold text-tg-text truncate">
               {activeDrive?.name || 'Cloud Drive'}
             </span>
@@ -247,13 +248,15 @@ export default function DriveScreen() {
 
           {/* Right: View Mode Toggle & Connect Channel */}
           <div className="flex items-center gap-1.5 z-10">
-            <button
-              onClick={() => setViewMode((p) => (p === 'grid' ? 'list' : 'grid'))}
-              className="w-8 h-8 rounded-full bg-tg-bg-secondary hover:bg-tg-surface border border-tg-border/30 text-tg-text flex items-center justify-center active:scale-95 transition-all shadow-xs cursor-pointer"
-              title={viewMode === 'grid' ? 'Switch to List View' : 'Switch to Grid View'}
-            >
-              {viewMode === 'grid' ? <ListIcon className="w-4 h-4" /> : <LayoutGrid className="w-4 h-4" />}
-            </button>
+            {activeDrive && (
+              <button
+                onClick={() => setViewMode((p) => (p === 'grid' ? 'list' : 'grid'))}
+                className="w-8 h-8 rounded-full bg-tg-bg-secondary hover:bg-tg-surface border border-tg-border/30 text-tg-text flex items-center justify-center active:scale-95 transition-all shadow-xs cursor-pointer"
+                title={viewMode === 'grid' ? 'Switch to List View' : 'Switch to Grid View'}
+              >
+                {viewMode === 'grid' ? <ListIcon className="w-4 h-4" /> : <LayoutGrid className="w-4 h-4" />}
+              </button>
+            )}
 
             <button
               onClick={() => setAddChannelOpen(true)}
@@ -267,186 +270,210 @@ export default function DriveScreen() {
       </header>
 
       {/* ── Scrollable Body ── */}
-      <div className="flex-1 overflow-y-auto scrollbar-hide px-3.5 py-3 space-y-3.5 pb-28 w-full">
-        {/* Drive Storage Capacity Banner */}
-        <div className="bg-gradient-to-br from-sky-500/15 via-tg-surface to-tg-surface rounded-3xl p-4 border border-sky-500/20 shadow-xs space-y-3">
-          <div className="flex items-center justify-between">
-            <div className="flex items-center gap-2">
-              <div className="w-9 h-9 rounded-2xl bg-gradient-to-tr from-sky-500 to-blue-600 flex items-center justify-center text-white shadow-sm">
-                <HardDrive className="w-5 h-5" />
-              </div>
-              <div>
-                <div className="flex items-center gap-1.5">
-                  <h2 className="text-sm font-bold text-tg-text">{activeDrive?.name}</h2>
-                  <span className="px-1.5 py-0.2 rounded-full text-[9px] font-bold bg-sky-500/15 text-sky-500">
-                    UNLIMITED
-                  </span>
+      {!activeDrive ? (
+        /* Empty State: Zero Channels Connected (ZERO MOCKUPS) */
+        <div className="flex-1 flex flex-col items-center justify-center px-6 py-12 text-center space-y-4">
+          <div className="w-24 h-24 rounded-3xl overflow-hidden shadow-md border border-amber-400/30 bg-tg-surface p-2">
+            <img src="/icons/cloud-drive.png" alt="Cloud Drive" className="w-full h-full object-contain" />
+          </div>
+
+          <div className="space-y-1.5 max-w-xs">
+            <h2 className="text-base font-bold text-tg-text">No Storage Channel Connected</h2>
+            <p className="text-xs text-tg-text-hint leading-relaxed">
+              Connect any private Telegram channel to use as your unlimited storage volume. Files uploaded will be stored permanently on Telegram.
+            </p>
+          </div>
+
+          <button
+            onClick={() => setAddChannelOpen(true)}
+            className="px-5 py-2.5 rounded-xl bg-tg-blue hover:bg-tg-blue-dark text-white text-xs font-bold shadow-md active:scale-95 transition-all flex items-center gap-2 cursor-pointer"
+          >
+            <FolderPlus className="w-4 h-4" />
+            <span>Connect Telegram Channel</span>
+          </button>
+        </div>
+      ) : (
+        <div className="flex-1 overflow-y-auto scrollbar-hide px-3.5 py-3 space-y-3.5 pb-28 w-full">
+          {/* Drive Storage Capacity Banner */}
+          <div className="bg-gradient-to-br from-amber-500/10 via-tg-surface to-tg-surface rounded-3xl p-4 border border-amber-500/20 shadow-xs space-y-3">
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-2.5">
+                <div className="w-10 h-10 rounded-2xl overflow-hidden shadow-xs border border-amber-400/30 bg-tg-surface p-1 shrink-0">
+                  <img src="/icons/cloud-drive.png" alt="Drive" className="w-full h-full object-contain" />
                 </div>
-                <p className="text-[11px] text-tg-text-hint">
-                  {activeDrive?.isCustomChannel ? 'Telegram Private Channel Bucket' : 'Unlimited Telegram Cloud Volume'}
+                <div>
+                  <div className="flex items-center gap-1.5">
+                    <h2 className="text-sm font-bold text-tg-text">{activeDrive.name}</h2>
+                    <span className="px-1.5 py-0.2 rounded-full text-[9px] font-bold bg-amber-500/15 text-amber-600 dark:text-amber-400">
+                      UNLIMITED
+                    </span>
+                  </div>
+                  <p className="text-[11px] text-tg-text-hint">
+                    {activeDrive.isCustomChannel ? 'Telegram Private Channel Storage' : 'Cloud Storage Volume'}
+                  </p>
+                </div>
+              </div>
+
+              <button
+                onClick={() => fileInputRef.current?.click()}
+                disabled={uploading}
+                className="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-tg-blue hover:bg-tg-blue-dark text-white text-xs font-bold active:scale-95 transition-all shadow-xs cursor-pointer"
+              >
+                <Upload className="w-3.5 h-3.5" />
+                <span>{uploading ? 'Uploading...' : 'Upload'}</span>
+              </button>
+            </div>
+
+            {/* Quick Metrics Bar */}
+            <div className="grid grid-cols-3 gap-2 pt-1 border-t border-tg-border/20 text-center">
+              <div className="bg-tg-bg-secondary/60 rounded-xl p-2 border border-tg-border/10">
+                <span className="text-[10px] text-tg-text-hint block font-medium">Total Stored</span>
+                <span className="text-xs font-bold text-tg-text font-mono">{stats.totalBytesFormatted}</span>
+              </div>
+              <div className="bg-tg-bg-secondary/60 rounded-xl p-2 border border-tg-border/10">
+                <span className="text-[10px] text-tg-text-hint block font-medium">Files</span>
+                <span className="text-xs font-bold text-tg-text font-mono">{stats.totalFiles}</span>
+              </div>
+              <div className="bg-tg-bg-secondary/60 rounded-xl p-2 border border-tg-border/10">
+                <span className="text-[10px] text-tg-text-hint block font-medium">Max Limit</span>
+                <span className="text-xs font-bold text-emerald-500 font-mono">∞ Unlimited</span>
+              </div>
+            </div>
+          </div>
+
+          {/* Search Bar */}
+          <div className="relative">
+            <Search className="w-4 h-4 text-tg-text-hint absolute left-3 top-1/2 -translate-y-1/2" />
+            <input
+              type="text"
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              placeholder="Search files by name or format..."
+              className="w-full bg-tg-surface border border-tg-border/30 rounded-xl pl-9 pr-8 py-2 text-xs text-tg-text placeholder:text-tg-text-hint focus:outline-none focus:border-tg-blue transition-all"
+            />
+            {searchQuery && (
+              <button
+                onClick={() => setSearchQuery('')}
+                className="absolute right-2.5 top-1/2 -translate-y-1/2 text-tg-text-hint hover:text-tg-text p-0.5"
+              >
+                <X className="w-3.5 h-3.5" />
+              </button>
+            )}
+          </div>
+
+          {/* Category Filter Pills */}
+          <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
+            {[
+              { id: 'all', label: `All (${stats.totalFiles})` },
+              { id: 'documents', label: `Docs (${stats.documentsCount})` },
+              { id: 'media', label: `Media (${stats.mediaCount})` },
+              { id: 'audio', label: `Audio (${stats.audioCount})` },
+              { id: 'archives', label: `Archives (${stats.archivesCount})` },
+            ].map((cat) => {
+              const isSel = activeCategory === cat.id;
+              return (
+                <button
+                  key={cat.id}
+                  onClick={() => setActiveCategory(cat.id as FileCategory)}
+                  className={clsx(
+                    'px-3 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap transition-all active:scale-95 cursor-pointer',
+                    isSel
+                      ? 'bg-tg-text text-tg-bg font-bold shadow-xs'
+                      : 'bg-tg-surface text-tg-text-secondary hover:text-tg-text border border-tg-border/30'
+                  )}
+                >
+                  {cat.label}
+                </button>
+              );
+            })}
+          </div>
+
+          {/* File Explorer Content */}
+          {loading ? (
+            <div className="py-16 text-center space-y-3">
+              <RefreshCw className="w-7 h-7 text-tg-blue animate-spin mx-auto opacity-80" />
+              <p className="text-xs text-tg-text-hint">Fetching files from Telegram Cloud Storage...</p>
+            </div>
+          ) : filteredFiles.length === 0 ? (
+            <div className="py-14 text-center space-y-3 bg-tg-surface/40 rounded-3xl border border-tg-border/20 p-6">
+              <div className="w-16 h-16 rounded-2xl overflow-hidden shadow-xs border border-amber-400/20 bg-tg-surface p-2 mx-auto">
+                <img src="/icons/cloud-drive.png" alt="Cloud Drive" className="w-full h-full object-contain" />
+              </div>
+              <div className="space-y-1">
+                <h3 className="text-sm font-bold text-tg-text">No Files Stored Yet</h3>
+                <p className="text-xs text-tg-text-hint max-w-xs mx-auto">
+                  {searchQuery
+                    ? 'No matching files found. Clear search or try another keyword.'
+                    : 'This storage channel is empty. Upload documents, photos, audio, or archives to store them permanently.'}
                 </p>
               </div>
-            </div>
-
-            <button
-              onClick={() => fileInputRef.current?.click()}
-              disabled={uploading}
-              className="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-tg-blue hover:bg-tg-blue-dark text-white text-xs font-bold active:scale-95 transition-all shadow-xs cursor-pointer"
-            >
-              <Upload className="w-3.5 h-3.5" />
-              <span>{uploading ? 'Uploading...' : 'Upload'}</span>
-            </button>
-          </div>
-
-          {/* Quick Metrics Bar */}
-          <div className="grid grid-cols-3 gap-2 pt-1 border-t border-tg-border/20 text-center">
-            <div className="bg-tg-bg-secondary/60 rounded-xl p-2 border border-tg-border/10">
-              <span className="text-[10px] text-tg-text-hint block font-medium">Total Stored</span>
-              <span className="text-xs font-bold text-tg-text font-mono">{stats.totalBytesFormatted}</span>
-            </div>
-            <div className="bg-tg-bg-secondary/60 rounded-xl p-2 border border-tg-border/10">
-              <span className="text-[10px] text-tg-text-hint block font-medium">Files</span>
-              <span className="text-xs font-bold text-tg-text font-mono">{stats.totalFiles}</span>
-            </div>
-            <div className="bg-tg-bg-secondary/60 rounded-xl p-2 border border-tg-border/10">
-              <span className="text-[10px] text-tg-text-hint block font-medium">Max Limit</span>
-              <span className="text-xs font-bold text-emerald-500 font-mono">∞ Unlimited</span>
-            </div>
-          </div>
-        </div>
-
-        {/* Search Bar */}
-        <div className="relative">
-          <Search className="w-4 h-4 text-tg-text-hint absolute left-3 top-1/2 -translate-y-1/2" />
-          <input
-            type="text"
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-            placeholder="Search files by name or format..."
-            className="w-full bg-tg-surface border border-tg-border/30 rounded-xl pl-9 pr-8 py-2 text-xs text-tg-text placeholder:text-tg-text-hint focus:outline-none focus:border-tg-blue transition-all"
-          />
-          {searchQuery && (
-            <button
-              onClick={() => setSearchQuery('')}
-              className="absolute right-2.5 top-1/2 -translate-y-1/2 text-tg-text-hint hover:text-tg-text p-0.5"
-            >
-              <X className="w-3.5 h-3.5" />
-            </button>
-          )}
-        </div>
-
-        {/* Category Filter Pills */}
-        <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
-          {[
-            { id: 'all', label: `All (${stats.totalFiles})` },
-            { id: 'documents', label: `Docs (${stats.documentsCount})` },
-            { id: 'media', label: `Media (${stats.mediaCount})` },
-            { id: 'audio', label: `Audio (${stats.audioCount})` },
-            { id: 'archives', label: `Archives (${stats.archivesCount})` },
-          ].map((cat) => {
-            const isSel = activeCategory === cat.id;
-            return (
               <button
-                key={cat.id}
-                onClick={() => setActiveCategory(cat.id as FileCategory)}
-                className={clsx(
-                  'px-3 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap transition-all active:scale-95 cursor-pointer',
-                  isSel
-                    ? 'bg-tg-text text-tg-bg font-bold shadow-xs'
-                    : 'bg-tg-surface text-tg-text-secondary hover:text-tg-text border border-tg-border/30'
-                )}
+                onClick={() => fileInputRef.current?.click()}
+                className="px-4 py-2 rounded-xl bg-tg-blue text-white text-xs font-bold shadow-xs active:scale-95 transition-all inline-flex items-center gap-1.5 cursor-pointer"
               >
-                {cat.label}
+                <Upload className="w-3.5 h-3.5" />
+                <span>Upload to Channel</span>
               </button>
-            );
-          })}
-        </div>
-
-        {/* File Explorer Content */}
-        {loading ? (
-          <div className="py-16 text-center space-y-3">
-            <RefreshCw className="w-7 h-7 text-tg-blue animate-spin mx-auto opacity-80" />
-            <p className="text-xs text-tg-text-hint">Fetching files from Telegram Cloud Storage...</p>
-          </div>
-        ) : filteredFiles.length === 0 ? (
-          <div className="py-14 text-center space-y-3 bg-tg-surface/40 rounded-3xl border border-tg-border/20 p-6">
-            <div className="w-14 h-14 rounded-2xl bg-sky-500/10 text-sky-500 flex items-center justify-center mx-auto">
-              <Cloud className="w-7 h-7" />
             </div>
-            <div className="space-y-1">
-              <h3 className="text-sm font-bold text-tg-text">No Files Found</h3>
-              <p className="text-xs text-tg-text-hint max-w-xs mx-auto">
-                {searchQuery
-                  ? 'No matching files found. Clear search or try another keyword.'
-                  : 'This storage channel is empty. Upload your first document, video, or archive!'}
-              </p>
-            </div>
-            <button
-              onClick={() => fileInputRef.current?.click()}
-              className="px-4 py-2 rounded-xl bg-tg-blue text-white text-xs font-bold shadow-xs active:scale-95 transition-all inline-flex items-center gap-1.5 cursor-pointer"
-            >
-              <Upload className="w-3.5 h-3.5" />
-              <span>Upload to Channel</span>
-            </button>
-          </div>
-        ) : viewMode === 'grid' ? (
-          /* Grid View */
-          <div className="grid grid-cols-2 gap-2.5">
-            {filteredFiles.map((file) => (
-              <div
-                key={file.id}
-                onClick={() => setSelectedFile(file)}
-                className="bg-tg-surface rounded-2xl p-3 border border-tg-border/30 hover:border-tg-blue/40 active:scale-98 transition-all flex flex-col justify-between group cursor-pointer shadow-2xs"
-              >
-                <div className="flex items-start justify-between">
-                  <div className="p-2 rounded-xl bg-tg-bg-secondary flex items-center justify-center shadow-2xs">
-                    {getFileIcon(file.category, file.extension)}
+          ) : viewMode === 'grid' ? (
+            /* Grid View */
+            <div className="grid grid-cols-2 gap-2.5">
+              {filteredFiles.map((file) => (
+                <div
+                  key={file.id}
+                  onClick={() => setSelectedFile(file)}
+                  className="bg-tg-surface rounded-2xl p-3 border border-tg-border/30 hover:border-tg-blue/40 active:scale-98 transition-all flex flex-col justify-between group cursor-pointer shadow-2xs"
+                >
+                  <div className="flex items-start justify-between">
+                    <div className="p-2 rounded-xl bg-tg-bg-secondary flex items-center justify-center shadow-2xs">
+                      {getFileIcon(file.category, file.extension)}
+                    </div>
+                    <span className="px-1.5 py-0.5 rounded-md text-[9px] font-bold uppercase font-mono bg-tg-bg-secondary text-tg-text-hint border border-tg-border/20">
+                      {file.extension}
+                    </span>
                   </div>
-                  <span className="px-1.5 py-0.5 rounded-md text-[9px] font-bold uppercase font-mono bg-tg-bg-secondary text-tg-text-hint border border-tg-border/20">
+
+                  <div className="mt-2.5 space-y-1">
+                    <h4 className="text-xs font-bold text-tg-text truncate group-hover:text-tg-blue transition-colors">
+                      {file.name}
+                    </h4>
+                    <div className="flex items-center justify-between text-[10px] text-tg-text-hint font-mono">
+                      <span>{file.sizeFormatted}</span>
+                      <span>{file.uploadedDateFormatted.split('·')[0]}</span>
+                    </div>
+                  </div>
+                </div>
+              ))}
+            </div>
+          ) : (
+            /* List View */
+            <div className="bg-tg-surface rounded-2xl border border-tg-border/30 divide-y divide-tg-border/15 overflow-hidden">
+              {filteredFiles.map((file) => (
+                <div
+                  key={file.id}
+                  onClick={() => setSelectedFile(file)}
+                  className="p-3 flex items-center justify-between hover:bg-tg-bg-secondary/40 active:bg-tg-bg-secondary transition-colors cursor-pointer"
+                >
+                  <div className="flex items-center gap-3 min-w-0 pr-2">
+                    <div className="w-10 h-10 rounded-xl bg-tg-bg-secondary flex items-center justify-center shrink-0">
+                      {getFileIcon(file.category, file.extension)}
+                    </div>
+                    <div className="min-w-0">
+                      <h4 className="text-xs font-bold text-tg-text truncate">{file.name}</h4>
+                      <p className="text-[10px] text-tg-text-hint font-mono">
+                        {file.sizeFormatted} · {file.uploadedDateFormatted}
+                      </p>
+                    </div>
+                  </div>
+                  <span className="px-1.5 py-0.5 rounded-md text-[9px] font-bold uppercase font-mono bg-tg-bg-secondary text-tg-text-hint shrink-0">
                     {file.extension}
                   </span>
                 </div>
-
-                <div className="mt-2.5 space-y-1">
-                  <h4 className="text-xs font-bold text-tg-text truncate group-hover:text-tg-blue transition-colors">
-                    {file.name}
-                  </h4>
-                  <div className="flex items-center justify-between text-[10px] text-tg-text-hint font-mono">
-                    <span>{file.sizeFormatted}</span>
-                    <span>{file.uploadedDateFormatted.split('·')[0]}</span>
-                  </div>
-                </div>
-              </div>
-            ))}
-          </div>
-        ) : (
-          /* List View */
-          <div className="bg-tg-surface rounded-2xl border border-tg-border/30 divide-y divide-tg-border/15 overflow-hidden">
-            {filteredFiles.map((file) => (
-              <div
-                key={file.id}
-                onClick={() => setSelectedFile(file)}
-                className="p-3 flex items-center justify-between hover:bg-tg-bg-secondary/40 active:bg-tg-bg-secondary transition-colors cursor-pointer"
-              >
-                <div className="flex items-center gap-3 min-w-0 pr-2">
-                  <div className="w-10 h-10 rounded-xl bg-tg-bg-secondary flex items-center justify-center shrink-0">
-                    {getFileIcon(file.category, file.extension)}
-                  </div>
-                  <div className="min-w-0">
-                    <h4 className="text-xs font-bold text-tg-text truncate">{file.name}</h4>
-                    <p className="text-[10px] text-tg-text-hint font-mono">
-                      {file.sizeFormatted} · {file.uploadedDateFormatted}
-                    </p>
-                  </div>
-                </div>
-                <span className="px-1.5 py-0.5 rounded-md text-[9px] font-bold uppercase font-mono bg-tg-bg-secondary text-tg-text-hint shrink-0">
-                  {file.extension}
-                </span>
-              </div>
-            ))}
-          </div>
-        )}
-      </div>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
 
       {/* Hidden File Input for Native File Picker */}
       <input

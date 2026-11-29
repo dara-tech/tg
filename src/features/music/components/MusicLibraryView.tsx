@@ -65,13 +65,13 @@ export function MusicLibraryView() {
   return (
     <div className="space-y-4 px-4 pb-28">
       {/* ── Sub Navigation Tabs (Borderless) ── */}
-      <div className="flex items-center gap-1.5 p-1 bg-tg-surface rounded-2xl shadow-xs">
+      <div className="flex items-center gap-1.5 p-1 bg-tg-surface rounded-2xl">
         <button
           onClick={() => setSubTab('telegram')}
           className={clsx(
             'flex-1 flex items-center justify-center gap-1.5 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer',
             subTab === 'telegram'
-              ? 'bg-tg-bg text-rose-500 shadow-xs'
+              ? 'bg-tg-bg text-rose-500'
               : 'text-tg-text-hint hover:text-tg-text'
           )}
         >
@@ -84,7 +84,7 @@ export function MusicLibraryView() {
           className={clsx(
             'flex-1 flex items-center justify-center gap-1.5 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer',
             subTab === 'favorites'
-              ? 'bg-tg-bg text-rose-500 shadow-xs'
+              ? 'bg-tg-bg text-rose-500'
               : 'text-tg-text-hint hover:text-tg-text'
           )}
         >
@@ -97,7 +97,7 @@ export function MusicLibraryView() {
           className={clsx(
             'flex-1 flex items-center justify-center gap-1.5 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer',
             subTab === 'history'
-              ? 'bg-tg-bg text-rose-500 shadow-xs'
+              ? 'bg-tg-bg text-rose-500'
               : 'text-tg-text-hint hover:text-tg-text'
           )}
         >
@@ -108,7 +108,7 @@ export function MusicLibraryView() {
 
       {/* ── Banner when on Telegram tab (Borderless) ── */}
       {subTab === 'telegram' && (
-        <div className="bg-gradient-to-r from-sky-500/10 via-rose-500/10 to-tg-surface p-3.5 rounded-2xl flex items-center justify-between shadow-xs">
+        <div className="bg-gradient-to-r from-sky-500/10 via-rose-500/10 to-tg-surface p-3.5 rounded-2xl flex items-center justify-between">
           <div className="space-y-0.5">
             <h4 className="text-xs font-bold text-tg-text">Telegram Cloud Storage</h4>
             <p className="text-[11px] text-tg-text-hint">

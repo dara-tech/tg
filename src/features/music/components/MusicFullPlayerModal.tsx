@@ -88,7 +88,7 @@ export function MusicFullPlayerModal() {
     }
 
     setDownloading(true);
-    toast('Converting YouTube video to Audio MP3... 🎵', 'info');
+    toast('Converting YouTube video to Audio MP3...', 'info');
 
     const res = await convertAndSaveToTelegramStorage(currentTrack, (msg) => {
       toast(msg, 'info');
@@ -98,7 +98,7 @@ export function MusicFullPlayerModal() {
 
     if (res.success) {
       saveTrackToTelegram(currentTrack);
-      toast(`Saved "${currentTrack.title}" to Telegram Storage! ☁️🎧`, 'success');
+      toast(`Saved "${currentTrack.title}" to Telegram Storage!`, 'success');
     } else {
       toast(res.error || 'Failed to convert audio', 'error');
     }
@@ -116,7 +116,7 @@ export function MusicFullPlayerModal() {
       } catch {}
     } else {
       navigator.clipboard.writeText(shareUrl);
-      toast('Song link copied to clipboard! 📋', 'success');
+      toast('Song link copied to clipboard!', 'success');
     }
   };
 
@@ -136,7 +136,7 @@ export function MusicFullPlayerModal() {
       <div className="relative z-10 flex items-center justify-between px-4 h-14 shrink-0">
         <button
           onClick={() => setFullPlayerOpen(false)}
-          className="w-9 h-9 rounded-full bg-tg-surface/60 hover:bg-tg-surface border border-tg-border/20 text-tg-text flex items-center justify-center active:scale-95 transition-all cursor-pointer"
+          className="w-9 h-9 rounded-full bg-tg-surface/60 hover:bg-tg-surface text-tg-text flex items-center justify-center active:scale-95 transition-all cursor-pointer"
           aria-label="Dismiss Player"
         >
           <ChevronDown className="w-5 h-5" />
@@ -153,7 +153,7 @@ export function MusicFullPlayerModal() {
 
         <button
           onClick={handleShare}
-          className="w-9 h-9 rounded-full bg-tg-surface/60 hover:bg-tg-surface border border-tg-border/20 text-tg-text flex items-center justify-center active:scale-95 transition-all cursor-pointer"
+          className="w-9 h-9 rounded-full bg-tg-surface/60 hover:bg-tg-surface text-tg-text flex items-center justify-center active:scale-95 transition-all cursor-pointer"
           aria-label="Share Song"
         >
           <Share2 className="w-4 h-4" />
@@ -166,7 +166,7 @@ export function MusicFullPlayerModal() {
         <div className="w-full aspect-square max-w-[280px] sm:max-w-[320px] my-auto">
           <div
             className={clsx(
-              'w-full h-full rounded-3xl overflow-hidden shadow-2xl border border-tg-border/30 transition-transform duration-500 relative',
+              'w-full h-full rounded-3xl overflow-hidden shadow-2xl transition-transform duration-500 relative',
               isPlaying ? 'scale-100' : 'scale-95 opacity-90'
             )}
           >
@@ -203,7 +203,7 @@ export function MusicFullPlayerModal() {
                 'w-10 h-10 rounded-full flex items-center justify-center active:scale-90 transition-all cursor-pointer',
                 isFav
                   ? 'text-rose-500 bg-rose-500/10'
-                  : 'text-tg-text-hint hover:text-tg-text bg-tg-surface/60 border border-tg-border/20'
+                  : 'text-tg-text-hint hover:text-tg-text bg-tg-surface/60'
               )}
               aria-label="Favorite"
             >
@@ -217,7 +217,7 @@ export function MusicFullPlayerModal() {
                 'w-10 h-10 rounded-full flex items-center justify-center active:scale-90 transition-all cursor-pointer',
                 isSaved
                   ? 'text-sky-500 bg-sky-500/10'
-                  : 'text-tg-text-hint hover:text-tg-text bg-tg-surface/60 border border-tg-border/20'
+                  : 'text-tg-text-hint hover:text-tg-text bg-tg-surface/60'
               )}
               title={
                 downloading

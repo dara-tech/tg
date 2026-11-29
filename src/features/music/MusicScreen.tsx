@@ -18,19 +18,21 @@ export default function MusicScreen() {
     <div className="flex-1 flex flex-col h-full bg-tg-bg overflow-hidden select-none relative">
       {/* ── Top Header (Apple Music iOS Style - Borderless) ── */}
       <header className="sticky top-0 z-20 shrink-0 bg-tg-bg/95 backdrop-blur-2xl safe-top">
-        <div className="flex items-center justify-between px-3 h-13">
+        <div className="relative flex items-center justify-between px-3 h-12">
           {/* Left: Back to Tools */}
           <button
             onClick={() => router.push('/tools')}
-            className="w-8 h-8 rounded-full bg-tg-bg-secondary hover:bg-tg-surface text-tg-text flex items-center justify-center active:scale-95 transition-all shadow-xs z-10 cursor-pointer"
+            className="w-8 h-8 rounded-full bg-tg-bg-secondary hover:bg-tg-surface text-tg-text flex items-center justify-center active:scale-95 transition-all z-10 cursor-pointer"
             title="Back to Tools"
             aria-label="Back to Tools"
           >
             <ChevronLeft className="w-4 h-4 stroke-[2.5] -ml-0.5" />
           </button>
 
-          {/* Center: Title Only (No Icon) */}
-          <h1 className="text-base font-bold text-tg-text tracking-tight">Music</h1>
+          {/* Center: Title Centered (No Icon) */}
+          <h1 className="absolute left-1/2 -translate-x-1/2 text-base font-bold text-tg-text tracking-tight pointer-events-none">
+            Music
+          </h1>
 
           {/* Right: Tab Selector Pills (Borderless) */}
           <div className="flex items-center gap-1.5 z-10">
@@ -39,7 +41,7 @@ export default function MusicScreen() {
               className={clsx(
                 'w-8 h-8 rounded-full flex items-center justify-center active:scale-95 transition-all cursor-pointer',
                 activeTab === 'explore'
-                  ? 'bg-rose-500 text-white shadow-xs font-bold'
+                  ? 'bg-rose-500 text-white font-bold'
                   : 'bg-tg-surface text-tg-text-secondary hover:text-tg-text'
               )}
               title="Explore Music"
@@ -52,7 +54,7 @@ export default function MusicScreen() {
               className={clsx(
                 'w-8 h-8 rounded-full flex items-center justify-center active:scale-95 transition-all cursor-pointer',
                 activeTab === 'search'
-                  ? 'bg-rose-500 text-white shadow-xs font-bold'
+                  ? 'bg-rose-500 text-white font-bold'
                   : 'bg-tg-surface text-tg-text-secondary hover:text-tg-text'
               )}
               title="Search Music"
@@ -65,7 +67,7 @@ export default function MusicScreen() {
               className={clsx(
                 'w-8 h-8 rounded-full flex items-center justify-center active:scale-95 transition-all cursor-pointer',
                 activeTab === 'library'
-                  ? 'bg-rose-500 text-white shadow-xs font-bold'
+                  ? 'bg-rose-500 text-white font-bold'
                   : 'bg-tg-surface text-tg-text-secondary hover:text-tg-text'
               )}
               title="My Library"

@@ -87,7 +87,7 @@ export function MusicSearchView() {
     }
 
     setDownloadingId(track.id);
-    toast('Converting YouTube video to Audio MP3... 🎵', 'info');
+    toast('Converting YouTube video to Audio MP3...', 'info');
 
     const res = await convertAndSaveToTelegramStorage(track, (msg) => {
       toast(msg, 'info');
@@ -97,7 +97,7 @@ export function MusicSearchView() {
 
     if (res.success) {
       saveTrackToTelegram(track);
-      toast(`Successfully saved "${track.title}" to Telegram Storage! ☁️🎧`, 'success');
+      toast(`Successfully saved "${track.title}" to Telegram Storage!`, 'success');
     } else {
       toast(res.error || 'Failed to download audio', 'error');
     }
@@ -114,7 +114,7 @@ export function MusicSearchView() {
           onChange={(e) => setQuery(e.target.value)}
           onKeyDown={(e) => e.key === 'Enter' && handleSearch(query)}
           placeholder="Search songs, artists, or paste YouTube link..."
-          className="w-full bg-tg-surface rounded-2xl pl-10 pr-10 py-2.5 text-xs text-tg-text placeholder:text-tg-text-hint focus:outline-none focus:ring-1 focus:ring-rose-500 transition-all shadow-xs"
+          className="w-full bg-tg-surface rounded-2xl pl-10 pr-10 py-2.5 text-xs text-tg-text placeholder:text-tg-text-hint focus:outline-none focus:ring-1 focus:ring-rose-500 transition-all"
           autoFocus
         />
         {query && (
@@ -139,7 +139,7 @@ export function MusicSearchView() {
             <button
               key={chip}
               onClick={() => handleChipClick(chip)}
-              className="px-3 py-1 rounded-full text-xs font-medium bg-tg-surface text-tg-text hover:bg-tg-surface/80 active:scale-95 transition-all cursor-pointer shadow-xs"
+              className="px-3 py-1 rounded-full text-xs font-medium bg-tg-surface text-tg-text hover:bg-tg-surface/80 active:scale-95 transition-all cursor-pointer"
             >
               {chip}
             </button>
@@ -154,7 +154,7 @@ export function MusicSearchView() {
           <p className="text-xs text-tg-text-hint">Searching YouTube Music...</p>
         </div>
       ) : searched && results.length === 0 ? (
-        <div className="py-16 text-center space-y-3 bg-tg-surface/40 rounded-3xl p-6 shadow-xs">
+        <div className="py-16 text-center space-y-3 bg-tg-surface/40 rounded-3xl p-6">
           <div className="w-14 h-14 rounded-2xl bg-rose-500/10 text-rose-500 flex items-center justify-center mx-auto">
             <Music className="w-7 h-7" />
           </div>
@@ -183,7 +183,7 @@ export function MusicSearchView() {
                   key={track.id}
                   onClick={() => playTrack(track, results)}
                   className={clsx(
-                    'flex items-center justify-between p-2.5 rounded-2xl transition-all cursor-pointer group active:scale-[0.99] shadow-xs',
+                    'flex items-center justify-between p-2.5 rounded-2xl transition-all cursor-pointer group active:scale-[0.99]',
                     isCurrent
                       ? 'bg-rose-500/15'
                       : 'bg-tg-surface/60 hover:bg-tg-surface'
@@ -194,7 +194,7 @@ export function MusicSearchView() {
                       {idx + 1}
                     </span>
 
-                    <div className="relative w-12 h-12 rounded-xl overflow-hidden bg-tg-bg-secondary shrink-0 shadow-xs">
+                    <div className="relative w-12 h-12 rounded-xl overflow-hidden bg-tg-bg-secondary shrink-0">
                       <img
                         src={track.thumbnail}
                         alt={track.title}

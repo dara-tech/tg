@@ -17,13 +17,27 @@ export interface MusicTrack {
 }
 
 export const MUSIC_CATEGORIES = [
-  { id: 'all', name: 'Trending 🔥', query: 'top hits music 2025' },
-  { id: 'khmer', name: 'Khmer Hits 🇰🇭', query: 'khmer top hits 2025 song' },
-  { id: 'lofi', name: 'Chill & Lofi ☕', query: 'lofi chill hip hop beats to relax' },
-  { id: 'pop', name: 'Pop & R&B ✨', query: 'pop r&b music hits' },
-  { id: 'acoustic', name: 'Acoustic 🎸', query: 'acoustic guitar chill songs' },
-  { id: 'edm', name: 'EDM & Club ⚡', query: 'edm electro dance party music' },
+  { id: 'all', name: 'Trending', query: 'top hits music 2025' },
+  { id: 'khmer', name: 'Khmer Hits', query: 'khmer top hits 2025 song' },
+  { id: 'lofi', name: 'Chill & Lofi', query: 'lofi chill hip hop beats to relax' },
+  { id: 'pop', name: 'Pop & R&B', query: 'pop r&b music hits' },
+  { id: 'acoustic', name: 'Acoustic', query: 'acoustic guitar chill songs' },
+  { id: 'edm', name: 'EDM & Club', query: 'edm electro dance party music' },
 ];
+
+/**
+ * Removes emojis from text strings.
+ */
+export function stripEmojis(str: string): string {
+  if (!str) return '';
+  return str
+    .replace(
+      /[\u{1F300}-\u{1FAFF}\u{1F600}-\u{1F64F}\u{1F680}-\u{1F6FF}\u{2600}-\u{26FF}\u{2700}-\u{27BF}\u{1F1E6}-\u{1F1FF}\u{1F191}-\u{1F251}]/gu,
+      ''
+    )
+    .replace(/\s+/g, ' ')
+    .trim();
+}
 
 /**
  * Searches real music tracks from YouTube via internal API proxy.
@@ -40,11 +54,12 @@ export async function searchMusicTracks(query: string): Promise<MusicTrack[]> {
     if (!Array.isArray(data.videos)) return [];
 
     return data.videos.map((v: any) => {
-      // Clean up title (remove "(Official Music Video)", "[Official Audio]", etc.)
-      const cleanedTitle = (v.title || 'Untitled Track')
+      // Clean up title (remove "(Official Music Video)", "[Official Audio]", emojis, etc.)
+      const rawTitle = (v.title || 'Untitled Track')
         .replace(/\((?:Official|Video|Audio|Music Video|Lyric Video|HD|4K|Visualizer|MV).*?\)/gi, '')
-        .replace(/\[(?:Official|Video|Audio|Music Video|Lyric Video|HD|4K|Visualizer|MV).*?\]/gi, '')
-        .trim();
+        .replace(/\[(?:Official|Video|Audio|Music Video|Lyric Video|HD|4K|Visualizer|MV).*?\]/gi, '');
+      const cleanedTitle = stripEmojis(rawTitle).trim() || 'Track';
+      const cleanedArtist = stripEmojis(v.channel || 'Music Artist').trim() || 'Artist';
 
       const parts = (v.duration || '3:30').split(':').map((p: string) => parseInt(p, 10));
       let sec = 210;
@@ -56,8 +71,8 @@ export async function searchMusicTracks(query: string): Promise<MusicTrack[]> {
 
       return {
         id: v.id,
-        title: cleanedTitle || v.title,
-        artist: v.channel || 'Music Artist',
+        title: cleanedTitle,
+        artist: cleanedArtist,
         thumbnail: v.thumbnail || `https://i.ytimg.com/vi/${v.id}/hqdefault.jpg`,
         duration: v.duration || '3:30',
         durationSec: sec,
@@ -138,7 +153,7 @@ export async function convertAndSaveToTelegramStorage(
     const uploadedDriveFile = await uploadFileToDrive(
       targetDrive,
       audioFile,
-      `🎵 ${track.title} • ${track.artist} (Extracted from YouTube)`
+      `${track.title} • ${track.artist} (Extracted from YouTube)`
     );
 
     return {

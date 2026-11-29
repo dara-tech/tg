@@ -22,9 +22,9 @@ export function MusicMiniPlayer() {
       onClick={() => setFullPlayerOpen(true)}
       className="fixed bottom-[74px] left-3 right-3 sm:left-6 sm:right-6 max-w-md mx-auto z-40 cursor-pointer active:scale-[0.99] transition-all animate-in fade-in slide-in-from-bottom-2 duration-200"
     >
-      <div className="relative overflow-hidden bg-tg-surface/90 backdrop-blur-2xl border border-tg-border/30 rounded-2xl shadow-xl p-2 flex items-center justify-between gap-3">
+      <div className="relative overflow-hidden bg-tg-surface/90 backdrop-blur-2xl rounded-2xl shadow-xl p-2 flex items-center justify-between gap-3">
         {/* Subtle top progress indicator line */}
-        <div className="absolute top-0 left-0 right-0 h-[2.5px] bg-tg-border/20">
+        <div className="absolute top-0 left-0 right-0 h-[2.5px] bg-tg-surface">
           <div
             className="h-full bg-rose-500 transition-all duration-300"
             style={{ width: `${progressPercent}%` }}
@@ -33,7 +33,7 @@ export function MusicMiniPlayer() {
 
         {/* Left: Thumbnail & Info */}
         <div className="flex items-center gap-2.5 min-w-0 flex-1">
-          <div className="relative w-11 h-11 rounded-xl overflow-hidden bg-tg-bg-secondary shrink-0 shadow-xs border border-tg-border/20">
+          <div className="relative w-11 h-11 rounded-xl overflow-hidden bg-tg-bg-secondary shrink-0">
             {currentTrack.thumbnail ? (
               <img
                 src={currentTrack.thumbnail}

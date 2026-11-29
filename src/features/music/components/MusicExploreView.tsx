@@ -61,7 +61,7 @@ export function MusicExploreView() {
     }
 
     setDownloadingId(track.id);
-    toast('Converting YouTube video to Audio MP3... 🎵', 'info');
+    toast('Converting YouTube video to Audio MP3...', 'info');
 
     const res = await convertAndSaveToTelegramStorage(track, (msg) => {
       toast(msg, 'info');
@@ -71,7 +71,7 @@ export function MusicExploreView() {
 
     if (res.success) {
       saveTrackToTelegram(track);
-      toast(`Successfully saved "${track.title}" to Telegram Storage! ☁️🎧`, 'success');
+      toast(`Successfully saved "${track.title}" to Telegram Storage!`, 'success');
     } else {
       toast(res.error || 'Failed to download audio', 'error');
     }
@@ -95,7 +95,7 @@ export function MusicExploreView() {
               className={clsx(
                 'px-3.5 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap transition-all active:scale-95 cursor-pointer shrink-0',
                 isSel
-                  ? 'bg-rose-500 text-white font-bold shadow-xs'
+                  ? 'bg-rose-500 text-white font-bold'
                   : 'bg-tg-surface text-tg-text-secondary hover:text-tg-text'
               )}
             >
@@ -107,7 +107,7 @@ export function MusicExploreView() {
 
       {/* ── Hero Featured Header Banner (Borderless) ── */}
       <div className="px-4">
-        <div className="relative rounded-3xl overflow-hidden p-4 bg-gradient-to-br from-rose-500/20 via-tg-surface to-purple-600/20 shadow-xs flex items-center justify-between">
+        <div className="relative rounded-3xl overflow-hidden p-4 bg-gradient-to-br from-rose-500/20 via-tg-surface to-purple-600/20 flex items-center justify-between">
           <div className="space-y-1 max-w-[240px]">
             <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-rose-500 text-white inline-flex items-center gap-1">
               <Sparkles className="w-3 h-3" />
@@ -190,7 +190,7 @@ export function MusicExploreView() {
                       {idx + 1}
                     </span>
 
-                    <div className="relative w-12 h-12 rounded-xl overflow-hidden bg-tg-bg-secondary shrink-0 shadow-xs">
+                    <div className="relative w-12 h-12 rounded-xl overflow-hidden bg-tg-bg-secondary shrink-0">
                       <img
                         src={track.thumbnail}
                         alt={track.title}

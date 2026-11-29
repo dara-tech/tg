@@ -276,6 +276,35 @@
   --tg-bubble-rgb: 0 0 0;
 }
 
+/* ========================================================
+   FULL-SCREEN CAMERA IMMERSION (OLED Pure Black #000000)
+   Guarantees ZERO white edges, borders, or theme bleed
+   ======================================================== */
+[data-camera-screen],
+[data-camera-screen] * {
+  box-sizing: border-box;
+}
+
+body:has([data-camera-screen]),
+[data-camera-screen] {
+  background-color: #000000 !important;
+  background-image: none !important;
+  color: #FFFFFF !important;
+}
+
+[data-theme='manga'] body:has([data-camera-screen]),
+[data-theme='manga'] #app:has([data-camera-screen]),
+[data-theme='manga'] main:has([data-camera-screen]),
+[data-theme='manga'] [data-camera-screen],
+[data-theme='white'] [data-camera-screen],
+[data-theme='clay'] [data-camera-screen],
+[data-theme='cream'] [data-camera-screen],
+[data-theme='bento'] [data-camera-screen] {
+  background-color: #000000 !important;
+  background-image: none !important;
+  color: #FFFFFF !important;
+}
+
 /* =========================================
    MANGA UI AESTHETICS (NATIVE & ULTRA-CLEAN)
    ========================================= */

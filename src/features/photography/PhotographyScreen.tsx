@@ -1,201 +1,826 @@
 'use client';
-import { useState, useCallback } from 'react';
+import React, { useState, useEffect, useRef, useCallback } from 'react';
+import {
+  ChevronLeft,
+  ChevronUp,
+  ChevronDown,
+  Zap,
+  ZapOff,
+  SlidersHorizontal,
+  Layers,
+  Box,
+  Image as ImageIcon,
+  Download,
+  Upload,
+  RefreshCw,
+  RotateCcw,
+  Camera,
+  SwitchCamera,
+  Eye,
+  Sliders,
+  CheckCircle2,
+  AlertCircle,
+  Maximize2,
+  Scan,
+} from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { toast } from '@/components/ui/Toast';
-import type { FoodDetectionItem, MealScanResult } from './types';
-import { FuelcastScannerView } from './components/FuelcastScannerView';
-import { FuelcastResultView } from './components/FuelcastResultView';
-import { FuelcastDashboardView } from './components/FuelcastDashboardView';
+import type {
+  ImageAnalysis,
+  CropCandidate,
+  DepthResult,
+  CameraParameters,
+} from './types';
+import { analyzeImage } from './engine/analysis';
+import { generateCompositionSuggestions } from './engine/composition';
+import { estimateDepth, renderDepthMapToCanvas } from './engine/depth';
+import { renderVirtualCamera } from './engine/camera';
+import { exportComposedPhotograph } from './engine/export';
+import { CompositionGrid } from './components/CompositionGrid';
 
-export const INITIAL_MEAL_ITEMS: FoodDetectionItem[] = [
-  {
-    id: 'chicken-soup',
-    name: 'Chicken Vegetable Soup',
-    shortName: 'Chicken Vegeta..',
-    calories: 180,
-    carbs: 18,
-    protein: 16,
-    fat: 5,
-    serving: 'Est. 1 whole 96%',
-    confidence: 0.96,
-    pinX: 42,
-    pinY: 33,
-    image: 'https://images.unsplash.com/photo-1547592166-23ac45744acd?w=400&auto=format&fit=crop&q=80',
-  },
-  {
-    id: 'coleslaw-salad',
-    name: 'Coleslaw Salad',
-    shortName: 'Coleslaw Salad',
-    calories: 150,
-    carbs: 14,
-    protein: 3,
-    fat: 5,
-    serving: 'Est. 1 whole 93%',
-    confidence: 0.93,
-    pinX: 25,
-    pinY: 48,
-    image: 'https://images.unsplash.com/photo-1512621776951-a57141f2eefd?w=400&auto=format&fit=crop&q=80',
-  },
-  {
-    id: 'grilled-cutlet',
-    name: 'Grilled Cutlet & Mash',
-    shortName: 'Cutlet & Mash',
-    calories: 480,
-    carbs: 52,
-    protein: 30,
-    fat: 21,
-    serving: 'Est. 1 serving 95%',
-    confidence: 0.95,
-    pinX: 52,
-    pinY: 55,
-    image: 'https://images.unsplash.com/photo-1432139555190-58524dae6a55?w=400&auto=format&fit=crop&q=80',
-  },
-  {
-    id: 'berry-juice',
-    name: 'Fresh Berry Juice',
-    shortName: 'Berry Juice',
-    calories: 170,
-    carbs: 28,
-    protein: 2,
-    fat: 7,
-    serving: 'Est. 1 glass 98%',
-    confidence: 0.98,
-    pinX: 71,
-    pinY: 44,
-    image: 'https://images.unsplash.com/photo-1513558161293-cdaf765ed2fd?w=400&auto=format&fit=crop&q=80',
-  },
-];
+type CameraMode = 'PHOTO' | 'RECOMPOSE' | '3D_CAMERA' | 'DEPTH';
 
 export default function PhotographyScreen() {
   const router = useRouter();
+  const fileInputRef = useRef<HTMLInputElement>(null);
+  const videoRef = useRef<HTMLVideoElement>(null);
 
-  // Active Screen: 'scanner' (Screen 1) | 'result' (Screen 2) | 'dashboard' (Screen 3)
-  const [activeScreen, setActiveScreen] = useState<'scanner' | 'result' | 'dashboard'>('scanner');
-
-  // Food Items & Detection State
-  const [items, setItems] = useState<FoodDetectionItem[]>(INITIAL_MEAL_ITEMS);
-  const [selectedItem, setSelectedItem] = useState<FoodDetectionItem | null>(INITIAL_MEAL_ITEMS[0]);
-  const [mealPhotoUrl, setMealPhotoUrl] = useState<string>(
-    'https://images.unsplash.com/photo-1546069901-ba9599a7e63c?w=1200&auto=format&fit=crop&q=80'
-  );
-
-  // Camera settings
+  // iPhone Pro Camera State: Live Camera active by default!
+  const [cameraMode, setCameraMode] = useState<CameraMode>('PHOTO');
   const [isLiveCamera, setIsLiveCamera] = useState<boolean>(true);
   const [cameraFacing, setCameraFacing] = useState<'user' | 'environment'>('environment');
+  const [cameraPermissionDenied, setCameraPermissionDenied] = useState<boolean>(false);
+  const [flashOn, setFlashOn] = useState<boolean>(false);
+  const [showProDrawer, setShowProDrawer] = useState<boolean>(false);
+  const [showDeepAnalysisHUD, setShowDeepAnalysisHUD] = useState<boolean>(true);
+  const [aspectRatio, setAspectRatio] = useState<number>(4 / 3); // Default iPhone 4:3
+  const [gridOverlay, setGridOverlay] = useState<'thirds' | 'golden' | 'center' | 'off'>('thirds');
 
-  // Logged Meals History
-  const [loggedMeals, setLoggedMeals] = useState<MealScanResult[]>([]);
+  // Flash effect animation
+  const [shutterFlashing, setShutterFlashing] = useState<boolean>(false);
 
-  // Navigation handlers
-  const handleBack = () => {
-    if (activeScreen === 'result') {
-      setActiveScreen('scanner');
-      return;
+  // Tap-to-focus coordinates
+  const [focusPoint, setFocusPoint] = useState<{ x: number; y: number } | null>(null);
+
+  // Active Captured / Loaded Image (NO MOCKUPS: null by default)
+  const [capturedImageSrc, setCapturedImageSrc] = useState<string | null>(null);
+  const [isAnalyzing, setIsAnalyzing] = useState<boolean>(false);
+  const [analysis, setAnalysis] = useState<ImageAnalysis | null>(null);
+  const [candidates, setCandidates] = useState<CropCandidate[]>([]);
+  const [selectedCropIndex, setSelectedCropIndex] = useState<number>(0);
+  const [depthResult, setDepthResult] = useState<DepthResult | null>(null);
+
+  // 3D Virtual Camera Parameters
+  const [virtualPanX, setVirtualPanX] = useState<number>(0);
+  const [virtualPanY, setVirtualPanY] = useState<number>(0);
+  const [virtualZoom, setVirtualZoom] = useState<number>(1.06);
+  const [virtualTilt, setVirtualTilt] = useState<number>(0);
+  const [depthIntensity, setDepthIntensity] = useState<number>(0.85);
+
+  const [isExporting, setIsExporting] = useState<boolean>(false);
+
+  // References
+  const sourceImageRef = useRef<HTMLImageElement | null>(null);
+  const sourceCanvasRef = useRef<HTMLCanvasElement | null>(null);
+  const cameraCanvasRef = useRef<HTMLCanvasElement | null>(null);
+  const depthCanvasRef = useRef<HTMLCanvasElement | null>(null);
+  const streamRef = useRef<MediaStream | null>(null);
+
+  const selectedCrop = candidates[selectedCropIndex] || null;
+
+  // -------------------------------------------------------------
+  // 1. Initialize Real Live Device Camera immediately on load
+  // -------------------------------------------------------------
+  const startLiveFeed = useCallback(async () => {
+    setCameraPermissionDenied(false);
+    setIsLiveCamera(true);
+
+    try {
+      if (streamRef.current) {
+        streamRef.current.getTracks().forEach((t) => t.stop());
+        streamRef.current = null;
+      }
+
+      const stream = await navigator.mediaDevices.getUserMedia({
+        video: {
+          facingMode: cameraFacing,
+          width: { ideal: 1920 },
+          height: { ideal: 1080 },
+        },
+        audio: false,
+      });
+
+      streamRef.current = stream;
+      if (videoRef.current) {
+        videoRef.current.srcObject = stream;
+        videoRef.current.play().catch(() => {});
+      }
+    } catch (err: any) {
+      console.warn('Real camera offline or denied:', err);
+      // Clean fallback: NO mockup image! Mark camera offline.
+      setIsLiveCamera(false);
+      setCameraPermissionDenied(true);
     }
-    if (activeScreen === 'dashboard') {
-      setActiveScreen('scanner');
-      return;
-    }
-    // If in scanner, navigate back to previous origin or /ai
-    const origin = typeof window !== 'undefined' ? sessionStorage.getItem('tg_nav_origin') : null;
-    if (origin === 'ai') {
-      router.push('/ai');
+  }, [cameraFacing]);
+
+  useEffect(() => {
+    if (isLiveCamera) {
+      startLiveFeed();
     } else {
-      router.back();
+      if (streamRef.current) {
+        streamRef.current.getTracks().forEach((t) => t.stop());
+        streamRef.current = null;
+      }
+    }
+
+    return () => {
+      if (streamRef.current) {
+        streamRef.current.getTracks().forEach((t) => t.stop());
+        streamRef.current = null;
+      }
+    };
+  }, [isLiveCamera, startLiveFeed]);
+
+  // -------------------------------------------------------------
+  // 2. Deep Analysis on Captured / Uploaded Photograph
+  // -------------------------------------------------------------
+  useEffect(() => {
+    if (!capturedImageSrc) return;
+
+    let isCancelled = false;
+    const img = new Image();
+    img.crossOrigin = 'anonymous';
+    img.src = capturedImageSrc;
+
+    setIsAnalyzing(true);
+    img.onload = async () => {
+      if (isCancelled) return;
+      sourceImageRef.current = img;
+
+      const sCanvas = document.createElement('canvas');
+      sCanvas.width = img.naturalWidth || img.width;
+      sCanvas.height = img.naturalHeight || img.height;
+      const ctx = sCanvas.getContext('2d');
+      if (ctx) ctx.drawImage(img, 0, 0);
+      sourceCanvasRef.current = sCanvas;
+
+      try {
+        // Deep Computer Vision Analysis
+        const result = await analyzeImage(img);
+        if (isCancelled) return;
+        setAnalysis(result);
+
+        // Smart Composition Suggestions
+        const crops = generateCompositionSuggestions(result, aspectRatio);
+        setCandidates(crops);
+        setSelectedCropIndex(0);
+
+        // 3D Depth Map Estimation
+        const depth = estimateDepth(sCanvas, result);
+        setDepthResult(depth);
+
+        if (depthCanvasRef.current) {
+          renderDepthMapToCanvas(depth, depthCanvasRef.current);
+        }
+        setIsAnalyzing(false);
+      } catch (err) {
+        console.error('Deep Analysis error:', err);
+        setIsAnalyzing(false);
+      }
+    };
+
+    return () => {
+      isCancelled = true;
+    };
+  }, [capturedImageSrc, aspectRatio]);
+
+  // -------------------------------------------------------------
+  // 3. Render 3D Virtual Camera Parallax Canvas
+  // -------------------------------------------------------------
+  useEffect(() => {
+    if (
+      cameraMode !== '3D_CAMERA' ||
+      !sourceCanvasRef.current ||
+      !depthResult ||
+      !cameraCanvasRef.current
+    ) {
+      return;
+    }
+
+    renderVirtualCamera(
+      sourceCanvasRef.current,
+      depthResult,
+      {
+        x: virtualPanX,
+        y: virtualPanY,
+        zoom: virtualZoom,
+        rotation: virtualTilt,
+        depthIntensity,
+      },
+      cameraCanvasRef.current
+    );
+  }, [cameraMode, virtualPanX, virtualPanY, virtualZoom, virtualTilt, depthIntensity, depthResult]);
+
+  // -------------------------------------------------------------
+  // 4. Render Depth Heatmap Canvas
+  // -------------------------------------------------------------
+  useEffect(() => {
+    if (cameraMode === 'DEPTH' && depthResult && depthCanvasRef.current) {
+      renderDepthMapToCanvas(depthResult, depthCanvasRef.current);
+    }
+  }, [cameraMode, depthResult]);
+
+  // -------------------------------------------------------------
+  // Shutter Snap: Capture Real Frame from Device Camera
+  // -------------------------------------------------------------
+  const handleShutter = () => {
+    // 1. Shutter flash effect
+    setShutterFlashing(true);
+    setTimeout(() => setShutterFlashing(false), 120);
+
+    // 2. If in Live Camera mode, capture real video frame
+    if (isLiveCamera && videoRef.current) {
+      const v = videoRef.current;
+      const c = document.createElement('canvas');
+      c.width = v.videoWidth || 1920;
+      c.height = v.videoHeight || 1080;
+      const ctx = c.getContext('2d');
+      if (ctx) {
+        ctx.drawImage(v, 0, 0);
+        const snapUrl = c.toDataURL('image/jpeg', 0.98);
+        setCapturedImageSrc(snapUrl);
+        setIsLiveCamera(false);
+        setCameraMode('RECOMPOSE');
+        toast('Captured! Running Deep Composition Analysis...', 'success');
+      }
+      return;
+    }
+
+    // 3. If in photo / recompose mode with captured photo, export high-res
+    if (capturedImageSrc) {
+      handleExport();
+    } else {
+      // Prompt upload if camera offline and no photo
+      fileInputRef.current?.click();
     }
   };
 
-  const handleCapture = useCallback(() => {
-    setActiveScreen('result');
-  }, []);
+  const handleExport = async () => {
+    if (!sourceImageRef.current || !selectedCrop) {
+      toast('Please capture or choose a photo first', 'info');
+      return;
+    }
+    setIsExporting(true);
+    try {
+      await exportComposedPhotograph(sourceImageRef.current, selectedCrop, {
+        format: 'image/jpeg',
+        quality: 0.98,
+      });
+      toast('Photo exported in full resolution! 📸', 'success');
+    } catch {
+      toast('Export failed', 'error');
+    } finally {
+      setIsExporting(false);
+    }
+  };
 
-  const handleLogMeal = useCallback(() => {
-    const totalCalories = items.reduce((acc, curr) => acc + curr.calories, 0);
-    const totalCarbs = items.reduce((acc, curr) => acc + curr.carbs, 0);
-    const totalProtein = items.reduce((acc, curr) => acc + curr.protein, 0);
-    const totalFat = items.reduce((acc, curr) => acc + curr.fat, 0);
+  // Tap-to-focus on viewfinder
+  const handleViewfinderTap = (e: React.MouseEvent<HTMLDivElement>) => {
+    const rect = e.currentTarget.getBoundingClientRect();
+    const x = e.clientX - rect.left;
+    const y = e.clientY - rect.top;
+    setFocusPoint({ x, y });
+    setTimeout(() => setFocusPoint(null), 1800);
+  };
 
-    const newScan: MealScanResult = {
-      id: `meal-${Date.now()}`,
-      name: 'Lunch Spread',
-      timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
-      photoUrl: mealPhotoUrl,
-      items: [...items],
-      totalCalories,
-      totalCarbs,
-      totalProtein,
-      totalFat,
-    };
-
-    setLoggedMeals((prev) => [newScan, ...prev]);
-    toast.success(`Meal logged successfully: +${totalCalories} kcal! 🔥`);
-    setActiveScreen('dashboard');
-  }, [items, mealPhotoUrl]);
-
-  const handleUploadImage = (file: File) => {
+  // Upload user's real photo from library
+  const handleFileUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
     const reader = new FileReader();
-    reader.onload = (e) => {
-      if (typeof e.target?.result === 'string') {
-        setMealPhotoUrl(e.target.result);
+    reader.onload = (event) => {
+      const url = event.target?.result as string;
+      if (url) {
         setIsLiveCamera(false);
-        toast.info('Meal photo loaded! Analyzing food...');
-        setTimeout(() => {
-          setActiveScreen('result');
-        }, 500);
+        setCapturedImageSrc(url);
+        setCameraMode('RECOMPOSE');
+        toast('Photograph loaded! Running Deep Analysis...', 'info');
       }
     };
     reader.readAsDataURL(file);
   };
 
-  const handleAddItem = (newItem: FoodDetectionItem) => {
-    setItems((prev) => [...prev, newItem]);
-    toast.success(`Added ${newItem.name}`);
-  };
-
-  const handleDeleteItem = (id: string) => {
-    setItems((prev) => prev.filter((i) => i.id !== id));
+  const toggleCameraFacing = () => {
+    setCameraFacing((p) => (p === 'user' ? 'environment' : 'user'));
   };
 
   return (
-    <div className="w-full h-full min-h-[100dvh] bg-black text-white">
-      {/* ── Screen 1: Fuelcast Live Food Scanner ── */}
-      {activeScreen === 'scanner' && (
-        <FuelcastScannerView
-          items={items}
-          selectedItem={selectedItem}
-          onSelectItem={setSelectedItem}
-          onCapture={handleCapture}
-          onBack={handleBack}
-          onOpenDashboard={() => setActiveScreen('dashboard')}
-          onUploadImage={handleUploadImage}
-          isLiveCamera={isLiveCamera}
-          setIsLiveCamera={setIsLiveCamera}
-          cameraFacing={cameraFacing}
-          setCameraFacing={setCameraFacing}
+    <div
+      data-camera-screen="true"
+      className="fixed inset-0 z-[100] w-full h-[100dvh] bg-black text-white select-none overflow-hidden font-sans flex flex-col justify-between"
+      style={{
+        backgroundColor: '#000000',
+        color: '#ffffff',
+        margin: 0,
+        padding: 0,
+      }}
+    >
+      {/* ── Top Bar (Authentic iPhone Pro Camera, Icon-Only, Pure Black #000000) ── */}
+      <header
+        className="px-4 py-2.5 z-30 flex items-center justify-between text-white bg-black shrink-0"
+        style={{ backgroundColor: '#000000' }}
+      >
+        <button
+          onClick={() => router.push('/ai')}
+          className="w-10 h-10 rounded-full flex items-center justify-center text-white/90 hover:text-white active:scale-90 transition-transform -ml-1"
+          aria-label="Back"
+        >
+          <ChevronLeft className="w-6 h-6" />
+        </button>
+
+        {/* Center Pro Status Icons */}
+        <div className="flex items-center gap-3.5">
+          {/* Flash */}
+          <button
+            onClick={() => setFlashOn((p) => !p)}
+            className={`w-8 h-8 rounded-full flex items-center justify-center transition-colors ${
+              flashOn ? 'text-[#ffd60a]' : 'text-white/70 hover:text-white'
+            }`}
+            title="Flash"
+          >
+            {flashOn ? <Zap className="w-5 h-5 fill-current" /> : <ZapOff className="w-5 h-5" />}
+          </button>
+
+          {/* Pro Settings Shelf Arrow */}
+          <button
+            onClick={() => setShowProDrawer((p) => !p)}
+            className="w-7 h-7 rounded-full bg-white/10 flex items-center justify-center text-white/90 hover:bg-white/20 active:scale-95 transition-all"
+            title="Pro Settings"
+          >
+            {showProDrawer ? <ChevronUp className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
+          </button>
+
+          {/* Live Camera Toggle Button */}
+          <button
+            onClick={() => {
+              setCapturedImageSrc(null);
+              setIsLiveCamera(true);
+              setCameraMode('PHOTO');
+              startLiveFeed();
+            }}
+            className={`px-2.5 py-0.5 rounded-full text-[11px] font-bold tracking-wider transition-colors font-mono ${
+              isLiveCamera
+                ? 'bg-[#ffd60a] text-black shadow-xs'
+                : 'bg-white/15 text-white/80 hover:text-white'
+            }`}
+          >
+            LIVE
+          </button>
+
+          {/* Deep Analysis HUD Toggle */}
+          {capturedImageSrc && (
+            <button
+              onClick={() => setShowDeepAnalysisHUD((p) => !p)}
+              className={`px-2 py-0.5 rounded-full text-[11px] font-mono font-bold transition-all ${
+                showDeepAnalysisHUD
+                  ? 'bg-white/20 text-[#ffd60a] border border-[#ffd60a]/40'
+                  : 'bg-white/10 text-white/60'
+              }`}
+              title="Deep Analysis HUD"
+            >
+              CV HUD
+            </button>
+          )}
+        </div>
+
+        {/* Right Action: Import Photo from Camera Roll */}
+        <button
+          onClick={() => fileInputRef.current?.click()}
+          className="w-9 h-9 rounded-full bg-white/10 flex items-center justify-center text-white/80 hover:text-white active:scale-90 transition-transform"
+          title="Import Photograph"
+        >
+          <Upload className="w-4 h-4" />
+        </button>
+        <input
+          ref={fileInputRef}
+          type="file"
+          accept="image/*"
+          className="hidden"
+          onChange={handleFileUpload}
         />
+      </header>
+
+      {/* ── Slide-Down Pro Camera Controls Drawer ── */}
+      {showProDrawer && (
+        <div
+          className="px-4 py-2 bg-[#121214] border-b border-white/10 flex items-center justify-around text-xs z-30 shrink-0"
+          style={{ backgroundColor: '#121214' }}
+        >
+          {/* Aspect Ratio Selector */}
+          <div className="flex items-center gap-1.5 bg-black/80 p-1 rounded-xl border border-white/10">
+            {[
+              { label: '4:3', val: 4 / 3 },
+              { label: '1:1', val: 1 },
+              { label: '16:9', val: 16 / 9 },
+            ].map((r) => (
+              <button
+                key={r.label}
+                onClick={() => setAspectRatio(r.val)}
+                className={`px-2.5 py-1 rounded-lg text-[10px] font-bold font-mono transition-all ${
+                  aspectRatio === r.val
+                    ? 'bg-[#ffd60a] text-black shadow-xs'
+                    : 'text-white/60 hover:text-white'
+                }`}
+              >
+                {r.label}
+              </button>
+            ))}
+          </div>
+
+          {/* Grid Guides Toggle */}
+          <div className="flex items-center gap-1 bg-black/80 p-1 rounded-xl border border-white/10">
+            {[
+              { id: 'thirds', label: '# 3rds' },
+              { id: 'golden', label: 'ϕ Gold' },
+              { id: 'center', label: '+ Center' },
+              { id: 'off', label: 'OFF' },
+            ].map((g) => (
+              <button
+                key={g.id}
+                onClick={() => setGridOverlay(g.id as any)}
+                className={`px-2 py-1 rounded-lg text-[10px] font-bold font-mono transition-all ${
+                  gridOverlay === g.id
+                    ? 'bg-white text-black'
+                    : 'text-white/60 hover:text-white'
+                }`}
+              >
+                {g.label}
+              </button>
+            ))}
+          </div>
+        </div>
       )}
 
-      {/* ── Screen 2: Fuelcast Scan Result ── */}
-      {activeScreen === 'result' && (
-        <FuelcastResultView
-          items={items}
-          mealPhotoUrl={mealPhotoUrl}
-          onRetake={() => setActiveScreen('scanner')}
-          onLogMeal={handleLogMeal}
-          onAddItem={handleAddItem}
-          onDeleteItem={handleDeleteItem}
-        />
+      {/* ── Main Viewfinder Stage (Immersive, Edge-to-Edge Pure Black Canvas) ── */}
+      <div
+        onClick={handleViewfinderTap}
+        className="flex-1 min-h-0 relative flex items-center justify-center bg-black overflow-hidden cursor-crosshair select-none"
+        style={{ backgroundColor: '#000000' }}
+      >
+        {/* Shutter Flash Animation */}
+        {shutterFlashing && (
+          <div className="absolute inset-0 bg-white z-50 pointer-events-none animate-out fade-out duration-150" />
+        )}
+
+        {/* Deep Analysis Progress Spinner */}
+        {isAnalyzing && (
+          <div className="absolute inset-0 bg-black/70 backdrop-blur-xs z-40 flex flex-col items-center justify-center gap-3">
+            <div className="w-10 h-10 rounded-full border-2 border-white/20 border-t-[#ffd60a] animate-spin" />
+            <span className="text-xs font-mono tracking-widest text-[#ffd60a] font-bold uppercase">
+              Analyzing Saliency & Depth...
+            </span>
+          </div>
+        )}
+
+        {/* Viewfinder Inner Frame (Edge-to-edge black, no borders) */}
+        <div
+          className="relative w-full h-full flex items-center justify-center overflow-hidden bg-black"
+          style={{ backgroundColor: '#000000' }}
+        >
+          {/* A: REAL LIVE CAMERA STREAM */}
+          {isLiveCamera && !cameraPermissionDenied && (
+            <div className="relative w-full h-full flex items-center justify-center bg-black">
+              <video
+                ref={videoRef}
+                playsInline
+                muted
+                autoPlay
+                className="w-full h-full object-cover"
+              />
+              {/* Subtle Rule of Thirds camera grid lines */}
+              {gridOverlay === 'thirds' && (
+                <div className="absolute inset-0 pointer-events-none">
+                  <div className="absolute top-[33.33%] left-0 right-0 h-[0.5px] bg-white/25" />
+                  <div className="absolute top-[66.66%] left-0 right-0 h-[0.5px] bg-white/25" />
+                  <div className="absolute left-[33.33%] top-0 bottom-0 w-[0.5px] bg-white/25" />
+                  <div className="absolute left-[66.66%] top-0 bottom-0 w-[0.5px] bg-white/25" />
+                </div>
+              )}
+            </div>
+          )}
+
+          {/* B: CAMERA OFFLINE / PERMISSION REQUIRED (NO MOCKUPS) */}
+          {(!isLiveCamera || cameraPermissionDenied) && !capturedImageSrc && (
+            <div className="w-full h-full flex flex-col items-center justify-center p-6 text-center bg-black text-white/80 space-y-4">
+              <div className="w-16 h-16 rounded-full bg-white/10 flex items-center justify-center text-white/70 border border-white/10 shadow-inner">
+                <Camera className="w-8 h-8" />
+              </div>
+              <div className="space-y-1">
+                <h3 className="text-sm font-bold text-white tracking-wide">Live Camera Ready</h3>
+                <p className="text-xs text-white/50 max-w-xs leading-relaxed">
+                  Connect live device camera or choose a photograph from your library for AI composition & 3D depth analysis.
+                </p>
+              </div>
+              <div className="flex flex-col sm:flex-row items-center gap-2.5 pt-2 w-full max-w-xs">
+                <button
+                  onClick={startLiveFeed}
+                  className="w-full py-2.5 px-4 rounded-xl bg-[#ffd60a] text-black font-bold text-xs flex items-center justify-center gap-2 shadow-md active:scale-95 transition-all"
+                >
+                  <RefreshCw className="w-4 h-4" />
+                  <span>Start Live Camera</span>
+                </button>
+                <button
+                  onClick={() => fileInputRef.current?.click()}
+                  className="w-full py-2.5 px-4 rounded-xl bg-white/15 hover:bg-white/20 text-white font-semibold text-xs flex items-center justify-center gap-2 border border-white/10 active:scale-95 transition-all"
+                >
+                  <Upload className="w-4 h-4" />
+                  <span>Select from Library</span>
+                </button>
+              </div>
+            </div>
+          )}
+
+          {/* C: CAPTURED / LOADED PHOTO WITH RECOMPOSE CROP */}
+          {!isLiveCamera && cameraMode === 'RECOMPOSE' && capturedImageSrc && (
+            <div className="relative max-h-full max-w-full flex items-center justify-center bg-black">
+              <img
+                src={capturedImageSrc}
+                alt="Captured Photograph"
+                className="max-h-[72vh] max-w-full object-contain block mx-auto"
+              />
+
+              {/* Clean Apple Pro Framing Box */}
+              <CompositionGrid
+                crop={selectedCrop}
+                analysis={analysis}
+                gridType={gridOverlay}
+              />
+            </div>
+          )}
+
+          {/* D: CLEAN PHOTO PREVIEW */}
+          {!isLiveCamera && cameraMode === 'PHOTO' && capturedImageSrc && (
+            <div className="relative max-h-full max-w-full flex items-center justify-center bg-black">
+              <img
+                src={capturedImageSrc}
+                alt="Photograph"
+                className="max-h-[72vh] max-w-full object-contain block mx-auto"
+              />
+            </div>
+          )}
+
+          {/* E: 3D VIRTUAL CAMERA CANVAS */}
+          {!isLiveCamera && cameraMode === '3D_CAMERA' && (
+            <div className="relative max-h-full max-w-full flex items-center justify-center bg-black">
+              <canvas
+                ref={cameraCanvasRef}
+                className="max-h-[72vh] max-w-full object-contain block mx-auto shadow-2xl"
+              />
+            </div>
+          )}
+
+          {/* F: DEPTH MAP CANVAS */}
+          {!isLiveCamera && cameraMode === 'DEPTH' && (
+            <div className="relative max-h-full max-w-full flex items-center justify-center bg-black">
+              <canvas
+                ref={depthCanvasRef}
+                className="max-h-[72vh] max-w-full object-contain block mx-auto shadow-2xl"
+              />
+            </div>
+          )}
+
+          {/* iPhone Tap-to-Focus Yellow Box */}
+          {focusPoint && (
+            <div
+              className="absolute w-16 h-16 border-[1.5px] border-[#ffd60a] rounded-sm pointer-events-none -translate-x-1/2 -translate-y-1/2 animate-in zoom-in-75 duration-100"
+              style={{ left: focusPoint.x, top: focusPoint.y }}
+            >
+              <div className="absolute -top-1 -right-1 w-2 h-2 border-t border-r border-[#ffd60a]" />
+              <div className="absolute -bottom-1 -left-1 w-2 h-2 border-b border-l border-[#ffd60a]" />
+            </div>
+          )}
+
+          {/* ── Deep Analysis HUD Overlay (Floating Pro Telemetry) ── */}
+          {!isLiveCamera && showDeepAnalysisHUD && selectedCrop && (
+            <div className="absolute top-3 inset-x-3 pointer-events-none z-20 flex flex-col items-center gap-1.5">
+              <div className="px-3.5 py-1 rounded-full bg-black/80 backdrop-blur-md border border-white/15 flex items-center gap-3 text-[11px] font-mono shadow-xl">
+                <span className="text-[#ffd60a] font-bold">
+                  {selectedCrop.presetName}: {selectedCrop.compositionScore}%
+                </span>
+                <span className="text-white/40">|</span>
+                <span className="text-white/75">
+                  Thirds: {Math.round((selectedCrop.scoreBreakdown.ruleOfThirdsScore || 0) * 100)}%
+                </span>
+                <span className="text-white/75">
+                  Headroom: {Math.round((selectedCrop.scoreBreakdown.headroomScore || 0) * 100)}%
+                </span>
+                <span className="text-white/75">
+                  Balance: {Math.round((selectedCrop.scoreBreakdown.balanceScore || 0) * 100)}%
+                </span>
+              </div>
+            </div>
+          )}
+
+          {/* ── Depth Telemetry HUD in DEPTH Mode ── */}
+          {!isLiveCamera && cameraMode === 'DEPTH' && depthResult && (
+            <div className="absolute top-3 inset-x-3 pointer-events-none z-20 flex flex-col items-center gap-1.5">
+              <div className="px-3.5 py-1 rounded-full bg-black/80 backdrop-blur-md border border-white/15 flex items-center gap-3 text-[11px] font-mono shadow-xl">
+                <span className="text-[#ffd60a] font-bold">DEPTH MAP</span>
+                <span className="text-white/40">|</span>
+                <span className="text-white/75">
+                  Confidence: {Math.round((depthResult.confidence || 0.9) * 100)}%
+                </span>
+                <span className="text-white/75">
+                  Separation: {depthResult.subjectDepth > 0 ? `${depthResult.subjectDepth.toFixed(1)}m` : 'Detected'}
+                </span>
+              </div>
+            </div>
+          )}
+        </div>
+      </div>
+
+      {/* ── AI Recommendation Minimal Framing Pills Strip ── */}
+      {!isLiveCamera && cameraMode === 'RECOMPOSE' && candidates.length > 0 && (
+        <div
+          className="px-4 py-1.5 flex items-center justify-center gap-2 overflow-x-auto scrollbar-hide z-20 bg-black shrink-0"
+          style={{ backgroundColor: '#000000' }}
+        >
+          {candidates.map((c, idx) => {
+            const isSel = selectedCropIndex === idx;
+            return (
+              <button
+                key={c.id}
+                onClick={() => setSelectedCropIndex(idx)}
+                className={`py-1.5 px-3 rounded-full text-xs font-semibold flex items-center gap-1.5 transition-all active:scale-95 whitespace-nowrap ${
+                  isSel
+                    ? 'bg-[#ffd60a] text-black font-bold shadow-md'
+                    : 'bg-white/10 text-white/75 hover:text-white border border-white/10'
+                }`}
+              >
+                <span>{c.presetName}</span>
+                <span className={`text-[10px] font-mono ${isSel ? 'text-black/80 font-bold' : 'text-[#ffd60a]'}`}>
+                  {c.compositionScore}%
+                </span>
+              </button>
+            );
+          })}
+        </div>
       )}
 
-      {/* ── Screen 3: Fuelcast Dashboard ── */}
-      {activeScreen === 'dashboard' && (
-        <FuelcastDashboardView
-          onOpenScanner={() => setActiveScreen('scanner')}
-          loggedMeals={loggedMeals}
-          dailyGoalCalories={2100}
-          caloriesConsumed={230}
-        />
+      {/* ── 3D Virtual Camera Sliders (When in 3D Mode) ── */}
+      {!isLiveCamera && cameraMode === '3D_CAMERA' && (
+        <div
+          className="px-6 py-2 flex items-center justify-between gap-4 z-20 bg-black max-w-md mx-auto w-full shrink-0"
+          style={{ backgroundColor: '#000000' }}
+        >
+          <div className="flex-1 flex flex-col items-center">
+            <span className="text-[9px] font-mono text-white/50 uppercase">Pan (X)</span>
+            <input
+              type="range"
+              min="-0.05"
+              max="0.05"
+              step="0.002"
+              value={virtualPanX}
+              onChange={(e) => setVirtualPanX(parseFloat(e.target.value))}
+              className="w-full accent-[#ffd60a] cursor-pointer"
+            />
+          </div>
+          <div className="flex-1 flex flex-col items-center">
+            <span className="text-[9px] font-mono text-white/50 uppercase">Zoom</span>
+            <input
+              type="range"
+              min="1.0"
+              max="1.4"
+              step="0.01"
+              value={virtualZoom}
+              onChange={(e) => setVirtualZoom(parseFloat(e.target.value))}
+              className="w-full accent-[#ffd60a] cursor-pointer"
+            />
+          </div>
+          <div className="flex-1 flex flex-col items-center">
+            <span className="text-[9px] font-mono text-white/50 uppercase">Depth 3D</span>
+            <input
+              type="range"
+              min="0.1"
+              max="1.0"
+              step="0.05"
+              value={depthIntensity}
+              onChange={(e) => setDepthIntensity(parseFloat(e.target.value))}
+              className="w-full accent-[#ffd60a] cursor-pointer"
+            />
+          </div>
+          <button
+            onClick={() => {
+              setVirtualPanX(0);
+              setVirtualPanY(0);
+              setVirtualZoom(1.06);
+              setVirtualTilt(0);
+            }}
+            className="w-8 h-8 rounded-full bg-white/10 flex items-center justify-center text-white/70 hover:text-white"
+            title="Reset"
+          >
+            <RotateCcw className="w-3.5 h-3.5" />
+          </button>
+        </div>
       )}
+
+      {/* ── iPhone Camera Mode Carousel (PHOTO | RECOMPOSE | 3D CAMERA | DEPTH) ── */}
+      <div
+        className="py-1.5 flex items-center justify-center gap-6 text-[12px] font-bold tracking-widest uppercase z-20 bg-black font-mono shrink-0"
+        style={{ backgroundColor: '#000000' }}
+      >
+        {[
+          { id: 'PHOTO', label: 'PHOTO' },
+          { id: 'RECOMPOSE', label: 'RECOMPOSE' },
+          { id: '3D_CAMERA', label: '3D CAMERA' },
+          { id: 'DEPTH', label: 'DEPTH' },
+        ].map((m) => {
+          const active = cameraMode === m.id;
+          return (
+            <button
+              key={m.id}
+              onClick={() => {
+                setCameraMode(m.id as CameraMode);
+                if (m.id === 'PHOTO' && !capturedImageSrc) {
+                  setIsLiveCamera(true);
+                  startLiveFeed();
+                }
+              }}
+              className={`transition-all ${
+                active ? 'text-[#ffd60a] font-extrabold scale-105' : 'text-white/40 hover:text-white/70'
+              }`}
+            >
+              {m.label}
+            </button>
+          );
+        })}
+      </div>
+
+      {/* ── Bottom Pro Shutter & Controls Row (Exact iPhone Geometry, Pure Black #000000) ── */}
+      <footer
+        className="px-8 py-5 flex items-center justify-around z-30 bg-black shrink-0"
+        style={{ backgroundColor: '#000000' }}
+      >
+        {/* Left: Camera Roll Thumbnail */}
+        <button
+          onClick={() => {
+            if (isLiveCamera && capturedImageSrc) {
+              setIsLiveCamera(false);
+              setCameraMode('RECOMPOSE');
+            } else {
+              fileInputRef.current?.click();
+            }
+          }}
+          className="w-13 h-13 rounded-xl overflow-hidden border-2 border-white/50 active:scale-90 transition-transform shadow-md bg-white/10 flex items-center justify-center"
+          title="Camera Roll"
+        >
+          {capturedImageSrc ? (
+            <img
+              src={capturedImageSrc}
+              alt="Recent Photo"
+              className="w-full h-full object-cover"
+            />
+          ) : (
+            <ImageIcon className="w-6 h-6 text-white/70" />
+          )}
+        </button>
+
+        {/* Center: Iconic Apple Shutter Button (Heavy outer ring, solid inner white button) */}
+        <button
+          onClick={handleShutter}
+          disabled={isExporting}
+          className="w-20 h-20 rounded-full border-[3.5px] border-white p-1 flex items-center justify-center active:scale-90 transition-transform shadow-2xl focus:outline-none"
+          aria-label="Snap / Save"
+        >
+          <div className="w-full h-full rounded-full bg-white active:bg-gray-200 transition-colors shadow-inner" />
+          {isExporting && (
+            <div className="absolute inset-0 flex items-center justify-center">
+              <RefreshCw className="w-6 h-6 text-black animate-spin" />
+            </div>
+          )}
+        </button>
+
+        {/* Right: Camera Flip (Live) or Save Download (Photo mode) */}
+        <button
+          onClick={() => {
+            if (isLiveCamera) {
+              toggleCameraFacing();
+            } else if (capturedImageSrc) {
+              handleExport();
+            } else {
+              fileInputRef.current?.click();
+            }
+          }}
+          className="w-13 h-13 rounded-full bg-white/15 text-white flex items-center justify-center active:scale-90 transition-transform shadow-md hover:bg-white/25"
+          title={isLiveCamera ? 'Flip Camera' : 'Download Photo'}
+        >
+          {isLiveCamera ? (
+            <SwitchCamera className="w-6 h-6 text-white" />
+          ) : (
+            <Download className="w-6 h-6 text-white" />
+          )}
+        </button>
+      </footer>
     </div>
   );
 }

@@ -632,21 +632,15 @@ body > div {
   display: flex;
   flex-direction: column;
 
-  position: fixed;
-  top: 0;
-  left: 0;
-  right: 0;
-  bottom: var(--keyboard-height, 0px);
-
+  position: relative;
   isolation: isolate;
 
   width: 100%;
-  height: auto;
+  height: 100%;
 
   min-width: 0;
   min-height: 0;
   overflow: hidden;
-  transition: bottom 0.22s cubic-bezier(0.1, 0.7, 0.1, 1);
 }
 
 #app > main {

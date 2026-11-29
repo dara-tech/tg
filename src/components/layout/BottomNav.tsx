@@ -1,5 +1,5 @@
 'use client';
-import { useEffect } from 'react';
+import { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import clsx from 'clsx';
@@ -84,6 +84,19 @@ export function BottomNav() {
     pathname.startsWith('/camera') ||
     pathname.startsWith('/photography');
 
+  const [keyboardOpen, setKeyboardOpen] = useState(false);
+
+  useEffect(() => {
+    const onShow = () => setKeyboardOpen(true);
+    const onHide = () => setKeyboardOpen(false);
+    window.addEventListener('appKeyboardShow', onShow);
+    window.addEventListener('appKeyboardHide', onHide);
+    return () => {
+      window.removeEventListener('appKeyboardShow', onShow);
+      window.removeEventListener('appKeyboardHide', onHide);
+    };
+  }, []);
+
   const isTabActive = (href: string) => {
     if (href === '/dialogs') return pathname === '/' || pathname.startsWith('/dialogs');
     if (href === '/tools')
@@ -115,7 +128,7 @@ export function BottomNav() {
     router.prefetch('/erp');
   }, [hide, router]);
 
-  if (hide) return null;
+  if (hide || keyboardOpen) return null;
 
   const safeStyle: React.CSSProperties = {
     paddingBottom: 'max(0px, calc(env(safe-area-inset-bottom, 0px) - 14px))',

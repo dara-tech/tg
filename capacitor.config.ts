@@ -12,7 +12,7 @@ const config: CapacitorConfig = {
   },
   plugins: {
     Keyboard: {
-      resize: 'none',
+      resize: 'native',
       style: 'dark',
       resizeOnFullScreen: true,
       hideFormAccessoryBar: true,
@@ -23,7 +23,8 @@ const config: CapacitorConfig = {
     },
   },
   ios: {
-    contentInset: 'always',
+    contentInset: 'never',
+    scrollEnabled: false,
     preferredContentMode: 'mobile',
     scheme: 'App',
   },

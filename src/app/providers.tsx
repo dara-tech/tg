@@ -120,15 +120,6 @@ export function Providers({ children }: { children: React.ReactNode }) {
 
   useEffect(() => {
     const root = document.documentElement;
-
-    // Prevent iOS WebKit accidental window scroll
-    const preventScroll = () => {
-      if (window.scrollY !== 0 || window.scrollX !== 0) {
-        window.scrollTo(0, 0);
-      }
-    };
-    window.addEventListener('scroll', preventScroll, { passive: true });
-
     let cleanup: (() => void) | undefined;
 
     if (Capacitor.isNativePlatform()) {
@@ -138,7 +129,6 @@ export function Providers({ children }: { children: React.ReactNode }) {
 
       Keyboard.addListener('keyboardWillShow', (info) => {
         if (!isSubscribed) return;
-        preventScroll();
         root.dataset.keyboard = 'open';
         root.style.setProperty('--keyboard-height', `${info.keyboardHeight}px`);
         window.dispatchEvent(new CustomEvent('appKeyboardShow', { detail: info }));
@@ -148,7 +138,6 @@ export function Providers({ children }: { children: React.ReactNode }) {
 
       Keyboard.addListener('keyboardWillHide', () => {
         if (!isSubscribed) return;
-        preventScroll();
         delete root.dataset.keyboard;
         root.style.setProperty('--keyboard-height', '0px');
         window.dispatchEvent(new CustomEvent('appKeyboardHide'));
@@ -165,7 +154,6 @@ export function Providers({ children }: { children: React.ReactNode }) {
       const vv = window.visualViewport;
       if (vv) {
         const syncKeyboard = () => {
-          preventScroll();
           const baseHeight = window.innerHeight;
           const kh = Math.max(0, baseHeight - vv.height);
           if (kh > 120) {
@@ -183,20 +171,15 @@ export function Providers({ children }: { children: React.ReactNode }) {
 
         vv.addEventListener('resize', syncKeyboard);
         vv.addEventListener('scroll', syncKeyboard);
-        window.addEventListener('focusin', syncKeyboard);
-        window.addEventListener('focusout', syncKeyboard);
 
         cleanup = () => {
           vv.removeEventListener('resize', syncKeyboard);
           vv.removeEventListener('scroll', syncKeyboard);
-          window.removeEventListener('focusin', syncKeyboard);
-          window.removeEventListener('focusout', syncKeyboard);
         };
       }
     }
 
     return () => {
-      window.removeEventListener('scroll', preventScroll);
       cleanup?.();
     };
   }, []);

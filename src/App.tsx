@@ -21,6 +21,7 @@ const ErpScreen = lazy(() => import('./features/erp/ErpScreen'));
 const YouTubeScreen = lazy(() => import('./features/youtube/YouTubeScreen'));
 const DailymotionScreen = lazy(() => import('./features/dailymotion/DailymotionScreen'));
 const VoiceTranscribeScreen = lazy(() => import('./features/transcribe/VoiceTranscribeScreen'));
+const PhotographyScreen = lazy(() => import('./features/photography/PhotographyScreen'));
 import { GlobalYouTubePlayer } from './components/youtube/GlobalYouTubePlayer';
 
 function RouteLoadingFallback() {
@@ -85,6 +86,8 @@ export default function App() {
                 <Route path="/youtube" element={<YouTubeScreen />} />
                 <Route path="/dailymotion" element={<DailymotionScreen />} />
                 <Route path="/transcribe" element={<VoiceTranscribeScreen />} />
+                <Route path="/camera" element={<PhotographyScreen />} />
+                <Route path="/photography" element={<PhotographyScreen />} />
                 <Route path="*" element={<Navigate to="/dialogs" replace />} />
               </Routes>
             </Suspense>

@@ -1,0 +1,69 @@
+import type { CropCandidate } from '../types';
+
+export interface ExportOptions {
+  format: 'image/jpeg' | 'image/png' | 'image/webp';
+  quality: number; // 0.1 to 1.0
+  customFilename?: string;
+}
+
+/**
+ * Renders the chosen crop framing at full original source resolution
+ * and triggers immediate local device download.
+ */
+export async function exportComposedPhotograph(
+  sourceImage: HTMLImageElement | HTMLCanvasElement,
+  crop: CropCandidate,
+  options: ExportOptions = { format: 'image/jpeg', quality: 0.95 }
+): Promise<string> {
+  const origW = 'naturalWidth' in sourceImage ? sourceImage.naturalWidth : sourceImage.width;
+  const origH = 'naturalHeight' in sourceImage ? sourceImage.naturalHeight : sourceImage.height;
+
+  // Calculate pixel bounds from normalized crop
+  const pxX = Math.round(crop.x * origW);
+  const pxY = Math.round(crop.y * origH);
+  const pxW = Math.round(crop.width * origW);
+  const pxH = Math.round(crop.height * origH);
+
+  const exportCanvas = document.createElement('canvas');
+  exportCanvas.width = pxW;
+  exportCanvas.height = pxH;
+  const ctx = exportCanvas.getContext('2d');
+  if (!ctx) throw new Error('Could not get export context');
+
+  // Draw crisp high resolution crop
+  ctx.drawImage(
+    sourceImage,
+    pxX,
+    pxY,
+    pxW,
+    pxH,
+    0,
+    0,
+    pxW,
+    pxH
+  );
+
+  return new Promise((resolve, reject) => {
+    exportCanvas.toBlob(
+      (blob) => {
+        if (!blob) {
+          reject(new Error('Export blob creation failed'));
+          return;
+        }
+
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        const ext = options.format === 'image/png' ? 'png' : options.format === 'image/webp' ? 'webp' : 'jpg';
+        a.href = url;
+        a.download = options.customFilename || `ai_recomposed_${crop.presetName.toLowerCase().replace(/\s+/g, '_')}_${Date.now()}.${ext}`;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+
+        resolve(url);
+      },
+      options.format,
+      options.quality
+    );
+  });
+}

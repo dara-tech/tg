@@ -15,6 +15,15 @@ interface ToolAppItem {
 
 const APPS: ToolAppItem[] = [
   {
+    id: 'drive',
+    name: 'Cloud Drive',
+    khmerName: 'ថាសផ្ទុក Cloud',
+    iconSrc: '/icons/cloud-drive.svg',
+    hoverBorder: 'group-hover:border-sky-500/50',
+    hoverColor: 'group-hover:text-sky-500',
+    route: '/drive',
+  },
+  {
     id: 'bank',
     name: 'Bank App',
     khmerName: 'ធនាគារ & ERP',
@@ -64,7 +73,8 @@ export default function ToolsScreen() {
         app.name.toLowerCase().includes(q) ||
         app.khmerName.toLowerCase().includes(q) ||
         app.id.toLowerCase().includes(q) ||
-        (app.id === 'bank' && ('erp'.includes(q) || 'finance'.includes(q) || 'ledger'.includes(q)))
+        (app.id === 'bank' && ('erp'.includes(q) || 'finance'.includes(q) || 'ledger'.includes(q))) ||
+        (app.id === 'drive' && ('cloud'.includes(q) || 'storage'.includes(q) || 'channel'.includes(q) || 'file'.includes(q)))
     );
   }, [searchQuery]);
 

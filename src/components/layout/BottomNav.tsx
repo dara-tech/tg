@@ -102,6 +102,7 @@ export function BottomNav() {
     if (href === '/tools')
       return (
         pathname.startsWith('/tools') ||
+        pathname.startsWith('/drive') ||
         pathname.startsWith('/youtube') ||
         pathname.startsWith('/dailymotion') ||
         pathname.startsWith('/erp') ||

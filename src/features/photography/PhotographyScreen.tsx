@@ -304,10 +304,11 @@ export default function PhotographyScreen() {
         setIsLiveCamera(false);
         setCapturedImageSrc(url);
         setCameraMode('RECOMPOSE');
-        toast('Photograph loaded! Running Deep Analysis...', 'info');
+        toast('Photograph imported from Gallery! 📸', 'success');
       }
     };
     reader.readAsDataURL(file);
+    e.target.value = ''; // Reset to allow re-selecting same or new photo
   };
 
   const toggleCameraFacing = () => {
@@ -393,13 +394,14 @@ export default function PhotographyScreen() {
           )}
         </div>
 
-        {/* Right Action: Import Photo from Camera Roll */}
+        {/* Right Action: Import Photo from Camera Roll / Gallery */}
         <button
           onClick={() => fileInputRef.current?.click()}
-          className="w-9 h-9 rounded-full bg-white/10 flex items-center justify-center text-white/80 hover:text-white active:scale-90 transition-transform"
-          title="Import Photograph"
+          className="px-2.5 py-1 rounded-full bg-white/10 hover:bg-white/20 text-white/90 text-xs font-semibold flex items-center gap-1.5 active:scale-90 transition-transform border border-white/10"
+          title="Open Photo Gallery"
         >
-          <Upload className="w-4 h-4" />
+          <ImageIcon className="w-3.5 h-3.5 text-[#ffd60a]" />
+          <span>Gallery</span>
         </button>
         <input
           ref={fileInputRef}
@@ -741,12 +743,12 @@ export default function PhotographyScreen() {
               key={m.id}
               onClick={() => {
                 setCameraMode(m.id as CameraMode);
-                if (m.id === 'PHOTO' && !capturedImageSrc) {
+                if (m.id === 'PHOTO') {
                   setIsLiveCamera(true);
                   startLiveFeed();
                 }
               }}
-              className={`transition-all ${
+              className={`transition-all py-1 px-2 ${
                 active ? 'text-[#ffd60a] font-extrabold scale-105' : 'text-white/40 hover:text-white/70'
               }`}
             >
@@ -758,21 +760,15 @@ export default function PhotographyScreen() {
 
       {/* ── Bottom Pro Shutter & Controls Row (Exact iPhone Geometry, Pure Black #000000) ── */}
       <footer
-        className="px-8 py-5 flex items-center justify-around z-30 bg-black shrink-0"
+        className="px-8 py-5 flex items-center justify-around z-30 bg-black shrink-0 w-full"
         style={{ backgroundColor: '#000000' }}
       >
-        {/* Left: Camera Roll Thumbnail */}
+        {/* Left: Device Photo Gallery / Camera Roll (Fixed 48x48px, never deforms) */}
         <button
-          onClick={() => {
-            if (isLiveCamera && capturedImageSrc) {
-              setIsLiveCamera(false);
-              setCameraMode('RECOMPOSE');
-            } else {
-              fileInputRef.current?.click();
-            }
-          }}
-          className="w-13 h-13 rounded-xl overflow-hidden border-2 border-white/50 active:scale-90 transition-transform shadow-md bg-white/10 flex items-center justify-center"
-          title="Camera Roll"
+          onClick={() => fileInputRef.current?.click()}
+          className="w-12 h-12 min-w-[48px] min-h-[48px] max-w-[48px] max-h-[48px] rounded-xl overflow-hidden border-2 border-white/50 active:scale-90 transition-transform shadow-md bg-white/10 flex items-center justify-center shrink-0 cursor-pointer relative"
+          style={{ width: '48px', height: '48px', minWidth: '48px', minHeight: '48px', maxWidth: '48px', maxHeight: '48px' }}
+          title="Open Photo Gallery"
         >
           {capturedImageSrc ? (
             <img
@@ -781,16 +777,17 @@ export default function PhotographyScreen() {
               className="w-full h-full object-cover"
             />
           ) : (
-            <ImageIcon className="w-6 h-6 text-white/70" />
+            <ImageIcon className="w-5 h-5 text-white/80" />
           )}
         </button>
 
-        {/* Center: Iconic Apple Shutter Button (Heavy outer ring, solid inner white button) */}
+        {/* Center: Iconic Apple Shutter Button (Fixed 72x72px circle, never squished) */}
         <button
           onClick={handleShutter}
           disabled={isExporting}
-          className="w-20 h-20 rounded-full border-[3.5px] border-white p-1 flex items-center justify-center active:scale-90 transition-transform shadow-2xl focus:outline-none"
-          aria-label="Snap / Save"
+          className="w-[72px] h-[72px] min-w-[72px] min-h-[72px] max-w-[72px] max-h-[72px] rounded-full border-[3.5px] border-white p-1 flex items-center justify-center active:scale-90 transition-transform shadow-2xl focus:outline-none shrink-0"
+          style={{ width: '72px', height: '72px', minWidth: '72px', minHeight: '72px' }}
+          aria-label={isLiveCamera ? 'Take Photograph' : 'Export Photograph'}
         >
           <div className="w-full h-full rounded-full bg-white active:bg-gray-200 transition-colors shadow-inner" />
           {isExporting && (
@@ -800,7 +797,7 @@ export default function PhotographyScreen() {
           )}
         </button>
 
-        {/* Right: Camera Flip (Live) or Save Download (Photo mode) */}
+        {/* Right: Camera Flip (Live) or Save Download (Fixed 48x48px circle) */}
         <button
           onClick={() => {
             if (isLiveCamera) {
@@ -811,13 +808,14 @@ export default function PhotographyScreen() {
               fileInputRef.current?.click();
             }
           }}
-          className="w-13 h-13 rounded-full bg-white/15 text-white flex items-center justify-center active:scale-90 transition-transform shadow-md hover:bg-white/25"
+          className="w-12 h-12 min-w-[48px] min-h-[48px] max-w-[48px] max-h-[48px] rounded-full bg-white/15 text-white flex items-center justify-center active:scale-90 transition-transform shadow-md hover:bg-white/25 shrink-0"
+          style={{ width: '48px', height: '48px', minWidth: '48px', minHeight: '48px' }}
           title={isLiveCamera ? 'Flip Camera' : 'Download Photo'}
         >
           {isLiveCamera ? (
-            <SwitchCamera className="w-6 h-6 text-white" />
+            <SwitchCamera className="w-5 h-5 text-white" />
           ) : (
-            <Download className="w-6 h-6 text-white" />
+            <Download className="w-5 h-5 text-white" />
           )}
         </button>
       </footer>

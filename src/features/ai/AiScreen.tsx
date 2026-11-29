@@ -411,16 +411,27 @@ export default function AiScreen() {
           model: currentModelObj.id,
           payload: {
             prompt: fullPrompt,
-            ...(currentModelObj.id.includes('flux-1-schnell') ? { num_steps: 4 } : {}),
           },
         }),
       });
 
-      const data = await res.json();
-      if (data?.result?.image) {
-        const rawImg = data.result.image;
-        const imgUrl = rawImg.startsWith('data:image/') ? rawImg : `data:image/jpeg;base64,${rawImg}`;
+      const contentType = res.headers.get('content-type') || '';
+      let imgUrl = '';
 
+      if (contentType.startsWith('image/')) {
+        const blob = await res.blob();
+        imgUrl = URL.createObjectURL(blob);
+      } else {
+        const data = await res.json();
+        if (data?.result?.image) {
+          const rawImg = data.result.image;
+          imgUrl = rawImg.startsWith('data:image/') ? rawImg : `data:image/jpeg;base64,${rawImg}`;
+        } else {
+          throw new Error(data?.error || data?.errors?.[0]?.message || 'Failed to generate image');
+        }
+      }
+
+      if (imgUrl) {
         const newSavedItem: SavedAiImage = {
           id: `img_${Date.now()}_${Math.random().toString(36).substring(2, 6)}`,
           url: imgUrl,
@@ -443,8 +454,6 @@ export default function AiScreen() {
         setImagePrompt('');
         setSelectedImage(newSavedItem);
         toast(`Artwork rendered with ${currentModelObj.shortName}! 🎨`, 'success');
-      } else {
-        throw new Error(data?.error || data?.errors?.[0]?.message || 'Failed to generate image');
       }
     } catch (err: any) {
       toast(err?.message || 'Cloudflare AI generation error', 'error');

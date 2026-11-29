@@ -97,53 +97,6 @@ export function extractDailymotionId(urlOrId: string): string | null {
   return null;
 }
 
-const FALLBACK_VIDEOS: DailymotionVideo[] = [
-  {
-    id: 'xc0tcky',
-    title: 'A Rainha Loba da Lua Nunca Perdoa Full Movie English',
-    channel: 'Dragonfly Junction Films',
-    channelId: 'x6r4cim',
-    channelAvatar: 'https://images.unsplash.com/photo-1511671782779-c97d3d27a1d4?w=240&auto=format&fit=crop&q=80',
-    thumbnail: 'https://s2.dmcdn.net/v/hL9Jo1h2mbXjMOOY9/x720',
-    duration: '1:15:29',
-    views: '125K views',
-    category: 'cinema',
-  },
-  {
-    id: 'xc0te86',
-    title: 'The Groom He Sent Instead - Complete Drama',
-    channel: 'Fawn Cloister Tales',
-    channelId: 'x6r4cim',
-    channelAvatar: 'https://images.unsplash.com/photo-1534447677768-be436bb09401?w=240&auto=format&fit=crop&q=80',
-    thumbnail: 'https://s1.dmcdn.net/v/hL9r61h2maxA9-FPY/x720',
-    duration: '36:39',
-    views: '84K views',
-    category: 'cinema',
-  },
-  {
-    id: 'xc0tdai',
-    title: 'Shukk Ep (Full Episodes) - Short Drama',
-    channel: 'Kite Arcade Stories',
-    channelId: 'x6r4cim',
-    channelAvatar: 'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=240&auto=format&fit=crop&q=80',
-    thumbnail: 'https://s1.dmcdn.net/v/hL9YA1h2mbigkAY0l/x720',
-    duration: '39:55',
-    views: '45K views',
-    category: 'tv',
-  },
-  {
-    id: 'xc0tcp2',
-    title: 'Fated to Find You Again | Short Drama Full HD 720p',
-    channel: 'KryssSDReelDramaThorne',
-    channelId: 'x6r4cim',
-    channelAvatar: 'https://images.unsplash.com/photo-1500648767791-00dcc994a43e?w=240&auto=format&fit=crop&q=80',
-    thumbnail: 'https://s2.dmcdn.net/v/hL9M61h2mbDyMh25C/x720',
-    duration: '1:33:02',
-    views: '230K views',
-    category: 'tv',
-  },
-];
-
 const VIDEO_FIELDS =
   'id,title,thumbnail_1080_url,thumbnail_720_url,thumbnail_480_url,thumbnail_360_url,thumbnail_url,duration,owner.id,owner.screenname,owner.avatar_720_url,owner.avatar_360_url,owner.cover_url,views_total,channel';
 
@@ -206,9 +159,9 @@ export async function fetchDailymotionVideos(
       }));
     }
   } catch (e) {
-    console.warn('Dailymotion fetch error, returning fallback data:', e);
+    console.warn('Dailymotion fetch error:', e);
   }
-  return FALLBACK_VIDEOS;
+  return [];
 }
 
 export interface SearchOptions {

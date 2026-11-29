@@ -256,13 +256,28 @@ export default function PhotographyScreen() {
       return;
     }
 
-    // 3. If in photo / recompose mode with captured photo, export high-res
+    // 3. If in photo / recompose mode with captured photo, prompt retake or export
     if (capturedImageSrc) {
-      handleExport();
+      handleRetake();
     } else {
       // Prompt upload if camera offline and no photo
       fileInputRef.current?.click();
     }
+  };
+
+  // Retake: Clear captured photo and return to live camera viewfinder
+  const handleRetake = () => {
+    setCapturedImageSrc(null);
+    setAnalysis(null);
+    setCandidates([]);
+    setDepthResult(null);
+    setSelectedCropIndex(0);
+    setCameraMode('PHOTO');
+    setIsLiveCamera(true);
+    if (!streamRef.current) {
+      startLiveFeed();
+    }
+    toast('Live camera ready for new shot 📸', 'info');
   };
 
   const handleExport = async () => {
@@ -334,15 +349,27 @@ export default function PhotographyScreen() {
           paddingTop: 'max(env(safe-area-inset-top, 48px), 48px)',
         }}
       >
-        {/* Left: Back button + Flash toggle */}
+        {/* Left: Retake (when photo captured) OR Back to AI Hub + Flash toggle */}
         <div className="flex items-center gap-2">
-          <button
-            onClick={() => router.push('/ai')}
-            className="w-9 h-9 rounded-full bg-white/10 flex items-center justify-center text-white/90 hover:text-white active:scale-90 transition-transform"
-            aria-label="Back to AI Hub"
-          >
-            <ChevronLeft className="w-5 h-5" />
-          </button>
+          {capturedImageSrc ? (
+            <button
+              onClick={handleRetake}
+              className="h-8 px-2.5 rounded-full bg-white/10 hover:bg-white/20 text-white flex items-center gap-1.5 active:scale-90 transition-transform border border-white/15 text-xs font-semibold"
+              title="Retake Photograph"
+              aria-label="Retake Photograph"
+            >
+              <RotateCcw className="w-3.5 h-3.5 text-[#ffd60a]" />
+              <span>Retake</span>
+            </button>
+          ) : (
+            <button
+              onClick={() => router.push('/ai')}
+              className="w-9 h-9 rounded-full bg-white/10 flex items-center justify-center text-white/90 hover:text-white active:scale-90 transition-transform"
+              aria-label="Back to AI Hub"
+            >
+              <ChevronLeft className="w-5 h-5" />
+            </button>
+          )}
 
           <button
             onClick={() => setFlashOn((p) => !p)}
@@ -355,7 +382,7 @@ export default function PhotographyScreen() {
           </button>
         </div>
 
-        {/* Center: Pro Settings Chevron & Live Badge */}
+        {/* Center: Pro Settings Chevron & Live / Recompose Badge */}
         <div className="flex items-center gap-2">
           <button
             onClick={() => setShowProDrawer((p) => !p)}
@@ -369,22 +396,42 @@ export default function PhotographyScreen() {
             {showProDrawer ? <ChevronUp className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
           </button>
 
-          {isLiveCamera && (
+          {isLiveCamera ? (
             <div className="px-2.5 py-0.5 rounded-full bg-[#ffd60a] text-black text-[11px] font-bold tracking-wider font-mono shadow-xs">
               LIVE
             </div>
-          )}
+          ) : capturedImageSrc ? (
+            <div className="px-2.5 py-0.5 rounded-full bg-white/15 text-white/90 text-[11px] font-bold tracking-wider font-mono border border-white/10">
+              REVIEW
+            </div>
+          ) : null}
         </div>
 
-        {/* Right Action: Import Photo from Camera Roll / Gallery */}
-        <button
-          onClick={() => fileInputRef.current?.click()}
-          className="px-3 py-1.5 rounded-full bg-white/10 hover:bg-white/20 text-white/90 text-xs font-semibold flex items-center gap-1.5 active:scale-90 transition-transform border border-white/10 cursor-pointer"
-          title="Open Photo Gallery"
-        >
-          <ImageIcon className="w-3.5 h-3.5 text-[#ffd60a]" />
-          <span>Gallery</span>
-        </button>
+        {/* Right Action: Save/Export (when photo active) or Gallery (when live) */}
+        {capturedImageSrc ? (
+          <button
+            onClick={handleExport}
+            disabled={isExporting}
+            className="px-3 py-1.5 rounded-full bg-[#ffd60a] hover:bg-[#ffd60a]/90 text-black text-xs font-bold flex items-center gap-1.5 active:scale-90 transition-transform shadow-xs cursor-pointer"
+            title="Export Composed Photograph"
+          >
+            {isExporting ? (
+              <RefreshCw className="w-3.5 h-3.5 animate-spin" />
+            ) : (
+              <Download className="w-3.5 h-3.5" />
+            )}
+            <span>Save</span>
+          </button>
+        ) : (
+          <button
+            onClick={() => fileInputRef.current?.click()}
+            className="px-3 py-1.5 rounded-full bg-white/10 hover:bg-white/20 text-white/90 text-xs font-semibold flex items-center gap-1.5 active:scale-90 transition-transform border border-white/10 cursor-pointer"
+            title="Open Photo Gallery"
+          >
+            <ImageIcon className="w-3.5 h-3.5 text-[#ffd60a]" />
+            <span>Gallery</span>
+          </button>
+        )}
 
         <input
           ref={fileInputRef}
@@ -701,10 +748,10 @@ export default function PhotographyScreen() {
             <button
               key={m.id}
               onClick={() => {
-                setCameraMode(m.id as CameraMode);
                 if (m.id === 'PHOTO') {
-                  setIsLiveCamera(true);
-                  startLiveFeed();
+                  handleRetake();
+                } else {
+                  setCameraMode(m.id as CameraMode);
                 }
               }}
               className={`transition-all py-1 px-2 ${
@@ -722,33 +769,48 @@ export default function PhotographyScreen() {
         className="px-8 py-5 flex items-center justify-around z-30 bg-black shrink-0 w-full"
         style={{ backgroundColor: '#000000' }}
       >
-        {/* Left: Device Photo Gallery / Camera Roll (Fixed 48x48px, never deforms) */}
-        <button
-          onClick={() => fileInputRef.current?.click()}
-          className="w-12 h-12 min-w-[48px] min-h-[48px] max-w-[48px] max-h-[48px] rounded-xl overflow-hidden border-2 border-white/50 active:scale-90 transition-transform shadow-md bg-white/10 flex items-center justify-center shrink-0 cursor-pointer relative"
-          style={{ width: '48px', height: '48px', minWidth: '48px', minHeight: '48px', maxWidth: '48px', maxHeight: '48px' }}
-          title="Open Photo Gallery"
-        >
-          {capturedImageSrc ? (
-            <img
-              src={capturedImageSrc}
-              alt="Recent Photo"
-              className="w-full h-full object-cover"
-            />
-          ) : (
+        {/* Left: Retake Button (when photo captured) OR Device Photo Gallery (when in live camera) */}
+        {capturedImageSrc ? (
+          <button
+            onClick={handleRetake}
+            className="w-12 h-12 min-w-[48px] min-h-[48px] max-w-[48px] max-h-[48px] rounded-full bg-white/15 hover:bg-white/25 text-white flex flex-col items-center justify-center active:scale-90 transition-transform shadow-md shrink-0 border border-white/15"
+            title="Retake Photograph"
+            aria-label="Retake Photograph"
+          >
+            <RotateCcw className="w-5 h-5 text-[#ffd60a]" />
+            <span className="text-[8px] font-mono font-bold text-white/90 leading-tight">Retake</span>
+          </button>
+        ) : (
+          <button
+            onClick={() => fileInputRef.current?.click()}
+            className="w-12 h-12 min-w-[48px] min-h-[48px] max-w-[48px] max-h-[48px] rounded-xl overflow-hidden border-2 border-white/50 active:scale-90 transition-transform shadow-md bg-white/10 flex items-center justify-center shrink-0 cursor-pointer relative"
+            style={{ width: '48px', height: '48px', minWidth: '48px', minHeight: '48px', maxWidth: '48px', maxHeight: '48px' }}
+            title="Open Photo Gallery"
+          >
             <ImageIcon className="w-5 h-5 text-white/80" />
-          )}
-        </button>
+          </button>
+        )}
 
-        {/* Center: Iconic Apple Shutter Button (Fixed 72x72px circle, never squished) */}
+        {/* Center: Iconic Apple Shutter Button (Takes photo live, or Tap to Retake/New Shot in review) */}
         <button
-          onClick={handleShutter}
+          onClick={() => {
+            if (isLiveCamera) {
+              handleShutter();
+            } else {
+              handleRetake();
+            }
+          }}
           disabled={isExporting}
-          className="w-[72px] h-[72px] min-w-[72px] min-h-[72px] max-w-[72px] max-h-[72px] rounded-full border-[3.5px] border-white p-1 flex items-center justify-center active:scale-90 transition-transform shadow-2xl focus:outline-none shrink-0"
+          className="w-[72px] h-[72px] min-w-[72px] min-h-[72px] max-w-[72px] max-h-[72px] rounded-full border-[3.5px] border-white p-1 flex items-center justify-center active:scale-90 transition-transform shadow-2xl focus:outline-none shrink-0 relative"
           style={{ width: '72px', height: '72px', minWidth: '72px', minHeight: '72px' }}
-          aria-label={isLiveCamera ? 'Take Photograph' : 'Export Photograph'}
+          aria-label={isLiveCamera ? 'Take Photograph' : 'Retake Photograph'}
+          title={isLiveCamera ? 'Take Photograph' : 'Retake Photograph'}
         >
-          <div className="w-full h-full rounded-full bg-white active:bg-gray-200 transition-colors shadow-inner" />
+          <div className="w-full h-full rounded-full bg-white active:bg-gray-200 transition-colors shadow-inner flex items-center justify-center">
+            {!isLiveCamera && capturedImageSrc && (
+              <Camera className="w-6 h-6 text-black" />
+            )}
+          </div>
           {isExporting && (
             <div className="absolute inset-0 flex items-center justify-center">
               <RefreshCw className="w-6 h-6 text-black animate-spin" />
@@ -756,7 +818,7 @@ export default function PhotographyScreen() {
           )}
         </button>
 
-        {/* Right: Camera Flip (Live) or Save Download (Fixed 48x48px circle) */}
+        {/* Right: Camera Flip (Live) or Save Download (When photo captured) */}
         <button
           onClick={() => {
             if (isLiveCamera) {
@@ -767,14 +829,17 @@ export default function PhotographyScreen() {
               fileInputRef.current?.click();
             }
           }}
-          className="w-12 h-12 min-w-[48px] min-h-[48px] max-w-[48px] max-h-[48px] rounded-full bg-white/15 text-white flex items-center justify-center active:scale-90 transition-transform shadow-md hover:bg-white/25 shrink-0"
+          className="w-12 h-12 min-w-[48px] min-h-[48px] max-w-[48px] max-h-[48px] rounded-full bg-white/15 text-white flex flex-col items-center justify-center active:scale-90 transition-transform shadow-md hover:bg-white/25 shrink-0 border border-white/15"
           style={{ width: '48px', height: '48px', minWidth: '48px', minHeight: '48px' }}
-          title={isLiveCamera ? 'Flip Camera' : 'Download Photo'}
+          title={isLiveCamera ? 'Flip Camera' : 'Download / Save Photo'}
         >
           {isLiveCamera ? (
             <SwitchCamera className="w-5 h-5 text-white" />
           ) : (
-            <Download className="w-5 h-5 text-white" />
+            <>
+              <Download className="w-5 h-5 text-[#ffd60a]" />
+              <span className="text-[8px] font-mono font-bold text-white/90 leading-tight">Save</span>
+            </>
           )}
         </button>
       </footer>

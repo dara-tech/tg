@@ -42,6 +42,8 @@ import { renderVirtualCamera } from './engine/camera';
 import { exportComposedPhotograph, getComposedPhotographBlob } from './engine/export';
 import { CompositionGrid } from './components/CompositionGrid';
 import { TelegramShareSheet } from './components/TelegramShareSheet';
+import { OpticalZoomSelector } from './components/OpticalZoomSelector';
+import { applyHardwareZoom, calculateSensorCrop } from './engine/optical';
 import { uploadAndSendMedia } from '@/services/telegram.real';
 import type { NormalizedDialog } from '@/store/dialogs.store';
 import {
@@ -102,6 +104,12 @@ export default function PhotographyScreen() {
   const [isTelegramShareOpen, setIsTelegramShareOpen] = useState<boolean>(false);
   const [isSendingToTelegram, setIsSendingToTelegram] = useState<boolean>(false);
 
+  // iPhone Optical Zoom State (.5, 1x, 2, 3)
+  const [opticalZoom, setOpticalZoom] = useState<number>(1.0);
+  const [isHardwareZoom, setIsHardwareZoom] = useState<boolean>(false);
+  const pinchDistanceRef = useRef<number | null>(null);
+  const initialPinchZoomRef = useRef<number>(1.0);
+
   // References
   const sourceImageRef = useRef<HTMLImageElement | null>(null);
   const sourceCanvasRef = useRef<HTMLCanvasElement | null>(null);
@@ -137,6 +145,12 @@ export default function PhotographyScreen() {
       if (videoRef.current) {
         videoRef.current.srcObject = stream;
         videoRef.current.play().catch(() => {});
+      }
+
+      // Re-apply optical zoom constraint if set
+      const track = stream.getVideoTracks()[0];
+      if (track && opticalZoom !== 1.0) {
+        applyHardwareZoom(track, opticalZoom).then(setIsHardwareZoom).catch(() => {});
       }
     } catch (err: any) {
       console.warn('Real camera offline or denied:', err);
@@ -287,17 +301,25 @@ export default function PhotographyScreen() {
     if (isLiveCamera && videoRef.current) {
       const v = videoRef.current;
       const c = document.createElement('canvas');
-      c.width = v.videoWidth || 1920;
-      c.height = v.videoHeight || 1080;
+      const vw = v.videoWidth || 1920;
+      const vh = v.videoHeight || 1080;
+      c.width = vw;
+      c.height = vh;
       const ctx = c.getContext('2d');
       if (ctx) {
-        ctx.drawImage(v, 0, 0);
+        if (isHardwareZoom || opticalZoom <= 1.0) {
+          ctx.drawImage(v, 0, 0, vw, vh);
+        } else {
+          // Precise sensor crop zoom matching the live viewfinder 1:1
+          const crop = calculateSensorCrop(vw, vh, opticalZoom);
+          ctx.drawImage(v, crop.sx, crop.sy, crop.sw, crop.sh, 0, 0, vw, vh);
+        }
         // Preserve pure raw frame so liveLightingFilter renders 1:1 without double-filtering
         const snapUrl = c.toDataURL('image/jpeg', 0.98);
         setCapturedImageSrc(snapUrl);
         setIsLiveCamera(false);
         setCameraMode('RECOMPOSE');
-        toast('Captured! Running Deep Composition Analysis...', 'success');
+        toast(`Captured at ${opticalZoom}x optical! Running Deep Composition Analysis...`, 'success');
       }
       return;
     }
@@ -440,8 +462,53 @@ export default function PhotographyScreen() {
     e.target.value = ''; // Reset to allow re-selecting same or new photo
   };
 
+  // iPhone (x) Optical Zoom Handler (.5, 1x, 2, 3)
+  const handleSetOpticalZoom = useCallback(async (zoomVal: number) => {
+    setOpticalZoom(zoomVal);
+
+    if (!streamRef.current) return;
+    const track = streamRef.current.getVideoTracks()[0];
+    if (!track) return;
+
+    const applied = await applyHardwareZoom(track, zoomVal);
+    setIsHardwareZoom(applied);
+  }, []);
+
+  // Multi-touch pinch-to-zoom on viewfinder
+  const handleTouchStart = (e: React.TouchEvent<HTMLDivElement>) => {
+    if (e.touches.length === 2) {
+      const dist = Math.hypot(
+        e.touches[0].clientX - e.touches[1].clientX,
+        e.touches[0].clientY - e.touches[1].clientY
+      );
+      pinchDistanceRef.current = dist;
+      initialPinchZoomRef.current = opticalZoom;
+    }
+  };
+
+  const handleTouchMove = (e: React.TouchEvent<HTMLDivElement>) => {
+    if (e.touches.length === 2 && pinchDistanceRef.current !== null) {
+      const dist = Math.hypot(
+        e.touches[0].clientX - e.touches[1].clientX,
+        e.touches[0].clientY - e.touches[1].clientY
+      );
+      const factor = dist / pinchDistanceRef.current;
+      const targetZoom = Math.max(
+        0.5,
+        Math.min(10, Math.round(initialPinchZoomRef.current * factor * 10) / 10)
+      );
+      handleSetOpticalZoom(targetZoom);
+    }
+  };
+
+  const handleTouchEnd = () => {
+    pinchDistanceRef.current = null;
+  };
+
   const toggleCameraFacing = () => {
     setCameraFacing((p) => (p === 'user' ? 'environment' : 'user'));
+    setOpticalZoom(1.0);
+    setIsHardwareZoom(false);
   };
 
   return (
@@ -685,6 +752,9 @@ export default function PhotographyScreen() {
       {/* ── Main Viewfinder Stage (Immersive, Edge-to-Edge Pure Black Canvas) ── */}
       <div
         onClick={handleViewfinderTap}
+        onTouchStart={handleTouchStart}
+        onTouchMove={handleTouchMove}
+        onTouchEnd={handleTouchEnd}
         className="flex-1 min-h-0 relative flex items-center justify-center bg-black overflow-hidden cursor-crosshair select-none"
         style={{ backgroundColor: '#000000' }}
       >
@@ -716,8 +786,12 @@ export default function PhotographyScreen() {
                 playsInline
                 muted
                 autoPlay
-                className="w-full h-full object-cover transition-[filter] duration-300"
-                style={{ filter: liveLightingFilter }}
+                className="w-full h-full object-cover transition-[transform,filter] duration-200"
+                style={{
+                  filter: liveLightingFilter,
+                  transform: isHardwareZoom ? 'none' : `scale(${opticalZoom})`,
+                  transformOrigin: 'center center',
+                }}
               />
 
               {/* Dynamic Low-Light Auto-Boost HUD Badge */}
@@ -835,6 +909,18 @@ export default function PhotographyScreen() {
             >
               <div className="absolute -top-1 -right-1 w-2 h-2 border-t border-r border-[#ffd60a]" />
               <div className="absolute -bottom-1 -left-1 w-2 h-2 border-b border-l border-[#ffd60a]" />
+            </div>
+          )}
+
+          {/* Floating iPhone (x) Optical Zoom Control (.5, 1x, 2, 3) */}
+          {isLiveCamera && !cameraPermissionDenied && (
+            <div className="absolute bottom-3 left-0 right-0 flex justify-center z-30 pointer-events-auto">
+              <OpticalZoomSelector
+                currentZoom={opticalZoom}
+                onSelectZoom={handleSetOpticalZoom}
+                minZoom={0.5}
+                maxZoom={10}
+              />
             </div>
           )}
         </div>

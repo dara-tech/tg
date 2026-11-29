@@ -57,7 +57,11 @@ export default function App() {
     <Providers>
       <div
         id="app"
-        className="flex flex-col w-full h-full min-h-0 overflow-hidden bg-tg-bg"
+        className="flex flex-col w-full h-[100dvh] min-h-0 overflow-hidden bg-tg-bg"
+        style={{
+          paddingBottom: 'var(--keyboard-height, 0px)',
+          transition: 'padding-bottom 0.25s cubic-bezier(0.1, 0.7, 0.1, 1)',
+        }}
       >
         {/* Main application content */}
         <main className="flex-1 min-h-0 flex flex-col overflow-hidden">

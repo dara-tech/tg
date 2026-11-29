@@ -1223,13 +1223,7 @@ export default function ConversationScreen() {
         />
         <div
           ref={scrollRef}
-          onScroll={(e) => {
-            handleScroll(e);
-            const active = document.activeElement as HTMLElement | null;
-            if (active && (active.tagName === 'INPUT' || active.tagName === 'TEXTAREA' || active.isContentEditable)) {
-              active.blur();
-            }
-          }}
+          onScroll={handleScroll}
           onTouchStart={() => {
             const active = document.activeElement as HTMLElement | null;
             if (active && (active.tagName === 'INPUT' || active.tagName === 'TEXTAREA' || active.isContentEditable)) {

@@ -310,6 +310,17 @@ export default function ConversationScreen() {
   }, []);
 
   useEffect(() => {
+    const handleKeyboard = () => {
+      setTimeout(() => scrollToBottom('smooth'), 50);
+      setTimeout(() => scrollToBottom('instant'), 230);
+    };
+    window.addEventListener('appKeyboardShow', handleKeyboard);
+    return () => {
+      window.removeEventListener('appKeyboardShow', handleKeyboard);
+    };
+  }, [scrollToBottom]);
+
+  useEffect(() => {
     if (!id) return;
     let cancelled = false;
     getDraft(id).then((d) => {

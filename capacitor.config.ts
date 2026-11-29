@@ -12,7 +12,7 @@ const config: CapacitorConfig = {
   },
   plugins: {
     Keyboard: {
-      resize: 'body',
+      resize: 'none',
       style: 'dark',
       resizeOnFullScreen: true,
       hideFormAccessoryBar: true,

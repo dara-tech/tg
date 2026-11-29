@@ -1,5 +1,7 @@
 'use client';
 import { useEffect } from 'react';
+import { Capacitor } from '@capacitor/core';
+import { Keyboard } from '@capacitor/keyboard';
 import { MTProtoProvider } from '@/providers/MTProtoProvider';
 import { ToastContainer }  from '@/components/ui/Toast';
 import { ActiveCallOverlay } from '@/components/call/ActiveCallOverlay';
@@ -83,7 +85,7 @@ export function Providers({ children }: { children: React.ReactNode }) {
           line-gap-override: 15%;
         }
       `;
-      return;
+      return
     }
 
     const url = `https://fonts.googleapis.com/css2?family=${fontMeta.query}&display=swap`;
@@ -117,50 +119,85 @@ export function Providers({ children }: { children: React.ReactNode }) {
   }, [khmerFont]);
 
   useEffect(() => {
-    const vv = window.visualViewport;
-    if (!vv) return;
-    const syncKeyboard = () => {
+    const root = document.documentElement;
+
+    // Prevent iOS WebKit accidental window scroll
+    const preventScroll = () => {
       if (window.scrollY !== 0 || window.scrollX !== 0) {
         window.scrollTo(0, 0);
       }
-      const root = document.documentElement;
-      const baseHeight = Math.max(window.innerHeight, root.clientHeight);
-      // Real software keyboard on iOS is >= 140px. 
-      // The 44px Safari accessory bar alone must NOT trigger keyboard open state.
-      const keyboardOpen = baseHeight - vv.height > 120;
-      if (keyboardOpen) {
+    };
+    window.addEventListener('scroll', preventScroll, { passive: true });
+
+    let cleanup: (() => void) | undefined;
+
+    if (Capacitor.isNativePlatform()) {
+      let isSubscribed = true;
+      let showHandler: any = null;
+      let hideHandler: any = null;
+
+      Keyboard.addListener('keyboardWillShow', (info) => {
+        if (!isSubscribed) return;
+        preventScroll();
         root.dataset.keyboard = 'open';
-        root.style.setProperty('--app-height', `${vv.height}px`);
-      } else {
+        root.style.setProperty('--keyboard-height', `${info.keyboardHeight}px`);
+        window.dispatchEvent(new CustomEvent('appKeyboardShow', { detail: info }));
+      }).then((h) => {
+        showHandler = h;
+      });
+
+      Keyboard.addListener('keyboardWillHide', () => {
+        if (!isSubscribed) return;
+        preventScroll();
         delete root.dataset.keyboard;
-        root.style.removeProperty('--app-height');
-        root.style.removeProperty('--app-top');
+        root.style.setProperty('--keyboard-height', '0px');
+        window.dispatchEvent(new CustomEvent('appKeyboardHide'));
+      }).then((h) => {
+        hideHandler = h;
+      });
+
+      cleanup = () => {
+        isSubscribed = false;
+        showHandler?.remove?.();
+        hideHandler?.remove?.();
+      };
+    } else {
+      const vv = window.visualViewport;
+      if (vv) {
+        const syncKeyboard = () => {
+          preventScroll();
+          const baseHeight = window.innerHeight;
+          const kh = Math.max(0, baseHeight - vv.height);
+          if (kh > 120) {
+            root.dataset.keyboard = 'open';
+            root.style.setProperty('--keyboard-height', `${kh}px`);
+            root.style.setProperty('--app-height', `${vv.height}px`);
+            window.dispatchEvent(new CustomEvent('appKeyboardShow', { detail: { keyboardHeight: kh } }));
+          } else {
+            delete root.dataset.keyboard;
+            root.style.setProperty('--keyboard-height', '0px');
+            root.style.removeProperty('--app-height');
+            window.dispatchEvent(new CustomEvent('appKeyboardHide'));
+          }
+        };
+
+        vv.addEventListener('resize', syncKeyboard);
+        vv.addEventListener('scroll', syncKeyboard);
+        window.addEventListener('focusin', syncKeyboard);
+        window.addEventListener('focusout', syncKeyboard);
+
+        cleanup = () => {
+          vv.removeEventListener('resize', syncKeyboard);
+          vv.removeEventListener('scroll', syncKeyboard);
+          window.removeEventListener('focusin', syncKeyboard);
+          window.removeEventListener('focusout', syncKeyboard);
+        };
       }
-    };
-    const timers: number[] = [];
-    const scheduleSync = () => {
-      syncKeyboard();
-      requestAnimationFrame(syncKeyboard);
-      timers.push(window.setTimeout(syncKeyboard, 60));
-      timers.push(window.setTimeout(syncKeyboard, 180));
-      timers.push(window.setTimeout(syncKeyboard, 350));
-    };
-    const onFocusOut = () => {
-      window.scrollTo(0, 0);
-      scheduleSync();
-    };
-    vv.addEventListener('resize', syncKeyboard);
-    vv.addEventListener('scroll', syncKeyboard);
-    window.addEventListener('scroll', syncKeyboard, { passive: true });
-    window.addEventListener('focusin', scheduleSync);
-    window.addEventListener('focusout', onFocusOut);
+    }
+
     return () => {
-      timers.forEach((t) => clearTimeout(t));
-      vv.removeEventListener('resize', syncKeyboard);
-      vv.removeEventListener('scroll', syncKeyboard);
-      window.removeEventListener('scroll', syncKeyboard);
-      window.removeEventListener('focusin', scheduleSync);
-      window.removeEventListener('focusout', onFocusOut);
+      window.removeEventListener('scroll', preventScroll);
+      cleanup?.();
     };
   }, []);
 

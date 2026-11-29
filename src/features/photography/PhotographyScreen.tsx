@@ -531,11 +531,11 @@ export default function PhotographyScreen() {
         }}
       >
         {/* Left: Retake (Icon-Only, when photo captured) OR Back to AI Hub + Flash toggle + Auto Light quick button */}
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-1.5 shrink-0">
           {capturedImageSrc ? (
             <button
               onClick={handleRetake}
-              className="w-9 h-9 rounded-full bg-white/10 hover:bg-white/20 text-white flex items-center justify-center active:scale-90 transition-transform border border-white/15 cursor-pointer"
+              className="w-9 h-9 min-w-[36px] min-h-[36px] rounded-full bg-white/10 hover:bg-white/20 text-white flex items-center justify-center active:scale-90 transition-all border border-white/15 cursor-pointer shrink-0"
               title="Retake Photograph"
               aria-label="Retake Photograph"
             >
@@ -544,7 +544,7 @@ export default function PhotographyScreen() {
           ) : (
             <button
               onClick={() => router.push('/ai')}
-              className="w-9 h-9 rounded-full bg-white/10 flex items-center justify-center text-white/90 hover:text-white active:scale-90 transition-transform"
+              className="w-9 h-9 min-w-[36px] min-h-[36px] rounded-full bg-white/10 flex items-center justify-center text-white/90 hover:text-white active:scale-90 transition-all border border-white/15 cursor-pointer shrink-0"
               aria-label="Back to AI Hub"
             >
               <ChevronLeft className="w-5 h-5" />
@@ -554,7 +554,7 @@ export default function PhotographyScreen() {
           {/* Flash / Torch / Selfie Screen Fill Light */}
           <button
             onClick={handleToggleFlash}
-            className={`w-9 h-9 rounded-full flex items-center justify-center transition-all ${
+            className={`w-9 h-9 min-w-[36px] min-h-[36px] rounded-full flex items-center justify-center transition-all border border-white/15 cursor-pointer shrink-0 ${
               flashOn || screenFillLight
                 ? 'bg-[#ffd60a] text-black shadow-xs'
                 : 'bg-white/10 text-white/70 hover:text-white'
@@ -571,78 +571,80 @@ export default function PhotographyScreen() {
           {/* AI Auto Light Quick Button */}
           <button
             onClick={cycleLightingMode}
-            className={`h-9 px-2.5 rounded-full flex items-center gap-1.5 transition-all text-xs font-bold ${
+            className={`h-9 px-3 rounded-full flex items-center gap-1.5 transition-all text-xs font-bold border border-white/15 cursor-pointer shrink-0 ${
               lightingMode !== 'off'
                 ? isLowLight
                   ? 'bg-amber-400 text-black shadow-md ring-2 ring-amber-300/40 animate-pulse'
-                  : 'bg-white/15 text-[#ffd60a] border border-white/20'
+                  : 'bg-white/15 text-[#ffd60a] border-white/20'
                 : 'bg-white/10 text-white/60 hover:text-white'
             }`}
             title={`Auto Light: ${activeLightingPreset.name}. Tap to cycle`}
           >
             {lightingMode === 'golden' ? (
-              <Sunset className="w-3.5 h-3.5 text-amber-500 fill-current" />
+              <Sunset className="w-4 h-4 text-amber-500 fill-current" />
             ) : lightingMode === 'night' ? (
-              <Moon className="w-3.5 h-3.5 text-sky-400 fill-current" />
+              <Moon className="w-4 h-4 text-sky-400 fill-current" />
             ) : (
-              <Sun className={`w-3.5 h-3.5 ${lightingMode !== 'off' ? 'text-amber-500 fill-current' : ''}`} />
+              <Sun className={`w-4 h-4 ${lightingMode !== 'off' ? 'text-amber-500 fill-current' : ''}`} />
             )}
-            <span className="text-[10px] uppercase tracking-wider font-mono">
+            <span className="text-[11px] uppercase tracking-wider font-mono">
               {lightingMode === 'off' ? 'RAW' : activeLightingPreset.badge}
             </span>
           </button>
         </div>
 
-        {/* Center: Pro Settings Chevron & Live / Recompose Badge */}
-        <div className="flex items-center gap-2">
+        {/* Center: Pro Settings Chevron & Live / Recompose Badge (Consistent 36px Height) */}
+        <div className="flex items-center gap-1.5 shrink-0">
           <button
             onClick={() => setShowProDrawer((p) => !p)}
-            className={`w-8 h-8 rounded-full flex items-center justify-center transition-all ${
+            className={`w-9 h-9 min-w-[36px] min-h-[36px] rounded-full flex items-center justify-center transition-all border border-white/15 cursor-pointer shrink-0 ${
               showProDrawer
                 ? 'bg-[#ffd60a] text-black shadow-xs'
                 : 'bg-white/10 text-white/90 hover:bg-white/20'
             }`}
-            title="Pro Settings"
+            title="Pro Settings Drawer"
           >
             {showProDrawer ? <ChevronUp className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
           </button>
 
           {isLiveCamera ? (
-            <div className="px-2.5 py-0.5 rounded-full bg-[#ffd60a] text-black text-[11px] font-bold tracking-wider font-mono shadow-xs">
+            <div className="h-9 px-3 rounded-full bg-[#ffd60a] text-black text-[11px] font-bold tracking-wider font-mono shadow-xs flex items-center justify-center border border-[#ffd60a]/50 shrink-0">
               LIVE
             </div>
           ) : capturedImageSrc ? (
-            <div className="px-2.5 py-0.5 rounded-full bg-white/15 text-white/90 text-[11px] font-bold tracking-wider font-mono border border-white/10">
+            <div className="h-9 px-3 rounded-full bg-white/15 text-white/90 text-[11px] font-bold tracking-wider font-mono border border-white/15 flex items-center justify-center shrink-0">
               REVIEW
             </div>
           ) : null}
         </div>
 
-        {/* Right Action: Save/Export (when photo active) or Gallery (when live) */}
-        {capturedImageSrc ? (
-          <button
-            onClick={handleExport}
-            disabled={isExporting}
-            className="px-3.5 py-1.5 rounded-full bg-[#ffd60a] hover:bg-[#ffd60a]/90 text-black text-xs font-bold flex items-center gap-1.5 active:scale-90 transition-transform shadow-xs cursor-pointer shrink-0"
-            title="Export Composed Photograph"
-          >
-            {isExporting ? (
-              <RefreshCw className="w-3.5 h-3.5 animate-spin" />
-            ) : (
-              <Download className="w-3.5 h-3.5" />
-            )}
-            <span>Save</span>
-          </button>
-        ) : (
-          <button
-            onClick={() => fileInputRef.current?.click()}
-            className="px-3 py-1.5 rounded-full bg-white/10 hover:bg-white/20 text-white/90 text-xs font-semibold flex items-center gap-1.5 active:scale-90 transition-transform border border-white/10 cursor-pointer"
-            title="Open Photo Gallery"
-          >
-            <ImageIcon className="w-3.5 h-3.5 text-[#ffd60a]" />
-            <span>Gallery</span>
-          </button>
-        )}
+        {/* Right Action: Save/Export (when photo active) or Gallery (when live, Consistent 36px Height) */}
+        <div className="flex items-center shrink-0">
+          {capturedImageSrc ? (
+            <button
+              onClick={handleExport}
+              disabled={isExporting}
+              className="h-9 px-3.5 rounded-full bg-[#ffd60a] hover:bg-[#ffd60a]/90 text-black text-xs font-bold flex items-center justify-center gap-1.5 active:scale-90 transition-all shadow-xs cursor-pointer shrink-0 border border-[#ffd60a]/60"
+              title="Export Composed Photograph"
+            >
+              {isExporting ? (
+                <RefreshCw className="w-4 h-4 animate-spin" />
+              ) : (
+                <Download className="w-4 h-4" />
+              )}
+              <span>Save</span>
+            </button>
+          ) : (
+            <button
+              onClick={() => fileInputRef.current?.click()}
+              className="h-9 px-3.5 rounded-full bg-white/10 hover:bg-white/20 text-white/90 text-xs font-semibold flex items-center justify-center gap-1.5 active:scale-90 transition-all border border-white/15 cursor-pointer shrink-0"
+              title="Open Photo Gallery"
+            >
+              <ImageIcon className="w-4 h-4 text-[#ffd60a]" />
+              <span>Gallery</span>
+            </button>
+          )}
+        </div>
 
         <input
           ref={fileInputRef}

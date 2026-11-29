@@ -48,3 +48,8 @@ next-env.d.ts
 .idea
 *.swp
 *.swo
+
+# Capacitor iOS
+ios/App/Pods/
+ios/App/Podfile.lock
+ios/App/App/public/

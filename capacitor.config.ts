@@ -25,7 +25,7 @@ const config: CapacitorConfig = {
   ios: {
     contentInset: 'always',
     preferredContentMode: 'mobile',
-    scheme: 'Telegram Web',
+    scheme: 'App',
   },
 };
 

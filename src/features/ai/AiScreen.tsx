@@ -291,7 +291,7 @@ export default function AiScreen() {
       tagline: 'Record or upload audio to transcribe & extract action items',
       badge: 'Gemini',
       badgeColor: 'bg-blue-600',
-      customIconSrc: '/avatars/translatorpro.png',
+      customIconSrc: '/icons/voice-transcribe.png',
       iconGradient: 'from-blue-500 via-indigo-600 to-violet-600',
       category: 'core',
       openMode: 'route',
@@ -1568,8 +1568,12 @@ export default function AiScreen() {
               onClick={() => router.push('/transcribe')}
               className="p-3 rounded-2xl bg-tg-bg-secondary border border-tg-border/25 hover:border-tg-border/60 cursor-pointer active:scale-[0.98] transition-all flex items-center gap-2.5"
             >
-              <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-blue-500 via-indigo-600 to-violet-600 p-1 flex items-center justify-center text-white shrink-0">
-                <FileText className="w-5 h-5" />
+              <div className="w-10 h-10 rounded-xl bg-tg-surface border border-tg-border/20 p-1 flex items-center justify-center shrink-0 overflow-hidden shadow-xs">
+                <img
+                  src="/icons/voice-transcribe.png"
+                  alt="Voice Transcribe"
+                  className="w-full h-full object-contain"
+                />
               </div>
               <div className="min-w-0">
                 <h4 className="text-xs font-bold text-tg-text truncate">Voice Transcribe</h4>

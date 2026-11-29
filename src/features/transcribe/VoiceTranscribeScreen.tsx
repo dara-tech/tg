@@ -364,6 +364,11 @@ export default function VoiceTranscribeScreen() {
           {/* Center: Title & Model Badge */}
           <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
             <div className="flex items-center gap-1.5">
+              <img
+                src="/icons/voice-transcribe.png"
+                alt="Voice Transcribe"
+                className="w-5 h-5 object-contain"
+              />
               <h1 className="text-[16px] font-bold text-tg-text tracking-tight truncate">
                 Voice Transcribe
               </h1>
@@ -555,8 +560,12 @@ export default function VoiceTranscribeScreen() {
                 onChange={handleFileChange}
                 className="hidden"
               />
-              <div className="w-14 h-14 rounded-2xl bg-tg-surface border border-tg-border/30 flex items-center justify-center text-blue-500 mb-2.5 group-hover:scale-105 transition-transform shadow-xs">
-                <FileAudio className="w-7 h-7" />
+              <div className="w-14 h-14 rounded-2xl bg-tg-surface border border-tg-border/30 flex items-center justify-center p-2 mb-2.5 group-hover:scale-105 transition-transform shadow-xs">
+                <img
+                  src="/icons/voice-transcribe.png"
+                  alt="Voice Transcribe"
+                  className="w-full h-full object-contain"
+                />
               </div>
               <h3 className="text-sm font-bold text-tg-text">
                 {uploadedFile ? uploadedFile.name : 'Choose Audio or Voice Note'}

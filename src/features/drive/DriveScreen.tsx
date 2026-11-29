@@ -293,7 +293,12 @@ export default function DriveScreen() {
           </button>
         </div>
       ) : (
-        <div className="flex-1 overflow-y-auto scrollbar-hide px-3.5 py-3 space-y-3.5 pb-28 w-full flex flex-col">
+        <div
+          className={clsx(
+            'flex-1 overflow-y-auto scrollbar-hide px-3.5 pt-3 space-y-3.5 w-full flex flex-col',
+            filteredFiles.length === 0 ? 'pb-3.5' : 'pb-24'
+          )}
+        >
           {/* Drive Storage Capacity Banner */}
           <div className="bg-gradient-to-br from-amber-500/10 via-tg-surface to-tg-surface rounded-3xl p-4 border border-amber-500/20 shadow-xs space-y-3">
             <div className="flex items-center justify-between">

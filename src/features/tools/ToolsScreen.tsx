@@ -36,7 +36,7 @@ const APPS: ToolAppItem[] = [
     id: 'camera',
     name: 'AI Camera',
     khmerName: 'ស្ទូឌីយោថតរូប AI',
-    iconSrc: '/icons/ai-camera.svg',
+    iconSrc: '/icons/ai-camera.png',
     hoverBorder: 'group-hover:border-sky-500/50',
     hoverColor: 'group-hover:text-sky-500',
     route: '/camera',

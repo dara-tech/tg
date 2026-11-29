@@ -201,7 +201,7 @@ export default function AiScreen() {
       tagline: 'Autonomous composition, Rule of Thirds & 3D virtual camera',
       badge: '3D CV',
       badgeColor: 'bg-sky-500',
-      customIconSrc: '/icons/ai-camera.svg',
+      customIconSrc: '/icons/ai-camera.png',
       iconGradient: 'from-indigo-500 via-sky-500 to-cyan-500',
       hoverBorder: 'group-hover:border-sky-500/50',
       hoverColor: 'group-hover:text-sky-500',

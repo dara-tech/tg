@@ -5,6 +5,8 @@ const config: CapacitorConfig = {
   appName: 'Telegram Web',
   webDir: 'dist',
   server: {
+    url: 'https://tg-teal-xi.vercel.app',
+    cleartext: false,
     androidScheme: 'https',
     iosScheme: 'https',
   },

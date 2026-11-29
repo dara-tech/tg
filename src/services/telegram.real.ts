@@ -1676,19 +1676,33 @@ export async function deleteRealMessages(ids: number[]) {
   return call('messages.deleteMessages', { id: ids, revoke: true });
 }
 
-export async function createRealGroup(title: string, userIds: number[]) {
-  return call('messages.createChat', {
+export async function createRealGroup(title: string, userIds: (number | string)[]) {
+  const res = (await call('messages.createChat', {
     title,
     users: userIds.map((id) => ({ _: 'inputUser', user_id: String(id), access_hash: '0' })),
-  });
+  })) as any;
+  const chat = res?.chats?.[0];
+  return {
+    raw: res,
+    id: chat?.id ? String(chat.id) : undefined,
+    accessHash: chat?.access_hash ? String(chat.access_hash) : '0',
+    title: chat?.title || title,
+  };
 }
 
 export async function createRealChannel(title: string, about = '') {
-  return call('channels.createChannel', {
+  const res = (await call('channels.createChannel', {
     broadcast: true,
     title,
     about,
-  });
+  })) as any;
+  const chat = res?.chats?.[0];
+  return {
+    raw: res,
+    id: chat?.id ? String(chat.id) : undefined,
+    accessHash: chat?.access_hash ? String(chat.access_hash) : '0',
+    title: chat?.title || title,
+  };
 }
 
 export interface StickerSetItem {

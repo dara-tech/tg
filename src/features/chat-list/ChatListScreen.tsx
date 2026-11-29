@@ -35,6 +35,7 @@ import { DialogSkeletonList } from '@/components/ui/Skeleton';
 import { Spinner } from '@/components/ui/Spinner';
 import { toast }      from '@/components/ui/Toast';
 import { StoriesRow } from './StoriesRow';
+import { NewChatModal } from './NewChatModal';
 import { useAuthStore } from '@/store/auth.store';
 import { useDialogsStore, type DialogMediaMeta } from '@/store/dialogs.store';
 import { getCachedMessages, setCachedMessages } from '@/core/storage/messages';
@@ -254,9 +255,6 @@ export default function ChatListScreen() {
   const [tab, setTab]     = useState<Tab>('all');
   const [error, setError] = useState('');
   const [newChatOpen, setNewChatOpen] = useState(false);
-  const [newType, setNewType] = useState<'group' | 'channel'>('group');
-  const [newTitle, setNewTitle] = useState('');
-  const [creating, setCreating] = useState(false);
   const [previewDialog, setPreviewDialog] = useState<RealDialogItem | null>(null);
   const [previewMessages, setPreviewMessages] = useState<RealMessageItem[]>([]);
   const [previewLoading, setPreviewLoading] = useState(false);
@@ -889,52 +887,13 @@ export default function ChatListScreen() {
         </div>
       )}
 
-      <BottomSheet open={newChatOpen} onClose={() => setNewChatOpen(false)} title="New Group or Channel">
-        <div className="p-5 space-y-3">
-          <div className="flex gap-2">
-            {(['group', 'channel'] as const).map((t) => (
-              <button
-                key={t}
-                onClick={() => setNewType(t)}
-                className={`flex-1 py-2.5 rounded-xl text-xs font-semibold border transition-colors ${
-                  newType === t ? 'border-tg-blue bg-tg-blue/15 text-tg-blue' : 'border-tg-border text-tg-text-secondary hover:bg-tg-surface'
-                }`}
-              >
-                {t === 'group' ? 'Group' : 'Channel'}
-              </button>
-            ))}
-          </div>
-          <Input label="Title" placeholder={newType === 'group' ? 'Group name' : 'Channel name'} value={newTitle} onChange={(e) => setNewTitle(e.target.value)} />
-          <div className="flex items-center gap-2 pt-2">
-            <Button variant="secondary" onClick={() => setNewChatOpen(false)} className="flex-1">
-              Cancel
-            </Button>
-            <Button
-              className="flex-1"
-              loading={creating}
-              onClick={async () => {
-                if (!newTitle.trim()) return toast('Enter a title', 'error');
-                setCreating(true);
-                try {
-                  if (newType === 'group') await createRealGroup(newTitle.trim(), []);
-                  else await createRealChannel(newTitle.trim());
-                  toast(`${newType === 'group' ? 'Group' : 'Channel'} created`, 'success');
-                  setNewChatOpen(false);
-                  setNewTitle('');
-                  loadDialogs(true);
-                } catch (e: unknown) {
-                  const err = e as { error_message?: string; message?: string };
-                  toast(err?.error_message || err?.message || 'Could not create', 'error');
-                } finally {
-                  setCreating(false);
-                }
-              }}
-            >
-              Create {newType === 'group' ? 'Group' : 'Channel'}
-            </Button>
-          </div>
-        </div>
-      </BottomSheet>
+      <NewChatModal
+        open={newChatOpen}
+        onClose={() => setNewChatOpen(false)}
+        onCreated={() => {
+          loadDialogs(true);
+        }}
+      />
 
       {/* Chat Preview + Context Menu Modal */}
       {previewDialog && (

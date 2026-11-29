@@ -1,7 +1,12 @@
 'use client';
-import { useState, useEffect } from 'react';
+import { useState } from 'react';
 import { Search, X, Play, Heart, CloudDownload, Check, Music, Loader2 } from 'lucide-react';
-import { searchMusicTracks, extractYouTubeMusicId, type MusicTrack } from '@/services/music.service';
+import {
+  searchMusicTracks,
+  extractYouTubeMusicId,
+  convertAndSaveToTelegramStorage,
+  type MusicTrack,
+} from '@/services/music.service';
 import { useMusicStore } from '@/store/music.store';
 import { toast } from '@/components/ui/Toast';
 import clsx from 'clsx';
@@ -24,6 +29,7 @@ export function MusicSearchView() {
   const [results, setResults] = useState<MusicTrack[]>([]);
   const [loading, setLoading] = useState(false);
   const [searched, setSearched] = useState(false);
+  const [downloadingId, setDownloadingId] = useState<string | null>(null);
 
   const {
     currentTrack,
@@ -69,15 +75,31 @@ export function MusicSearchView() {
     handleSearch(chip);
   };
 
-  const handleSaveToggle = (e: React.MouseEvent, track: MusicTrack) => {
+  const handleDownloadAndSave = async (e: React.MouseEvent, track: MusicTrack) => {
     e.stopPropagation();
+    if (downloadingId) return;
+
     const isSaved = savedTracks.some((t) => t.id === track.id);
     if (isSaved) {
       removeTrackFromTelegram(track.id);
       toast('Removed from Telegram Music Library', 'info');
-    } else {
+      return;
+    }
+
+    setDownloadingId(track.id);
+    toast('Converting YouTube video to Audio MP3... 🎵', 'info');
+
+    const res = await convertAndSaveToTelegramStorage(track, (msg) => {
+      toast(msg, 'info');
+    });
+
+    setDownloadingId(null);
+
+    if (res.success) {
       saveTrackToTelegram(track);
-      toast('Saved to Telegram Cloud Channel! ☁️🎵', 'success');
+      toast(`Successfully saved "${track.title}" to Telegram Storage! ☁️🎧`, 'success');
+    } else {
+      toast(res.error || 'Failed to download audio', 'error');
     }
   };
 
@@ -154,6 +176,7 @@ export function MusicSearchView() {
               const isPlayingThis = isCurrent && isPlaying;
               const isFav = favorites.some((t) => t.id === track.id);
               const isSaved = savedTracks.some((t) => t.id === track.id);
+              const isDownloading = downloadingId === track.id;
 
               return (
                 <div
@@ -176,6 +199,7 @@ export function MusicSearchView() {
                         src={track.thumbnail}
                         alt={track.title}
                         className="w-full h-full object-cover"
+                        loading="lazy"
                       />
                       <div
                         className={clsx(
@@ -222,14 +246,23 @@ export function MusicSearchView() {
                     </button>
 
                     <button
-                      onClick={(e) => handleSaveToggle(e, track)}
+                      onClick={(e) => handleDownloadAndSave(e, track)}
+                      disabled={isDownloading}
                       className={clsx(
                         'p-1.5 rounded-full transition-colors cursor-pointer',
                         isSaved ? 'text-sky-500' : 'text-tg-text-hint hover:text-tg-text'
                       )}
-                      title={isSaved ? 'Saved to Telegram' : 'Save to Telegram Channel'}
+                      title={
+                        isDownloading
+                          ? 'Converting to MP3...'
+                          : isSaved
+                          ? 'Saved in Telegram Storage'
+                          : 'Download MP3 to Telegram Storage'
+                      }
                     >
-                      {isSaved ? (
+                      {isDownloading ? (
+                        <Loader2 className="w-4 h-4 animate-spin text-rose-500" />
+                      ) : isSaved ? (
                         <Check className="w-4 h-4 stroke-[2.5]" />
                       ) : (
                         <CloudDownload className="w-4 h-4" />

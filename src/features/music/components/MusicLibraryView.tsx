@@ -1,8 +1,13 @@
 'use client';
-import { useState } from 'react';
-import { Play, Heart, Trash2, CloudCheck, Music, History, FolderHeart, Sparkles } from 'lucide-react';
+import { useState, useMemo } from 'react';
+import { Play, Heart, Trash2, Music, History, FolderHeart, Sparkles, HardDrive } from 'lucide-react';
 import { useMusicStore } from '@/store/music.store';
 import { type MusicTrack } from '@/services/music.service';
+import {
+  getConnectedDrives,
+  getActiveDriveId,
+  getCachedDriveFiles,
+} from '@/features/drive/drive.service';
 import { toast } from '@/components/ui/Toast';
 import clsx from 'clsx';
 
@@ -21,8 +26,35 @@ export function MusicLibraryView() {
     clearHistory,
   } = useMusicStore();
 
+  // Combine store saved tracks with any audio files in connected Telegram Drive
+  const telegramAudioTracks = useMemo<MusicTrack[]>(() => {
+    const drives = getConnectedDrives();
+    const activeId = getActiveDriveId();
+    const drive = drives.find((d) => d.id === activeId) || drives[0];
+
+    const driveTracks: MusicTrack[] = [];
+    if (drive) {
+      const driveFiles = getCachedDriveFiles(drive.id).filter((f) => f.category === 'audio');
+      for (const df of driveFiles) {
+        if (!savedTracks.some((st) => st.title === df.name || st.id === df.id)) {
+          driveTracks.push({
+            id: df.id,
+            title: df.name.replace(/\.[^/.]+$/, ''),
+            artist: drive.name || 'Telegram Storage',
+            thumbnail: '',
+            duration: 'Audio',
+            durationSec: 180,
+            savedToTelegram: true,
+            channelId: drive.id,
+          });
+        }
+      }
+    }
+    return [...savedTracks, ...driveTracks];
+  }, [savedTracks]);
+
   const activeList: MusicTrack[] =
-    subTab === 'telegram' ? savedTracks : subTab === 'favorites' ? favorites : history;
+    subTab === 'telegram' ? telegramAudioTracks : subTab === 'favorites' ? favorites : history;
 
   const handleRemoveSaved = (e: React.MouseEvent, trackId: string) => {
     e.stopPropagation();
@@ -44,7 +76,7 @@ export function MusicLibraryView() {
           )}
         >
           <Sparkles className="w-3.5 h-3.5" />
-          <span>Telegram ({savedTracks.length})</span>
+          <span>Telegram ({telegramAudioTracks.length})</span>
         </button>
 
         <button
@@ -80,7 +112,7 @@ export function MusicLibraryView() {
           <div className="space-y-0.5">
             <h4 className="text-xs font-bold text-tg-text">Telegram Cloud Storage</h4>
             <p className="text-[11px] text-tg-text-hint">
-              Unlimited permanent cloud storage for your music collection.
+              Audio files converted from YouTube and saved to your storage.
             </p>
           </div>
           <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-sky-500/20 text-sky-500 shrink-0">
@@ -117,14 +149,14 @@ export function MusicLibraryView() {
           <div className="space-y-1">
             <h3 className="text-sm font-bold text-tg-text">
               {subTab === 'telegram'
-                ? 'No Telegram Music Saved'
+                ? 'No Telegram Audio Saved Yet'
                 : subTab === 'favorites'
                 ? 'No Favorite Songs'
                 : 'No Listening History'}
             </h3>
             <p className="text-xs text-tg-text-hint max-w-xs mx-auto leading-relaxed">
               {subTab === 'telegram'
-                ? 'Tap the cloud icon on any track to permanently save it to your private Telegram storage.'
+                ? 'Tap the cloud download icon on any song to convert YouTube video to MP3 and save it permanently to your Telegram storage.'
                 : subTab === 'favorites'
                 ? 'Tap the heart icon on any song you love to add it to your personal favorites.'
                 : 'Songs you play will appear here so you can easily replay them anytime.'}
@@ -152,11 +184,17 @@ export function MusicLibraryView() {
               >
                 <div className="flex items-center gap-3 min-w-0 flex-1">
                   <div className="relative w-12 h-12 rounded-xl overflow-hidden bg-tg-bg-secondary shrink-0 shadow-xs border border-tg-border/20">
-                    <img
-                      src={track.thumbnail}
-                      alt={track.title}
-                      className="w-full h-full object-cover"
-                    />
+                    {track.thumbnail ? (
+                      <img
+                        src={track.thumbnail}
+                        alt={track.title}
+                        className="w-full h-full object-cover"
+                      />
+                    ) : (
+                      <div className="w-full h-full flex items-center justify-center bg-rose-500/10 text-rose-500">
+                        <HardDrive className="w-5 h-5" />
+                      </div>
+                    )}
                     <div
                       className={clsx(
                         'absolute inset-0 bg-black/40 flex items-center justify-center transition-opacity',

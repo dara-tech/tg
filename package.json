@@ -19,6 +19,7 @@
     "@capacitor/ios": "^8.6.3",
     "@capacitor/keyboard": "^8.0.6",
     "@capacitor/status-bar": "^8.0.4",
+    "@distube/ytdl-core": "^4.16.12",
     "@mtproto/core": "^6.3.0",
     "@types/node": "^20",
     "@types/pako": "^2.0.3",

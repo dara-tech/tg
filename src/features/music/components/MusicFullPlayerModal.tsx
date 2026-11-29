@@ -1,5 +1,5 @@
 'use client';
-import { useState, useMemo } from 'react';
+import { useState } from 'react';
 import {
   ChevronDown,
   Play,
@@ -15,9 +15,11 @@ import {
   Volume2,
   VolumeX,
   Check,
+  Loader2,
   Music as MusicIcon,
 } from 'lucide-react';
 import { useMusicStore } from '@/store/music.store';
+import { convertAndSaveToTelegramStorage } from '@/services/music.service';
 import { toast } from '@/components/ui/Toast';
 import clsx from 'clsx';
 
@@ -55,6 +57,7 @@ export function MusicFullPlayerModal() {
 
   const [isSeeking, setIsSeeking] = useState(false);
   const [seekValue, setSeekValue] = useState(0);
+  const [downloading, setDownloading] = useState(false);
 
   const isFav = currentTrack ? favorites.some((t) => t.id === currentTrack.id) : false;
   const isSaved = currentTrack ? savedTracks.some((t) => t.id === currentTrack.id) : false;
@@ -75,14 +78,29 @@ export function MusicFullPlayerModal() {
     seekTo(seekValue);
   };
 
-  const handleTelegramSave = () => {
-    if (!currentTrack) return;
+  const handleTelegramSave = async () => {
+    if (!currentTrack || downloading) return;
+
     if (isSaved) {
       removeTrackFromTelegram(currentTrack.id);
       toast('Removed from Telegram Cloud Library', 'info');
-    } else {
+      return;
+    }
+
+    setDownloading(true);
+    toast('Converting YouTube video to Audio MP3... 🎵', 'info');
+
+    const res = await convertAndSaveToTelegramStorage(currentTrack, (msg) => {
+      toast(msg, 'info');
+    });
+
+    setDownloading(false);
+
+    if (res.success) {
       saveTrackToTelegram(currentTrack);
-      toast('Saved to Telegram Music Cloud! ☁️🎵', 'success');
+      toast(`Saved "${currentTrack.title}" to Telegram Storage! ☁️🎧`, 'success');
+    } else {
+      toast(res.error || 'Failed to convert audio', 'error');
     }
   };
 
@@ -163,8 +181,6 @@ export function MusicFullPlayerModal() {
                 <MusicIcon className="w-16 h-16" />
               </div>
             )}
-
-            {/* Subtle vinyl groove reflection overlay */}
             <div className="absolute inset-0 bg-gradient-to-tr from-black/20 via-transparent to-white/10 pointer-events-none" />
           </div>
         </div>
@@ -196,15 +212,28 @@ export function MusicFullPlayerModal() {
 
             <button
               onClick={handleTelegramSave}
+              disabled={downloading}
               className={clsx(
                 'w-10 h-10 rounded-full flex items-center justify-center active:scale-90 transition-all cursor-pointer',
                 isSaved
                   ? 'text-sky-500 bg-sky-500/10'
                   : 'text-tg-text-hint hover:text-tg-text bg-tg-surface/60 border border-tg-border/20'
               )}
-              title={isSaved ? 'Saved in Telegram Cloud' : 'Save to Telegram Channel'}
+              title={
+                downloading
+                  ? 'Converting to MP3...'
+                  : isSaved
+                  ? 'Saved in Telegram Cloud'
+                  : 'Download MP3 to Telegram Channel'
+              }
             >
-              {isSaved ? <Check className="w-5 h-5 stroke-[2.5]" /> : <CloudDownload className="w-5 h-5" />}
+              {downloading ? (
+                <Loader2 className="w-5 h-5 animate-spin text-rose-500" />
+              ) : isSaved ? (
+                <Check className="w-5 h-5 stroke-[2.5]" />
+              ) : (
+                <CloudDownload className="w-5 h-5" />
+              )}
             </button>
           </div>
         </div>

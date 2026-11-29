@@ -1,6 +1,9 @@
 import { defineConfig, loadEnv } from 'vite';
 import react from '@vitejs/plugin-react';
 import path from 'path';
+import fs from 'fs';
+import os from 'os';
+import { exec } from 'child_process';
 import type { Plugin, ViteDevServer } from 'vite';
 
 function apiDevMiddleware(env: Record<string, string>): Plugin {
@@ -214,6 +217,50 @@ function apiDevMiddleware(env: Record<string, string>): Plugin {
             res.setHeader('Content-Type', 'application/json');
             res.end(JSON.stringify({ channel: null }));
           }
+          return;
+        }
+
+        if (url.pathname === '/api/music/convert' && req.method === 'GET') {
+          const id = url.searchParams.get('id') || '';
+          if (!id || !/^[a-zA-Z0-9_-]{11}$/.test(id)) {
+            res.statusCode = 400;
+            res.setHeader('Content-Type', 'application/json');
+            res.end(JSON.stringify({ error: 'Valid YouTube ID is required' }));
+            return;
+          }
+
+          const tmpDir = os.tmpdir();
+          const targetFile = path.join(tmpDir, `music_${id}.mp3`);
+
+          if (fs.existsSync(targetFile)) {
+            const stat = fs.statSync(targetFile);
+            res.statusCode = 200;
+            res.setHeader('Content-Type', 'audio/mpeg');
+            res.setHeader('Content-Length', stat.size);
+            res.setHeader('Content-Disposition', `attachment; filename="track_${id}.mp3"`);
+            const readStream = fs.createReadStream(targetFile);
+            readStream.pipe(res);
+            return;
+          }
+
+          const cmd = `yt-dlp -x --audio-format mp3 --no-playlist -o "${targetFile}" "https://www.youtube.com/watch?v=${id}"`;
+          exec(cmd, { timeout: 40000 }, (err) => {
+            if (err || !fs.existsSync(targetFile)) {
+              console.error('[Music Convert] Conversion error:', err);
+              res.statusCode = 500;
+              res.setHeader('Content-Type', 'application/json');
+              res.end(JSON.stringify({ error: 'Failed to convert audio' }));
+              return;
+            }
+
+            const stat = fs.statSync(targetFile);
+            res.statusCode = 200;
+            res.setHeader('Content-Type', 'audio/mpeg');
+            res.setHeader('Content-Length', stat.size);
+            res.setHeader('Content-Disposition', `attachment; filename="track_${id}.mp3"`);
+            const readStream = fs.createReadStream(targetFile);
+            readStream.pipe(res);
+          });
           return;
         }
 

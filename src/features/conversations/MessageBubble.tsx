@@ -23,7 +23,9 @@ import {
   Play,
   Reply,
   Trash2,
+  Volume2,
 } from 'lucide-react';
+import { speakText } from '@/services/tts.service';
 import { Bubble, BubbleContent, BubbleReactions } from '@/components/ui/bubble';
 import { TelegramTicks } from '@/components/ui/TelegramTicks';
 import { Avatar } from '@/components/ui/Avatar';
@@ -130,6 +132,7 @@ function ContextMenu({
             {[
               { label: 'Reply',   icon: <Reply   className="w-4 h-4" />, action: onReply },
               { label: 'Copy',    icon: <Copy    className="w-4 h-4" />, action: onCopy },
+              ...(previewText ? [{ label: 'Speak', icon: <Volume2 className="w-4 h-4 text-tg-blue" />, action: () => speakText(previewText) }] : []),
               ...(isOut && onEdit ? [{ label: 'Edit', icon: <Edit3 className="w-4 h-4" />, action: onEdit }] : []),
               { label: 'Pin',     icon: <Pin     className="w-4 h-4" />, action: onPin },
               { label: 'Forward', icon: <Forward className="w-4 h-4" />, action: onForward },

@@ -6,6 +6,8 @@ import { BottomNav } from './components/layout/BottomNav';
 import { SwipeNavigation } from './components/layout/SwipeNavigation';
 import { initNotifications, showNativeNotification } from './services/notification.service';
 import { onMTProtoUpdate } from './core/telegram/mtproto.client';
+import { useDialogsStore } from './store/dialogs.store';
+import { parseMedia, getMediaPreviewLabel } from './services/telegram.real';
 
 import HomePage from './app/page';
 import ChatListScreen from './features/chat-list/ChatListScreen';
@@ -65,20 +67,76 @@ export default function App() {
 
     const unsub = onMTProtoUpdate((ev) => {
       const updates = ev.updates ?? (ev.update ? [ev.update] : []);
-      for (const u of updates as any[]) {
-        if ((u._ === 'updateNewMessage' || u._ === 'updateNewChannelMessage') && u.message && !u.message.out) {
-          const p = u.message.peer_id;
-          const peerKey = p?.user_id ? `u_${p.user_id}` : p?.channel_id ? `c_${p.channel_id}` : p?.chat_id ? `g_${p.chat_id}` : '';
+      const users = (ev as any).users || [];
+      const chats = (ev as any).chats || [];
 
-          if (peerKey && !window.location.pathname.includes(peerKey)) {
-            const preview = u.message.message || 'Sent an attachment';
-            showNativeNotification({
-              title: 'New Message',
-              body: preview,
-              chatId: peerKey,
-            });
+      for (const u of updates as any[]) {
+        let peerKey = '';
+        let messageText = '';
+        let mediaObj: any = null;
+        let isOut = false;
+
+        if (u._ === 'updateNewMessage' || u._ === 'updateNewChannelMessage') {
+          if (!u.message) continue;
+          isOut = Boolean(u.message.out);
+          const p = u.message.peer_id;
+          peerKey = p?.user_id ? `u_${p.user_id}` : p?.channel_id ? `c_${p.channel_id}` : p?.chat_id ? `g_${p.chat_id}` : '';
+          messageText = u.message.message || '';
+          mediaObj = u.message.media;
+        } else if (u._ === 'updateShortMessage') {
+          isOut = Boolean(u.out);
+          peerKey = `u_${u.user_id}`;
+          messageText = u.message || '';
+        } else if (u._ === 'updateShortChatMessage') {
+          isOut = Boolean(u.out);
+          peerKey = `g_${u.chat_id}`;
+          messageText = u.message || '';
+        }
+
+        // Ignore messages sent by ourselves
+        if (isOut || !peerKey) continue;
+
+        // Don't show notification if user is currently inside that specific chat screen
+        if (window.location.pathname.includes(peerKey)) continue;
+
+        // Resolve Chat Name (Sender name or Group/Channel title)
+        let chatTitle = useDialogsStore.getState().dialogs.find((d) => d.id === peerKey)?.title;
+
+        if (!chatTitle) {
+          if (peerKey.startsWith('u_')) {
+            const uid = peerKey.replace('u_', '');
+            const foundUser = users.find((x: any) => String(x.id) === String(uid));
+            if (foundUser) {
+              chatTitle = `${foundUser.first_name || ''} ${foundUser.last_name || ''}`.trim() || foundUser.username;
+            }
+          } else {
+            const cid = peerKey.replace(/^[cg]_/, '');
+            const foundChat = chats.find((x: any) => String(x.id) === String(cid));
+            if (foundChat?.title) {
+              chatTitle = foundChat.title;
+            }
           }
         }
+
+        if (!chatTitle) {
+          chatTitle = 'Telegram';
+        }
+
+        // Resolve Content Preview
+        let body = messageText.trim();
+        if (!body && mediaObj) {
+          const parsed = parseMedia(mediaObj);
+          body = getMediaPreviewLabel(parsed) || 'Sent an attachment';
+        }
+        if (!body) {
+          body = 'New message';
+        }
+
+        showNativeNotification({
+          title: chatTitle,
+          body,
+          chatId: peerKey,
+        });
       }
     });
 

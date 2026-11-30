@@ -131,6 +131,7 @@ export function Providers({ children }: { children: React.ReactNode }) {
         if (!isSubscribed) return;
         root.dataset.keyboard = 'open';
         root.style.setProperty('--keyboard-height', `${info.keyboardHeight}px`);
+        root.style.setProperty('--app-height', `${window.innerHeight - info.keyboardHeight}px`);
         window.dispatchEvent(new CustomEvent('appKeyboardShow', { detail: info }));
       }).then((h) => {
         showHandler = h;
@@ -140,6 +141,7 @@ export function Providers({ children }: { children: React.ReactNode }) {
         if (!isSubscribed) return;
         delete root.dataset.keyboard;
         root.style.setProperty('--keyboard-height', '0px');
+        root.style.removeProperty('--app-height');
         window.dispatchEvent(new CustomEvent('appKeyboardHide'));
       }).then((h) => {
         hideHandler = h;

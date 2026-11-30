@@ -148,8 +148,8 @@ export function MusicFullPlayerModal() {
         <div className="absolute inset-0 bg-tg-bg/80" />
       </div>
 
-      {/* ── Top Bar (Positioned below Dynamic Island via safe-top) ── */}
-      <div className="relative z-10 flex items-center justify-between px-4 h-12 shrink-0">
+      {/* ── Top Bar (Positioned comfortably below Dynamic Island / Notch) ── */}
+      <div className="relative z-10 flex items-center justify-between px-4 pt-1 h-13 shrink-0">
         <button
           onClick={() => setFullPlayerOpen(false)}
           className="w-9 h-9 rounded-full bg-tg-surface/60 hover:bg-tg-surface text-tg-text flex items-center justify-center active:scale-95 transition-all cursor-pointer"

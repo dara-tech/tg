@@ -31,6 +31,7 @@ import {
   Volume2,
 } from 'lucide-react';
 import { speakText } from '@/services/tts.service';
+import { generateDynamicVoiceAlert } from '@/services/voiceAlert.service';
 import { AI_PERSONAS, getPersonaConfig } from '@/services/aiCall/personas';
 import type { AIPersona } from '@/services/aiCall/types';
 import { usePersonaStore } from '@/store/persona.store';
@@ -43,7 +44,7 @@ import { ChatWallpaperLayer } from '@/components/ui/ChatWallpaperLayer';
 import { Input }       from '@/components/ui/Input';
 import { toast }       from '@/components/ui/Toast';
 import { useAuthStore } from '@/store/auth.store';
-import { ALL_KHMER_GOOGLE_FONTS_URL, ACCENT_COLORS, BG_THEMES, BUBBLE_COLOR_PRESETS, BUBBLE_STYLES, CHAT_WALLPAPERS, KHMER_FONTS, NAV_STYLES, useUIStore, type AccentId, type BgThemeId, type BubbleStyleId, type ChatWallpaperId, type KhmerFontId, type NavStyleId, type VoiceModelId } from '@/store/ui.store';
+import { ALL_KHMER_GOOGLE_FONTS_URL, ACCENT_COLORS, BG_THEMES, BUBBLE_COLOR_PRESETS, BUBBLE_STYLES, CHAT_WALLPAPERS, KHMER_FONTS, NAV_STYLES, useUIStore, type AccentId, type BgThemeId, type BubbleStyleId, type ChatWallpaperId, type KhmerFontId, type NavStyleId, type VoiceAlertPersona, type VoiceModelId } from '@/store/ui.store';
 import { fetchRealProfile, isMTProtoConfigured, updateRealProfile } from '@/services/telegram.real';
 import { call } from '@/core/telegram/mtproto.client';
 import { logOut } from '@/services/auth.real';
@@ -872,7 +873,7 @@ export default function SettingsScreen() {
           <div className="flex items-center justify-between py-2.5 border-t border-tg-border/50">
             <div>
               <span className="text-tg-text text-sm font-medium">Voice Notification (TTS)</span>
-              <p className="text-[11px] text-tg-text-secondary">Announce incoming messages using voice</p>
+              <p className="text-[11px] text-tg-text-secondary">Smart & dynamic voice alerts for incoming messages</p>
             </div>
             <Toggle
               checked={ui.voiceNotifications ?? true}
@@ -881,79 +882,175 @@ export default function SettingsScreen() {
           </div>
 
           {(ui.voiceNotifications ?? true) && (
-            <div className="space-y-2 pt-1 border-t border-tg-border/30">
-              <label className="text-xs font-semibold text-tg-text-secondary">Voice Model / Engine</label>
+            <div className="space-y-3.5 pt-2 border-t border-tg-border/30">
+              {/* Voice Alert Persona / Style */}
               <div className="space-y-1.5">
-                {[
-                  {
-                    id: 'edge-piseth' as VoiceModelId,
-                    name: 'Microsoft Edge Neural (Piseth)',
-                    tag: 'Recommended',
-                    desc: 'សម្លេងប្រុសខ្មែរ ធម្មជាតិ ១០០% • ល្បឿនលឿន (~400ms) • Unlimited',
-                  },
-                  {
-                    id: 'gemini-live' as VoiceModelId,
-                    name: 'Google Gemini 3.8 Live (Aoede)',
-                    tag: 'AI Realtime',
-                    desc: 'Gemini Live Bidi Stream • សម្លេង AI Realtime • Unlimited RPD',
-                  },
-                  {
-                    id: 'google-translate' as VoiceModelId,
-                    name: 'Google Translate (Khmer)',
-                    tag: 'Classic',
-                    desc: 'សម្លេងស្រីប្រពៃណី • លឿន • ឥតគិតថ្លៃ',
-                  },
-                  {
-                    id: 'native' as VoiceModelId,
-                    name: 'On-Device Native Speech',
-                    tag: 'Offline',
-                    desc: 'Apple / System Speech Synthesizer • ដំណើរការ Offline',
-                  },
-                ].map((vm) => {
-                  const isSelected = (ui.voiceModel || 'edge-piseth') === vm.id;
-                  return (
-                    <button
-                      key={vm.id}
-                      type="button"
-                      onClick={() => ui.setVoiceModel(vm.id)}
-                      className={`w-full p-2.5 rounded-xl border text-left transition-all ${
-                        isSelected
-                          ? 'border-tg-blue bg-tg-blue/10 shadow-sm'
-                          : 'border-tg-border/70 hover:border-tg-border bg-tg-bg/50'
-                      }`}
-                    >
-                      <div className="flex items-center justify-between">
-                        <span className={`text-xs font-semibold ${isSelected ? 'text-tg-blue' : 'text-tg-text'}`}>
-                          {vm.name}
-                        </span>
-                        <span
-                          className={`text-[10px] px-1.5 py-0.5 rounded font-medium ${
-                            isSelected
-                              ? 'bg-tg-blue text-white'
-                              : 'bg-tg-border/60 text-tg-text-secondary'
-                          }`}
-                        >
-                          {vm.tag}
-                        </span>
-                      </div>
-                      <p className="text-[11px] text-tg-text-secondary mt-0.5">{vm.desc}</p>
-                    </button>
-                  );
-                })}
+                <label className="text-xs font-semibold text-tg-text-secondary flex items-center justify-between">
+                  <span>Voice Personality & Style</span>
+                  <span className="text-[10px] text-tg-blue font-medium">Smart & Fun</span>
+                </label>
+                <div className="grid grid-cols-2 gap-1.5">
+                  {[
+                    {
+                      id: 'slang' as VoiceAlertPersona,
+                      icon: '🤪',
+                      title: 'Khmer Slang / Fun',
+                      desc: 'ចុម! ឆាតមកប្រូ! ឆ្លើយគេលឿនទៅ!',
+                    },
+                    {
+                      id: 'assistant' as VoiceAlertPersona,
+                      icon: '🤖',
+                      title: 'Smart Assistant',
+                      desc: 'សារថ្មីពី... / សារបន្ទាន់',
+                    },
+                    {
+                      id: 'cute' as VoiceAlertPersona,
+                      icon: '💖',
+                      title: 'Sweet & Cute',
+                      desc: 'បងអើយ! ឆាតមករកបងហើយ!',
+                    },
+                    {
+                      id: 'minimal' as VoiceAlertPersona,
+                      icon: '⚡',
+                      title: 'Concise / Minimal',
+                      desc: 'សារពី... (ខ្លី & រហ័ស)',
+                    },
+                  ].map((p) => {
+                    const active = (ui.voiceAlertPersona || 'slang') === p.id;
+                    return (
+                      <button
+                        key={p.id}
+                        type="button"
+                        onClick={() => {
+                          ui.setVoiceAlertPersona(p.id);
+                          const sample = generateDynamicVoiceAlert({
+                            chatTitle: 'ចរិយា',
+                            persona: p.id,
+                          });
+                          speakText(sample);
+                        }}
+                        className={`p-2.5 rounded-xl border text-left transition-all relative ${
+                          active
+                            ? 'border-tg-blue bg-tg-blue/10 shadow-xs'
+                            : 'border-tg-border/60 hover:border-tg-border bg-tg-bg/50'
+                        }`}
+                      >
+                        <div className="flex items-center gap-1.5 mb-1">
+                          <span className="text-sm">{p.icon}</span>
+                          <span className={`text-xs font-semibold truncate ${active ? 'text-tg-blue' : 'text-tg-text'}`}>
+                            {p.title}
+                          </span>
+                        </div>
+                        <p className="text-[10px] text-tg-text-secondary line-clamp-1">{p.desc}</p>
+                      </button>
+                    );
+                  })}
+                </div>
               </div>
 
-              <button
-                type="button"
-                onClick={() => {
-                  speakText('ចុម! ចរិយា ឆាតមកប្រូ!');
-                }}
-                className="w-full py-2.5 px-3 rounded-xl bg-tg-blue/15 text-tg-blue font-semibold text-xs active:scale-95 transition-all flex items-center justify-center gap-2 mt-2"
-              >
-                <Volume2 className="w-4 h-4" />
-                <span>
-                  Test Voice ({ui.voiceModel === 'gemini-live' ? 'Gemini 3.8 Live' : ui.voiceModel === 'google-translate' ? 'Google Translate' : ui.voiceModel === 'native' ? 'Device Native' : 'Edge Piseth'})
-                </span>
-              </button>
+              {/* Speak Message Content Toggle */}
+              <div className="flex items-center justify-between py-1 px-1 bg-tg-surface/60 border border-tg-border/30 rounded-xl">
+                <div className="pl-2">
+                  <span className="text-xs font-medium text-tg-text block">Speak Short Message Content</span>
+                  <p className="text-[10.5px] text-tg-text-secondary">Announces what they said (turn off for privacy)</p>
+                </div>
+                <Toggle
+                  checked={ui.voiceReadContent ?? true}
+                  onChange={(v) => ui.setVoiceReadContent(v)}
+                />
+              </div>
+
+              {/* Voice Model / Engine */}
+              <div className="space-y-1.5 pt-1">
+                <label className="text-xs font-semibold text-tg-text-secondary">Voice Engine / Model</label>
+                <div className="space-y-1.5">
+                  {[
+                    {
+                      id: 'edge-piseth' as VoiceModelId,
+                      name: 'Microsoft Edge Neural (Piseth)',
+                      tag: 'Recommended',
+                      desc: 'សម្លេងប្រុសខ្មែរ ធម្មជាតិ ១០០% • ល្បឿនលឿន (~400ms)',
+                    },
+                    {
+                      id: 'gemini-live' as VoiceModelId,
+                      name: 'Google Gemini 3.8 Live (Aoede)',
+                      tag: 'AI Realtime',
+                      desc: 'Gemini Live Bidi Stream • សម្លេង AI Realtime',
+                    },
+                    {
+                      id: 'google-translate' as VoiceModelId,
+                      name: 'Google Translate (Khmer)',
+                      tag: 'Classic',
+                      desc: 'សម្លេងស្រីប្រពៃណី • លឿន • ឥតគិតថ្លៃ',
+                    },
+                    {
+                      id: 'native' as VoiceModelId,
+                      name: 'On-Device Native Speech',
+                      tag: 'Offline',
+                      desc: 'Apple / System Speech Synthesizer • ដំណើរការ Offline',
+                    },
+                  ].map((vm) => {
+                    const isSelected = (ui.voiceModel || 'edge-piseth') === vm.id;
+                    return (
+                      <button
+                        key={vm.id}
+                        type="button"
+                        onClick={() => ui.setVoiceModel(vm.id)}
+                        className={`w-full p-2.5 rounded-xl border text-left transition-all ${
+                          isSelected
+                            ? 'border-tg-blue bg-tg-blue/10 shadow-sm'
+                            : 'border-tg-border/70 hover:border-tg-border bg-tg-bg/50'
+                        }`}
+                      >
+                        <div className="flex items-center justify-between">
+                          <span className={`text-xs font-semibold ${isSelected ? 'text-tg-blue' : 'text-tg-text'}`}>
+                            {vm.name}
+                          </span>
+                          <span
+                            className={`text-[10px] px-1.5 py-0.5 rounded font-medium ${
+                              isSelected
+                                ? 'bg-tg-blue text-white'
+                                : 'bg-tg-border/60 text-tg-text-secondary'
+                            }`}
+                          >
+                            {vm.tag}
+                          </span>
+                        </div>
+                        <p className="text-[11px] text-tg-text-secondary mt-0.5">{vm.desc}</p>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {/* Dynamic Interactive Test Chips */}
+              <div className="pt-1 space-y-1.5">
+                <label className="text-[11px] font-semibold text-tg-text-secondary block">
+                  Tap to Preview Voice Scenarios:
+                </label>
+                <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar py-0.5">
+                  {[
+                    { label: '💬 Chat', fn: () => generateDynamicVoiceAlert({ chatTitle: 'ចរិយា', persona: ui.voiceAlertPersona }) },
+                    { label: '🎙️ Voice Note', fn: () => generateDynamicVoiceAlert({ chatTitle: 'បូផា', mediaKind: 'voice', persona: ui.voiceAlertPersona }) },
+                    { label: '💸 Money Alert', fn: () => generateDynamicVoiceAlert({ chatTitle: 'ដារ៉ា', messageText: 'បាញ់លុយ 20$ ទៅហើយណាប្រូ!', persona: ui.voiceAlertPersona }) },
+                    { label: '❓ Question', fn: () => generateDynamicVoiceAlert({ chatTitle: 'សុខា', messageText: 'យប់ហ្នឹងទំនេរអត់?', persona: ui.voiceAlertPersona }) },
+                    { label: '❤️ Love & Miss', fn: () => generateDynamicVoiceAlert({ chatTitle: 'សំណព្វចិត្ត', messageText: 'នឹកបងណាស់ ❤️', persona: ui.voiceAlertPersona }) },
+                  ].map((s) => (
+                    <button
+                      key={s.label}
+                      type="button"
+                      onClick={() => {
+                        const alertText = s.fn();
+                        speakText(alertText);
+                      }}
+                      className="px-2.5 py-1.5 rounded-full border border-tg-border/70 bg-tg-surface/70 hover:bg-tg-blue/15 hover:border-tg-blue text-tg-text text-[11px] font-medium shrink-0 active:scale-95 transition-all flex items-center gap-1"
+                    >
+                      <Volume2 className="w-3 h-3 text-tg-blue shrink-0" />
+                      <span>{s.label}</span>
+                    </button>
+                  ))}
+                </div>
+              </div>
             </div>
           )}
           <Button onClick={() => setPanel(null)}>Done</Button>

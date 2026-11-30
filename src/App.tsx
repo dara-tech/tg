@@ -10,6 +10,7 @@ import { useDialogsStore } from './store/dialogs.store';
 import { useUIStore } from './store/ui.store';
 import { parseMedia, getMediaPreviewLabel, downloadPeerAvatarUrl, getPeerAvatarSync } from './services/telegram.real';
 import { speakText } from './services/tts.service';
+import { generateDynamicVoiceAlert } from './services/voiceAlert.service';
 
 import HomePage from './app/page';
 import ChatListScreen from './features/chat-list/ChatListScreen';
@@ -41,20 +42,8 @@ function RouteLoadingFallback() {
   );
 }
 
-export function getFunnyVoiceAlert(name: string): string {
-  // Short, punchy and funny alerts in authentic Cambodian slang (just who sent the chat)
-  const shortFunnyAlerts = [
-    `ចុម! ${name} ឆាតមកប្រូ!`,
-    `អីយ៉ា! ${name} រកប្រូឯងហើយ!`,
-    `ប្រូៗ! ${name} ឆាតមក! មើលតិចទៅ!`,
-    `ហាសហា! ${name} ឆាតមកទៀតហើយ!`,
-    `នែប្រូ! ${name} ឆាតមក ឆ្លើយគេលឿនទៅ!`,
-    `តិចៗប្រូ! ${name} កំពុងឆាតមក!`,
-    `ប្រូ! ${name} ឆាតមក ឆ្លើយគេផងប្រយ័ត្នគេខឹង!`,
-    `អូហូ! ${name} ឆាតមកទៀតហើយប្រូ!`,
-    `ចុមប្រូ! ${name} ឆាតមក ឆ្លើយគេមួយម៉ាត់ទៅ!`
-  ];
-  return shortFunnyAlerts[Math.floor(Math.random() * shortFunnyAlerts.length)];
+export function getFunnyVoiceAlert(name: string, messageText = '', mediaKind?: string): string {
+  return generateDynamicVoiceAlert({ chatTitle: name, messageText, mediaKind });
 }
 
 function ChatRoute() {
@@ -187,11 +176,15 @@ export default function App() {
           chatTitle = 'Telegram';
         }
 
-        // Resolve Content Preview
+        // Resolve Content Preview & Media Type
         let body = messageText.trim();
-        if (!body && mediaObj) {
+        let parsedMediaKind: string | undefined;
+        if (mediaObj) {
           const parsed = parseMedia(mediaObj);
-          body = getMediaPreviewLabel(parsed) || 'Sent an attachment';
+          parsedMediaKind = parsed?.kind;
+          if (!body) {
+            body = getMediaPreviewLabel(parsed) || 'Sent an attachment';
+          }
         }
         if (!body) {
           body = 'New message';
@@ -210,7 +203,7 @@ export default function App() {
           0
         );
 
-        // Funny Voice Notification: trigger natural voice cleanly with rate-limit (only for non-muted chats)
+        // Smart & Dynamic Voice Notification (only for non-muted chats)
         if (voiceNotifEnabled) {
           const now = Date.now();
           const lastChatAlert = lastChatVoiceAlertTime.get(peerKey) || 0;
@@ -220,7 +213,12 @@ export default function App() {
           if (now - lastChatAlert > 5000 && now - lastGlobalVoiceAlertTime > 2200) {
             lastChatVoiceAlertTime.set(peerKey, now);
             lastGlobalVoiceAlertTime = now;
-            const funnySpeech = getFunnyVoiceAlert(chatTitle);
+            const funnySpeech = generateDynamicVoiceAlert({
+              chatTitle,
+              messageText: messageText.trim(),
+              mediaKind: parsedMediaKind,
+              isGroup: peerKey.startsWith('c_') || peerKey.startsWith('g_') || Boolean(dialog?.isGroup),
+            });
             speakText(funnySpeech).catch(() => {});
           }
         }

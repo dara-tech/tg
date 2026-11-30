@@ -1266,6 +1266,7 @@ export default function ConversationScreen() {
                   <MessageBubble
                     key={`msg-${msg.id}-${mIdx}`}
                     message={msg}
+                    hasTail={mIdx === run.messages.length - 1}
                     replyPreviewText={msg.replyTo ? messages.find((x) => x.id === msg.replyTo)?.text : undefined}
                     showAvatar={chatMeta.peerType === 'chat' && mIdx === run.messages.length - 1}
                     showSenderName={mIdx === 0 && chatMeta.peerType === 'chat' && Boolean(msg.sender && msg.sender.peerId !== chatMeta.peerId)}

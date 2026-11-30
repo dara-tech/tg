@@ -398,6 +398,13 @@ body:has([data-camera-screen]),
   border: 1px solid #000000 !important;
 }
 
+[data-theme='manga'] [data-align='start'] [data-slot='bubble-tail'] {
+  background: #FFFFFF !important;
+}
+[data-theme='manga'] [data-align='end'] [data-slot='bubble-tail'] {
+  background: #000000 !important;
+}
+
 /* Outgoing status ticks & time: high contrast white */
 [data-theme='manga'] [data-align='end'] svg {
   color: #FFFFFF !important;
@@ -555,6 +562,13 @@ body:has([data-camera-screen]),
   border: none !important;
 }
 
+[data-theme='zen'] [data-align='start'] [data-slot='bubble-tail'] {
+  background: #FFFFFF !important;
+}
+[data-theme='zen'] [data-align='end'] [data-slot='bubble-tail'] {
+  background: #18181B !important;
+}
+
 /* Outgoing status ticks & time */
 [data-theme='zen'] [data-align='end'] svg {
   color: #FAF9F6 !important;
@@ -702,6 +716,13 @@ body:has([data-camera-screen]),
   color: #FFFFFF !important;
   border: none !important;
   box-shadow: 0 1px 3px rgba(0, 0, 0, 0.2) !important;
+}
+
+[data-theme='bento'] [data-align='start'] [data-slot='bubble-tail'] {
+  background: #242426 !important;
+}
+[data-theme='bento'] [data-align='end'] [data-slot='bubble-tail'] {
+  background: #0A84FF !important;
 }
 
 /* Date divider in Bento mode */

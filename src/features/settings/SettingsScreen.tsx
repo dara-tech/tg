@@ -36,6 +36,7 @@ import { CustomPersonaManager } from '@/components/ai/CustomPersonaManager';
 import { Avatar }      from '@/components/ui/Avatar';
 import { BottomSheet } from '@/components/ui/BottomSheet';
 import { Button }      from '@/components/ui/Button';
+import { Bubble, BubbleContent } from '@/components/ui/bubble';
 import { ChatWallpaperLayer } from '@/components/ui/ChatWallpaperLayer';
 import { Input }       from '@/components/ui/Input';
 import { toast }       from '@/components/ui/Toast';
@@ -512,44 +513,19 @@ export default function SettingsScreen() {
 
             {/* Interactive Live Chat Bubble Simulator */}
             <div className="p-3 rounded-2xl bg-tg-bg-tertiary/80 border border-tg-border/30 space-y-2">
-              <div className="flex items-start gap-2 max-w-[85%]">
-                <div
-                  className={`px-3 py-2 text-xs bg-tg-bg border border-tg-border/30 text-tg-text shadow-sm ${
-                    safeBubbleStyle === 'squircle'
-                      ? 'rounded-[20px] rounded-bl-[6px]'
-                      : safeBubbleStyle === 'sharp'
-                      ? 'rounded-[8px] rounded-bl-[2px]'
-                      : safeBubbleStyle === 'pill'
-                      ? 'rounded-[24px] rounded-bl-[8px]'
-                      : safeBubbleStyle === 'glass'
-                      ? 'rounded-[16px] rounded-bl-[4px] backdrop-blur-md bg-white/75 dark:bg-white/10'
-                      : 'rounded-[16px] rounded-bl-[4px]'
-                  }`}
-                >
+              <Bubble align="start" variant="secondary" hasTail={true}>
+                <BubbleContent className="px-3 py-1.5 text-xs">
                   <p>How does this custom bubble look?</p>
                   <span className="text-[9px] text-tg-text-hint block text-right mt-0.5">10:42</span>
-                </div>
-              </div>
+                </BubbleContent>
+              </Bubble>
 
-              <div className="flex items-end justify-end gap-2 ml-auto max-w-[85%]">
-                <div
-                  style={ui.bubbleColor ? { background: ui.bubbleColor, color: '#FFFFFF' } : undefined}
-                  className={`px-3 py-2 text-xs shadow-sm ${!ui.bubbleColor ? 'bg-tg-blue text-white' : ''} ${
-                    safeBubbleStyle === 'squircle'
-                      ? 'rounded-[20px] rounded-br-[6px]'
-                      : safeBubbleStyle === 'sharp'
-                      ? 'rounded-[8px] rounded-br-[2px]'
-                      : safeBubbleStyle === 'pill'
-                      ? 'rounded-[24px] rounded-br-[8px]'
-                      : safeBubbleStyle === 'glass'
-                      ? 'rounded-[16px] rounded-br-[4px] backdrop-blur-md bg-tg-blue/85 border border-white/20'
-                      : 'rounded-[16px] rounded-br-[4px]'
-                  }`}
-                >
+              <Bubble align="end" variant="default" hasTail={true}>
+                <BubbleContent className="px-3 py-1.5 text-xs">
                   <p>Super clean and sleek! ✨</p>
                   <span className="text-[9px] text-white/70 block text-right mt-0.5">10:43 ✓✓</span>
-                </div>
-              </div>
+                </BubbleContent>
+              </Bubble>
             </div>
 
             {/* Bubble Shape Selector */}

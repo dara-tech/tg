@@ -1169,6 +1169,7 @@ export function MessageBubble({
   isChannel = false,
   selectMode = false,
   selected = false,
+  hasTail = true,
   onToggleSelect,
   onReply,
   onEdit,
@@ -1198,6 +1199,7 @@ export function MessageBubble({
   isChannel?: boolean;
   selectMode?: boolean;
   selected?: boolean;
+  hasTail?: boolean;
   onToggleSelect?: (id: number) => void;
   onReply: (id: number) => void;
   onEdit?: (id: number) => void;
@@ -1318,6 +1320,7 @@ export function MessageBubble({
           <Bubble
             align={message.out ? 'end' : 'start'}
             variant={isEdgeMedia ? 'ghost' : message.out ? 'default' : 'secondary'}
+            hasTail={hasTail}
             className={clsx(
               isEdgeMedia && 'shadow-none',
               hasCaption || hasReactions

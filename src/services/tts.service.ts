@@ -18,12 +18,13 @@ export async function speakGoogleKhmer(text: string): Promise<boolean> {
     }
 
     const clean = text.trim();
-    // Google Translate TTS with authentic Cambodian Khmer voice
-    const url = `https://translate.google.com/translate_tts?ie=UTF-8&client=tw-ob&tl=km&q=${encodeURIComponent(clean)}`;
+    // Use same-origin proxy to bypass Google Referer blocking
+    const origin = typeof window !== 'undefined' && window.location.origin ? window.location.origin : 'https://tg-teal-xi.vercel.app';
+    const url = `${origin}/api/tts?text=${encodeURIComponent(clean)}`;
 
     const audio = new Audio(url);
     currentAudio = audio;
-    audio.playbackRate = 1.02;
+    audio.playbackRate = 1.0;
 
     await new Promise<void>((resolve, reject) => {
       audio.onended = () => {

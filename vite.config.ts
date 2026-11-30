@@ -607,6 +607,35 @@ Output MUST be strict valid JSON with the following structure:
           return;
         }
 
+        if (url.pathname === '/api/tts' && req.method === 'GET') {
+          const text = url.searchParams.get('text') || '';
+          if (!text.trim()) {
+            res.statusCode = 400;
+            res.end('Missing text');
+            return;
+          }
+          try {
+            const gUrl = `https://translate.google.com/translate_tts?ie=UTF-8&client=tw-ob&tl=km&q=${encodeURIComponent(text.trim())}`;
+            const gRes = await fetch(gUrl, {
+              headers: { 'User-Agent': 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7)' },
+            });
+            if (!gRes.ok) {
+              res.statusCode = gRes.status;
+              res.end('Google TTS error');
+              return;
+            }
+            const buf = Buffer.from(await gRes.arrayBuffer());
+            res.statusCode = 200;
+            res.setHeader('Content-Type', 'audio/mpeg');
+            res.setHeader('Cache-Control', 'public, max-age=86400');
+            res.end(buf);
+          } catch (e: any) {
+            res.statusCode = 500;
+            res.end(e?.message || 'Error');
+          }
+          return;
+        }
+
         if (url.pathname === '/api/stories') {
           res.statusCode = 200;
           res.setHeader('Content-Type', 'application/json');

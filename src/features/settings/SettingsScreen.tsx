@@ -28,7 +28,9 @@ import {
   ExternalLink,
   AlertCircle,
   Bot,
+  Volume2,
 } from 'lucide-react';
+import { speakText } from '@/services/tts.service';
 import { AI_PERSONAS, getPersonaConfig } from '@/services/aiCall/personas';
 import type { AIPersona } from '@/services/aiCall/types';
 import { usePersonaStore } from '@/store/persona.store';
@@ -870,13 +872,24 @@ export default function SettingsScreen() {
           <div className="flex items-center justify-between py-2.5 border-t border-tg-border/50">
             <div>
               <span className="text-tg-text text-sm font-medium">Voice Notification (TTS)</span>
-              <p className="text-[11px] text-tg-text-secondary">Announce incoming messages out loud</p>
+              <p className="text-[11px] text-tg-text-secondary">Announce incoming messages in Google Khmer voice</p>
             </div>
             <Toggle
               checked={ui.voiceNotifications ?? true}
               onChange={(v) => ui.setVoiceNotifications(v)}
             />
           </div>
+
+          <button
+            type="button"
+            onClick={() => {
+              speakText('ចុម! ចរិយា ឆាតមកហើយប្រូ!');
+            }}
+            className="w-full py-2.5 px-3 rounded-xl bg-tg-blue/15 text-tg-blue font-semibold text-xs active:scale-95 transition-all flex items-center justify-center gap-2"
+          >
+            <Volume2 className="w-4 h-4" />
+            <span>Test Google Voice (សាកល្បងសំឡេង)</span>
+          </button>
           <Button onClick={() => setPanel(null)}>Done</Button>
         </div>
       </BottomSheet>

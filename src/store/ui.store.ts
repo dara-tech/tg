@@ -2,7 +2,7 @@ import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 
 export type AccentId = 'blue' | 'purple' | 'emerald' | 'orange' | 'rose' | 'slate';
-export type BgThemeId = 'white' | 'clay' | 'cream' | 'manga' | 'bento' | 'dark' | 'black';
+export type BgThemeId = 'white' | 'clay' | 'cream' | 'zen' | 'manga' | 'bento' | 'dark' | 'black';
 export type NavStyleId = 'pill' | 'classic' | 'card' | 'minimal';
 export type ChatWallpaperId =
   | 'default'
@@ -116,13 +116,14 @@ export const ACCENT_COLORS: Record<AccentId, { name: string; short: string; prim
 };
 
 export const BG_THEMES: Record<BgThemeId, { name: string; subtitle: string; short: string; preview: string; isDark: boolean }> = {
-  white: { name: 'Pure White',  subtitle: 'Clean & Bright',        short: 'White', preview: '#FFFFFF', isDark: false },
-  clay:  { name: 'Clay Dim',    subtitle: 'Soft Ceramic',          short: 'Dim',   preview: '#F1F5F9', isDark: false },
-  cream: { name: 'Warm Cream',  subtitle: 'Paper & Linen',         short: 'Cream', preview: '#FAF7F2', isDark: false },
-  manga: { name: 'Manga UI',    subtitle: 'Ink & Screentone',      short: 'Manga', preview: 'linear-gradient(135deg, #000000 50%, #FFFFFF 50%)', isDark: false },
-  bento: { name: 'Bento Grid',  subtitle: 'Modular Frosted Glass', short: 'Bento', preview: 'linear-gradient(135deg, #27272A 0%, #09090B 100%)', isDark: true },
-  dark:  { name: 'Dark Slate',  subtitle: 'Modern Charcoal',       short: 'Slate', preview: '#0F172A', isDark: true },
-  black: { name: 'OLED Black',  subtitle: 'Pitch Dark',            short: 'Black', preview: '#000000', isDark: true },
+  white: { name: 'Pure White',    subtitle: 'Clean & Bright',        short: 'White', preview: '#FFFFFF', isDark: false },
+  zen:   { name: 'Zen Porcelain', subtitle: 'Ultra-Clean & Calm',    short: 'Zen',   preview: '#FAF9F6', isDark: false },
+  clay:  { name: 'Clay Dim',      subtitle: 'Soft Ceramic',          short: 'Dim',   preview: '#F1F5F9', isDark: false },
+  cream: { name: 'Warm Cream',    subtitle: 'Paper & Linen',         short: 'Cream', preview: '#FAF7F2', isDark: false },
+  manga: { name: 'Manga UI',      subtitle: 'Ink & Screentone',      short: 'Manga', preview: 'linear-gradient(135deg, #000000 50%, #FFFFFF 50%)', isDark: false },
+  bento: { name: 'Bento Grid',    subtitle: 'Modular Frosted Glass', short: 'Bento', preview: 'linear-gradient(135deg, #27272A 0%, #09090B 100%)', isDark: true },
+  dark:  { name: 'Dark Slate',    subtitle: 'Modern Charcoal',       short: 'Slate', preview: '#0F172A', isDark: true },
+  black: { name: 'OLED Black',    subtitle: 'Pitch Dark',            short: 'Black', preview: '#000000', isDark: true },
 };
 
 interface UIState {

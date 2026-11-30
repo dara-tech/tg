@@ -33,6 +33,13 @@ export function ChatWallpaperLayer({
     );
   }
 
+  // When default wallpaper is chosen with zen theme, display pure clean porcelain surface
+  if (wallpaper === 'default' && theme === 'zen') {
+    return (
+      <div className="absolute inset-0 pointer-events-none overflow-hidden select-none bg-[#FAF9F6]" />
+    );
+  }
+
   // When default wallpaper is chosen with bento theme, display authentic Bento Grid mesh
   if ((wallpaper === 'default' && theme === 'bento') || wallpaper === 'bento-mesh') {
     return (

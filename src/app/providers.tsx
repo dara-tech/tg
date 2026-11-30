@@ -25,14 +25,14 @@ export function Providers({ children }: { children: React.ReactNode }) {
     root.style.removeProperty('background-color');
     document.body.style.removeProperty('background-color');
 
-    if (safeTheme === 'manga') {
-      // Manga UI requires strict monochrome ink consistency across all elements
-      root.style.setProperty('--tg-blue', '#000000');
-      root.style.setProperty('--tg-blue-rgb', '0 0 0');
-      root.style.setProperty('--tg-blue-dark', '#18181B');
-      root.style.setProperty('--tg-blue-dark-rgb', '24 24 27');
-      root.style.setProperty('--tg-bubble', '#000000');
-      root.style.setProperty('--tg-bubble-rgb', '0 0 0');
+    if (safeTheme === 'manga' || safeTheme === 'zen') {
+      // Manga & Zen UI require strict monochrome ink consistency across all elements
+      root.style.setProperty('--tg-blue', '#18181B');
+      root.style.setProperty('--tg-blue-rgb', '24 24 27');
+      root.style.setProperty('--tg-blue-dark', '#09090B');
+      root.style.setProperty('--tg-blue-dark-rgb', '9 9 11');
+      root.style.setProperty('--tg-bubble', '#18181B');
+      root.style.setProperty('--tg-bubble-rgb', '24 24 27');
     } else {
       const colors = ACCENT_COLORS[accent] ?? ACCENT_COLORS.purple;
       root.style.setProperty('--tg-blue', colors.primary);

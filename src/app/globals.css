@@ -250,6 +250,32 @@
   --tg-bubble-rgb: 124 58 237;
 }
 
+[data-theme='zen'] {
+  color-scheme: light;
+
+  --tg-bg: #FAF9F6;
+  --tg-bg-rgb: 250 249 246;
+  --tg-bg-secondary: #FFFFFF;
+  --tg-bg-secondary-rgb: 255 255 255;
+  --tg-bg-tertiary: #F3F1EC;
+  --tg-bg-tertiary-rgb: 243 241 236;
+
+  --tg-surface: #EFECE6;
+  --tg-surface-rgb: 239 236 230;
+
+  --tg-text: #18181B;
+  --tg-text-rgb: 24 24 27;
+  --tg-text-secondary: #71717A;
+  --tg-text-secondary-rgb: 113 113 122;
+  --tg-text-hint: #A1A1AA;
+  --tg-text-hint-rgb: 161 161 170;
+
+  --tg-border: rgba(0, 0, 0, 0.05);
+  --tg-border-rgb: 235 233 227;
+  --tg-bubble: #18181B;
+  --tg-bubble-rgb: 24 24 27;
+}
+
 [data-theme='manga'] {
   color-scheme: light;
 
@@ -296,6 +322,7 @@ body:has([data-camera-screen]),
 [data-theme='manga'] #app:has([data-camera-screen]),
 [data-theme='manga'] main:has([data-camera-screen]),
 [data-theme='manga'] [data-camera-screen],
+[data-theme='zen'] [data-camera-screen],
 [data-theme='white'] [data-camera-screen],
 [data-theme='clay'] [data-camera-screen],
 [data-theme='cream'] [data-camera-screen],
@@ -459,6 +486,145 @@ body:has([data-camera-screen]),
 /* High contrast ink scrollbar */
 [data-theme='manga'] ::-webkit-scrollbar-thumb {
   background: #000000;
+}
+
+/* =========================================
+   ZEN PORCELAIN THEME (ULTRA-MINIMAL & CALM)
+   ========================================= */
+
+/* Matte porcelain white background - zero noise, zero dots */
+[data-theme='zen'] body,
+[data-theme='zen'] #app,
+[data-theme='zen'] main,
+[data-theme='zen'] .bg-tg-bg {
+  background-color: #FAF9F6 !important;
+  background-image: none !important;
+}
+
+/* Top app headers & safe-top navigation bars: seamless borderless header */
+[data-theme='zen'] header,
+[data-theme='zen'] .safe-top,
+[data-theme='zen'] [class*="safe-top"] {
+  border-bottom: none !important;
+  box-shadow: none !important;
+}
+
+/* Bottom Navigation Bar in Zen mode: seamless border-free top with subtle frosted glass */
+[data-theme='zen'] nav,
+[data-theme='zen'] nav.border-t,
+[data-theme='zen'] nav[class*="border-t"] {
+  border-top: none !important;
+  box-shadow: 0 -1px 3px rgba(0, 0, 0, 0.015) !important;
+  background-color: rgba(255, 255, 255, 0.88) !important;
+  backdrop-filter: blur(20px) !important;
+  -webkit-backdrop-filter: blur(20px) !important;
+}
+
+/* Card outlines stay clean, soft and refined with invisible hairlines */
+[data-theme='zen'] .rounded-2xl.border,
+[data-theme='zen'] .rounded-2xl.bg-tg-bg-secondary {
+  border-color: rgba(0, 0, 0, 0.04) !important;
+  background-color: #FFFFFF !important;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.02) !important;
+}
+
+/* Interior divider lines stay subtle hairlines */
+[data-theme='zen'] .border-tg-border,
+[data-theme='zen'] .border-tg-border\/20,
+[data-theme='zen'] .border-tg-border\/35,
+[data-theme='zen'] .border-tg-border\/40 {
+  border-color: rgba(0, 0, 0, 0.04) !important;
+}
+
+/* Speech balloons: borderless soft porcelain contrast */
+[data-theme='zen'] [data-slot='bubble-surface'] {
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.03) !important;
+}
+
+/* Incoming speech balloon: pure porcelain white */
+[data-theme='zen'] [data-align='start'] [data-slot='bubble-surface'] {
+  background-color: #FFFFFF !important;
+  color: #18181B !important;
+  border: 1px solid rgba(0, 0, 0, 0.04) !important;
+}
+
+/* Outgoing speech balloon: solid deep matte charcoal with clean white text */
+[data-theme='zen'] [data-align='end'] [data-slot='bubble-surface'] {
+  background-color: #18181B !important;
+  color: #FAF9F6 !important;
+  border: none !important;
+}
+
+/* Outgoing status ticks & time */
+[data-theme='zen'] [data-align='end'] svg {
+  color: #FAF9F6 !important;
+}
+
+/* Reply quote line inside message bubbles */
+[data-theme='zen'] [data-align='end'] .border-l-2 {
+  border-left: 2px solid rgba(255, 255, 255, 0.45) !important;
+}
+[data-theme='zen'] [data-align='start'] .border-l-2 {
+  border-left: 2px solid #18181B !important;
+}
+
+/* Message reaction stamp pills */
+[data-theme='zen'] [data-slot='bubble-reactions'] button {
+  border: 1px solid rgba(0, 0, 0, 0.05) !important;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.02) !important;
+  background-color: #FFFFFF !important;
+  color: #18181B !important;
+  font-weight: 500;
+}
+[data-theme='zen'] [data-slot='bubble-reactions'] button.bg-tg-blue,
+[data-theme='zen'] [data-slot='bubble-reactions'] button.bg-white\/25 {
+  background-color: #18181B !important;
+  color: #FFFFFF !important;
+  border: 1px solid #18181B !important;
+}
+
+/* Date divider pill */
+[data-theme='zen'] .bg-tg-bg-secondary\/90 {
+  background-color: rgba(255, 255, 255, 0.9) !important;
+  color: #71717A !important;
+  border: 1px solid rgba(0, 0, 0, 0.04) !important;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.02) !important;
+  font-weight: 600 !important;
+}
+
+/* Bottom composer input pill */
+[data-theme='zen'] form .rounded-\[22px\] {
+  border: 1px solid rgba(0, 0, 0, 0.05) !important;
+  box-shadow: none !important;
+  background-color: #FFFFFF !important;
+}
+
+[data-theme='zen'] .w-10.h-10.chat-go-gradient,
+[data-theme='zen'] .chat-go-gradient {
+  background: #18181B !important;
+  color: #FFFFFF !important;
+  border: none !important;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.08) !important;
+}
+
+[data-theme='zen'] nav a.bg-tg-blue {
+  background-color: #18181B !important;
+  color: #FFFFFF !important;
+  border: none !important;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.08) !important;
+}
+
+/* Search bars */
+[data-theme='zen'] .h-9.rounded-full.bg-tg-surface,
+[data-theme='zen'] .h-9.rounded-full.bg-tg-surface.border {
+  border: 1px solid rgba(0, 0, 0, 0.04) !important;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.02) !important;
+  background-color: #FFFFFF !important;
+}
+
+/* High contrast ink scrollbar */
+[data-theme='zen'] ::-webkit-scrollbar-thumb {
+  background: rgba(0, 0, 0, 0.12);
 }
 
 /* =========================================

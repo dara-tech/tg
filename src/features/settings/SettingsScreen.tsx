@@ -373,12 +373,16 @@ export default function SettingsScreen() {
               return (
                 <button
                   key={id}
-                  onClick={() => ui.setAccent(id)}
+                  onClick={() => {
+                    ui.setAccent(id);
+                    // Harmonize bubble color with newly selected accent to prevent desync
+                    ui.setBubbleColor(null);
+                  }}
                   className="flex flex-col items-center gap-1 focus:outline-none"
                 >
                   <div
                     className={`w-10 h-10 rounded-full p-[2px] flex items-center justify-center transition-all ${
-                      active ? 'border-2 border-[#2A82DA] scale-105 shadow-sm' : 'border border-transparent'
+                      active ? 'border-2 border-tg-blue scale-105 shadow-sm' : 'border border-transparent'
                     }`}
                   >
                     <div
@@ -392,7 +396,7 @@ export default function SettingsScreen() {
                       )}
                     </div>
                   </div>
-                  <span className={`text-[10px] ${active ? 'text-[#2A82DA] font-semibold' : 'text-tg-text-hint'}`}>
+                  <span className={`text-[10px] ${active ? 'text-tg-blue font-semibold' : 'text-tg-text-hint'}`}>
                     {ACCENT_COLORS[id].short}
                   </span>
                 </button>
@@ -418,7 +422,7 @@ export default function SettingsScreen() {
                     <div
                       className={`w-10 h-10 rounded-full p-[2px] flex items-center justify-center transition-all ${
                         active
-                          ? 'border-2 border-[#2A82DA] scale-105 shadow-sm'
+                          ? 'border-2 border-tg-blue scale-105 shadow-sm'
                           : 'border border-tg-border/30 hover:border-tg-border/60'
                       }`}
                     >
@@ -427,13 +431,13 @@ export default function SettingsScreen() {
                         style={{ background: t.preview }}
                       >
                         {active && (
-                          <div className="w-4 h-4 rounded-full bg-[#2A82DA] text-white flex items-center justify-center shadow-md">
+                          <div className="w-4 h-4 rounded-full bg-tg-blue text-white flex items-center justify-center shadow-md">
                             <Check className="w-2.5 h-2.5 stroke-[3]" />
                           </div>
                         )}
                       </div>
                     </div>
-                    <span className={`text-[10px] ${active ? 'text-[#2A82DA] font-semibold' : 'text-tg-text-hint'}`}>
+                    <span className={`text-[10px] ${active ? 'text-tg-blue font-semibold' : 'text-tg-text-hint'}`}>
                       {t.short}
                     </span>
                   </button>
@@ -460,7 +464,7 @@ export default function SettingsScreen() {
                     <div
                       className={`w-full h-10 rounded-xl bg-tg-bg-tertiary flex items-end justify-center p-1.5 transition-all ${
                         active
-                          ? 'border-2 border-[#2A82DA] shadow-sm'
+                          ? 'border-2 border-tg-blue shadow-sm'
                           : 'border border-tg-border/30 hover:border-tg-border/60'
                       }`}
                     >
@@ -562,7 +566,17 @@ export default function SettingsScreen() {
 
             {/* Bubble Color / Gradient Presets */}
             <div className="pt-2">
-              <p className="text-tg-text-secondary text-xs font-medium mb-1.5">Bubble Tint & Gradient</p>
+              <div className="flex items-center justify-between mb-1.5">
+                <p className="text-tg-text-secondary text-xs font-medium">Bubble Tint & Gradient</p>
+                {ui.bubbleColor !== null && (
+                  <button
+                    onClick={() => ui.setBubbleColor(null)}
+                    className="text-[11px] text-tg-blue hover:underline font-semibold"
+                  >
+                    Reset to Accent
+                  </button>
+                )}
+              </div>
               <div className="flex items-center gap-2 overflow-x-auto no-scrollbar py-1">
                 {BUBBLE_COLOR_PRESETS.map((preset) => {
                   const active =
@@ -583,7 +597,9 @@ export default function SettingsScreen() {
                           background: preset.gradient || 'var(--tg-blue, #2563EB)',
                         }}
                       />
-                      <span className={active ? 'text-tg-text font-bold' : ''}>{preset.name}</span>
+                      <span className={active ? 'text-tg-text font-bold' : ''}>
+                        {preset.id === 'theme' ? 'Accent' : preset.name}
+                      </span>
                     </button>
                   );
                 })}
@@ -807,7 +823,10 @@ export default function SettingsScreen() {
               </div>
             </div>
             <div className="flex justify-end">
-              <div className="chat-go-gradient rounded-2xl rounded-br-[4px] px-3 py-2 text-xs text-white flex items-center gap-1">
+              <div
+                style={ui.bubbleColor ? { background: ui.bubbleColor } : undefined}
+                className={`${ui.bubbleColor ? '' : 'chat-go-gradient'} rounded-2xl rounded-br-[4px] px-3 py-2 text-xs text-white flex items-center gap-1`}
+              >
                 <span>Noted</span>
                 <span className="text-[10px] text-white/75">11:39</span>
                 <TelegramTicks variant="double" className="w-3.5 h-2.5 text-sky-300 shrink-0" />
@@ -912,7 +931,10 @@ export default function SettingsScreen() {
               </div>
             </div>
             <div className="relative z-10 flex justify-end">
-              <div className="chat-go-gradient text-white rounded-2xl rounded-br-[4px] px-3 py-1.5 text-xs shadow-sm flex items-center gap-1.5">
+              <div
+                style={ui.bubbleColor ? { background: ui.bubbleColor } : undefined}
+                className={`${ui.bubbleColor ? '' : 'chat-go-gradient'} text-white rounded-2xl rounded-br-[4px] px-3 py-1.5 text-xs shadow-sm flex items-center gap-1.5`}
+              >
                 <span>Clean & sharp</span>
                 <TelegramTicks variant="double" className="w-3.5 h-3 text-sky-200 shrink-0" />
               </div>
@@ -971,7 +993,7 @@ export default function SettingsScreen() {
                   <div
                     className={`w-full h-16 rounded-xl relative overflow-hidden flex items-center justify-center transition-all ${
                       active
-                        ? 'border-2 border-[#2A82DA] shadow-sm'
+                        ? 'border-2 border-tg-blue shadow-sm'
                         : 'border border-tg-border/40 hover:border-tg-border/70'
                     }`}
                     style={{
@@ -981,12 +1003,12 @@ export default function SettingsScreen() {
                   >
                     {!w.gradient && <span className="text-[11px] text-tg-text-hint">Default</span>}
                     {active && (
-                      <div className="w-6 h-6 rounded-full bg-[#2A82DA] text-white flex items-center justify-center shadow">
+                      <div className="w-6 h-6 rounded-full bg-tg-blue text-white flex items-center justify-center shadow">
                         <Check className="w-3.5 h-3.5 stroke-[2.5]" />
                       </div>
                     )}
                   </div>
-                  <span className={`text-[11px] truncate w-full text-center ${active ? 'text-[#2A82DA] font-semibold' : 'text-tg-text-hint'}`}>
+                  <span className={`text-[11px] truncate w-full text-center ${active ? 'text-tg-blue font-semibold' : 'text-tg-text-hint'}`}>
                     {w.name}
                   </span>
                 </button>

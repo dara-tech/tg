@@ -74,6 +74,7 @@ function ContextMenu({
   isOut, time, status, previewText, statusText, onReact, onReply, onEdit, onPin, onCopy, onForward, onDelete, onSelect, onClose,
 }: ContextMenuProps) {
   const REACTIONS = ['👍', '❤️', '🔥', '🥰', '👏', '😁', '😭', '🙏'];
+  const bubbleColor = useUIStore((s) => s.bubbleColor);
 
   return (
     <div
@@ -105,10 +106,11 @@ function ContextMenu({
         {/* Highlighted sharp message bubble in the middle */}
         <div
           onClick={(e) => e.stopPropagation()}
+          style={isOut && bubbleColor ? { background: bubbleColor } : undefined}
           className={clsx(
             'pointer-events-auto max-w-[82%] rounded-2xl px-3.5 py-2 text-sm flex items-end gap-2',
             isOut
-              ? 'chat-go-gradient text-white rounded-br-[4px]'
+              ? `${bubbleColor ? '' : 'chat-go-gradient'} text-white rounded-br-[4px]`
               : 'bg-tg-bg-secondary border border-tg-border text-tg-text rounded-bl-[4px]'
           )}
         >
@@ -412,7 +414,7 @@ function VoicePlayer({
         className={clsx(
           'w-10 h-10 rounded-full flex items-center justify-center shrink-0 transition-transform active:scale-90 shadow-sm focus:outline-none',
           isOut
-            ? 'bg-white text-tg-blue hover:bg-white/95'
+            ? 'bg-white text-zinc-900 hover:bg-white/95'
             : 'bg-tg-blue text-white hover:bg-tg-blue/90'
         )}
       >
@@ -1460,7 +1462,7 @@ export function MessageBubble({
                         'h-6 px-2.5 rounded-full text-xs flex items-center gap-1.5 transition-all active:scale-95 shadow-xs',
                         message.out
                           ? r.chosen
-                            ? 'bg-white text-tg-blue font-bold shadow-xs'
+                            ? 'bg-white text-zinc-900 font-bold shadow-xs'
                             : 'bg-black/15 hover:bg-black/25 text-white/95 border border-white/20'
                           : r.chosen
                           ? 'bg-tg-blue/15 text-tg-blue border border-tg-blue/35 font-bold shadow-xs'

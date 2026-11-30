@@ -994,11 +994,12 @@ export default function ChatListScreen() {
                     return (
                       <div key={m.id} className={`flex ${m.out ? 'justify-end' : 'justify-start'}`}>
                         <div
+                          style={m.out ? { background: 'var(--tg-bubble, var(--tg-blue))' } : undefined}
                           className={`rounded-2xl max-w-[85%] overflow-hidden ${
                             isEdgePhoto
                               ? 'p-0 bg-transparent'
                               : m.out
-                              ? `chat-go-gradient text-white rounded-br-[4px] ${hasPhotoHeader ? 'p-0' : 'px-3.5 py-2'}`
+                              ? `text-white rounded-br-[4px] ${hasPhotoHeader ? 'p-0' : 'px-3.5 py-2'}`
                               : `bg-tg-bg-secondary border border-tg-border text-tg-text rounded-bl-[4px] ${hasPhotoHeader ? 'p-0' : 'px-3.5 py-2'}`
                           }`}
                         >

@@ -6,7 +6,7 @@ import { StatusBar, Style } from '@capacitor/status-bar';
 import { MTProtoProvider } from '@/providers/MTProtoProvider';
 import { ToastContainer }  from '@/components/ui/Toast';
 import { ActiveCallOverlay } from '@/components/call/ActiveCallOverlay';
-import { ACCENT_COLORS, BG_THEMES, KHMER_FONTS, useUIStore } from '@/store/ui.store';
+import { ACCENT_COLORS, BG_THEMES, BUBBLE_COLOR_PRESETS, KHMER_FONTS, useUIStore } from '@/store/ui.store';
 
 function hexToRgb(hex: string): string {
   const clean = hex.replace('#', '');
@@ -17,6 +17,7 @@ function hexToRgb(hex: string): string {
 export function Providers({ children }: { children: React.ReactNode }) {
   const theme = useUIStore((s) => s.theme);
   const accent = useUIStore((s) => s.accent);
+  const bubbleColor = useUIStore((s) => s.bubbleColor);
   const khmerFont = useUIStore((s) => s.khmerFont);
 
   useEffect(() => {
@@ -75,10 +76,18 @@ export function Providers({ children }: { children: React.ReactNode }) {
       root.style.setProperty('--tg-blue-rgb', hexToRgb(colors.primary));
       root.style.setProperty('--tg-blue-dark', colors.dark);
       root.style.setProperty('--tg-blue-dark-rgb', hexToRgb(colors.dark));
-      root.style.setProperty('--tg-bubble', colors.primary);
-      root.style.setProperty('--tg-bubble-rgb', hexToRgb(colors.primary));
+
+      if (bubbleColor) {
+        root.style.setProperty('--tg-bubble', bubbleColor);
+        const preset = BUBBLE_COLOR_PRESETS.find((p) => p.gradient === bubbleColor || p.color === bubbleColor);
+        const repColor = preset?.color || (bubbleColor.startsWith('#') ? bubbleColor : colors.primary);
+        root.style.setProperty('--tg-bubble-rgb', hexToRgb(repColor));
+      } else {
+        root.style.setProperty('--tg-bubble', colors.primary);
+        root.style.setProperty('--tg-bubble-rgb', hexToRgb(colors.primary));
+      }
     }
-  }, [theme, accent]);
+  }, [theme, accent, bubbleColor]);
 
   useEffect(() => {
     let cancelled = false;

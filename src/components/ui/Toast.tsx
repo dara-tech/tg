@@ -13,7 +13,8 @@ let toastId = 0;
 const listeners = new Set<(t: ToastItem) => void>();
 
 export function toast(message: string, type: ToastItem['type'] = 'info') {
-  const t: ToastItem = { id: ++toastId, message, type };
+  const sanitized = message.replace(/\s*🚀\s*/g, ' ').trim();
+  const t: ToastItem = { id: ++toastId, message: sanitized, type };
   listeners.forEach((cb) => cb(t));
 }
 

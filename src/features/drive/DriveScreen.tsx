@@ -161,7 +161,7 @@ export default function DriveScreen() {
     setActiveDriveId(newDrive.id);
     setAddChannelOpen(false);
     setDriveSheetOpen(false);
-    toast(`Connected "${channel.title}" as Storage Drive! 🚀`, 'success');
+    toast(`Connected "${channel.title}" as Storage Drive!`, 'success');
   };
 
   const handleCreateCustomDrive = () => {

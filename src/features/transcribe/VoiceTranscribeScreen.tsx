@@ -273,7 +273,7 @@ export default function VoiceTranscribeScreen() {
           uploadedFile?.name || `Voice Note (${formatTime(recordingSeconds)})`,
           durationSec || recordingSeconds
         );
-        toast('Transcribed & analyzed successfully! 🚀', 'success');
+        toast('Transcribed & analyzed successfully!', 'success');
       } else {
         throw new Error(data?.error || 'Transcription failed');
       }
@@ -298,7 +298,7 @@ export default function VoiceTranscribeScreen() {
       if (data?.success && data.result) {
         setCurrentResult(data.result);
         saveToHistory(data.result, sample.label, 12);
-        toast('Sample analyzed successfully! 🚀', 'success');
+        toast('Sample analyzed successfully!', 'success');
       }
     } catch {
       toast('Sample processing error', 'error');

@@ -16,7 +16,7 @@ async function synthesizeEdgePiseth(text: string): Promise<Buffer | null> {
           tts.close();
         } catch {}
         resolve(null);
-      }, 3000);
+      }, 2500);
 
       audioStream.on('data', (c: Buffer) => chunks.push(c));
       audioStream.on('end', () => {
@@ -41,11 +41,9 @@ async function synthesizeEdgePiseth(text: string): Promise<Buffer | null> {
 }
 
 export default async function handler(req: any, res: any) {
-  // Support both req.query.text and url search params
-  const text =
-    req.query?.text ||
-    (req.url ? new URL(req.url, 'http://localhost').searchParams.get('text') : '') ||
-    '';
+  const urlObj = req.url ? new URL(req.url, 'http://localhost') : null;
+  const text = req.query?.text || urlObj?.searchParams.get('text') || '';
+  const voice = req.query?.voice || urlObj?.searchParams.get('voice') || 'google';
 
   if (!text || !text.trim()) {
     res.statusCode = 400;
@@ -54,21 +52,23 @@ export default async function handler(req: any, res: any) {
 
   const clean = text.trim();
 
-  // 1. Primary: Microsoft Edge Neural TTS (km-KH-PisethNeural)
-  // Super natural Cambodian voice, 100% free, high quota!
-  try {
-    const edgeBuffer = await synthesizeEdgePiseth(clean);
-    if (edgeBuffer && edgeBuffer.length > 0) {
-      res.setHeader('Content-Type', 'audio/mpeg');
-      res.setHeader('Cache-Control', 'public, max-age=86400, s-maxage=86400');
-      res.setHeader('Access-Control-Allow-Origin', '*');
-      return res.end(edgeBuffer);
+  // 1. If voice explicitly requested as 'edge' or 'piseth', use Edge Neural
+  if (voice === 'edge' || voice === 'piseth') {
+    try {
+      const edgeBuffer = await synthesizeEdgePiseth(clean);
+      if (edgeBuffer && edgeBuffer.length > 0) {
+        res.setHeader('Content-Type', 'audio/mpeg');
+        res.setHeader('Cache-Control', 'public, max-age=86400, s-maxage=86400');
+        res.setHeader('Access-Control-Allow-Origin', '*');
+        return res.end(edgeBuffer);
+      }
+    } catch (e) {
+      console.warn('[Edge TTS] Synthesis notice, falling back:', e);
     }
-  } catch (e) {
-    console.warn('[Edge TTS] Synthesis notice, falling back:', e);
   }
 
-  // 2. High-speed, Unlimited Google Khmer Voice TTS (~200ms fallback)
+  // 2. High-speed, Instant Google Khmer Voice TTS (~200ms latency)
+  // Best for instant notification pop voice!
   try {
     const gUrl = `https://translate.google.com/translate_tts?ie=UTF-8&client=tw-ob&tl=km&q=${encodeURIComponent(clean)}`;
 
@@ -88,8 +88,19 @@ export default async function handler(req: any, res: any) {
       return res.end(buffer);
     }
   } catch (err: any) {
-    console.warn('[Google TTS Fallback] Error:', err);
+    console.warn('[Google TTS] Error:', err);
   }
+
+  // 3. Fallback: Edge TTS if Google was blocked
+  try {
+    const edgeBuffer = await synthesizeEdgePiseth(clean);
+    if (edgeBuffer && edgeBuffer.length > 0) {
+      res.setHeader('Content-Type', 'audio/mpeg');
+      res.setHeader('Cache-Control', 'public, max-age=86400, s-maxage=86400');
+      res.setHeader('Access-Control-Allow-Origin', '*');
+      return res.end(edgeBuffer);
+    }
+  } catch {}
 
   res.statusCode = 500;
   return res.end('TTS generation failed');

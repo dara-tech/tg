@@ -182,6 +182,13 @@ export default function App() {
           0
         );
 
+        // Funny Voice Notification: trigger IMMEDIATELY so voice starts speaking as notification pops!
+        const voiceNotifEnabled = useUIStore.getState().voiceNotifications ?? true;
+        if (voiceNotifEnabled) {
+          const funnySpeech = getFunnyVoiceAlert(chatTitle);
+          speakText(funnySpeech).catch(() => {});
+        }
+
         showNativeNotification({
           title: chatTitle,
           body,
@@ -190,14 +197,8 @@ export default function App() {
           avatarLetters: dialog?.avatarLetters || chatTitle.charAt(0),
           avatarColor: dialog?.avatarColor || '#3390EC',
           badge: currentUnread + 1,
+          sound: voiceNotifEnabled ? null : 'default',
         });
-
-        // Funny Voice Notification: announce WHO sent the chat in authentic Google Khmer voice!
-        const voiceNotifEnabled = useUIStore.getState().voiceNotifications ?? true;
-        if (voiceNotifEnabled) {
-          const funnySpeech = getFunnyVoiceAlert(chatTitle);
-          speakText(funnySpeech).catch(() => {});
-        }
       }
     });
 

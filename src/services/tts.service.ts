@@ -4,11 +4,10 @@ import { TextToSpeech } from '@capacitor-community/text-to-speech';
 let currentAudio: HTMLAudioElement | null = null;
 
 /**
- * Speak text using Gemini 3.8 Flash Lite TTS with Zephyr (Bright Voice)
- * Gemini natively detects language (Khmer, English, etc.) without explicit lang config.
- * Falls back automatically to on-device AVSpeechSynthesizer if offline.
+ * Fast Online Speech: Google / Edge Neural Khmer Voice
+ * Uses blob prefetching for zero-buffering instant audio playback.
  */
-export async function speakGeminiVoice(text: string): Promise<boolean> {
+export async function speakVoiceAudio(text: string): Promise<boolean> {
   if (!text || !text.trim()) return false;
 
   try {
@@ -28,7 +27,6 @@ export async function speakGeminiVoice(text: string): Promise<boolean> {
         ? window.location.origin
         : 'https://tg-teal-xi.vercel.app';
 
-    // If local dev, use window.location.origin
     const effectiveOrigin =
       typeof window !== 'undefined' && window.location.hostname === 'localhost'
         ? window.location.origin
@@ -36,16 +34,24 @@ export async function speakGeminiVoice(text: string): Promise<boolean> {
 
     const url = `${effectiveOrigin}/api/tts?text=${encodeURIComponent(clean)}`;
 
-    const audio = new Audio(url);
+    // Prefetch audio as blob so WebKit plays instantly with 0ms buffering delay
+    const res = await fetch(url);
+    if (!res.ok) throw new Error(`TTS fetch failed: ${res.status}`);
+    const blob = await res.blob();
+    const blobUrl = URL.createObjectURL(blob);
+
+    const audio = new Audio(blobUrl);
     currentAudio = audio;
     audio.playbackRate = 1.0;
 
     await new Promise<void>((resolve, reject) => {
       audio.onended = () => {
+        URL.revokeObjectURL(blobUrl);
         currentAudio = null;
         resolve();
       };
       audio.onerror = (e) => {
+        URL.revokeObjectURL(blobUrl);
         currentAudio = null;
         reject(e);
       };
@@ -54,17 +60,17 @@ export async function speakGeminiVoice(text: string): Promise<boolean> {
 
     return true;
   } catch (err) {
-    console.warn('[Gemini TTS] Audio play error, falling back to on-device TTS:', err);
+    console.warn('[TTS] Online audio play error, falling back to on-device TTS:', err);
     return false;
   }
 }
 
-// Keep alias for backwards compatibility
-export const speakGoogleKhmer = speakGeminiVoice;
+// Backward compatible aliases
+export const speakGeminiVoice = speakVoiceAudio;
+export const speakGoogleKhmer = speakVoiceAudio;
 
 /**
- * Primary Speak function - Uses Gemini 3.8 Flash Lite TTS (Zephyr Voice) first,
- * with automatic fallback to native iOS/Android TTS if offline.
+ * Primary Speak function - Plays online voice instantly with native on-device fallback
  */
 export async function speakText(
   text: string,
@@ -77,13 +83,13 @@ export async function speakText(
   const pitch = options?.pitch ?? 1.0;
   const volume = options?.volume ?? 1.0;
 
-  // 1. Try Gemini 3.8 Flash Lite TTS (Zephyr Voice) first
-  const geminiSuccess = await speakGeminiVoice(text);
-  if (geminiSuccess) {
+  // 1. Try high-speed online voice first
+  const onlineSuccess = await speakVoiceAudio(text);
+  if (onlineSuccess) {
     return;
   }
 
-  // 2. Native iOS/Android Fallback (if offline or error)
+  // 2. Native iOS/Android Fallback (instant on-device AVSpeechSynthesizer)
   if (Capacitor.isNativePlatform()) {
     try {
       await TextToSpeech.stop();

@@ -203,6 +203,7 @@ export async function showNativeNotification(options: {
   avatarLetters?: string;
   avatarColor?: string;
   badge?: number;
+  sound?: string | null;
 }) {
   const notifId = options.id || ++notificationIdCounter;
 
@@ -244,7 +245,7 @@ export async function showNativeNotification(options: {
             title: options.title,
             body: options.body,
             id: notifId,
-            sound: 'default',
+            sound: options.sound === null ? undefined : (options.sound || 'default'),
             attachments: attachments.length > 0 ? attachments : undefined,
             extra: { chatId: options.chatId },
             badge: badgeCount > 0 ? badgeCount : undefined,

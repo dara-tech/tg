@@ -18,7 +18,7 @@ const config: CapacitorConfig = {
       hideFormAccessoryBar: true,
     },
     StatusBar: {
-      style: 'dark',
+      style: 'default',
       overlaysWebView: true,
     },
   },

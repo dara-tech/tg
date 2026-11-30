@@ -2,6 +2,7 @@
 import { useEffect } from 'react';
 import { Capacitor } from '@capacitor/core';
 import { Keyboard } from '@capacitor/keyboard';
+import { StatusBar, Style } from '@capacitor/status-bar';
 import { MTProtoProvider } from '@/providers/MTProtoProvider';
 import { ToastContainer }  from '@/components/ui/Toast';
 import { ActiveCallOverlay } from '@/components/call/ActiveCallOverlay';
@@ -24,6 +25,41 @@ export function Providers({ children }: { children: React.ReactNode }) {
     root.dataset.theme = safeTheme;
     root.style.removeProperty('background-color');
     document.body.style.removeProperty('background-color');
+
+    const isDark = Boolean(BG_THEMES[safeTheme]?.isDark);
+    const themeBg =
+      safeTheme === 'zen' ? '#FAF9F6' :
+      safeTheme === 'white' ? '#FFFFFF' :
+      safeTheme === 'cream' ? '#FAF7F2' :
+      safeTheme === 'clay' ? '#F1F5F9' :
+      safeTheme === 'manga' ? '#FFFFFF' :
+      safeTheme === 'bento' ? '#09090B' :
+      safeTheme === 'dark' ? '#0F172A' :
+      '#000000';
+
+    // 1. Capacitor Native Status Bar: Light style = Dark text/icons (for light backgrounds); Dark style = Light text/icons
+    if (Capacitor.isPluginAvailable('StatusBar')) {
+      StatusBar.setStyle({
+        style: isDark ? Style.Dark : Style.Light,
+      }).catch(() => {});
+      StatusBar.show().catch(() => {});
+    }
+
+    // 2. Web / PWA / Safari meta tags and color-scheme
+    root.style.colorScheme = isDark ? 'dark' : 'light';
+
+    let themeMeta = document.querySelector('meta[name="theme-color"]:not([media])');
+    if (!themeMeta) {
+      themeMeta = document.createElement('meta');
+      themeMeta.setAttribute('name', 'theme-color');
+      document.head.appendChild(themeMeta);
+    }
+    themeMeta.setAttribute('content', themeBg);
+
+    let appleStatusBarMeta = document.querySelector('meta[name="apple-mobile-web-app-status-bar-style"]');
+    if (appleStatusBarMeta) {
+      appleStatusBarMeta.setAttribute('content', isDark ? 'black-translucent' : 'default');
+    }
 
     if (safeTheme === 'manga' || safeTheme === 'zen') {
       // Manga & Zen UI require strict monochrome ink consistency across all elements

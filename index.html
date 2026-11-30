@@ -10,7 +10,7 @@
     <meta name="theme-color" content="#0e1621" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="mobile-web-app-capable" content="yes" />
-    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="default" />
     <meta name="apple-mobile-web-app-title" content="Telegram" />
     <meta name="format-detection" content="telephone=no" />
 
@@ -68,10 +68,37 @@
     <script>
       (function() {
         try {
-          var t = localStorage.getItem('tg_theme') || localStorage.getItem('theme');
-          var bg = '#0e1621';
-          if (t === 'light' || t === 'day' || t === 'arctic') bg = '#ffffff';
+          var raw = localStorage.getItem('tg-ui');
+          var theme = 'black';
+          if (raw) {
+            var parsed = JSON.parse(raw);
+            if (parsed && parsed.state && parsed.state.theme) {
+              theme = parsed.state.theme;
+            }
+          } else {
+            var legacy = localStorage.getItem('tg_theme') || localStorage.getItem('theme');
+            if (legacy) theme = legacy;
+          }
+          var lightThemes = ['white', 'zen', 'clay', 'cream', 'manga'];
+          var isLight = lightThemes.indexOf(theme) !== -1;
+          var bgMap = {
+            white: '#FFFFFF',
+            zen: '#FAF9F6',
+            clay: '#F1F5F9',
+            cream: '#FAF7F2',
+            manga: '#FFFFFF',
+            bento: '#09090B',
+            dark: '#0F172A',
+            black: '#000000'
+          };
+          var bg = bgMap[theme] || (isLight ? '#FFFFFF' : '#000000');
+          document.documentElement.dataset.theme = theme;
           document.documentElement.style.backgroundColor = bg;
+          document.documentElement.style.colorScheme = isLight ? 'light' : 'dark';
+          var metaTheme = document.querySelector('meta[name="theme-color"]:not([media])');
+          if (metaTheme) metaTheme.setAttribute('content', bg);
+          var appleMeta = document.querySelector('meta[name="apple-mobile-web-app-status-bar-style"]');
+          if (appleMeta) appleMeta.setAttribute('content', isLight ? 'default' : 'black-translucent');
         } catch(e) {}
       })();
     </script>

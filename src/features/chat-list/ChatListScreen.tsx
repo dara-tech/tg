@@ -6,6 +6,8 @@ import {
   Bell,
   BellOff,
   Check,
+  ChevronDown,
+  ChevronUp,
   FileText,
   Film,
   FolderPlus,
@@ -1266,23 +1268,34 @@ function DialogRow({
   onPrefetch?: () => void;
   onLongPress: () => void;
 }) {
+  const [isExpanded, setIsExpanded] = useState(false);
   const time = formatDialogTime(dialog.lastMessageDate);
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const displayTitle = isSaved ? 'Saved Messages' : dialog.title;
+  const hasExpandable = Boolean(dialog.lastMessage?.trim()) || Boolean(dialog.lastMessageMedia);
+
   return (
-    <button
+    <div
+      role="button"
+      tabIndex={0}
       data-dialog-row="true"
       onClick={onClick}
+      onKeyDown={(e) => {
+        if (e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault();
+          onClick();
+        }
+      }}
       onMouseEnter={onPrefetch}
       onContextMenu={(e) => { e.preventDefault(); onLongPress(); }}
       onTouchStart={() => { onPrefetch?.(); timerRef.current = setTimeout(onLongPress, 450); }}
       onTouchEnd={() => { if (timerRef.current) clearTimeout(timerRef.current); }}
       onTouchMove={() => { if (timerRef.current) clearTimeout(timerRef.current); }}
-      className="w-full flex items-center gap-3 px-4 py-2.5 active:bg-tg-surface/60 transition-colors relative text-left"
+      className="w-full flex items-start gap-3 px-4 py-2.5 active:bg-tg-surface/60 transition-colors relative text-left cursor-pointer select-none"
     >
       {editMode && (
         <div
-          className={`w-5 h-5 rounded-full border flex items-center justify-center shrink-0 transition-colors ${
+          className={`w-5 h-5 rounded-full border flex items-center justify-center shrink-0 transition-colors mt-2 ${
             selected ? 'bg-tg-blue border-tg-blue text-white' : 'border-tg-text-hint'
           }`}
         >
@@ -1290,21 +1303,23 @@ function DialogRow({
         </div>
       )}
 
-      <Avatar
-        chatId={dialog.id}
-        src={dialog.avatarUrl}
-        letters={dialog.avatarLetters}
-        color={dialog.avatarColor}
-        online={dialog.isOnline}
-        isSavedMessages={isSaved}
-        size="lg"
-        peerType={dialog.peerType}
-        peerId={dialog.peerId}
-        accessHash={dialog.accessHash}
-        hasPhoto={dialog.hasPhoto}
-        photoId={dialog.photoId}
-        dcId={dialog.dcId}
-      />
+      <div className="shrink-0 mt-0.5">
+        <Avatar
+          chatId={dialog.id}
+          src={dialog.avatarUrl}
+          letters={dialog.avatarLetters}
+          color={dialog.avatarColor}
+          online={dialog.isOnline}
+          isSavedMessages={isSaved}
+          size="lg"
+          peerType={dialog.peerType}
+          peerId={dialog.peerId}
+          accessHash={dialog.accessHash}
+          hasPhoto={dialog.hasPhoto}
+          photoId={dialog.photoId}
+          dcId={dialog.dcId}
+        />
+      </div>
 
       <div className="flex-1 min-w-0">
         <div className="flex items-center justify-between gap-2 mb-0.5">
@@ -1326,12 +1341,39 @@ function DialogRow({
           </div>
         </div>
 
-        <div className="flex items-start justify-between gap-2">
-          <p className="text-tg-text-secondary text-[13.5px] leading-[1.65] pb-1 line-clamp-2 flex-1 text-left">
+        <div className="flex items-start justify-between gap-1.5">
+          <div
+            className={clsx(
+              'text-tg-text-secondary text-[13.5px] flex-1 text-left break-words [overflow-wrap:anywhere] transition-all',
+              isExpanded
+                ? 'line-clamp-none whitespace-pre-line leading-relaxed py-0.5'
+                : 'line-clamp-2 leading-[1.5]'
+            )}
+          >
             <DialogMediaBadge media={dialog.lastMessageMedia} lastMessage={dialog.lastMessage} />
             {renderDialogLastMessage(dialog.lastMessage, dialog.unreadCount)}
-          </p>
-          <div className="flex items-center gap-1 shrink-0 pt-0.5">
+          </div>
+
+          <div className="flex items-center gap-1 shrink-0 pt-0.5 ml-1">
+            {hasExpandable && (
+              <button
+                type="button"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  setIsExpanded((v) => !v);
+                }}
+                className="w-6 h-6 rounded-full flex items-center justify-center text-tg-text-hint hover:text-tg-text hover:bg-tg-surface active:scale-90 transition-all shrink-0"
+                title={isExpanded ? 'Collapse' : 'Expand preview'}
+                aria-label={isExpanded ? 'Collapse' : 'Expand preview'}
+              >
+                {isExpanded ? (
+                  <ChevronUp className="w-4 h-4 text-tg-blue" />
+                ) : (
+                  <ChevronDown className="w-4 h-4 text-tg-text-hint/80 hover:text-tg-text" />
+                )}
+              </button>
+            )}
+
             {dialog.unreadCount > 0 ? (
               <Badge count={dialog.unreadCount} muted={dialog.isMuted} />
             ) : dialog.isPinned ? (
@@ -1340,6 +1382,6 @@ function DialogRow({
           </div>
         </div>
       </div>
-    </button>
+    </div>
   );
 }

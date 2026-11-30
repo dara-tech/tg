@@ -4,10 +4,11 @@ import { TextToSpeech } from '@capacitor-community/text-to-speech';
 let currentAudio: HTMLAudioElement | null = null;
 
 /**
- * Speak text using Google Khmer Voice TTS (Google Cambodian Khmer Neural Voice)
- * with automatic fallback to native iOS AVSpeechSynthesizer
+ * Speak text using Gemini 3.8 Flash Lite TTS with Zephyr (Bright Voice)
+ * Gemini natively detects language (Khmer, English, etc.) without explicit lang config.
+ * Falls back automatically to on-device AVSpeechSynthesizer if offline.
  */
-export async function speakGoogleKhmer(text: string): Promise<boolean> {
+export async function speakGeminiVoice(text: string): Promise<boolean> {
   if (!text || !text.trim()) return false;
 
   try {
@@ -18,9 +19,22 @@ export async function speakGoogleKhmer(text: string): Promise<boolean> {
     }
 
     const clean = text.trim();
-    // Use same-origin proxy to bypass Google Referer blocking
-    const origin = typeof window !== 'undefined' && window.location.origin ? window.location.origin : 'https://tg-teal-xi.vercel.app';
-    const url = `${origin}/api/tts?text=${encodeURIComponent(clean)}`;
+    // Resolve origin for web, localhost dev, or Capacitor app
+    const origin =
+      typeof window !== 'undefined' &&
+      window.location.origin &&
+      !window.location.origin.startsWith('capacitor') &&
+      !window.location.origin.startsWith('http://localhost')
+        ? window.location.origin
+        : 'https://tg-teal-xi.vercel.app';
+
+    // If local dev, use window.location.origin
+    const effectiveOrigin =
+      typeof window !== 'undefined' && window.location.hostname === 'localhost'
+        ? window.location.origin
+        : origin;
+
+    const url = `${effectiveOrigin}/api/tts?text=${encodeURIComponent(clean)}`;
 
     const audio = new Audio(url);
     currentAudio = audio;
@@ -40,32 +54,36 @@ export async function speakGoogleKhmer(text: string): Promise<boolean> {
 
     return true;
   } catch (err) {
-    console.warn('[Google Khmer TTS] Online audio play error, falling back to on-device TTS:', err);
+    console.warn('[Gemini TTS] Audio play error, falling back to on-device TTS:', err);
     return false;
   }
 }
 
+// Keep alias for backwards compatibility
+export const speakGoogleKhmer = speakGeminiVoice;
+
 /**
- * Primary Speak function - Uses Google Khmer voice first, with native fallback
+ * Primary Speak function - Uses Gemini 3.8 Flash Lite TTS (Zephyr Voice) first,
+ * with automatic fallback to native iOS/Android TTS if offline.
  */
 export async function speakText(
   text: string,
-  lang = 'km-KH',
+  _lang?: string,
   options?: { rate?: number; pitch?: number; volume?: number }
 ) {
   if (!text || !text.trim()) return;
 
-  const rate = options?.rate ?? 1.05;
-  const pitch = options?.pitch ?? 1.05;
+  const rate = options?.rate ?? 1.0;
+  const pitch = options?.pitch ?? 1.0;
   const volume = options?.volume ?? 1.0;
 
-  // 1. Try Google Khmer Voice first
-  const googleSuccess = await speakGoogleKhmer(text);
-  if (googleSuccess) {
+  // 1. Try Gemini 3.8 Flash Lite TTS (Zephyr Voice) first
+  const geminiSuccess = await speakGeminiVoice(text);
+  if (geminiSuccess) {
     return;
   }
 
-  // 2. Native iOS Fallback (if offline or blocked)
+  // 2. Native iOS/Android Fallback (if offline or error)
   if (Capacitor.isNativePlatform()) {
     try {
       await TextToSpeech.stop();

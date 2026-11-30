@@ -10,9 +10,55 @@ export default async function handler(req: any, res: any) {
     return res.end('Missing text parameter');
   }
 
+  const clean = text.trim();
+  const apiKey =
+    process.env.GEMINI_API_KEY ||
+    process.env.NEXT_PUBLIC_GEMINI_API_KEY ||
+    '';
+
+  // 1. Primary: Gemini 3.8 Flash Lite TTS with Zephyr (Bright Voice)
+  // Gemini auto-detects language (Khmer, English, etc.) without needing lang configuration
+  if (apiKey) {
+    try {
+      const geminiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash-lite-tts:generateContent?key=${apiKey}`;
+      const geminiRes = await fetch(geminiUrl, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          contents: [{ parts: [{ text: clean }] }],
+          generationConfig: {
+            responseModalities: ['AUDIO'],
+            speechConfig: {
+              voiceConfig: {
+                prebuiltVoiceConfig: {
+                  voiceName: 'Zephyr',
+                },
+              },
+            },
+          },
+        }),
+      });
+
+      if (geminiRes.ok) {
+        const geminiData = await geminiRes.json();
+        const inlinePart = geminiData?.candidates?.[0]?.content?.parts?.[0]?.inlineData;
+        if (inlinePart?.data) {
+          const buffer = Buffer.from(inlinePart.data, 'base64');
+          res.setHeader('Content-Type', inlinePart.mimeType || 'audio/wav');
+          res.setHeader('Cache-Control', 'public, max-age=86400, s-maxage=86400');
+          res.setHeader('Access-Control-Allow-Origin', '*');
+          return res.end(buffer);
+        }
+      } else {
+        console.warn('[Gemini TTS] API error response status:', geminiRes.status);
+      }
+    } catch (gErr) {
+      console.warn('[Gemini TTS] Network / Generation error:', gErr);
+    }
+  }
+
+  // 2. Graceful Fallback: Google Translate TTS
   try {
-    const clean = text.trim();
-    // Fetch directly from Google Translate TTS with authentic Cambodian Khmer voice
     const gUrl = `https://translate.google.com/translate_tts?ie=UTF-8&client=tw-ob&tl=km&q=${encodeURIComponent(clean)}`;
 
     const googleRes = await fetch(gUrl, {
@@ -22,20 +68,18 @@ export default async function handler(req: any, res: any) {
       },
     });
 
-    if (!googleRes.ok) {
-      res.statusCode = googleRes.status;
-      return res.end('Google TTS returned an error');
+    if (googleRes.ok) {
+      const arrayBuf = await googleRes.arrayBuffer();
+      const buffer = Buffer.from(arrayBuf);
+      res.setHeader('Content-Type', 'audio/mpeg');
+      res.setHeader('Cache-Control', 'public, max-age=86400, s-maxage=86400');
+      res.setHeader('Access-Control-Allow-Origin', '*');
+      return res.end(buffer);
     }
-
-    const arrayBuf = await googleRes.arrayBuffer();
-    const buffer = Buffer.from(arrayBuf);
-
-    res.setHeader('Content-Type', 'audio/mpeg');
-    res.setHeader('Cache-Control', 'public, max-age=86400, s-maxage=86400');
-    res.setHeader('Access-Control-Allow-Origin', '*');
-    return res.end(buffer);
   } catch (err: any) {
-    res.statusCode = 500;
-    return res.end(err?.message || 'Server error');
+    console.warn('[Google TTS Fallback] Error:', err);
   }
+
+  res.statusCode = 500;
+  return res.end('TTS generation failed');
 }

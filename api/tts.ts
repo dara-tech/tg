@@ -16,44 +16,51 @@ export default async function handler(req: any, res: any) {
     process.env.NEXT_PUBLIC_GEMINI_API_KEY ||
     '';
 
-  // 1. Primary: Gemini 3.8 Flash Lite TTS with Zephyr (Bright Voice)
-  // Gemini auto-detects language (Khmer, English, etc.) without needing lang configuration
+  // 1. Primary: Gemini TTS models with Zephyr (Bright Voice)
+  // Gemini auto-detects Khmer and English natively without needing manual lang config.
+  // We cascade across available TTS models to gracefully bypass free tier quotas.
   if (apiKey) {
-    try {
-      const geminiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash-lite-tts:generateContent?key=${apiKey}`;
-      const geminiRes = await fetch(geminiUrl, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          contents: [{ parts: [{ text: clean }] }],
-          generationConfig: {
-            responseModalities: ['AUDIO'],
-            speechConfig: {
-              voiceConfig: {
-                prebuiltVoiceConfig: {
-                  voiceName: 'Zephyr',
+    const modelsToTry = [
+      'gemini-3.8-flash-lite-tts',
+      'gemini-3.8-flash-tts',
+      'gemini-3.1-flash-tts-preview',
+    ];
+
+    for (const model of modelsToTry) {
+      try {
+        const geminiUrl = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${apiKey}`;
+        const geminiRes = await fetch(geminiUrl, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            contents: [{ parts: [{ text: clean }] }],
+            generationConfig: {
+              responseModalities: ['AUDIO'],
+              speechConfig: {
+                voiceConfig: {
+                  prebuiltVoiceConfig: {
+                    voiceName: 'Zephyr',
+                  },
                 },
               },
             },
-          },
-        }),
-      });
+          }),
+        });
 
-      if (geminiRes.ok) {
-        const geminiData = await geminiRes.json();
-        const inlinePart = geminiData?.candidates?.[0]?.content?.parts?.[0]?.inlineData;
-        if (inlinePart?.data) {
-          const buffer = Buffer.from(inlinePart.data, 'base64');
-          res.setHeader('Content-Type', inlinePart.mimeType || 'audio/wav');
-          res.setHeader('Cache-Control', 'public, max-age=86400, s-maxage=86400');
-          res.setHeader('Access-Control-Allow-Origin', '*');
-          return res.end(buffer);
+        if (geminiRes.ok) {
+          const geminiData = await geminiRes.json();
+          const inlinePart = geminiData?.candidates?.[0]?.content?.parts?.[0]?.inlineData;
+          if (inlinePart?.data) {
+            const buffer = Buffer.from(inlinePart.data, 'base64');
+            res.setHeader('Content-Type', inlinePart.mimeType || 'audio/wav');
+            res.setHeader('Cache-Control', 'public, max-age=86400, s-maxage=86400');
+            res.setHeader('Access-Control-Allow-Origin', '*');
+            return res.end(buffer);
+          }
         }
-      } else {
-        console.warn('[Gemini TTS] API error response status:', geminiRes.status);
+      } catch (gErr) {
+        console.warn(`[Gemini TTS ${model}] Error:`, gErr);
       }
-    } catch (gErr) {
-      console.warn('[Gemini TTS] Network / Generation error:', gErr);
     }
   }
 

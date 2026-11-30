@@ -883,7 +883,7 @@ export default function SettingsScreen() {
           <button
             type="button"
             onClick={() => {
-              speakText('ចុម! ចរិយា ឆាតមកហើយប្រូ!');
+              speakText('ចុមប្រូ! ចរិយា ឆាតមកថា៖ "ញ៉ាំបាយនៅប្រូ? នឹកចង់ងាប់ហើយ!"... មើលតិចទៅក្រែងគេខឹង!');
             }}
             className="w-full py-2.5 px-3 rounded-xl bg-tg-blue/15 text-tg-blue font-semibold text-xs active:scale-95 transition-all flex items-center justify-center gap-2"
           >

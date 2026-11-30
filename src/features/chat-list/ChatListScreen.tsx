@@ -1,6 +1,7 @@
 'use client';
 import { useState, useEffect, useRef, useCallback, useMemo } from 'react';
 import { useRouter } from 'next/navigation';
+import clsx from 'clsx';
 import {
   BarChart2,
   Bell,
@@ -1105,7 +1106,7 @@ export default function ChatListScreen() {
   );
 }
 
-function DialogMediaBadge({ media, lastMessage }: { media?: DialogMediaMeta; lastMessage: string }) {
+function DialogMediaBadge({ media, lastMessage }: { media?: DialogMediaMeta; lastMessage?: string }) {
   const [thumbUrl, setThumbUrl] = useState<string | null>(null);
 
   const canThumb = Boolean(
@@ -1141,23 +1142,25 @@ function DialogMediaBadge({ media, lastMessage }: { media?: DialogMediaMeta; las
     return () => { active = false; };
   }, [canThumb, media]);
 
+  const lastMsg = typeof lastMessage === 'string' ? lastMessage : '';
+
   const kind =
     media?.kind ??
-    (lastMessage === 'Photo' || lastMessage.startsWith('Photo, ') || lastMessage.startsWith('Photo: ')
+    (lastMsg === 'Photo' || lastMsg.startsWith('Photo, ') || lastMsg.startsWith('Photo: ')
       ? 'photo'
-      : lastMessage === 'Video' || lastMessage.startsWith('Video, ') || lastMessage.startsWith('Video: ')
+      : lastMsg === 'Video' || lastMsg.startsWith('Video, ') || lastMsg.startsWith('Video: ')
       ? 'video'
-      : lastMessage === 'Voice message'
+      : lastMsg === 'Voice message'
       ? 'voice'
-      : lastMessage.startsWith('Sticker')
+      : lastMsg.startsWith('Sticker')
       ? 'sticker'
-      : lastMessage === 'Location'
+      : lastMsg === 'Location'
       ? 'geo'
-      : lastMessage.startsWith('Contact:')
+      : lastMsg.startsWith('Contact:')
       ? 'contact'
-      : lastMessage.startsWith('Poll:')
+      : lastMsg.startsWith('Poll:')
       ? 'poll'
-      : lastMessage === 'Document' || lastMessage === 'File'
+      : lastMsg === 'Document' || lastMsg === 'File'
       ? 'document'
       : undefined);
 
@@ -1185,8 +1188,8 @@ function DialogMediaBadge({ media, lastMessage }: { media?: DialogMediaMeta; las
   return <FileText className={iconProps} />;
 }
 
-function renderDialogLastMessage(text: string, unreadCount: number) {
-  if (!text) {
+function renderDialogLastMessage(text: string | null | undefined, unreadCount: number) {
+  if (!text || typeof text !== 'string') {
     return <span className="text-tg-text-hint text-[13px]">No messages</span>;
   }
   if (text === '[Media]') {
@@ -1272,7 +1275,8 @@ function DialogRow({
   const time = formatDialogTime(dialog.lastMessageDate);
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const displayTitle = isSaved ? 'Saved Messages' : dialog.title;
-  const hasExpandable = Boolean(dialog.lastMessage?.trim()) || Boolean(dialog.lastMessageMedia);
+  const lastMsgStr = typeof dialog.lastMessage === 'string' ? dialog.lastMessage : '';
+  const hasExpandable = Boolean(lastMsgStr.trim()) || Boolean(dialog.lastMessageMedia);
 
   return (
     <div

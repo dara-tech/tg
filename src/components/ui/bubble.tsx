@@ -42,7 +42,7 @@ const getBubbleCornerClass = (style: BubbleStyleId, align: BubbleAlign): string 
       return align === 'end' ? 'rounded-[18px] rounded-br-[6px]' : 'rounded-[18px] rounded-bl-[6px]';
     case 'modern':
     default:
-      return align === 'end' ? 'rounded-[18px] rounded-br-[4px]' : 'rounded-[18px] rounded-bl-[4px]';
+      return align === 'end' ? 'rounded-[18px] rounded-br-[2px]' : 'rounded-[18px] rounded-bl-[2px]';
   }
 };
 
@@ -91,7 +91,7 @@ export const Bubble = React.forwardRef<HTMLDivElement, BubbleProps>(
         data-bubble-style={bubbleStyle}
         className={clsx(
           'group/bubble relative flex w-fit max-w-full min-w-0 flex-col gap-1',
-          align === 'end' ? 'ml-auto items-end pr-2' : 'mr-auto items-start pl-2',
+          align === 'end' ? 'ml-auto items-end' : 'mr-auto items-start',
           className
         )}
         {...props}
@@ -127,22 +127,22 @@ export const Bubble = React.forwardRef<HTMLDivElement, BubbleProps>(
             {children}
           </div>
 
-          {/* Authentic Vector Speech Bubble Tail (Vector Elements matching reference) */}
+          {/* Authentic Seamless Vector Speech Bubble Tail */}
           {showTail && (
             <svg
               aria-hidden="true"
               data-slot="bubble-tail"
-              viewBox="0 0 11 20"
+              viewBox="0 0 7 17"
               className={clsx(
-                'absolute bottom-0 pointer-events-none z-[1] w-[11px] h-[20px]',
+                'absolute bottom-0 pointer-events-none z-[1] w-[7px] h-[17px]',
                 align === 'end' ? '-right-[6px]' : '-left-[6px]'
               )}
             >
               <path
                 d={
                   align === 'end'
-                    ? 'M 8 19 H 2 V 2 C 2.193 4.84 2.876 7.767 4.05 10.782 C 4.954 13.107 6.496 15.267 8.675 17.262 A 1 1 0 0 1 8 19 Z'
-                    : 'M 3 19 H 9 V 2 C 8.807 4.84 8.124 7.767 6.95 10.782 C 6.046 13.107 4.504 15.267 2.325 17.262 A 1 1 0 0 0 3 19 Z'
+                    ? 'M 6 17 H 0 V 0 C 0.193 2.84 0.876 5.767 2.05 8.782 C 2.954 11.107 4.496 13.267 6.675 15.262 A 1 1 0 0 1 6 17 Z'
+                    : 'M 1 17 H 7 V 0 C 6.807 2.84 6.124 5.767 4.95 8.782 C 4.046 11.107 2.504 13.267 0.325 15.262 A 1 1 0 0 0 1 17 Z'
                 }
                 fill={getBubbleTailColor(align, hasCustomColor, bubbleColor)}
               />

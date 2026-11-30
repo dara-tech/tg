@@ -72,7 +72,7 @@ export interface SyncConfig {
   lastSyncedAt?: number;
 }
 
-const STORAGE_KEY = 'tg_calendar_events_v2';
+const STORAGE_KEY = 'tg_calendar_events_v3';
 const SYNC_CONFIG_KEY = 'tg_calendar_sync_config_v2';
 
 const DEFAULT_SYNC_CONFIG: SyncConfig = {
@@ -166,8 +166,23 @@ export default function CalendarScreen() {
   const [events, setEvents] = useState<CalendarEvent[]>(() => {
     if (typeof window === 'undefined') return [];
     try {
-      const stored = localStorage.getItem(STORAGE_KEY);
-      if (stored) {
+      let stored = localStorage.getItem(STORAGE_KEY);
+      if (!stored) {
+        // Migrate only genuine local events from v2 (clear stale mis-dated gh/erp cached events)
+        const oldV2 = localStorage.getItem('tg_calendar_events_v2');
+        if (oldV2) {
+          const parsed = JSON.parse(oldV2);
+          if (Array.isArray(parsed)) {
+            const cleanLocal = parsed.filter(
+              (e: any) =>
+                e.source === 'local' ||
+                (!e.id.startsWith('gh-') && !e.id.startsWith('erp-') && !['evt-1', 'evt-2', 'evt-3'].includes(e.id))
+            );
+            localStorage.setItem(STORAGE_KEY, JSON.stringify(cleanLocal));
+            return cleanLocal;
+          }
+        }
+      } else {
         const parsed = JSON.parse(stored);
         if (Array.isArray(parsed)) {
           return parsed.filter((e: any) => !['evt-1', 'evt-2', 'evt-3'].includes(e.id));
@@ -340,14 +355,15 @@ export default function CalendarScreen() {
     };
   }, [currentMonth, events, bankTxs]);
 
-  // Events for Today
+  // Events for Today: ONLY items that are actually for TODAY
   const todayEvents = useMemo(() => {
     return events
       .filter((e) => {
+        if (e.date !== todayKey) return false;
         if (taskFilter === 'github') return e.category === 'github';
         if (taskFilter === 'erp') return e.category === 'erp';
         if (taskFilter === 'reminders') return e.category === 'reminder' || e.category === 'urgent';
-        return e.date === todayKey;
+        return true;
       })
       .sort((a, b) => a.time.localeCompare(b.time));
   }, [events, todayKey, taskFilter]);
@@ -478,7 +494,6 @@ export default function CalendarScreen() {
             const data = await res.json();
             const items = data.items || [];
             if (Array.isArray(items)) {
-              const todayStr = format(new Date(), 'yyyy-MM-dd');
               items.forEach((iss: {
                 id: number;
                 number: number;
@@ -494,17 +509,18 @@ export default function CalendarScreen() {
                 const isPr = Boolean(iss.pull_request);
                 const repoName = iss.repository_url ? iss.repository_url.split('/').slice(-2).join('/') : '';
                 const isOpen = iss.state === 'open';
+
+                // Real target date: Milestone due date if assigned, otherwise actual creation date (NEVER force todayStr for old tasks)
                 const targetDate = iss.milestone?.due_on
                   ? format(new Date(iss.milestone.due_on), 'yyyy-MM-dd')
-                  : isOpen
-                  ? todayStr
-                  : format(new Date(iss.closed_at || iss.created_at), 'yyyy-MM-dd');
+                  : format(new Date(iss.created_at), 'yyyy-MM-dd');
+                const time = iss.created_at ? iss.created_at.slice(11, 16) : '14:00';
 
                 newSyncedEvents.push({
                   id: `gh-i-${iss.id}`,
                   title: `${isPr ? '[PR' : '[Issue'} #${iss.number}${repoName ? ` · ${repoName.split('/')[1] || repoName}` : ''}] ${iss.title}`,
                   date: targetDate,
-                  time: '14:00',
+                  time,
                   category: 'github',
                   source: 'github',
                   sourceUrl: iss.html_url,
@@ -537,8 +553,10 @@ export default function CalendarScreen() {
                     if (mRes.ok) {
                       const milestones = await mRes.json();
                       if (Array.isArray(milestones)) {
-                        milestones.forEach((m: { id: number; title: string; due_on?: string; html_url?: string; state?: string }) => {
-                          const targetDate = m.due_on ? format(new Date(m.due_on), 'yyyy-MM-dd') : format(new Date(), 'yyyy-MM-dd');
+                        milestones.forEach((m: { id: number; title: string; due_on?: string; created_at?: string; html_url?: string; state?: string }) => {
+                          const targetDate = m.due_on
+                            ? format(new Date(m.due_on), 'yyyy-MM-dd')
+                            : (m.created_at ? format(new Date(m.created_at), 'yyyy-MM-dd') : format(new Date(), 'yyyy-MM-dd'));
                           newSyncedEvents.push({
                             id: `gh-m-${m.id}`,
                             title: `[Milestone · ${repo.name}] ${m.title}`,
@@ -938,12 +956,12 @@ export default function CalendarScreen() {
                         </div>
                       </div>
 
-                      {/* Bottom Row: Start - Duration Pill - End - Actions */}
+                      {/* Bottom Row: Time - Pill - Date - Actions */}
                       <div className="flex items-end justify-between pt-5 border-t border-black/10 dark:border-white/10 mt-4">
                         <div className="flex items-center gap-3">
                           <div>
                             <p className="text-sm font-black tracking-tight">{startTime}</p>
-                            <p className={clsx('text-[10px] font-bold uppercase tracking-wider', theme.sub)}>Start</p>
+                            <p className={clsx('text-[10px] font-bold uppercase tracking-wider', theme.sub)}>Time</p>
                           </div>
 
                           <div className={clsx('px-3 py-1 rounded-full text-[11px] font-extrabold shadow-inner', theme.pill)}>
@@ -951,8 +969,10 @@ export default function CalendarScreen() {
                           </div>
 
                           <div>
-                            <p className="text-sm font-black tracking-tight">{endTime}</p>
-                            <p className={clsx('text-[10px] font-bold uppercase tracking-wider', theme.sub)}>End</p>
+                            <p className="text-sm font-black tracking-tight">
+                              {format(new Date(evt.date), 'dd MMM')}
+                            </p>
+                            <p className={clsx('text-[10px] font-bold uppercase tracking-wider', theme.sub)}>Date</p>
                           </div>
                         </div>
 

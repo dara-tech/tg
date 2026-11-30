@@ -4,7 +4,7 @@ import { Providers } from './app/providers';
 import { KeepAliveTabs } from './components/layout/KeepAliveTabs';
 import { BottomNav } from './components/layout/BottomNav';
 import { SwipeNavigation } from './components/layout/SwipeNavigation';
-import { initNotifications, showNativeNotification } from './services/notification.service';
+import { initNotifications, showNativeNotification, setAppBadgeCount } from './services/notification.service';
 import { onMTProtoUpdate } from './core/telegram/mtproto.client';
 import { useDialogsStore } from './store/dialogs.store';
 import { useUIStore } from './store/ui.store';
@@ -76,6 +76,23 @@ function ProfileRoute() {
 
 export default function App() {
   const navigate = useNavigate();
+
+  // Sync native app icon badge number with total unread messages count
+  useEffect(() => {
+    let lastCount = -1;
+    const syncBadge = () => {
+      const dialogs = useDialogsStore.getState().dialogs;
+      const total = dialogs.reduce((acc, d) => acc + (d.unreadCount > 0 ? d.unreadCount : 0), 0);
+      if (total !== lastCount) {
+        lastCount = total;
+        setAppBadgeCount(total);
+      }
+    };
+
+    syncBadge();
+    const unsubBadge = useDialogsStore.subscribe(syncBadge);
+    return () => unsubBadge();
+  }, []);
 
   useEffect(() => {
     initNotifications((chatId) => {
@@ -158,6 +175,12 @@ export default function App() {
           body = 'New message';
         }
 
+        // Compute unread count for badge
+        const currentUnread = useDialogsStore.getState().dialogs.reduce(
+          (acc, d) => acc + (d.unreadCount > 0 ? d.unreadCount : 0),
+          0
+        );
+
         showNativeNotification({
           title: chatTitle,
           body,
@@ -165,6 +188,7 @@ export default function App() {
           avatarUrl,
           avatarLetters: dialog?.avatarLetters || chatTitle.charAt(0),
           avatarColor: dialog?.avatarColor || '#3390EC',
+          badge: currentUnread + 1,
         });
 
         // Funny Voice Notification: announce WHO sent the chat in authentic Google Khmer voice!

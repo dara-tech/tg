@@ -2,11 +2,29 @@ import { Capacitor } from '@capacitor/core';
 import { LocalNotifications, type Attachment } from '@capacitor/local-notifications';
 import { PushNotifications } from '@capacitor/push-notifications';
 import { Filesystem, Directory } from '@capacitor/filesystem';
+import { Badge } from '@capawesome/capacitor-badge';
 import { call } from '@/core/telegram/mtproto.client';
 import { isMTProtoConfigured } from './telegram.real';
+import { useDialogsStore } from '@/store/dialogs.store';
 
 let initialized = false;
 let notificationIdCounter = 1000;
+
+/**
+ * Set the red badge count number on the app icon (Home Screen)
+ */
+export async function setAppBadgeCount(count: number) {
+  try {
+    const validCount = Math.max(0, Math.floor(count));
+    if (validCount <= 0) {
+      await Badge.clear();
+    } else {
+      await Badge.set({ count: validCount });
+    }
+  } catch (err) {
+    console.warn('[Badge] Set app icon badge error:', err);
+  }
+}
 
 export async function initNotifications(onNotificationClick?: (chatId: string) => void) {
   if (initialized) return;
@@ -23,13 +41,23 @@ export async function initNotifications(onNotificationClick?: (chatId: string) =
   }
 
   try {
-    // 1. Request Local Notification Permission (shows native iOS prompt)
+    // 1. Request Local Notification Permission (shows native iOS prompt with alert, sound, badge)
     const localPerm = await LocalNotifications.checkPermissions();
     if (localPerm.display !== 'granted') {
       await LocalNotifications.requestPermissions();
     }
 
-    // 2. Request Remote Push Notification Permission
+    // 2. Request Badge Permissions explicitly
+    try {
+      const badgePerm = await Badge.checkPermissions();
+      if (badgePerm.display !== 'granted') {
+        await Badge.requestPermissions();
+      }
+    } catch (bErr) {
+      console.warn('[Badge] Permission request notice:', bErr);
+    }
+
+    // 3. Request Remote Push Notification Permission
     const pushPerm = await PushNotifications.checkPermissions();
     if (pushPerm.receive !== 'granted') {
       const res = await PushNotifications.requestPermissions();
@@ -40,7 +68,7 @@ export async function initNotifications(onNotificationClick?: (chatId: string) =
       await PushNotifications.register();
     }
 
-    // 3. Listen to APNs Device Token registration
+    // 4. Listen to APNs Device Token registration
     PushNotifications.addListener('registration', async (token) => {
       console.log('[Native Push] APNs Device Token:', token.value);
       if (isMTProtoConfigured() && token.value) {
@@ -63,7 +91,7 @@ export async function initNotifications(onNotificationClick?: (chatId: string) =
       console.warn('[Native Push] APNs registration error:', error);
     });
 
-    // 4. Handle notification click on iOS
+    // 5. Handle notification click on iOS
     LocalNotifications.addListener('localNotificationActionPerformed', (notification) => {
       const chatId = notification.notification.extra?.chatId;
       if (chatId && onNotificationClick) {
@@ -174,8 +202,22 @@ export async function showNativeNotification(options: {
   avatarUrl?: string;
   avatarLetters?: string;
   avatarColor?: string;
+  badge?: number;
 }) {
   const notifId = options.id || ++notificationIdCounter;
+
+  // Calculate unread badge count from dialogsStore if not explicitly passed
+  let badgeCount = options.badge;
+  if (badgeCount === undefined) {
+    try {
+      badgeCount = useDialogsStore.getState().dialogs.reduce(
+        (acc, d) => acc + (d.unreadCount > 0 ? d.unreadCount : 0),
+        0
+      );
+    } catch {
+      badgeCount = 1;
+    }
+  }
 
   if (Capacitor.isNativePlatform()) {
     try {
@@ -205,9 +247,15 @@ export async function showNativeNotification(options: {
             sound: 'default',
             attachments: attachments.length > 0 ? attachments : undefined,
             extra: { chatId: options.chatId },
+            badge: badgeCount > 0 ? badgeCount : undefined,
           },
         ],
       });
+
+      // Update app icon badge number
+      if (badgeCount !== undefined) {
+        await setAppBadgeCount(badgeCount);
+      }
     } catch (e) {
       console.warn('[Native Notifications] Could not schedule notification:', e);
     }

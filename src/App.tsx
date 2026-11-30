@@ -8,7 +8,7 @@ import { initNotifications, showNativeNotification } from './services/notificati
 import { onMTProtoUpdate } from './core/telegram/mtproto.client';
 import { useDialogsStore } from './store/dialogs.store';
 import { useUIStore } from './store/ui.store';
-import { parseMedia, getMediaPreviewLabel } from './services/telegram.real';
+import { parseMedia, getMediaPreviewLabel, downloadPeerAvatarUrl, getPeerAvatarSync } from './services/telegram.real';
 import { speakText } from './services/tts.service';
 
 import HomePage from './app/page';
@@ -116,8 +116,17 @@ export default function App() {
         // Don't show notification if user is currently inside that specific chat screen
         if (window.location.pathname.includes(peerKey)) continue;
 
-        // Resolve Chat Name (Sender name or Group/Channel title)
-        let chatTitle = useDialogsStore.getState().dialogs.find((d) => d.id === peerKey)?.title;
+        // Resolve Chat & Sender info
+        const dialog = useDialogsStore.getState().dialogs.find((d) => d.id === peerKey);
+        let chatTitle = dialog?.title;
+        let avatarUrl: string | undefined;
+
+        if (dialog?.hasPhoto && dialog.photoId) {
+          avatarUrl = getPeerAvatarSync(dialog.peerType, dialog.peerId, dialog.accessHash, dialog.photoId) || undefined;
+          if (!avatarUrl) {
+            downloadPeerAvatarUrl(dialog.peerType, dialog.peerId, dialog.accessHash, dialog.photoId, false, peerKey, dialog.dcId).catch(() => {});
+          }
+        }
 
         if (!chatTitle) {
           if (peerKey.startsWith('u_')) {
@@ -153,6 +162,9 @@ export default function App() {
           title: chatTitle,
           body,
           chatId: peerKey,
+          avatarUrl,
+          avatarLetters: dialog?.avatarLetters || chatTitle.charAt(0),
+          avatarColor: dialog?.avatarColor || '#3390EC',
         });
 
         // Funny Voice Notification: announce WHO sent the chat in authentic Google Khmer voice!

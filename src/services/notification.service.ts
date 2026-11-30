@@ -1,6 +1,7 @@
 import { Capacitor } from '@capacitor/core';
-import { LocalNotifications } from '@capacitor/local-notifications';
+import { LocalNotifications, type Attachment } from '@capacitor/local-notifications';
 import { PushNotifications } from '@capacitor/push-notifications';
+import { Filesystem, Directory } from '@capacitor/filesystem';
 import { call } from '@/core/telegram/mtproto.client';
 import { isMTProtoConfigured } from './telegram.real';
 
@@ -44,7 +45,6 @@ export async function initNotifications(onNotificationClick?: (chatId: string) =
       console.log('[Native Push] APNs Device Token:', token.value);
       if (isMTProtoConfigured() && token.value) {
         try {
-          // Register APNs token with Telegram server
           await call('account.registerDevice', {
             token_type: 1, // 1 = APNs
             token: token.value,
@@ -82,16 +82,120 @@ export async function initNotifications(onNotificationClick?: (chatId: string) =
   }
 }
 
+/**
+ * Generate a rounded initials avatar as a Data URL if no photo URL is available
+ */
+function generateInitialsAvatarDataUrl(letters: string, bgColor: string): string {
+  try {
+    const canvas = document.createElement('canvas');
+    canvas.width = 128;
+    canvas.height = 128;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return '';
+
+    ctx.fillStyle = bgColor || '#3390EC';
+    ctx.beginPath();
+    ctx.arc(64, 64, 64, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.fillStyle = '#FFFFFF';
+    ctx.font = 'bold 52px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText((letters || '?').slice(0, 2).toUpperCase(), 64, 67);
+
+    return canvas.toDataURL('image/jpeg', 0.9);
+  } catch {
+    return '';
+  }
+}
+
+/**
+ * Cache an avatar image to local filesystem so iOS UNNotificationAttachment can attach it
+ */
+async function cacheAvatarForAttachment(
+  avatarUrl?: string,
+  letters?: string,
+  color?: string,
+  key = 'sender'
+): Promise<string | null> {
+  try {
+    let sourceUrl = avatarUrl;
+    if (!sourceUrl && (letters || color)) {
+      sourceUrl = generateInitialsAvatarDataUrl(letters || '?', color || '#3390EC');
+    }
+
+    if (!sourceUrl) return null;
+
+    const filename = `avatar_${key.replace(/[^a-zA-Z0-9_]/g, '')}.jpg`;
+
+    let base64Data = '';
+    if (sourceUrl.startsWith('data:image')) {
+      base64Data = sourceUrl.split(',')[1] || '';
+    } else {
+      const resp = await fetch(sourceUrl);
+      const blob = await resp.blob();
+      base64Data = await new Promise<string>((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onloadend = () => {
+          const res = reader.result as string;
+          resolve(res.split(',')[1] || res);
+        };
+        reader.onerror = reject;
+        reader.readAsDataURL(blob);
+      });
+    }
+
+    if (!base64Data) return null;
+
+    await Filesystem.writeFile({
+      path: filename,
+      data: base64Data,
+      directory: Directory.Cache,
+    });
+
+    const uriResult = await Filesystem.getUri({
+      path: filename,
+      directory: Directory.Cache,
+    });
+
+    return uriResult.uri;
+  } catch (err) {
+    console.warn('[Notification Avatar] Cache failed:', err);
+    return null;
+  }
+}
+
 export async function showNativeNotification(options: {
   title: string;
   body: string;
   chatId?: string;
   id?: number;
+  avatarUrl?: string;
+  avatarLetters?: string;
+  avatarColor?: string;
 }) {
   const notifId = options.id || ++notificationIdCounter;
 
   if (Capacitor.isNativePlatform()) {
     try {
+      const attachments: Attachment[] = [];
+
+      // Populate profile image attachment on iOS
+      const fileUri = await cacheAvatarForAttachment(
+        options.avatarUrl,
+        options.avatarLetters,
+        options.avatarColor,
+        options.chatId || 'sender'
+      );
+
+      if (fileUri) {
+        attachments.push({
+          id: 'avatar',
+          url: fileUri,
+        });
+      }
+
       await LocalNotifications.schedule({
         notifications: [
           {
@@ -99,6 +203,7 @@ export async function showNativeNotification(options: {
             body: options.body,
             id: notifId,
             sound: 'default',
+            attachments: attachments.length > 0 ? attachments : undefined,
             extra: { chatId: options.chatId },
           },
         ],
@@ -108,9 +213,14 @@ export async function showNativeNotification(options: {
     }
   } else if (typeof window !== 'undefined' && 'Notification' in window && Notification.permission === 'granted') {
     try {
+      const iconUrl =
+        options.avatarUrl ||
+        generateInitialsAvatarDataUrl(options.avatarLetters || '?', options.avatarColor || '#3390EC') ||
+        '/icons/icon-192x192.png';
+
       const notif = new Notification(options.title, {
         body: options.body,
-        icon: '/icons/icon-192x192.png',
+        icon: iconUrl,
       });
       if (options.chatId) {
         notif.onclick = () => {

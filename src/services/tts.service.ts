@@ -1,30 +1,76 @@
 import { Capacitor } from '@capacitor/core';
 import { TextToSpeech } from '@capacitor-community/text-to-speech';
 
+let currentAudio: HTMLAudioElement | null = null;
+
 /**
- * Speak text out loud using native iOS AVSpeechSynthesizer or Web Speech API
+ * Speak text using Google Khmer Voice TTS (Google Cambodian Khmer Neural Voice)
+ * with automatic fallback to native iOS AVSpeechSynthesizer
+ */
+export async function speakGoogleKhmer(text: string): Promise<boolean> {
+  if (!text || !text.trim()) return false;
+
+  try {
+    if (currentAudio) {
+      currentAudio.pause();
+      currentAudio.currentTime = 0;
+      currentAudio = null;
+    }
+
+    const clean = text.trim();
+    // Google Translate TTS with authentic Cambodian Khmer voice
+    const url = `https://translate.google.com/translate_tts?ie=UTF-8&client=tw-ob&tl=km&q=${encodeURIComponent(clean)}`;
+
+    const audio = new Audio(url);
+    currentAudio = audio;
+    audio.playbackRate = 1.02;
+
+    await new Promise<void>((resolve, reject) => {
+      audio.onended = () => {
+        currentAudio = null;
+        resolve();
+      };
+      audio.onerror = (e) => {
+        currentAudio = null;
+        reject(e);
+      };
+      audio.play().catch(reject);
+    });
+
+    return true;
+  } catch (err) {
+    console.warn('[Google Khmer TTS] Online audio play error, falling back to on-device TTS:', err);
+    return false;
+  }
+}
+
+/**
+ * Primary Speak function - Uses Google Khmer voice first, with native fallback
  */
 export async function speakText(
   text: string,
-  lang = 'en-US',
+  lang = 'km-KH',
   options?: { rate?: number; pitch?: number; volume?: number }
 ) {
   if (!text || !text.trim()) return;
 
   const rate = options?.rate ?? 1.05;
-  const pitch = options?.pitch ?? 1.1;
+  const pitch = options?.pitch ?? 1.05;
   const volume = options?.volume ?? 1.0;
 
-  // Detect if text contains Khmer Unicode characters (U+1780 to U+17FF)
-  const hasKhmer = /[\u1780-\u17FF]/.test(text);
-  const selectedLang = hasKhmer ? 'km-KH' : lang;
+  // 1. Try Google Khmer Voice first
+  const googleSuccess = await speakGoogleKhmer(text);
+  if (googleSuccess) {
+    return;
+  }
 
+  // 2. Native iOS Fallback (if offline or blocked)
   if (Capacitor.isNativePlatform()) {
     try {
       await TextToSpeech.stop();
       await TextToSpeech.speak({
         text: text.trim(),
-        lang: selectedLang,
+        lang: 'km-KH',
         rate,
         pitch,
         volume,
@@ -32,7 +78,7 @@ export async function speakText(
       });
       return;
     } catch (err) {
-      console.warn('[TTS] Native speak attempt with lang failed, trying default lang:', err);
+      console.warn('[TTS] Native speak km-KH fallback failed, trying en-US:', err);
       try {
         await TextToSpeech.speak({
           text: text.trim(),
@@ -47,11 +93,11 @@ export async function speakText(
     }
   }
 
-  // Web Speech API fallback (Safari, Chrome, WebKit)
+  // 3. Web Speech API fallback
   if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
     window.speechSynthesis.cancel();
     const utterance = new SpeechSynthesisUtterance(text.trim());
-    utterance.lang = selectedLang;
+    utterance.lang = 'km-KH';
     utterance.rate = rate;
     utterance.pitch = pitch;
     window.speechSynthesis.speak(utterance);
@@ -62,6 +108,11 @@ export async function speakText(
  * Stop any active text-to-speech playback
  */
 export async function stopSpeaking() {
+  if (currentAudio) {
+    currentAudio.pause();
+    currentAudio.currentTime = 0;
+    currentAudio = null;
+  }
   if (Capacitor.isNativePlatform()) {
     try {
       await TextToSpeech.stop();

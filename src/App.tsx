@@ -100,6 +100,10 @@ export default function App() {
       navigate(`/chat/${chatId}`);
     });
 
+    const processedMessageIds = new Set<string>();
+    const lastChatVoiceAlertTime = new Map<string, number>();
+    let lastGlobalVoiceAlertTime = 0;
+
     const unsub = onMTProtoUpdate((ev) => {
       const updates = ev.updates ?? (ev.update ? [ev.update] : []);
       const users = (ev as any).users || [];
@@ -110,19 +114,23 @@ export default function App() {
         let messageText = '';
         let mediaObj: any = null;
         let isOut = false;
+        let messageId: number | undefined;
 
         if (u._ === 'updateNewMessage' || u._ === 'updateNewChannelMessage') {
           if (!u.message) continue;
+          messageId = u.message.id;
           isOut = Boolean(u.message.out);
           const p = u.message.peer_id;
           peerKey = p?.user_id ? `u_${p.user_id}` : p?.channel_id ? `c_${p.channel_id}` : p?.chat_id ? `g_${p.chat_id}` : '';
           messageText = u.message.message || '';
           mediaObj = u.message.media;
         } else if (u._ === 'updateShortMessage') {
+          messageId = u.id;
           isOut = Boolean(u.out);
           peerKey = `u_${u.user_id}`;
           messageText = u.message || '';
         } else if (u._ === 'updateShortChatMessage') {
+          messageId = u.id;
           isOut = Boolean(u.out);
           peerKey = `g_${u.chat_id}`;
           messageText = u.message || '';
@@ -130,6 +138,19 @@ export default function App() {
 
         // Ignore messages sent by ourselves
         if (isOut || !peerKey) continue;
+
+        // Deduplicate updates to prevent multiple triggers for the same message
+        if (messageId !== undefined) {
+          const dedupeKey = `${peerKey}_${messageId}`;
+          if (processedMessageIds.has(dedupeKey)) {
+            continue;
+          }
+          processedMessageIds.add(dedupeKey);
+          if (processedMessageIds.size > 500) {
+            const first = processedMessageIds.values().next().value;
+            if (first) processedMessageIds.delete(first);
+          }
+        }
 
         // Don't show notification if user is currently inside that specific chat screen
         if (window.location.pathname.includes(peerKey)) continue;
@@ -182,11 +203,20 @@ export default function App() {
           0
         );
 
-        // Funny Voice Notification: trigger IMMEDIATELY so voice starts speaking as notification pops!
+        // Funny Voice Notification: trigger natural voice cleanly with rate-limit to prevent voice collision
         const voiceNotifEnabled = useUIStore.getState().voiceNotifications ?? true;
         if (voiceNotifEnabled) {
-          const funnySpeech = getFunnyVoiceAlert(chatTitle);
-          speakText(funnySpeech).catch(() => {});
+          const now = Date.now();
+          const lastChatAlert = lastChatVoiceAlertTime.get(peerKey) || 0;
+          // Only voice announce if:
+          // 1. Not announced for this chat within last 5 seconds
+          // 2. Not announced globally within last 2.2 seconds (prevents overlapping speech)
+          if (now - lastChatAlert > 5000 && now - lastGlobalVoiceAlertTime > 2200) {
+            lastChatVoiceAlertTime.set(peerKey, now);
+            lastGlobalVoiceAlertTime = now;
+            const funnySpeech = getFunnyVoiceAlert(chatTitle);
+            speakText(funnySpeech).catch(() => {});
+          }
         }
 
         showNativeNotification({

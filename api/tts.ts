@@ -1,4 +1,44 @@
-let geminiCooldownUntil = 0;
+let edgeCooldownUntil = 0;
+
+async function synthesizeEdgePiseth(text: string): Promise<Buffer | null> {
+  if (Date.now() < edgeCooldownUntil) return null;
+
+  try {
+    const { MsEdgeTTS, OUTPUT_FORMAT } = await import('msedge-tts');
+    const tts = new MsEdgeTTS();
+    await tts.setMetadata('km-KH-PisethNeural', OUTPUT_FORMAT.AUDIO_24KHZ_48KBITRATE_MONO_MP3);
+    const { audioStream } = tts.toStream(text);
+    const chunks: Buffer[] = [];
+
+    return await new Promise<Buffer | null>((resolve) => {
+      const timer = setTimeout(() => {
+        try {
+          tts.close();
+        } catch {}
+        resolve(null);
+      }, 3000);
+
+      audioStream.on('data', (c: Buffer) => chunks.push(c));
+      audioStream.on('end', () => {
+        clearTimeout(timer);
+        try {
+          tts.close();
+        } catch {}
+        const buf = Buffer.concat(chunks);
+        resolve(buf.length > 0 ? buf : null);
+      });
+      audioStream.on('error', () => {
+        clearTimeout(timer);
+        try {
+          tts.close();
+        } catch {}
+        resolve(null);
+      });
+    });
+  } catch (err) {
+    return null;
+  }
+}
 
 export default async function handler(req: any, res: any) {
   // Support both req.query.text and url search params
@@ -13,60 +53,22 @@ export default async function handler(req: any, res: any) {
   }
 
   const clean = text.trim();
-  const apiKey =
-    process.env.GEMINI_API_KEY ||
-    process.env.NEXT_PUBLIC_GEMINI_API_KEY ||
-    '';
 
-  // 1. Try Gemini TTS if not currently in rate-limit cooldown
-  if (apiKey && Date.now() > geminiCooldownUntil) {
-    try {
-      const controller = new AbortController();
-      const timer = setTimeout(() => controller.abort(), 2000); // 2s strict timeout
-
-      const geminiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash-tts:generateContent?key=${apiKey}`;
-      const geminiRes = await fetch(geminiUrl, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        signal: controller.signal,
-        body: JSON.stringify({
-          contents: [{ parts: [{ text: clean }] }],
-          generationConfig: {
-            responseModalities: ['AUDIO'],
-            speechConfig: {
-              voiceConfig: {
-                prebuiltVoiceConfig: {
-                  voiceName: 'Zephyr',
-                },
-              },
-            },
-          },
-        }),
-      });
-
-      clearTimeout(timer);
-
-      if (geminiRes.status === 429) {
-        // Quota exhausted (Free Tier limit: 10/day). Cooldown for 30 minutes to prevent slow requests.
-        geminiCooldownUntil = Date.now() + 30 * 60 * 1000;
-        console.warn('[Gemini TTS] 429 Quota exhausted, entering 30-min cooldown');
-      } else if (geminiRes.ok) {
-        const geminiData = await geminiRes.json();
-        const inlinePart = geminiData?.candidates?.[0]?.content?.parts?.[0]?.inlineData;
-        if (inlinePart?.data) {
-          const buffer = Buffer.from(inlinePart.data, 'base64');
-          res.setHeader('Content-Type', inlinePart.mimeType || 'audio/wav');
-          res.setHeader('Cache-Control', 'public, max-age=86400, s-maxage=86400');
-          res.setHeader('Access-Control-Allow-Origin', '*');
-          return res.end(buffer);
-        }
-      }
-    } catch (gErr) {
-      console.warn('[Gemini TTS] Error or timeout, fast-falling back to Google Translate:', gErr);
+  // 1. Primary: Microsoft Edge Neural TTS (km-KH-PisethNeural)
+  // Super natural Cambodian voice, 100% free, high quota!
+  try {
+    const edgeBuffer = await synthesizeEdgePiseth(clean);
+    if (edgeBuffer && edgeBuffer.length > 0) {
+      res.setHeader('Content-Type', 'audio/mpeg');
+      res.setHeader('Cache-Control', 'public, max-age=86400, s-maxage=86400');
+      res.setHeader('Access-Control-Allow-Origin', '*');
+      return res.end(edgeBuffer);
     }
+  } catch (e) {
+    console.warn('[Edge TTS] Synthesis notice, falling back:', e);
   }
 
-  // 2. High-speed, Unlimited Google Khmer Voice TTS (~300ms latency)
+  // 2. High-speed, Unlimited Google Khmer Voice TTS (~200ms fallback)
   try {
     const gUrl = `https://translate.google.com/translate_tts?ie=UTF-8&client=tw-ob&tl=km&q=${encodeURIComponent(clean)}`;
 

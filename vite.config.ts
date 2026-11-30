@@ -615,52 +615,42 @@ Output MUST be strict valid JSON with the following structure:
             return;
           }
           const clean = text.trim();
-          const apiKey = env.GEMINI_API_KEY || env.NEXT_PUBLIC_GEMINI_API_KEY || '';
 
-          // 1. Try Gemini TTS with 2s strict timeout
-          if (apiKey) {
-            try {
-              const controller = new AbortController();
-              const timer = setTimeout(() => controller.abort(), 2000);
-              const geminiRes = await fetch(
-                `https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash-tts:generateContent?key=${apiKey}`,
-                {
-                  method: 'POST',
-                  headers: { 'Content-Type': 'application/json' },
-                  signal: controller.signal,
-                  body: JSON.stringify({
-                    contents: [{ parts: [{ text: clean }] }],
-                    generationConfig: {
-                      responseModalities: ['AUDIO'],
-                      speechConfig: {
-                        voiceConfig: {
-                          prebuiltVoiceConfig: {
-                            voiceName: 'Zephyr',
-                          },
-                        },
-                      },
-                    },
-                  }),
-                }
-              );
-              clearTimeout(timer);
+          // 1. Try Microsoft Edge Neural Khmer Voice (Piseth)
+          try {
+            const { MsEdgeTTS, OUTPUT_FORMAT } = await import('msedge-tts');
+            const tts = new MsEdgeTTS();
+            await tts.setMetadata('km-KH-PisethNeural', OUTPUT_FORMAT.AUDIO_24KHZ_48KBITRATE_MONO_MP3);
+            const { audioStream } = tts.toStream(clean);
+            const chunks: Buffer[] = [];
+            const edgeBuffer = await new Promise<Buffer | null>((resolve) => {
+              const timer = setTimeout(() => {
+                try { tts.close(); } catch {}
+                resolve(null);
+              }, 3000);
+              audioStream.on('data', (c: Buffer) => chunks.push(c));
+              audioStream.on('end', () => {
+                clearTimeout(timer);
+                try { tts.close(); } catch {}
+                resolve(Buffer.concat(chunks));
+              });
+              audioStream.on('error', () => {
+                clearTimeout(timer);
+                try { tts.close(); } catch {}
+                resolve(null);
+              });
+            });
 
-              if (geminiRes.ok) {
-                const geminiData = await geminiRes.json();
-                const inlinePart = geminiData?.candidates?.[0]?.content?.parts?.[0]?.inlineData;
-                if (inlinePart?.data) {
-                  const buffer = Buffer.from(inlinePart.data, 'base64');
-                  res.statusCode = 200;
-                  res.setHeader('Content-Type', inlinePart.mimeType || 'audio/wav');
-                  res.setHeader('Cache-Control', 'public, max-age=86400');
-                  res.setHeader('Access-Control-Allow-Origin', '*');
-                  res.end(buffer);
-                  return;
-                }
-              }
-            } catch (gErr) {
-              // Fast fallback
+            if (edgeBuffer && edgeBuffer.length > 0) {
+              res.statusCode = 200;
+              res.setHeader('Content-Type', 'audio/mpeg');
+              res.setHeader('Cache-Control', 'public, max-age=86400');
+              res.setHeader('Access-Control-Allow-Origin', '*');
+              res.end(edgeBuffer);
+              return;
             }
+          } catch (e) {
+            // fallback
           }
 
           // 2. Fallback to Google Translate TTS

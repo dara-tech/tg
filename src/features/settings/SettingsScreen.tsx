@@ -888,7 +888,7 @@ export default function SettingsScreen() {
             className="w-full py-2.5 px-3 rounded-xl bg-tg-blue/15 text-tg-blue font-semibold text-xs active:scale-95 transition-all flex items-center justify-center gap-2"
           >
             <Volume2 className="w-4 h-4" />
-            <span>Test Voice Notification (សាកល្បងសំឡេង)</span>
+            <span>Test Edge Neural Voice (សំឡេងពិសិដ្ឋ)</span>
           </button>
           <Button onClick={() => setPanel(null)}>Done</Button>
         </div>

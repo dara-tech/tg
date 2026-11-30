@@ -1,7 +1,7 @@
 'use client';
 import * as React from 'react';
 import clsx from 'clsx';
-import { useUIStore, type BubbleStyleId } from '@/store/ui.store';
+import { useUIStore, BUBBLE_COLOR_PRESETS, type BubbleStyleId } from '@/store/ui.store';
 
 export type BubbleVariant =
   | 'default'
@@ -33,17 +33,44 @@ export interface BubbleProps extends React.HTMLAttributes<HTMLDivElement> {
 const getBubbleCornerClass = (style: BubbleStyleId, align: BubbleAlign): string => {
   switch (style) {
     case 'squircle':
-      return align === 'end' ? 'rounded-[24px] rounded-br-[6px]' : 'rounded-[24px] rounded-bl-[6px]';
+      return align === 'end' ? 'rounded-[22px] rounded-br-[8px]' : 'rounded-[22px] rounded-bl-[8px]';
     case 'sharp':
       return align === 'end' ? 'rounded-[10px] rounded-br-[2px]' : 'rounded-[10px] rounded-bl-[2px]';
     case 'pill':
-      return align === 'end' ? 'rounded-[28px] rounded-br-[12px]' : 'rounded-[28px] rounded-bl-[12px]';
+      return align === 'end' ? 'rounded-full rounded-br-[12px] px-2' : 'rounded-full rounded-bl-[12px] px-2';
     case 'glass':
-      return align === 'end' ? 'rounded-[18px] rounded-br-[5px]' : 'rounded-[18px] rounded-bl-[5px]';
+      return align === 'end' ? 'rounded-[18px] rounded-br-[6px]' : 'rounded-[18px] rounded-bl-[6px]';
     case 'modern':
     default:
       return align === 'end' ? 'rounded-[18px] rounded-br-[4px]' : 'rounded-[18px] rounded-bl-[4px]';
   }
+};
+
+const getBubbleTailColor = (
+  align: BubbleAlign,
+  hasCustomColor: boolean,
+  bubbleColor: string | null
+): string => {
+  if (align === 'start') {
+    return 'var(--tg-bg-secondary, #FFFFFF)';
+  }
+  if (hasCustomColor && bubbleColor) {
+    if (bubbleColor.startsWith('#') || bubbleColor.startsWith('rgb')) {
+      return bubbleColor;
+    }
+    const preset = BUBBLE_COLOR_PRESETS.find((p) => p.gradient === bubbleColor);
+    if (preset) {
+      if (preset.id === 'ocean') return '#3B82F6';
+      if (preset.id === 'sunset') return '#EC4899';
+      if (preset.id === 'aurora') return '#06B6D4';
+      if (preset.id === 'violet') return '#D946EF';
+      if (preset.id === 'charcoal') return '#18181B';
+      if (preset.id === 'cherry') return '#BE123C';
+      if (preset.color) return preset.color;
+    }
+    return '#0A84FF';
+  }
+  return 'var(--tg-bubble, var(--tg-blue, #0A84FF))';
 };
 
 export const Bubble = React.forwardRef<HTMLDivElement, BubbleProps>(
@@ -53,7 +80,7 @@ export const Bubble = React.forwardRef<HTMLDivElement, BubbleProps>(
 
     const isGlass = bubbleStyle === 'glass';
     const hasCustomColor = align === 'end' && variant === 'default' && Boolean(bubbleColor);
-    const showTail = hasTail && variant !== 'ghost' && bubbleStyle !== 'sharp' && bubbleStyle !== 'glass';
+    const showTail = hasTail && variant !== 'ghost' && bubbleStyle === 'modern';
 
     return (
       <div
@@ -91,11 +118,7 @@ export const Bubble = React.forwardRef<HTMLDivElement, BubbleProps>(
             }
             className={clsx(
               'relative max-w-full min-w-0 overflow-hidden text-sm transition-all',
-              showTail
-                ? align === 'end'
-                  ? 'rounded-[18px] rounded-br-[4px]'
-                  : 'rounded-[18px] rounded-bl-[4px]'
-                : getBubbleCornerClass(bubbleStyle, align),
+              getBubbleCornerClass(bubbleStyle, align),
               isGlass && align === 'end' && '!backdrop-blur-2xl !bg-tg-blue/85 !border !border-white/20 !text-white',
               isGlass && align === 'start' && '!backdrop-blur-2xl !bg-white/70 dark:!bg-white/10 !border !border-white/30 dark:!border-white/10',
               variantStyles[variant]
@@ -104,25 +127,26 @@ export const Bubble = React.forwardRef<HTMLDivElement, BubbleProps>(
             {children}
           </div>
 
-          {/* Authentic Vector Speech Bubble Tail matching exact vector design */}
+          {/* Authentic Vector Speech Bubble Tail (Vector Elements matching reference) */}
           {showTail && (
-            <div
+            <svg
               aria-hidden="true"
               data-slot="bubble-tail"
+              viewBox="0 0 11 20"
               className={clsx(
                 'absolute bottom-0 pointer-events-none z-[1] w-[11px] h-[20px]',
-                align === 'end' ? '-right-[8px] scale-x-[-1]' : '-left-[8px]'
+                align === 'end' ? '-right-[6px]' : '-left-[6px]'
               )}
-              style={{
-                background: hasCustomColor
-                  ? bubbleColor!
-                  : align === 'end'
-                  ? 'var(--tg-bubble, var(--tg-blue, #0A84FF))'
-                  : 'var(--tg-bg-secondary, #FFFFFF)',
-                mask: `url("data:image/svg+xml,%3Csvg viewBox='0 0 11 20' xmlns='http://www.w3.org/2000/svg'%3E%3Cg transform='translate(9 -14)' fill-rule='evenodd'%3E%3Cpath d='M-6 16h6v17c-.193-2.84-.876-5.767-2.05-8.782-.904-2.325-2.446-4.485-4.625-6.48A1 1 0 01-6 16z' transform='matrix(1 0 0 -1 0 49)' fill='black'/%3E%3C/g%3E%3C/svg%3E") no-repeat 0 0 / 100% 100%`,
-                WebkitMask: `url("data:image/svg+xml,%3Csvg viewBox='0 0 11 20' xmlns='http://www.w3.org/2000/svg'%3E%3Cg transform='translate(9 -14)' fill-rule='evenodd'%3E%3Cpath d='M-6 16h6v17c-.193-2.84-.876-5.767-2.05-8.782-.904-2.325-2.446-4.485-4.625-6.48A1 1 0 01-6 16z' transform='matrix(1 0 0 -1 0 49)' fill='black'/%3E%3C/g%3E%3C/svg%3E") no-repeat 0 0 / 100% 100%`,
-              }}
-            />
+            >
+              <path
+                d={
+                  align === 'end'
+                    ? 'M 8 19 H 2 V 2 C 2.193 4.84 2.876 7.767 4.05 10.782 C 4.954 13.107 6.496 15.267 8.675 17.262 A 1 1 0 0 1 8 19 Z'
+                    : 'M 3 19 H 9 V 2 C 8.807 4.84 8.124 7.767 6.95 10.782 C 6.046 13.107 4.504 15.267 2.325 17.262 A 1 1 0 0 0 3 19 Z'
+                }
+                fill={getBubbleTailColor(align, hasCustomColor, bubbleColor)}
+              />
+            </svg>
           )}
         </div>
       </div>

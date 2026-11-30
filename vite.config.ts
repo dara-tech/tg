@@ -221,7 +221,7 @@ function apiDevMiddleware(env: Record<string, string>): Plugin {
           return;
         }
 
-        if (url.pathname === '/api/music/convert' && req.method === 'GET') {
+        if ((url.pathname === '/api/music/convert' || url.pathname === '/api/youtube/stream') && req.method === 'GET') {
           const id = url.searchParams.get('id') || '';
           if (!id || !/^[a-zA-Z0-9_-]{11}$/.test(id)) {
             res.statusCode = 400;

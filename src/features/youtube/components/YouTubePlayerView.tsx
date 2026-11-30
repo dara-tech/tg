@@ -14,13 +14,19 @@ import {
   ExternalLink,
   Loader2,
   Send,
+  Headphones,
 } from 'lucide-react';
+import { toast } from '@/components/ui/Toast';
 import { type YouTubeVideo } from '@/store/youtube.store';
 import { PlayerLoadingOverlay } from './YouTubeSkeletons';
 import {
   unlockAndStartBackgroundAudio,
   setBackgroundAudioCommandHandler,
   stopBackgroundAudioSession,
+  startLockScreenAudio,
+  stopLockScreenAudio,
+  isLockScreenAudioActive,
+  subscribeLockScreenAudio,
 } from '@/services/youtubeBackgroundAudio.service';
 
 interface YouTubePlayerViewProps {
@@ -60,6 +66,37 @@ export const YouTubePlayerView = memo(function YouTubePlayerView({
   const [showShareModal, setShowShareModal] = useState(false);
   const [copied, setCopied] = useState(false);
   const [sharedSuccess, setSharedSuccess] = useState<string | null>(null);
+  const [isLockScreenAudio, setIsLockScreenAudio] = useState(() => isLockScreenAudioActive());
+
+  useEffect(() => {
+    return subscribeLockScreenAudio((active) => {
+      setIsLockScreenAudio(active);
+    });
+  }, []);
+
+  const toggleLockScreenMode = () => {
+    if (isLockScreenAudio) {
+      stopLockScreenAudio();
+      setIsLockScreenAudio(false);
+      toast('Switched back to video player', 'info');
+      try {
+        iframeRef.current?.contentWindow?.postMessage(
+          JSON.stringify({ event: 'command', func: 'playVideo', args: '' }),
+          '*'
+        );
+      } catch {}
+    } else {
+      try {
+        iframeRef.current?.contentWindow?.postMessage(
+          JSON.stringify({ event: 'command', func: 'pauseVideo', args: '' }),
+          '*'
+        );
+      } catch {}
+      startLockScreenAudio(currentVideo);
+      setIsLockScreenAudio(true);
+      toast('🎧 Lock Screen Audio Active! Screen can be locked anytime.', 'success');
+    }
+  };
 
   // Reset states and initialize background audio session when currentVideo changes
   useEffect(() => {
@@ -183,43 +220,71 @@ export const YouTubePlayerView = memo(function YouTubePlayerView({
       {/* ── Top 16:9 Video Player ── */}
       <div className="relative aspect-video w-full bg-black overflow-hidden shadow-lg border-b border-tg-border/20">
         {/* Buffering / Loading Overlay */}
-        {isVideoLoading && (
+        {isVideoLoading && !isLockScreenAudio && (
           <PlayerLoadingOverlay
             thumbnail={currentVideo.thumbnail}
             title={currentVideo.title}
           />
         )}
 
-        <iframe
-          ref={iframeRef}
-          key={currentVideo.id}
-          src={`https://www.youtube.com/embed/${currentVideo.id}?autoplay=1&mute=1&enablejsapi=1&playsinline=1&rel=0`}
-          title={currentVideo.title}
-          className="w-full h-full border-0"
-          allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
-          referrerPolicy="strict-origin-when-cross-origin"
-          allowFullScreen
-          onLoad={() => {
-            setIsVideoLoading(false);
-            try {
-              const cw = iframeRef.current?.contentWindow;
-              if (cw) {
-                cw.postMessage(
-                  JSON.stringify({ event: 'command', func: 'playVideo', args: '' }),
-                  '*'
-                );
-                cw.postMessage(
-                  JSON.stringify({ event: 'command', func: 'unMute', args: '' }),
-                  '*'
-                );
-                cw.postMessage(
-                  JSON.stringify({ event: 'command', func: 'setVolume', args: [100] }),
-                  '*'
-                );
-              }
-            } catch {}
-          }}
-        />
+        {isLockScreenAudio ? (
+          <div className="w-full h-full flex flex-col items-center justify-center bg-gradient-to-br from-slate-950 via-amber-950/40 to-black p-4 text-center relative overflow-hidden select-none">
+            <img
+              src={currentVideo.thumbnail}
+              alt={currentVideo.title}
+              className="absolute inset-0 w-full h-full object-cover blur-2xl opacity-25 scale-110 pointer-events-none"
+            />
+            <div className="relative z-10 flex flex-col items-center max-w-sm px-4">
+              <div className="w-20 h-20 rounded-2xl overflow-hidden shadow-2xl border-2 border-amber-400/40 mb-3 relative group">
+                <img
+                  src={currentVideo.thumbnail}
+                  alt={currentVideo.title}
+                  className="w-full h-full object-cover"
+                />
+                <div className="absolute inset-0 bg-black/40 flex items-center justify-center">
+                  <Headphones className="w-8 h-8 text-amber-300 animate-pulse" />
+                </div>
+              </div>
+              <p className="text-sm font-bold text-white line-clamp-1">{currentVideo.title}</p>
+              <p className="text-xs text-amber-300/80 mt-0.5">{currentVideo.channel}</p>
+              <div className="flex items-center gap-1.5 mt-3 bg-amber-500/20 border border-amber-400/30 px-3 py-1 rounded-full">
+                <div className="w-2 h-2 rounded-full bg-emerald-400 animate-ping" />
+                <span className="text-[11px] font-semibold text-amber-200">Playing on Lock Screen</span>
+              </div>
+            </div>
+          </div>
+        ) : (
+          <iframe
+            ref={iframeRef}
+            key={currentVideo.id}
+            src={`https://www.youtube.com/embed/${currentVideo.id}?autoplay=1&mute=1&enablejsapi=1&playsinline=1&rel=0`}
+            title={currentVideo.title}
+            className="w-full h-full border-0"
+            allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
+            referrerPolicy="strict-origin-when-cross-origin"
+            allowFullScreen
+            onLoad={() => {
+              setIsVideoLoading(false);
+              try {
+                const cw = iframeRef.current?.contentWindow;
+                if (cw) {
+                  cw.postMessage(
+                    JSON.stringify({ event: 'command', func: 'playVideo', args: '' }),
+                    '*'
+                  );
+                  cw.postMessage(
+                    JSON.stringify({ event: 'command', func: 'unMute', args: '' }),
+                    '*'
+                  );
+                  cw.postMessage(
+                    JSON.stringify({ event: 'command', func: 'setVolume', args: [100] }),
+                    '*'
+                  );
+                }
+              } catch {}
+            }}
+          />
+        )}
 
         {/* Top Overlay Controls */}
         <div className="absolute top-2 left-2 right-2 flex items-center justify-between pointer-events-none z-10">
@@ -338,6 +403,20 @@ export const YouTubePlayerView = memo(function YouTubePlayerView({
 
         {/* Action Pills Row */}
         <div className="flex items-center gap-2 pt-1 overflow-x-auto scrollbar-hide">
+          {/* Lock Screen Background Audio Button */}
+          <button
+            onClick={toggleLockScreenMode}
+            className={`px-3.5 py-1.5 rounded-full border text-xs font-semibold flex items-center gap-1.5 active:scale-95 transition-all shrink-0 shadow-sm ${
+              isLockScreenAudio
+                ? 'bg-amber-500/25 border-amber-400 text-amber-300 ring-2 ring-amber-500/30 shadow-amber-500/20'
+                : 'bg-tg-surface border-tg-border/30 text-tg-text hover:bg-tg-surface/80'
+            }`}
+            title="Play Audio on Lock Screen"
+          >
+            <Headphones className={`w-3.5 h-3.5 ${isLockScreenAudio ? 'text-amber-300 animate-pulse' : 'text-tg-blue'}`} />
+            <span>{isLockScreenAudio ? 'Lock Screen Audio: ON' : 'Lock Screen Audio'}</span>
+          </button>
+
           <button
             onClick={() => setLiked(!liked)}
             className={`px-3.5 py-1.5 rounded-full border text-xs font-medium flex items-center gap-1.5 active:scale-95 transition-transform shrink-0 shadow-sm ${

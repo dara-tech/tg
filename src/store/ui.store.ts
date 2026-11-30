@@ -87,6 +87,7 @@ export interface KhmerFontMeta {
 }
 
 export type VoiceModelId = 'edge-piseth' | 'gemini-live' | 'google-translate' | 'native';
+export type VoiceAlertPersona = 'slang' | 'assistant' | 'cute' | 'minimal';
 
 export const KHMER_FONTS: Record<KhmerFontId, KhmerFontMeta> = {
   'krasar':              { name: 'Krasar (EPR Custom)', googleFamily: 'Krasar',              query: 'Kantumruy+Pro:wght@400;700',       category: 'Sans' },
@@ -168,6 +169,8 @@ interface UIState {
   notifyPreview: boolean;
   voiceNotifications: boolean;
   voiceModel: VoiceModelId;
+  voiceAlertPersona: VoiceAlertPersona;
+  voiceReadContent: boolean;
   lastSeenPrivacy: 'everybody' | 'contacts' | 'nobody';
   autoDownloadPhotos: boolean;
   autoDownloadVideos: boolean;
@@ -194,6 +197,8 @@ interface UIState {
   setNotify: (k: 'notifySound' | 'notifyVibration' | 'notifyPreview', v: boolean) => void;
   setVoiceNotifications: (v: boolean) => void;
   setVoiceModel: (m: VoiceModelId) => void;
+  setVoiceAlertPersona: (p: VoiceAlertPersona) => void;
+  setVoiceReadContent: (enabled: boolean) => void;
   setLastSeenPrivacy: (p: 'everybody' | 'contacts' | 'nobody') => void;
   setAutoDownload: (k: 'autoDownloadPhotos' | 'autoDownloadVideos', v: boolean) => void;
   setSidebarOpen: (v: boolean) => void;
@@ -225,6 +230,8 @@ export const useUIStore = create<UIState>()(
       notifyPreview: true,
       voiceNotifications: true,
       voiceModel: 'edge-piseth',
+      voiceAlertPersona: 'slang',
+      voiceReadContent: true,
       lastSeenPrivacy: 'everybody',
       autoDownloadPhotos: true,
       autoDownloadVideos: false,
@@ -251,6 +258,8 @@ export const useUIStore = create<UIState>()(
       setNotify: (k, v) => set({ [k]: v } as Partial<UIState>),
       setVoiceNotifications: (voiceNotifications) => set({ voiceNotifications }),
       setVoiceModel: (voiceModel) => set({ voiceModel }),
+      setVoiceAlertPersona: (voiceAlertPersona) => set({ voiceAlertPersona }),
+      setVoiceReadContent: (voiceReadContent) => set({ voiceReadContent }),
       setLastSeenPrivacy: (lastSeenPrivacy) => set({ lastSeenPrivacy }),
       setAutoDownload: (k, v) => set({ [k]: v } as Partial<UIState>),
       setSidebarOpen: (sidebarOpen) => set({ sidebarOpen }),
@@ -296,6 +305,8 @@ export const useUIStore = create<UIState>()(
         notifyPreview: s.notifyPreview,
         voiceNotifications: s.voiceNotifications,
         voiceModel: s.voiceModel,
+        voiceAlertPersona: s.voiceAlertPersona,
+        voiceReadContent: s.voiceReadContent,
         lastSeenPrivacy: s.lastSeenPrivacy,
         autoDownloadPhotos: s.autoDownloadPhotos,
         autoDownloadVideos: s.autoDownloadVideos,

@@ -12,6 +12,9 @@ import { useEffect, useRef } from 'react';
 import {
   unlockAndStartBackgroundAudio,
   stopBackgroundAudioSession,
+  startLockScreenAudio,
+  stopLockScreenAudio,
+  isLockScreenAudioActive,
 } from '@/services/youtubeBackgroundAudio.service';
 
 export function GlobalYouTubePlayer() {
@@ -37,21 +40,25 @@ export function GlobalYouTubePlayer() {
 
   useEffect(() => {
     if (currentVideo && playerMode !== 'closed') {
-      unlockAndStartBackgroundAudio(currentVideo, (cmd) => {
-        try {
-          pipIframeRef.current?.contentWindow?.postMessage(
-            JSON.stringify({ event: 'command', func: cmd, args: '' }),
-            '*'
-          );
-        } catch {}
-      });
+      if (isAudioOnly || playerMode === 'bar') {
+        startLockScreenAudio(currentVideo);
+      } else {
+        unlockAndStartBackgroundAudio(currentVideo, (cmd) => {
+          try {
+            pipIframeRef.current?.contentWindow?.postMessage(
+              JSON.stringify({ event: 'command', func: cmd, args: '' }),
+              '*'
+            );
+          } catch {}
+        });
+      }
     } else {
       stopBackgroundAudioSession();
     }
     return () => {
       stopBackgroundAudioSession();
     };
-  }, [currentVideo?.id, playerMode]);
+  }, [currentVideo?.id, playerMode, isAudioOnly]);
 
   if (!currentVideo || playerMode === 'closed' || isOnYouTubeScreen) {
     return null;
@@ -153,13 +160,10 @@ export function GlobalYouTubePlayer() {
             <Volume2 className="w-6 h-6 text-sky-400 animate-pulse mb-1.5" />
             <p className="text-xs font-medium text-white line-clamp-1">{currentVideo.title}</p>
             <p className="text-[10px] text-white/60">{currentVideo.channel}</p>
-            <iframe
-              ref={pipIframeRef}
-              src={embedUrl}
-              title={currentVideo.title}
-              className="w-1 h-1 opacity-0 pointer-events-none absolute"
-              allow="autoplay; encrypted-media"
-            />
+            <div className="flex items-center gap-1 mt-1 text-[10px] text-emerald-400">
+              <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-ping" />
+              <span>Lock Screen Audio Active</span>
+            </div>
           </div>
         ) : (
           <iframe

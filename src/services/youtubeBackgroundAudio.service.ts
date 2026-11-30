@@ -1,69 +1,78 @@
 import type { YouTubeVideo } from '@/store/youtube.store';
 
-let silentAudio: HTMLAudioElement | null = null;
+let bgAudio: HTMLAudioElement | null = null;
+let activeVideoId: string | null = null;
+let isAudioActive = false;
+let currentActiveVideo: YouTubeVideo | null = null;
 let activeCommandHandler: ((command: 'playVideo' | 'pauseVideo' | 'stopVideo') => void) | null = null;
-let isSessionActive = false;
+let listeners: Array<(active: boolean) => void> = [];
 
-function getOrCreateAudio(): HTMLAudioElement {
-  if (!silentAudio && typeof window !== 'undefined') {
-    silentAudio = new Audio('/audio/silence.wav');
-    silentAudio.loop = true;
-    silentAudio.preload = 'auto';
-    silentAudio.setAttribute('playsinline', 'true');
-    silentAudio.setAttribute('webkit-playsinline', 'true');
-    silentAudio.setAttribute('x-webkit-airplay', 'allow');
-  }
-  return silentAudio!;
+export function subscribeLockScreenAudio(fn: (active: boolean) => void) {
+  listeners.push(fn);
+  return () => {
+    listeners = listeners.filter((l) => l !== fn);
+  };
 }
 
-function handleVisibility() {
-  if (!isSessionActive) return;
+function notifyListeners(active: boolean) {
+  listeners.forEach((l) => l(active));
+}
 
-  const audio = getOrCreateAudio();
-  if (document.hidden) {
-    // Screen was locked or switched away
-    audio.play().catch(() => {});
-    // Burst command to prevent iOS Safari auto-pause
-    activeCommandHandler?.('playVideo');
-    setTimeout(() => activeCommandHandler?.('playVideo'), 150);
-    setTimeout(() => activeCommandHandler?.('playVideo'), 450);
-    setTimeout(() => activeCommandHandler?.('playVideo'), 900);
-  } else {
-    // User unlocked screen or brought PWA to foreground
-    activeCommandHandler?.('playVideo');
+export function getOrCreateAudio(): HTMLAudioElement {
+  if (!bgAudio && typeof window !== 'undefined') {
+    bgAudio = new Audio();
+    bgAudio.preload = 'auto';
+    bgAudio.setAttribute('playsinline', 'true');
+    bgAudio.setAttribute('webkit-playsinline', 'true');
+    bgAudio.setAttribute('x-webkit-airplay', 'allow');
   }
+  return bgAudio!;
 }
 
 /**
- * Call synchronously inside a user gesture (tap/click) or when video starts
- * to claim the iOS/Android background audio session.
+ * Start direct audio stream for YouTube video.
+ * Continues playing on the iOS Lock Screen without stopping!
  */
-export function unlockAndStartBackgroundAudio(
-  video: YouTubeVideo,
-  onCommand?: (command: 'playVideo' | 'pauseVideo' | 'stopVideo') => void
-) {
+export function startLockScreenAudio(video: YouTubeVideo): void {
   if (typeof window === 'undefined') return;
 
-  isSessionActive = true;
-  if (onCommand) {
-    activeCommandHandler = onCommand;
+  currentActiveVideo = video;
+  const audio = getOrCreateAudio();
+
+  const origin =
+    typeof window !== 'undefined' &&
+    window.location.origin &&
+    !window.location.origin.startsWith('capacitor') &&
+    !window.location.origin.startsWith('http://localhost')
+      ? window.location.origin
+      : 'https://tg-teal-xi.vercel.app';
+
+  const effectiveOrigin =
+    typeof window !== 'undefined' && window.location.hostname === 'localhost'
+      ? window.location.origin
+      : origin;
+
+  const streamUrl = `${effectiveOrigin}/api/youtube/stream?id=${video.id}`;
+
+  if (activeVideoId !== video.id) {
+    audio.src = streamUrl;
+    activeVideoId = video.id;
   }
 
-  const audio = getOrCreateAudio();
-  audio.play().catch(() => {
-    // Will resume on subsequent user tap
+  isAudioActive = true;
+  notifyListeners(true);
+
+  audio.play().catch((err) => {
+    console.warn('[LockScreen Audio] Audio play notice:', err);
   });
 
-  document.removeEventListener('visibilitychange', handleVisibility);
-  document.addEventListener('visibilitychange', handleVisibility);
-
-  // Setup Native MediaSession (iOS Lock Screen / Control Center / Android Media)
+  // Setup Native MediaSession (iOS Lock Screen / Control Center / Apple Watch)
   if ('mediaSession' in navigator) {
     try {
       navigator.mediaSession.metadata = new MediaMetadata({
-        title: video.title || 'YouTube Video',
-        artist: video.channel || 'YouTube Media Player',
-        album: 'Telegram YouTube Hub',
+        title: video.title || 'YouTube Audio',
+        artist: video.channel || 'Telegram YouTube Media',
+        album: 'Telegram Media Player',
         artwork: [
           { src: video.thumbnail, sizes: '512x512', type: 'image/jpeg' },
           { src: video.thumbnail, sizes: '256x256', type: 'image/jpeg' },
@@ -74,29 +83,115 @@ export function unlockAndStartBackgroundAudio(
       navigator.mediaSession.playbackState = 'playing';
 
       navigator.mediaSession.setActionHandler('play', () => {
-        const a = getOrCreateAudio();
-        a.play().catch(() => {});
+        audio.play().catch(() => {});
         navigator.mediaSession.playbackState = 'playing';
         activeCommandHandler?.('playVideo');
       });
 
       navigator.mediaSession.setActionHandler('pause', () => {
-        const a = getOrCreateAudio();
-        a.pause();
+        audio.pause();
         navigator.mediaSession.playbackState = 'paused';
         activeCommandHandler?.('pauseVideo');
       });
 
       navigator.mediaSession.setActionHandler('stop', () => {
-        const a = getOrCreateAudio();
-        a.pause();
-        navigator.mediaSession.playbackState = 'none';
+        stopLockScreenAudio();
         activeCommandHandler?.('stopVideo');
       });
+
+      navigator.mediaSession.setActionHandler('seekto', (details) => {
+        if (details.seekTime !== undefined && audio) {
+          audio.currentTime = details.seekTime;
+        }
+      });
+
+      navigator.mediaSession.setActionHandler('seekbackward', (details) => {
+        if (audio) {
+          audio.currentTime = Math.max(0, audio.currentTime - (details.seekOffset || 10));
+        }
+      });
+
+      navigator.mediaSession.setActionHandler('seekforward', (details) => {
+        if (audio) {
+          audio.currentTime = Math.min(audio.duration || 99999, audio.currentTime + (details.seekOffset || 10));
+        }
+      });
+
+      // Synchronize timeline progress scrubber on iOS Lock Screen
+      audio.ontimeupdate = () => {
+        if (
+          'setPositionState' in navigator.mediaSession &&
+          audio.duration &&
+          !isNaN(audio.duration) &&
+          audio.duration > 0
+        ) {
+          try {
+            navigator.mediaSession.setPositionState({
+              duration: audio.duration,
+              playbackRate: audio.playbackRate || 1.0,
+              position: Math.min(audio.currentTime, audio.duration),
+            });
+          } catch {}
+        }
+      };
     } catch (e) {
-      console.warn('MediaSession error:', e);
+      console.warn('[LockScreen Audio] MediaSession setup notice:', e);
     }
   }
+}
+
+/**
+ * Stop Lock Screen background audio
+ */
+export function stopLockScreenAudio(): void {
+  if (bgAudio) {
+    try {
+      bgAudio.pause();
+      bgAudio.currentTime = 0;
+    } catch {}
+  }
+  isAudioActive = false;
+  activeVideoId = null;
+  notifyListeners(false);
+
+  if ('mediaSession' in navigator) {
+    try {
+      navigator.mediaSession.playbackState = 'none';
+      navigator.mediaSession.metadata = null;
+    } catch {}
+  }
+}
+
+export function isLockScreenAudioActive(): boolean {
+  return isAudioActive;
+}
+
+function handleVisibility() {
+  if (document.hidden) {
+    // When screen locks or app moves to background:
+    // If user has not started Lock Screen Audio yet, automatically start audio stream so playback doesn't stop!
+    if (!isAudioActive && currentActiveVideo) {
+      startLockScreenAudio(currentActiveVideo);
+    } else if (bgAudio && bgAudio.paused && isAudioActive) {
+      bgAudio.play().catch(() => {});
+    }
+  }
+}
+
+/**
+ * Backward-compatible session initializer
+ */
+export function unlockAndStartBackgroundAudio(
+  video: YouTubeVideo,
+  onCommand?: (command: 'playVideo' | 'pauseVideo' | 'stopVideo') => void
+) {
+  currentActiveVideo = video;
+  if (onCommand) {
+    activeCommandHandler = onCommand;
+  }
+
+  document.removeEventListener('visibilitychange', handleVisibility);
+  document.addEventListener('visibilitychange', handleVisibility);
 }
 
 export function setBackgroundAudioCommandHandler(
@@ -105,28 +200,9 @@ export function setBackgroundAudioCommandHandler(
   activeCommandHandler = handler;
 }
 
-/**
- * Cleanly releases background audio session
- */
 export function stopBackgroundAudioSession() {
-  if (typeof window === 'undefined') return;
-
-  isSessionActive = false;
+  stopLockScreenAudio();
+  currentActiveVideo = null;
   activeCommandHandler = null;
-
-  if (silentAudio) {
-    try {
-      silentAudio.pause();
-      silentAudio.currentTime = 0;
-    } catch {}
-  }
-
   document.removeEventListener('visibilitychange', handleVisibility);
-
-  if ('mediaSession' in navigator) {
-    try {
-      navigator.mediaSession.playbackState = 'none';
-      navigator.mediaSession.metadata = null;
-    } catch {}
-  }
 }

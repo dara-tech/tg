@@ -41,6 +41,30 @@ function RouteLoadingFallback() {
   );
 }
 
+function getFunnyVoiceAlert(name: string): string {
+  const isKhmer = /[\u1780-\u17FF]/.test(name);
+
+  const khmerAlerts = [
+    `ចុម! ${name} ឆាតមកហើយប្រូ!`,
+    `អីយ៉ា! ${name} រកប្រូឯងហើយ!`,
+    `ប្រូៗ! ${name} ឆាតមក! មើលតិចទៅ!`,
+    `ហាសហា! ${name} ឆាតមកទៀតហើយ ប្រយ័ត្នគេខឹង!`,
+    `តិចៗប្រូ! ${name} កំពុងឆាតមក!`,
+    `នែប្រូ! ${name} ឆាតមកហើយ ឆ្លើយគេលឿនទៅ!`,
+  ];
+
+  const englishAlerts = [
+    `Yo bro! ${name} is texting you!`,
+    `Uh-oh! ${name} just slid into your chat!`,
+    `Ayy boss! ${name} wants you!`,
+    `Incoming alert! ${name} is calling for you!`,
+    `Hey bro, ${name} just sent a message!`,
+  ];
+
+  const list = isKhmer ? khmerAlerts : englishAlerts;
+  return list[Math.floor(Math.random() * list.length)];
+}
+
 function ChatRoute() {
   const { id } = useParams<{ id: string }>();
   return (
@@ -140,14 +164,11 @@ export default function App() {
           chatId: peerKey,
         });
 
-        // Voice Notification: speak incoming message out loud via native TTS
+        // Funny Voice Notification: announce WHO sent the chat in a fun, lively way!
         const voiceNotifEnabled = useUIStore.getState().voiceNotifications ?? true;
         if (voiceNotifEnabled) {
-          const isKhmer = /[\u1780-\u17FF]/.test(body) || /[\u1780-\u17FF]/.test(chatTitle);
-          const speech = isKhmer
-            ? `${chatTitle} ផ្ញើសារថា៖ ${body}`
-            : `${chatTitle} says: ${body}`;
-          speakText(speech).catch(() => {});
+          const funnySpeech = getFunnyVoiceAlert(chatTitle);
+          speakText(funnySpeech, 'en-US', { rate: 1.05, pitch: 1.1 }).catch(() => {});
         }
       }
     });

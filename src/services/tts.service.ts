@@ -4,8 +4,16 @@ import { TextToSpeech } from '@capacitor-community/text-to-speech';
 /**
  * Speak text out loud using native iOS AVSpeechSynthesizer or Web Speech API
  */
-export async function speakText(text: string, lang = 'en-US') {
+export async function speakText(
+  text: string,
+  lang = 'en-US',
+  options?: { rate?: number; pitch?: number; volume?: number }
+) {
   if (!text || !text.trim()) return;
+
+  const rate = options?.rate ?? 1.05;
+  const pitch = options?.pitch ?? 1.1;
+  const volume = options?.volume ?? 1.0;
 
   // Detect if text contains Khmer Unicode characters (U+1780 to U+17FF)
   const hasKhmer = /[\u1780-\u17FF]/.test(text);
@@ -17,9 +25,9 @@ export async function speakText(text: string, lang = 'en-US') {
       await TextToSpeech.speak({
         text: text.trim(),
         lang: selectedLang,
-        rate: 1.0,
-        pitch: 1.0,
-        volume: 1.0,
+        rate,
+        pitch,
+        volume,
         category: 'ambient',
       });
       return;
@@ -29,7 +37,8 @@ export async function speakText(text: string, lang = 'en-US') {
         await TextToSpeech.speak({
           text: text.trim(),
           lang: 'en-US',
-          rate: 1.0,
+          rate,
+          pitch,
         });
         return;
       } catch (innerErr) {
@@ -43,8 +52,8 @@ export async function speakText(text: string, lang = 'en-US') {
     window.speechSynthesis.cancel();
     const utterance = new SpeechSynthesisUtterance(text.trim());
     utterance.lang = selectedLang;
-    utterance.rate = 1.0;
-    utterance.pitch = 1.0;
+    utterance.rate = rate;
+    utterance.pitch = pitch;
     window.speechSynthesis.speak(utterance);
   }
 }

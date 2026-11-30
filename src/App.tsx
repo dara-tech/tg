@@ -7,7 +7,9 @@ import { SwipeNavigation } from './components/layout/SwipeNavigation';
 import { initNotifications, showNativeNotification } from './services/notification.service';
 import { onMTProtoUpdate } from './core/telegram/mtproto.client';
 import { useDialogsStore } from './store/dialogs.store';
+import { useUIStore } from './store/ui.store';
 import { parseMedia, getMediaPreviewLabel } from './services/telegram.real';
+import { speakText } from './services/tts.service';
 
 import HomePage from './app/page';
 import ChatListScreen from './features/chat-list/ChatListScreen';
@@ -137,6 +139,16 @@ export default function App() {
           body,
           chatId: peerKey,
         });
+
+        // Voice Notification: speak incoming message out loud via native TTS
+        const voiceNotifEnabled = useUIStore.getState().voiceNotifications ?? true;
+        if (voiceNotifEnabled) {
+          const isKhmer = /[\u1780-\u17FF]/.test(body) || /[\u1780-\u17FF]/.test(chatTitle);
+          const speech = isKhmer
+            ? `${chatTitle} ផ្ញើសារថា៖ ${body}`
+            : `${chatTitle} says: ${body}`;
+          speakText(speech).catch(() => {});
+        }
       }
     });
 

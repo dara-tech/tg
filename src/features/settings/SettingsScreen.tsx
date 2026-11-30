@@ -866,6 +866,17 @@ export default function SettingsScreen() {
               <Toggle checked={row.val} onChange={(v) => ui.setNotify(row.key, v)} />
             </div>
           ))}
+
+          <div className="flex items-center justify-between py-2.5 border-t border-tg-border/50">
+            <div>
+              <span className="text-tg-text text-sm font-medium">Voice Notification (TTS)</span>
+              <p className="text-[11px] text-tg-text-secondary">Announce incoming messages out loud</p>
+            </div>
+            <Toggle
+              checked={ui.voiceNotifications ?? true}
+              onChange={(v) => ui.setVoiceNotifications(v)}
+            />
+          </div>
           <Button onClick={() => setPanel(null)}>Done</Button>
         </div>
       </BottomSheet>

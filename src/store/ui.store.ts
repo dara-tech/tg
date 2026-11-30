@@ -164,6 +164,7 @@ interface UIState {
   notifySound: boolean;
   notifyVibration: boolean;
   notifyPreview: boolean;
+  voiceNotifications: boolean;
   lastSeenPrivacy: 'everybody' | 'contacts' | 'nobody';
   autoDownloadPhotos: boolean;
   autoDownloadVideos: boolean;
@@ -188,6 +189,7 @@ interface UIState {
   setFontSize: (s: number) => void;
   setLanguage: (l: string) => void;
   setNotify: (k: 'notifySound' | 'notifyVibration' | 'notifyPreview', v: boolean) => void;
+  setVoiceNotifications: (v: boolean) => void;
   setLastSeenPrivacy: (p: 'everybody' | 'contacts' | 'nobody') => void;
   setAutoDownload: (k: 'autoDownloadPhotos' | 'autoDownloadVideos', v: boolean) => void;
   setSidebarOpen: (v: boolean) => void;
@@ -217,6 +219,7 @@ export const useUIStore = create<UIState>()(
       notifySound: true,
       notifyVibration: true,
       notifyPreview: true,
+      voiceNotifications: true,
       lastSeenPrivacy: 'everybody',
       autoDownloadPhotos: true,
       autoDownloadVideos: false,
@@ -241,6 +244,7 @@ export const useUIStore = create<UIState>()(
       setFontSize: (fontSize) => set({ fontSize }),
       setLanguage: (language) => set({ language }),
       setNotify: (k, v) => set({ [k]: v } as Partial<UIState>),
+      setVoiceNotifications: (voiceNotifications) => set({ voiceNotifications }),
       setLastSeenPrivacy: (lastSeenPrivacy) => set({ lastSeenPrivacy }),
       setAutoDownload: (k, v) => set({ [k]: v } as Partial<UIState>),
       setSidebarOpen: (sidebarOpen) => set({ sidebarOpen }),
@@ -284,6 +288,7 @@ export const useUIStore = create<UIState>()(
         notifySound: s.notifySound,
         notifyVibration: s.notifyVibration,
         notifyPreview: s.notifyPreview,
+        voiceNotifications: s.voiceNotifications,
         lastSeenPrivacy: s.lastSeenPrivacy,
         autoDownloadPhotos: s.autoDownloadPhotos,
         autoDownloadVideos: s.autoDownloadVideos,

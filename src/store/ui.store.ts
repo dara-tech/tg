@@ -4,6 +4,28 @@ import { persist } from 'zustand/middleware';
 export type AccentId = 'blue' | 'purple' | 'emerald' | 'orange' | 'rose' | 'slate';
 export type BgThemeId = 'white' | 'clay' | 'cream' | 'zen' | 'manga' | 'bento' | 'dark' | 'black';
 export type NavStyleId = 'pill' | 'classic' | 'card' | 'minimal';
+export type BubbleStyleId = 'modern' | 'squircle' | 'sharp' | 'pill' | 'glass';
+
+export const BUBBLE_STYLES: Record<
+  BubbleStyleId,
+  { name: string; short: string; desc: string; previewRadius: string }
+> = {
+  modern:   { name: 'Classic Smooth', short: 'Classic',  desc: 'Rounded with corner tuck (18px)', previewRadius: 'rounded-[16px] rounded-br-[4px]' },
+  squircle: { name: 'iOS Squircle',   short: 'Squircle', desc: 'Ultra-smooth curved pebble (24px)', previewRadius: 'rounded-[22px] rounded-br-[6px]' },
+  sharp:    { name: 'Minimal Sharp',  short: 'Sharp',    desc: 'Contemporary tech minimal (10px)', previewRadius: 'rounded-[10px] rounded-br-[2px]' },
+  pill:     { name: 'Full Capsule',   short: 'Capsule',  desc: 'Pill capsule rounded corners',     previewRadius: 'rounded-full rounded-br-md' },
+  glass:    { name: 'Frosted Glass',  short: 'Glass',    desc: 'Translucent frosted glass blur',  previewRadius: 'rounded-[16px] backdrop-blur-md' },
+};
+
+export const BUBBLE_COLOR_PRESETS: Array<{ id: string; name: string; gradient: string | null; color: string | null }> = [
+  { id: 'theme', name: 'Default', gradient: null, color: null },
+  { id: 'ocean', name: 'Ocean', gradient: 'linear-gradient(135deg, #06B6D4 0%, #3B82F6 100%)', color: '#0EA5E9' },
+  { id: 'sunset', name: 'Sunset', gradient: 'linear-gradient(135deg, #F97316 0%, #EC4899 100%)', color: '#F43F5E' },
+  { id: 'aurora', name: 'Aurora', gradient: 'linear-gradient(135deg, #10B981 0%, #06B6D4 100%)', color: '#10B981' },
+  { id: 'violet', name: 'Violet', gradient: 'linear-gradient(135deg, #8B5CF6 0%, #D946EF 100%)', color: '#8B5CF6' },
+  { id: 'charcoal', name: 'Charcoal', gradient: '#18181B', color: '#18181B' },
+  { id: 'cherry', name: 'Cherry', gradient: 'linear-gradient(135deg, #E11D48 0%, #BE123C 100%)', color: '#E11D48' },
+];
 export type ChatWallpaperId =
   | 'default'
   | 'telegram-doodle'
@@ -130,6 +152,8 @@ interface UIState {
   theme: BgThemeId;
   accent: AccentId;
   navStyle: NavStyleId;
+  bubbleStyle: BubbleStyleId;
+  bubbleColor: string | null;
   khmerFont: KhmerFontId;
   chatWallpaper: ChatWallpaperId;
   chatWallpaperImage: string | null;
@@ -154,6 +178,8 @@ interface UIState {
   setTheme: (t: BgThemeId) => void;
   setAccent: (a: AccentId) => void;
   setNavStyle: (s: NavStyleId) => void;
+  setBubbleStyle: (s: BubbleStyleId) => void;
+  setBubbleColor: (c: string | null) => void;
   setKhmerFont: (f: KhmerFontId) => void;
   setChatWallpaper: (w: ChatWallpaperId) => void;
   setChatWallpaperImage: (img: string | null) => void;
@@ -179,6 +205,8 @@ export const useUIStore = create<UIState>()(
       theme: 'black',
       accent: 'purple',
       navStyle: 'minimal',
+      bubbleStyle: 'modern',
+      bubbleColor: null,
       khmerFont: 'hanuman',
       chatWallpaper: 'default',
       chatWallpaperImage: null,
@@ -203,6 +231,8 @@ export const useUIStore = create<UIState>()(
       setTheme: (theme) => set({ theme }),
       setAccent: (accent) => set({ accent }),
       setNavStyle: (navStyle) => set({ navStyle }),
+      setBubbleStyle: (bubbleStyle) => set({ bubbleStyle }),
+      setBubbleColor: (bubbleColor) => set({ bubbleColor }),
       setKhmerFont: (khmerFont) => set({ khmerFont }),
       setChatWallpaper: (chatWallpaper) => set({ chatWallpaper }),
       setChatWallpaperImage: (chatWallpaperImage) => set({ chatWallpaperImage }),

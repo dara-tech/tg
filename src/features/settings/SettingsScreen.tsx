@@ -40,7 +40,7 @@ import { ChatWallpaperLayer } from '@/components/ui/ChatWallpaperLayer';
 import { Input }       from '@/components/ui/Input';
 import { toast }       from '@/components/ui/Toast';
 import { useAuthStore } from '@/store/auth.store';
-import { ALL_KHMER_GOOGLE_FONTS_URL, ACCENT_COLORS, BG_THEMES, CHAT_WALLPAPERS, KHMER_FONTS, NAV_STYLES, useUIStore, type AccentId, type BgThemeId, type ChatWallpaperId, type KhmerFontId, type NavStyleId } from '@/store/ui.store';
+import { ALL_KHMER_GOOGLE_FONTS_URL, ACCENT_COLORS, BG_THEMES, BUBBLE_COLOR_PRESETS, BUBBLE_STYLES, CHAT_WALLPAPERS, KHMER_FONTS, NAV_STYLES, useUIStore, type AccentId, type BgThemeId, type BubbleStyleId, type ChatWallpaperId, type KhmerFontId, type NavStyleId } from '@/store/ui.store';
 import { fetchRealProfile, isMTProtoConfigured, updateRealProfile } from '@/services/telegram.real';
 import { call } from '@/core/telegram/mtproto.client';
 import { logOut } from '@/services/auth.real';
@@ -296,6 +296,7 @@ export default function SettingsScreen() {
   const safeTheme = BG_THEMES[ui.theme] ? ui.theme : 'black';
   const safeAccent = ACCENT_COLORS[ui.accent] ? ui.accent : 'purple';
   const safeNavStyle = NAV_STYLES[ui.navStyle] ? ui.navStyle : 'minimal';
+  const safeBubbleStyle = BUBBLE_STYLES[ui.bubbleStyle] ? ui.bubbleStyle : 'modern';
 
   return (
     <div className="flex flex-col h-full bg-tg-bg-tertiary">
@@ -497,6 +498,120 @@ export default function SettingsScreen() {
                   </button>
                 );
               })}
+            </div>
+          </div>
+
+          {/* CHAT BUBBLE CUSTOMIZATION */}
+          <div className="pt-3 border-t border-tg-border/20 space-y-3">
+            <div>
+              <p className="text-tg-text text-sm font-semibold">Chat Bubble Style</p>
+              <p className="text-tg-text-hint text-xs">
+                {BUBBLE_STYLES[safeBubbleStyle].name} · {BUBBLE_STYLES[safeBubbleStyle].desc}
+              </p>
+            </div>
+
+            {/* Interactive Live Chat Bubble Simulator */}
+            <div className="p-3 rounded-2xl bg-tg-bg-tertiary/80 border border-tg-border/30 space-y-2">
+              <div className="flex items-start gap-2 max-w-[85%]">
+                <div
+                  className={`px-3 py-2 text-xs bg-tg-bg border border-tg-border/30 text-tg-text shadow-sm ${
+                    safeBubbleStyle === 'squircle'
+                      ? 'rounded-[20px] rounded-bl-[6px]'
+                      : safeBubbleStyle === 'sharp'
+                      ? 'rounded-[8px] rounded-bl-[2px]'
+                      : safeBubbleStyle === 'pill'
+                      ? 'rounded-[24px] rounded-bl-[8px]'
+                      : safeBubbleStyle === 'glass'
+                      ? 'rounded-[16px] rounded-bl-[4px] backdrop-blur-md bg-white/75 dark:bg-white/10'
+                      : 'rounded-[16px] rounded-bl-[4px]'
+                  }`}
+                >
+                  <p>How does this custom bubble look?</p>
+                  <span className="text-[9px] text-tg-text-hint block text-right mt-0.5">10:42</span>
+                </div>
+              </div>
+
+              <div className="flex items-end justify-end gap-2 ml-auto max-w-[85%]">
+                <div
+                  style={ui.bubbleColor ? { background: ui.bubbleColor, color: '#FFFFFF' } : undefined}
+                  className={`px-3 py-2 text-xs shadow-sm ${!ui.bubbleColor ? 'bg-tg-blue text-white' : ''} ${
+                    safeBubbleStyle === 'squircle'
+                      ? 'rounded-[20px] rounded-br-[6px]'
+                      : safeBubbleStyle === 'sharp'
+                      ? 'rounded-[8px] rounded-br-[2px]'
+                      : safeBubbleStyle === 'pill'
+                      ? 'rounded-[24px] rounded-br-[8px]'
+                      : safeBubbleStyle === 'glass'
+                      ? 'rounded-[16px] rounded-br-[4px] backdrop-blur-md bg-tg-blue/85 border border-white/20'
+                      : 'rounded-[16px] rounded-br-[4px]'
+                  }`}
+                >
+                  <p>Super clean and sleek! ✨</p>
+                  <span className="text-[9px] text-white/70 block text-right mt-0.5">10:43 ✓✓</span>
+                </div>
+              </div>
+            </div>
+
+            {/* Bubble Shape Selector */}
+            <div className="grid grid-cols-5 gap-1.5">
+              {(Object.keys(BUBBLE_STYLES) as BubbleStyleId[]).map((id) => {
+                const active = safeBubbleStyle === id;
+                const b = BUBBLE_STYLES[id];
+                return (
+                  <button
+                    key={id}
+                    onClick={() => ui.setBubbleStyle(id)}
+                    className="flex flex-col items-center gap-1.5 focus:outline-none"
+                  >
+                    <div
+                      className={`w-full h-11 rounded-xl bg-tg-bg-tertiary flex items-center justify-center p-1 transition-all ${
+                        active
+                          ? 'border-2 border-tg-blue shadow-sm bg-tg-blue/5'
+                          : 'border border-tg-border/30 hover:border-tg-border/60'
+                      }`}
+                    >
+                      <div
+                        className={`w-7 h-5 ${b.previewRadius} ${
+                          active ? 'bg-tg-blue' : 'bg-tg-text-secondary/40'
+                        }`}
+                      />
+                    </div>
+                    <span className={`text-[10px] ${active ? 'text-tg-blue font-semibold' : 'text-tg-text-hint'}`}>
+                      {b.short}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+
+            {/* Bubble Color / Gradient Presets */}
+            <div className="pt-2">
+              <p className="text-tg-text-secondary text-xs font-medium mb-1.5">Bubble Tint & Gradient</p>
+              <div className="flex items-center gap-2 overflow-x-auto no-scrollbar py-1">
+                {BUBBLE_COLOR_PRESETS.map((preset) => {
+                  const active =
+                    preset.id === 'theme' ? ui.bubbleColor === null : ui.bubbleColor === preset.gradient;
+                  return (
+                    <button
+                      key={preset.id}
+                      onClick={() => ui.setBubbleColor(preset.gradient)}
+                      className={`px-3 py-1.5 rounded-full text-xs font-semibold shrink-0 transition-all flex items-center gap-1.5 border ${
+                        active
+                          ? 'border-tg-blue shadow-sm scale-105'
+                          : 'border-tg-border/40 hover:border-tg-border/70 text-tg-text-secondary'
+                      }`}
+                    >
+                      <span
+                        className="w-3 h-3 rounded-full border border-black/10 shrink-0 shadow-inner"
+                        style={{
+                          background: preset.gradient || 'var(--tg-blue, #2563EB)',
+                        }}
+                      />
+                      <span className={active ? 'text-tg-text font-bold' : ''}>{preset.name}</span>
+                    </button>
+                  );
+                })}
+              </div>
             </div>
           </div>
         </div>

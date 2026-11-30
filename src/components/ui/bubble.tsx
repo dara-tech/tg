@@ -1,6 +1,7 @@
 'use client';
 import * as React from 'react';
 import clsx from 'clsx';
+import { useUIStore, type BubbleStyleId } from '@/store/ui.store';
 
 export type BubbleVariant =
   | 'default'
@@ -28,14 +29,37 @@ export interface BubbleProps extends React.HTMLAttributes<HTMLDivElement> {
   align?: BubbleAlign;
 }
 
+const getBubbleCornerClass = (style: BubbleStyleId, align: BubbleAlign): string => {
+  switch (style) {
+    case 'squircle':
+      return align === 'end' ? 'rounded-[24px] rounded-br-[7px]' : 'rounded-[24px] rounded-bl-[7px]';
+    case 'sharp':
+      return align === 'end' ? 'rounded-[10px] rounded-br-[2px]' : 'rounded-[10px] rounded-bl-[2px]';
+    case 'pill':
+      return align === 'end' ? 'rounded-[28px] rounded-br-[12px]' : 'rounded-[28px] rounded-bl-[12px]';
+    case 'glass':
+      return align === 'end' ? 'rounded-[18px] rounded-br-[5px]' : 'rounded-[18px] rounded-bl-[5px]';
+    case 'modern':
+    default:
+      return align === 'end' ? 'rounded-[18px] rounded-br-[5px]' : 'rounded-[18px] rounded-bl-[5px]';
+  }
+};
+
 export const Bubble = React.forwardRef<HTMLDivElement, BubbleProps>(
-  ({ className, variant = 'default', align = 'start', children, ...props }, ref) => {
+  ({ className, variant = 'default', align = 'start', children, style, ...props }, ref) => {
+    const bubbleStyle = useUIStore((s) => s.bubbleStyle) || 'modern';
+    const bubbleColor = useUIStore((s) => s.bubbleColor);
+
+    const isGlass = bubbleStyle === 'glass';
+    const hasCustomColor = align === 'end' && variant === 'default' && Boolean(bubbleColor);
+
     return (
       <div
         ref={ref}
         data-slot="bubble"
         data-align={align}
         data-variant={variant}
+        data-bubble-style={bubbleStyle}
         className={clsx(
           'group/bubble relative flex w-fit max-w-full min-w-0 flex-col gap-1',
           align === 'end' ? 'ml-auto items-end' : 'mr-auto items-start',
@@ -45,10 +69,21 @@ export const Bubble = React.forwardRef<HTMLDivElement, BubbleProps>(
       >
         <div
           data-slot="bubble-surface"
+          style={
+            hasCustomColor
+              ? {
+                  background: bubbleColor!,
+                  borderColor: 'transparent',
+                  color: '#FFFFFF',
+                }
+              : undefined
+          }
           className={clsx(
-            'relative max-w-full min-w-0 rounded-[18px] overflow-hidden text-sm transition-colors',
+            'relative max-w-full min-w-0 overflow-hidden text-sm transition-all',
             variant !== 'ghost' && 'shadow-sm',
-            align === 'end' ? 'rounded-br-[5px]' : 'rounded-bl-[5px]',
+            getBubbleCornerClass(bubbleStyle, align),
+            isGlass && align === 'end' && '!backdrop-blur-2xl !bg-tg-blue/85 !border !border-white/20 !text-white',
+            isGlass && align === 'start' && '!backdrop-blur-2xl !bg-white/70 dark:!bg-white/10 !border !border-white/30 dark:!border-white/10',
             variantStyles[variant]
           )}
         >

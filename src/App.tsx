@@ -78,12 +78,12 @@ function ProfileRoute() {
 export default function App() {
   const navigate = useNavigate();
 
-  // Sync native app icon badge number with total unread messages count
+  // Sync native app icon badge number with total unread messages count (excluding muted chats)
   useEffect(() => {
     let lastCount = -1;
     const syncBadge = () => {
       const dialogs = useDialogsStore.getState().dialogs;
-      const total = dialogs.reduce((acc, d) => acc + (d.unreadCount > 0 ? d.unreadCount : 0), 0);
+      const total = dialogs.reduce((acc, d) => acc + (!d.isMuted && d.unreadCount > 0 ? d.unreadCount : 0), 0);
       if (total !== lastCount) {
         lastCount = total;
         setAppBadgeCount(total);
@@ -197,14 +197,20 @@ export default function App() {
           body = 'New message';
         }
 
-        // Compute unread count for badge
+        const isMuted = Boolean(dialog?.isMuted);
+
+        // If chat is muted, never speak voice alerts or play notification chimes
+        const uiState = useUIStore.getState();
+        const soundEnabled = (uiState.notifySound ?? true) && !isMuted;
+        const voiceNotifEnabled = (uiState.voiceNotifications ?? true) && !isMuted;
+
+        // Compute unread count for badge (excluding muted chats)
         const currentUnread = useDialogsStore.getState().dialogs.reduce(
-          (acc, d) => acc + (d.unreadCount > 0 ? d.unreadCount : 0),
+          (acc, d) => acc + (!d.isMuted && d.unreadCount > 0 ? d.unreadCount : 0),
           0
         );
 
-        // Funny Voice Notification: trigger natural voice cleanly with rate-limit to prevent voice collision
-        const voiceNotifEnabled = useUIStore.getState().voiceNotifications ?? true;
+        // Funny Voice Notification: trigger natural voice cleanly with rate-limit (only for non-muted chats)
         if (voiceNotifEnabled) {
           const now = Date.now();
           const lastChatAlert = lastChatVoiceAlertTime.get(peerKey) || 0;
@@ -226,8 +232,8 @@ export default function App() {
           avatarUrl,
           avatarLetters: dialog?.avatarLetters || chatTitle.charAt(0),
           avatarColor: dialog?.avatarColor || '#3390EC',
-          badge: currentUnread + 1,
-          sound: voiceNotifEnabled ? null : 'default',
+          badge: isMuted ? currentUnread : currentUnread + 1,
+          sound: soundEnabled && !voiceNotifEnabled ? 'default' : null,
         });
       }
     });

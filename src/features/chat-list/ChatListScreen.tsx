@@ -43,7 +43,7 @@ import { useAuthStore } from '@/store/auth.store';
 import { useDialogsStore, type DialogMediaMeta } from '@/store/dialogs.store';
 import { getCachedMessages, setCachedMessages } from '@/core/storage/messages';
 import { onMTProtoUpdate } from '@/core/telegram/mtproto.client';
-import { createRealChannel, createRealGroup, downloadMediaUrl, fetchRealDialogs, fetchRealHistory, fetchRealStories, getMediaPreviewLabel, getMediaUrlSync, isMTProtoConfigured, parseMedia, toDialogMediaMeta, type MediaAttachment, type RawMedia, type RealDialogItem, type RealMessageItem, type RealStoryItem } from '@/services/telegram.real';
+import { createRealChannel, createRealGroup, downloadMediaUrl, fetchRealDialogs, fetchRealHistory, fetchRealStories, getMediaPreviewLabel, getMediaUrlSync, isMTProtoConfigured, parseMedia, toDialogMediaMeta, toggleMuteRealChat, type MediaAttachment, type RawMedia, type RealDialogItem, type RealMessageItem, type RealStoryItem } from '@/services/telegram.real';
 import { format, isToday, differenceInCalendarDays } from 'date-fns';
 
 type Tab = 'all' | 'personal' | 'groups' | 'channels' | 'unread';
@@ -868,9 +868,17 @@ export default function ChatListScreen() {
           </button>
           <button
             onClick={() => {
-              setDialogs(dialogs.map((d) => (selectedIds.includes(d.id) ? { ...d, isMuted: !d.isMuted } : d)));
+              selectedIds.forEach((sid) => {
+                const target = dialogs.find((d) => d.id === sid);
+                const next = !target?.isMuted;
+                useDialogsStore.getState().updateDialogMeta(sid, { isMuted: next });
+                if (isMTProtoConfigured() && target) {
+                  toggleMuteRealChat(String(target.peerId || target.id), next, target.accessHash).catch(() => {});
+                }
+              });
               setEditMode(false);
               setSelectedIds([]);
+              toast('Updated mute status', 'info');
             }}
             className="text-xs font-semibold text-tg-text px-3 py-1.5 rounded-full active:bg-tg-surface"
           >
@@ -1069,8 +1077,13 @@ export default function ChatListScreen() {
                 <span>{previewDialog.isPinned ? 'Unpin' : 'Pin to Top'}</span>
               </button>
               <button
-                onClick={() => {
-                  setDialogs(dialogs.map((d) => (d.id === previewDialog.id ? { ...d, isMuted: !d.isMuted } : d)));
+                onClick={async () => {
+                  const nextMuted = !previewDialog.isMuted;
+                  useDialogsStore.getState().updateDialogMeta(previewDialog.id, { isMuted: nextMuted });
+                  if (isMTProtoConfigured()) {
+                    await toggleMuteRealChat(String(previewDialog.peerId || previewDialog.id), nextMuted, previewDialog.accessHash).catch(() => {});
+                  }
+                  toast(nextMuted ? 'Chat muted' : 'Notifications unmuted', 'info');
                   setPreviewDialog(null);
                 }}
                 className="w-full flex items-center gap-3 px-4 py-3 text-sm text-tg-text hover:bg-tg-surface active:bg-tg-surface transition-colors text-left"

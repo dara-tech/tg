@@ -40,6 +40,7 @@ import {
   sendRealTextMessage,
   sendTyping,
   toUint8Array,
+  toggleMuteRealChat,
   uploadAndSendMedia,
   type RawMedia,
   type RealContactItem,
@@ -1525,7 +1526,16 @@ export default function ConversationScreen() {
             <User className="w-4 h-4 text-tg-blue" /><span>View Profile</span>
           </button>
           <button
-            onClick={() => { setMuted((v) => !v); setMenuOpen(false); toast(muted ? 'Notifications enabled' : 'Chat muted'); }}
+            onClick={async () => {
+              const nextMuted = !muted;
+              setMuted(nextMuted);
+              setMenuOpen(false);
+              useDialogsStore.getState().updateDialogMeta(chatMeta.id, { isMuted: nextMuted });
+              if (isMTProtoConfigured()) {
+                await toggleMuteRealChat(String(chatMeta.peerId || chatMeta.id), nextMuted, chatMeta.accessHash).catch(() => {});
+              }
+              toast(nextMuted ? 'Chat muted' : 'Notifications unmuted', 'info');
+            }}
             className="w-full flex items-center gap-3 px-3 py-3 rounded-xl text-tg-text active:bg-tg-surface text-left"
           >
             {muted ? <Bell className="w-4 h-4 text-tg-blue" /> : <BellOff className="w-4 h-4 text-tg-text-secondary" />}

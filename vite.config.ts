@@ -614,20 +614,20 @@ Output MUST be strict valid JSON with the following structure:
             res.end('Missing text');
             return;
           }
-          const clean = text.trim();
+          const clean = text.trim().replace(/(\S+)ៗ/g, '$1 $1').replace(/ៗ/g, '');
 
-          // 1. Try Microsoft Edge Neural Khmer Voice (Piseth)
+          // 1. Primary: Microsoft Edge Neural Khmer Voice (Piseth - 100% human-like)
           try {
             const { MsEdgeTTS, OUTPUT_FORMAT } = await import('msedge-tts');
             const tts = new MsEdgeTTS();
             await tts.setMetadata('km-KH-PisethNeural', OUTPUT_FORMAT.AUDIO_24KHZ_48KBITRATE_MONO_MP3);
-            const { audioStream } = tts.toStream(clean);
+            const { audioStream } = tts.toStream(clean, { rate: '+6%', pitch: '+3%' });
             const chunks: Buffer[] = [];
             const edgeBuffer = await new Promise<Buffer | null>((resolve) => {
               const timer = setTimeout(() => {
                 try { tts.close(); } catch {}
-                resolve(null);
-              }, 3000);
+                resolve(chunks.length > 0 ? Buffer.concat(chunks) : null);
+              }, 3500);
               audioStream.on('data', (c: Buffer) => chunks.push(c));
               audioStream.on('end', () => {
                 clearTimeout(timer);
@@ -637,7 +637,7 @@ Output MUST be strict valid JSON with the following structure:
               audioStream.on('error', () => {
                 clearTimeout(timer);
                 try { tts.close(); } catch {}
-                resolve(null);
+                resolve(chunks.length > 0 ? Buffer.concat(chunks) : null);
               });
             });
 

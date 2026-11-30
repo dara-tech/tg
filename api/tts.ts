@@ -1,3 +1,5 @@
+let geminiCooldownUntil = 0;
+
 export default async function handler(req: any, res: any) {
   // Support both req.query.text and url search params
   const text =
@@ -16,55 +18,55 @@ export default async function handler(req: any, res: any) {
     process.env.NEXT_PUBLIC_GEMINI_API_KEY ||
     '';
 
-  // 1. Primary: Gemini TTS models with Zephyr (Bright Voice)
-  // Gemini auto-detects Khmer and English natively without needing manual lang config.
-  // We cascade across available TTS models to gracefully bypass free tier quotas.
-  if (apiKey) {
-    const modelsToTry = [
-      'gemini-3.8-flash-lite-tts',
-      'gemini-3.8-flash-tts',
-      'gemini-3.1-flash-tts-preview',
-    ];
+  // 1. Try Gemini TTS if not currently in rate-limit cooldown
+  if (apiKey && Date.now() > geminiCooldownUntil) {
+    try {
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), 2000); // 2s strict timeout
 
-    for (const model of modelsToTry) {
-      try {
-        const geminiUrl = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${apiKey}`;
-        const geminiRes = await fetch(geminiUrl, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            contents: [{ parts: [{ text: clean }] }],
-            generationConfig: {
-              responseModalities: ['AUDIO'],
-              speechConfig: {
-                voiceConfig: {
-                  prebuiltVoiceConfig: {
-                    voiceName: 'Zephyr',
-                  },
+      const geminiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash-tts:generateContent?key=${apiKey}`;
+      const geminiRes = await fetch(geminiUrl, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        signal: controller.signal,
+        body: JSON.stringify({
+          contents: [{ parts: [{ text: clean }] }],
+          generationConfig: {
+            responseModalities: ['AUDIO'],
+            speechConfig: {
+              voiceConfig: {
+                prebuiltVoiceConfig: {
+                  voiceName: 'Zephyr',
                 },
               },
             },
-          }),
-        });
+          },
+        }),
+      });
 
-        if (geminiRes.ok) {
-          const geminiData = await geminiRes.json();
-          const inlinePart = geminiData?.candidates?.[0]?.content?.parts?.[0]?.inlineData;
-          if (inlinePart?.data) {
-            const buffer = Buffer.from(inlinePart.data, 'base64');
-            res.setHeader('Content-Type', inlinePart.mimeType || 'audio/wav');
-            res.setHeader('Cache-Control', 'public, max-age=86400, s-maxage=86400');
-            res.setHeader('Access-Control-Allow-Origin', '*');
-            return res.end(buffer);
-          }
+      clearTimeout(timer);
+
+      if (geminiRes.status === 429) {
+        // Quota exhausted (Free Tier limit: 10/day). Cooldown for 30 minutes to prevent slow requests.
+        geminiCooldownUntil = Date.now() + 30 * 60 * 1000;
+        console.warn('[Gemini TTS] 429 Quota exhausted, entering 30-min cooldown');
+      } else if (geminiRes.ok) {
+        const geminiData = await geminiRes.json();
+        const inlinePart = geminiData?.candidates?.[0]?.content?.parts?.[0]?.inlineData;
+        if (inlinePart?.data) {
+          const buffer = Buffer.from(inlinePart.data, 'base64');
+          res.setHeader('Content-Type', inlinePart.mimeType || 'audio/wav');
+          res.setHeader('Cache-Control', 'public, max-age=86400, s-maxage=86400');
+          res.setHeader('Access-Control-Allow-Origin', '*');
+          return res.end(buffer);
         }
-      } catch (gErr) {
-        console.warn(`[Gemini TTS ${model}] Error:`, gErr);
       }
+    } catch (gErr) {
+      console.warn('[Gemini TTS] Error or timeout, fast-falling back to Google Translate:', gErr);
     }
   }
 
-  // 2. Graceful Fallback: Google Translate TTS
+  // 2. High-speed, Unlimited Google Khmer Voice TTS (~300ms latency)
   try {
     const gUrl = `https://translate.google.com/translate_tts?ie=UTF-8&client=tw-ob&tl=km&q=${encodeURIComponent(clean)}`;
 

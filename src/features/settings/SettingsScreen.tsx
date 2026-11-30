@@ -883,12 +883,12 @@ export default function SettingsScreen() {
           <button
             type="button"
             onClick={() => {
-              speakText('ចុមប្រូ! ចរិយា ឆាតមកថា៖ "ញ៉ាំបាយនៅប្រូ? នឹកចង់ងាប់ហើយ!"... មើលតិចទៅក្រែងគេខឹង!');
+              speakText('ចុម! ចរិយា ឆាតមកប្រូ!');
             }}
             className="w-full py-2.5 px-3 rounded-xl bg-tg-blue/15 text-tg-blue font-semibold text-xs active:scale-95 transition-all flex items-center justify-center gap-2"
           >
             <Volume2 className="w-4 h-4" />
-            <span>Test Gemini Voice (សាកល្បងសំឡេង)</span>
+            <span>Test Voice Notification (សាកល្បងសំឡេង)</span>
           </button>
           <Button onClick={() => setPanel(null)}>Done</Button>
         </div>

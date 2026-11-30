@@ -41,38 +41,20 @@ function RouteLoadingFallback() {
   );
 }
 
-export function getFunnyVoiceAlert(name: string, messageText?: string): string {
-  // Format message snippet: not too long, clean URLs / extra spaces
-  let snippet = (messageText || '').replace(/https?:\/\/\S+/g, 'លីង').replace(/\n+/g, ' ').trim();
-  // Keep snippet around 45-50 chars: "long abit about massage but not long tomuch"
-  if (snippet.length > 50) {
-    snippet = snippet.slice(0, 47) + '...';
-  }
-
-  if (snippet && snippet !== 'New message' && snippet !== 'Sent an attachment') {
-    const funnyAlertsWithMessage = [
-      `ចុមប្រូ! ${name} ឆាតមកថា៖ "${snippet}"... មើលតិចទៅក្រែងគេខឹង!`,
-      `អីយ៉ា! ${name} ផ្ញើមកថា៖ "${snippet}"... ឆ្លើយគេលឿនទៅប្រូ កុំធ្វើតួ!`,
-      `ប្រូៗ! ${name} ឆាតមកទៀតហើយ ថា៖ "${snippet}"... ចង់ដឹងអីទៀតហើយនៀក!`,
-      `ហាសហា! ${name} ផ្ញើសារមកថា៖ "${snippet}"... ប្រយ័ត្នគេជេរណាប្រូ ឆាប់តបទៅ!`,
-      `នែប្រូឯង! ${name} ឆាតមកថា៖ "${snippet}"... តបគេមួយម៉ាត់ទៅ កុំទុកឱ្យគេចាំយូរពេក!`,
-      `ចុម! ដូចជាបន្ទាន់ម៉េះ ${name} ឆាតមកថា៖ "${snippet}"... ឆាប់មើលទៅប្រូ!`,
-      `អូហូ! ${name} ផ្ញើសារមកថា៖ "${snippet}"... អានហើយឆ្លើយគេផងប្រូ!`,
-      `តិចៗប្រូ! ${name} ឆាតមកថា៖ "${snippet}"... មុខជាមានការអីហើយ!`,
-      `អេប្រូ! ${name} ឆាតមកថា៖ "${snippet}"... កុំធ្វើមិនដឹងមិនឮ គេឃើញ online ឥឡូវ!`
-    ];
-    return funnyAlertsWithMessage[Math.floor(Math.random() * funnyAlertsWithMessage.length)];
-  }
-
-  // Fallback if no specific message content
-  const funnyAlertsGeneral = [
-    `ចុមប្រូ! ${name} ឆាតមកហើយ! មើលតិចទៅក្រែងមានការបន្ទាន់!`,
-    `អីយ៉ា! ${name} រកប្រូឯងហើយ! ឆ្លើយគេលឿនទៅ កុំធ្វើតួពេក!`,
-    `ប្រូៗ! ${name} ឆាតមកទៀតហើយ! ប្រយ័ត្នគេខឹងណាប្រូ!`,
-    `ហាសហា! ${name} ផ្ញើសារមកហើយ! ឆាប់តបគេទៅ ប្រយ័ត្នគេជេរ!`,
-    `នែប្រូ! ${name} ឆាតមកហើយ! ឆាប់មើលទៅ កុំទុកឱ្យគេចាំយូរ!`
+export function getFunnyVoiceAlert(name: string): string {
+  // Short, punchy and funny alerts in authentic Cambodian slang (just who sent the chat)
+  const shortFunnyAlerts = [
+    `ចុម! ${name} ឆាតមកប្រូ!`,
+    `អីយ៉ា! ${name} រកប្រូឯងហើយ!`,
+    `ប្រូៗ! ${name} ឆាតមក! មើលតិចទៅ!`,
+    `ហាសហា! ${name} ឆាតមកទៀតហើយ!`,
+    `នែប្រូ! ${name} ឆាតមក ឆ្លើយគេលឿនទៅ!`,
+    `តិចៗប្រូ! ${name} កំពុងឆាតមក!`,
+    `ប្រូ! ${name} ឆាតមក ឆ្លើយគេផងប្រយ័ត្នគេខឹង!`,
+    `អូហូ! ${name} ឆាតមកទៀតហើយប្រូ!`,
+    `ចុមប្រូ! ${name} ឆាតមក ឆ្លើយគេមួយម៉ាត់ទៅ!`
   ];
-  return funnyAlertsGeneral[Math.floor(Math.random() * funnyAlertsGeneral.length)];
+  return shortFunnyAlerts[Math.floor(Math.random() * shortFunnyAlerts.length)];
 }
 
 function ChatRoute() {
@@ -213,7 +195,7 @@ export default function App() {
         // Funny Voice Notification: announce WHO sent the chat in authentic Google Khmer voice!
         const voiceNotifEnabled = useUIStore.getState().voiceNotifications ?? true;
         if (voiceNotifEnabled) {
-          const funnySpeech = getFunnyVoiceAlert(chatTitle, body);
+          const funnySpeech = getFunnyVoiceAlert(chatTitle);
           speakText(funnySpeech).catch(() => {});
         }
       }

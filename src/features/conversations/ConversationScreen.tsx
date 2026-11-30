@@ -222,6 +222,12 @@ export default function ConversationScreen() {
   const messagesRef = useRef<Msg[]>(messages);
   useEffect(() => { messagesRef.current = messages; }, [messages]);
 
+  const prevChatIdRef = useRef(id);
+  if (prevChatIdRef.current !== id) {
+    prevChatIdRef.current = id;
+    initialScrolledRef.current = false;
+  }
+
   useEffect(() => {
     if (id && messages.length > 0) {
       setCachedMessages(id, messages);
@@ -371,7 +377,6 @@ export default function ConversationScreen() {
       return;
     }
     let cancelled = false;
-    initialScrolledRef.current = false;
 
     // Fast memory + localStorage cache (stale-while-revalidate): display immediately if already loaded
     const cached = getCachedMessages(id);
@@ -393,7 +398,17 @@ export default function ConversationScreen() {
       .then((real) => {
         if (cancelled) return;
         setCachedMessages(id, real);
-        setMessages(real);
+        setMessages((prev) => {
+          // If prev already matches real, avoid triggering an unnecessary full list re-render
+          if (prev.length === real.length && prev.length > 0) {
+            const hasChange = real.some((rm, idx) => {
+              const pm = prev[idx];
+              return !pm || pm.id !== rm.id || pm.status !== rm.status || pm.editDate !== rm.editDate;
+            });
+            if (!hasChange) return prev;
+          }
+          return real;
+        });
         setHasMoreOlder(real.length >= PAGE_SIZE);
         const latestId = real.at(-1)?.id;
         if (latestId) {
@@ -436,12 +451,12 @@ export default function ConversationScreen() {
 
   // Scroll to the bottom synchronously before paint on initial load to avoid top-to-bottom flicker
   useLayoutEffect(() => {
-    if (loading || messages.length === 0 || initialScrolledRef.current) return;
+    if (messages.length === 0 || initialScrolledRef.current) return;
     if (scrollRef.current) {
       scrollRef.current.scrollTop = scrollRef.current.scrollHeight;
+      initialScrolledRef.current = true;
     }
-    initialScrolledRef.current = true;
-  }, [loading, messages.length]);
+  }, [id, messages.length]);
 
   const loadOlderMessages = useCallback(async () => {
     if (!isMTProtoConfigured() || !id || loadingOlderRef.current || !hasMoreOlderRef.current || messagesRef.current.length === 0) return;
@@ -1047,7 +1062,7 @@ export default function ConversationScreen() {
   const editMsg  = editingId ? messages.find(m => m.id === editingId) : null;
 
   return (
-    <div className="flex flex-col h-full bg-tg-bg-tertiary relative">
+    <div className="flex flex-col h-full bg-tg-bg relative">
       {/* Header */}
       {selectMode ? (
         <div className="flex items-center justify-between px-4 pb-3 pt-2 bg-tg-bg safe-top border-b border-tg-border/20 [data-theme='manga']_&:border-b-0 [data-theme='zen']_&:border-b-0 shrink-0">
@@ -1239,7 +1254,7 @@ export default function ConversationScreen() {
               active.blur();
             }
           }}
-          className="relative z-10 flex-1 overflow-y-auto overflow-x-hidden scrollbar-hide px-3 pt-2 pb-4"
+          className="relative z-10 flex-1 overflow-y-auto overflow-x-hidden scrollbar-hide px-3 pt-2 pb-4 overscroll-contain [overflow-anchor:auto]"
         >
         {/* Inner flex-col with mt-auto so messages anchor to bottom when few messages exist, without flex-end scroll clipping */}
         <div className="min-h-full flex flex-col">

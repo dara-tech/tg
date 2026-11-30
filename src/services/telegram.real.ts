@@ -941,6 +941,19 @@ async function _fetchRealDialogs(
 const avatarBlobCache = new Map<string, string>();
 const avatarPending = new Map<string, Promise<string | null>>();
 
+export function getPeerAvatarSync(
+  peerType?: string,
+  peerId?: number | string,
+  accessHash = '0',
+  photoId = '0',
+  big = false
+): string | null {
+  if (!peerType || !peerId || !photoId) return null;
+  const pId = String(peerId);
+  const key = `${peerType}_${pId}_${photoId}_${big ? 'big' : 'sm'}`;
+  return avatarBlobCache.get(key) ?? null;
+}
+
 export function downloadPeerAvatarUrl(
   peerType: 'user' | 'chat' | 'channel',
   peerId: number | string,
@@ -1460,6 +1473,12 @@ export async function refreshMessageFileReference(chatId: string, messageId: num
     console.warn('[refreshMessageFileReference] failed to get fresh ref:', err);
   }
   return null;
+}
+
+export function getMediaUrlSync(media: MediaAttachment, thumbOnly = false): string | null {
+  const targetThumb = thumbOnly ? (media.thumbSize || 'm') : (media.originalSize || media.thumbSize || 'w');
+  const cacheKey = `${media.kind}_${media.id}_${thumbOnly ? 'thumb' : 'orig'}_${targetThumb}`;
+  return mediaBlobCache.get(cacheKey) ?? null;
 }
 
 export async function downloadMediaUrl(media: MediaAttachment, thumbOnly = false): Promise<string | null> {

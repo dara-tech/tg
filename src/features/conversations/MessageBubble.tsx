@@ -28,7 +28,7 @@ import { Bubble, BubbleContent, BubbleReactions } from '@/components/ui/bubble';
 import { TelegramTicks } from '@/components/ui/TelegramTicks';
 import { Avatar } from '@/components/ui/Avatar';
 import { toast } from '@/components/ui/Toast';
-import { downloadMediaUrl, type MediaAttachment, type MessageSenderInfo, type ReactionItem, type TextEntity } from '@/services/telegram.real';
+import { downloadMediaUrl, getMediaUrlSync, type MediaAttachment, type MessageSenderInfo, type ReactionItem, type TextEntity } from '@/services/telegram.real';
 import { getCartoTileUrl, latLngToTile } from '@/lib/mapTiles';
 import { BG_THEMES, useUIStore } from '@/store/ui.store';
 import clsx from 'clsx';
@@ -475,7 +475,7 @@ function AlbumTile({
   onOpenMedia?: (src: string, type: 'image' | 'video') => void;
   onDimensions?: (w: number, h: number) => void;
 }) {
-  const [blobUrl, setBlobUrl] = useState<string | null>(media.localUrl ?? null);
+  const [blobUrl, setBlobUrl] = useState<string | null>(() => media.localUrl ?? getMediaUrlSync(media, false));
   const [loading, setLoading] = useState(false);
 
   useEffect(() => {
@@ -764,8 +764,8 @@ function MediaContent({
   onOpenMedia?: (src: string, type: 'image' | 'video') => void;
   onOpenLocation?: (loc: { lat: number; long: number; title?: string }) => void;
 }) {
-  const [blobUrl, setBlobUrl] = useState<string | null>(media.localUrl ?? null);
-  const [thumbUrl, setThumbUrl] = useState<string | null>(media.thumbUrl ?? null);
+  const [blobUrl, setBlobUrl] = useState<string | null>(() => media.localUrl ?? getMediaUrlSync(media, false));
+  const [thumbUrl, setThumbUrl] = useState<string | null>(() => media.thumbUrl ?? getMediaUrlSync(media, true));
   const [loading, setLoading] = useState(false);
   const theme = useUIStore((s) => s.theme);
   const isDarkMap = BG_THEMES[theme]?.isDark ?? true;

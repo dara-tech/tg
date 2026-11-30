@@ -1,7 +1,7 @@
 'use client';
 import { useEffect, useState } from 'react';
 import { Bookmark } from 'lucide-react';
-import { downloadPeerAvatarUrl, isMTProtoConfigured } from '@/services/telegram.real';
+import { downloadPeerAvatarUrl, getPeerAvatarSync, isMTProtoConfigured } from '@/services/telegram.real';
 import clsx from 'clsx';
 
 interface AvatarProps {
@@ -41,7 +41,19 @@ export function Avatar({
   photoId,
   dcId,
 }: AvatarProps) {
-  const [resolvedSrc, setResolvedSrc] = useState<string | undefined>(src);
+  const resolvedType =
+    peerType ||
+    (chatId?.startsWith('c_') ? 'channel' : chatId?.startsWith('u_') ? 'user' : 'chat');
+
+  const [resolvedSrc, setResolvedSrc] = useState<string | undefined>(() => {
+    if (isSavedMessages) return undefined;
+    if (src) return src;
+    if (hasPhoto && peerId && photoId) {
+      const cached = getPeerAvatarSync(resolvedType, peerId, accessHash ?? '0', photoId, false);
+      if (cached) return cached;
+    }
+    return undefined;
+  });
 
   useEffect(() => {
     if (isSavedMessages) {
@@ -54,14 +66,11 @@ export function Avatar({
     }
     if (!hasPhoto || !peerId || !photoId || !isMTProtoConfigured()) return;
     let active = true;
-    const resolvedType =
-      peerType ||
-      (chatId?.startsWith('c_') ? 'channel' : chatId?.startsWith('u_') ? 'user' : 'chat');
     downloadPeerAvatarUrl(resolvedType, peerId, accessHash ?? '0', photoId, false, chatId, dcId)
       .then((url) => { if (active && url) setResolvedSrc(url); })
       .catch(() => {});
     return () => { active = false; };
-  }, [src, isSavedMessages, hasPhoto, peerType, peerId, accessHash, photoId, chatId, dcId]);
+  }, [src, isSavedMessages, hasPhoto, resolvedType, peerId, accessHash, photoId, chatId, dcId]);
 
   return (
     <div className={clsx('relative shrink-0', className)}>

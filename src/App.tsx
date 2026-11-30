@@ -1,20 +1,22 @@
-import { lazy, Suspense } from 'react';
-import { Routes, Route, Navigate, useParams } from 'react-router-dom';
+import { lazy, Suspense, useEffect } from 'react';
+import { Routes, Route, Navigate, useParams, useNavigate } from 'react-router-dom';
 import { Providers } from './app/providers';
 import { KeepAliveTabs } from './components/layout/KeepAliveTabs';
 import { BottomNav } from './components/layout/BottomNav';
 import { SwipeNavigation } from './components/layout/SwipeNavigation';
+import { initNotifications, showNativeNotification } from './services/notification.service';
+import { onMTProtoUpdate } from './core/telegram/mtproto.client';
 
 import HomePage from './app/page';
 import ChatListScreen from './features/chat-list/ChatListScreen';
 import AuthScreen from './features/authentication/AuthScreen';
+import ConversationScreen from './features/conversations/ConversationScreen';
 import { ErrorBoundary } from './components/ui/ErrorBoundary';
 
 const ToolsScreen = lazy(() => import('./features/tools/ToolsScreen'));
 const AiScreen = lazy(() => import('./features/ai/AiScreen'));
 const CalendarScreen = lazy(() => import('./features/calendar/CalendarScreen'));
 const SettingsScreen = lazy(() => import('./features/settings/SettingsScreen'));
-const ConversationScreen = lazy(() => import('./features/conversations/ConversationScreen'));
 const ProfileScreen = lazy(() => import('./features/profile/ProfileScreen'));
 const QrScannerScreen = lazy(() => import('./features/qr-scanner/QrScannerScreen'));
 const SearchScreen = lazy(() => import('./features/search/SearchScreen'));
@@ -39,9 +41,7 @@ function ChatRoute() {
   const { id } = useParams<{ id: string }>();
   return (
     <ErrorBoundary fallbackTitle="Chat temporarily unavailable">
-      <Suspense fallback={<RouteLoadingFallback />}>
-        <ConversationScreen key={id} />
-      </Suspense>
+      <ConversationScreen key={id} />
     </ErrorBoundary>
   );
 }
@@ -56,6 +56,35 @@ function ProfileRoute() {
 }
 
 export default function App() {
+  const navigate = useNavigate();
+
+  useEffect(() => {
+    initNotifications((chatId) => {
+      navigate(`/chat/${chatId}`);
+    });
+
+    const unsub = onMTProtoUpdate((ev) => {
+      const updates = ev.updates ?? (ev.update ? [ev.update] : []);
+      for (const u of updates as any[]) {
+        if ((u._ === 'updateNewMessage' || u._ === 'updateNewChannelMessage') && u.message && !u.message.out) {
+          const p = u.message.peer_id;
+          const peerKey = p?.user_id ? `u_${p.user_id}` : p?.channel_id ? `c_${p.channel_id}` : p?.chat_id ? `g_${p.chat_id}` : '';
+
+          if (peerKey && !window.location.pathname.includes(peerKey)) {
+            const preview = u.message.message || 'Sent an attachment';
+            showNativeNotification({
+              title: 'New Message',
+              body: preview,
+              chatId: peerKey,
+            });
+          }
+        }
+      }
+    });
+
+    return () => unsub();
+  }, [navigate]);
+
   return (
     <Providers>
       <div

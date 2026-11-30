@@ -43,7 +43,7 @@ import { useAuthStore } from '@/store/auth.store';
 import { useDialogsStore, type DialogMediaMeta } from '@/store/dialogs.store';
 import { getCachedMessages, setCachedMessages } from '@/core/storage/messages';
 import { onMTProtoUpdate } from '@/core/telegram/mtproto.client';
-import { createRealChannel, createRealGroup, downloadMediaUrl, fetchRealDialogs, fetchRealHistory, fetchRealStories, getMediaPreviewLabel, isMTProtoConfigured, parseMedia, toDialogMediaMeta, type MediaAttachment, type RawMedia, type RealDialogItem, type RealMessageItem, type RealStoryItem } from '@/services/telegram.real';
+import { createRealChannel, createRealGroup, downloadMediaUrl, fetchRealDialogs, fetchRealHistory, fetchRealStories, getMediaPreviewLabel, getMediaUrlSync, isMTProtoConfigured, parseMedia, toDialogMediaMeta, type MediaAttachment, type RawMedia, type RealDialogItem, type RealMessageItem, type RealStoryItem } from '@/services/telegram.real';
 import { format, isToday, differenceInCalendarDays } from 'date-fns';
 
 type Tab = 'all' | 'personal' | 'groups' | 'channels' | 'unread';
@@ -1107,7 +1107,22 @@ export default function ChatListScreen() {
 }
 
 function DialogMediaBadge({ media, lastMessage }: { media?: DialogMediaMeta; lastMessage?: string }) {
-  const [thumbUrl, setThumbUrl] = useState<string | null>(null);
+  const [thumbUrl, setThumbUrl] = useState<string | null>(() => {
+    if (!media) return null;
+    return getMediaUrlSync(
+      {
+        kind: media.kind,
+        id: media.id,
+        accessHash: media.accessHash,
+        fileReference: media.fileReference ? new Uint8Array(media.fileReference) : undefined,
+        dcId: media.dcId,
+        thumbSize: media.thumbSize,
+        mimeType: media.mimeType,
+        fileName: media.fileName,
+      } as any,
+      true
+    );
+  });
 
   const canThumb = Boolean(
     media &&

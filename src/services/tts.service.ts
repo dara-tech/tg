@@ -1,5 +1,6 @@
 import { Capacitor } from '@capacitor/core';
 import { TextToSpeech } from '@capacitor-community/text-to-speech';
+import { useUIStore, type VoiceModelId } from '@/store/ui.store';
 
 let currentAudio: HTMLAudioElement | null = null;
 let currentPlayId = 0;
@@ -8,9 +9,12 @@ let speechQueue: Promise<boolean> = Promise.resolve(true);
 /**
  * Fast Online Speech: Google / Edge Neural Khmer Voice
  * Uses blob prefetching for zero-buffering instant audio playback.
- * 100% natural Cambodian human voice (km-KH-PisethNeural).
  */
-export async function speakVoiceAudio(text: string, playId?: number): Promise<boolean> {
+export async function speakVoiceAudio(
+  text: string,
+  playId?: number,
+  model?: VoiceModelId
+): Promise<boolean> {
   if (!text || !text.trim()) return false;
 
   const thisPlayId = playId ?? ++currentPlayId;
@@ -40,7 +44,8 @@ export async function speakVoiceAudio(text: string, playId?: number): Promise<bo
         ? window.location.origin
         : origin;
 
-    const url = `${effectiveOrigin}/api/tts?text=${encodeURIComponent(clean)}`;
+    const selectedModel = model || useUIStore.getState().voiceModel || 'edge-piseth';
+    const url = `${effectiveOrigin}/api/tts?text=${encodeURIComponent(clean)}&model=${encodeURIComponent(selectedModel)}`;
 
     // Prefetch audio as blob so WebKit plays instantly with 0ms buffering delay
     const res = await fetch(url);
@@ -97,15 +102,23 @@ export const speakGeminiVoice = speakVoiceAudio;
 export const speakGoogleKhmer = speakVoiceAudio;
 
 /**
- * Primary Speak function - Plays natural human voice (km-KH-PisethNeural)
+ * Primary Speak function - Plays selected voice model
  * Queued sequentially to guarantee NO dual-voice conflicts or overlapping audio.
  */
 export async function speakText(
   text: string,
   _lang?: string,
-  options?: { rate?: number; pitch?: number; volume?: number; allowRobotFallback?: boolean }
+  options?: {
+    rate?: number;
+    pitch?: number;
+    volume?: number;
+    allowRobotFallback?: boolean;
+    model?: VoiceModelId;
+  }
 ): Promise<boolean> {
   if (!text || !text.trim()) return false;
+
+  const currentModel = options?.model || useUIStore.getState().voiceModel || 'edge-piseth';
 
   // Chain sequentially onto speechQueue so calls never talk over each other
   const task = async (): Promise<boolean> => {
@@ -125,20 +138,45 @@ export async function speakText(
       window.speechSynthesis.cancel();
     }
 
-    // 2. Play high-quality human voice
-    const onlineSuccess = await speakVoiceAudio(text, playId);
+    const rate = options?.rate ?? 1.0;
+    const pitch = options?.pitch ?? 1.0;
+    const volume = options?.volume ?? 1.0;
+
+    // 2. If model is explicitly set to native device speech
+    if (currentModel === 'native') {
+      if (Capacitor.isNativePlatform()) {
+        try {
+          await TextToSpeech.speak({
+            text: text.trim(),
+            lang: 'km-KH',
+            rate,
+            pitch,
+            volume,
+            category: 'ambient',
+          });
+          return true;
+        } catch {}
+      } else if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
+        const utterance = new SpeechSynthesisUtterance(text.trim());
+        utterance.lang = 'km-KH';
+        utterance.rate = rate;
+        utterance.pitch = pitch;
+        window.speechSynthesis.speak(utterance);
+        return true;
+      }
+      return false;
+    }
+
+    // 3. Play high-quality online voice model (Edge Piseth, Gemini 3.8 Live, or Google Translate)
+    const onlineSuccess = await speakVoiceAudio(text, playId, currentModel);
     if (onlineSuccess || playId !== currentPlayId) {
       return true;
     }
 
-    // 3. Robotic Fallback (disabled by default to prevent robot voice conflict)
+    // 4. Robotic Fallback (disabled by default to prevent robot voice conflict)
     if (!options?.allowRobotFallback) {
       return false;
     }
-
-    const rate = options?.rate ?? 1.0;
-    const pitch = options?.pitch ?? 1.0;
-    const volume = options?.volume ?? 1.0;
 
     if (Capacitor.isNativePlatform()) {
       try {

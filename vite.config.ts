@@ -609,6 +609,7 @@ Output MUST be strict valid JSON with the following structure:
 
         if (url.pathname === '/api/tts' && req.method === 'GET') {
           const text = url.searchParams.get('text') || '';
+          const model = url.searchParams.get('model') || 'edge-piseth';
           if (!text.trim()) {
             res.statusCode = 400;
             res.end('Missing text');
@@ -616,44 +617,150 @@ Output MUST be strict valid JSON with the following structure:
           }
           const clean = text.trim().replace(/(\S+)ៗ/g, '$1 $1').replace(/ៗ/g, '');
 
-          // 1. Primary: Microsoft Edge Neural Khmer Voice (Piseth - 100% human-like)
-          try {
-            const { MsEdgeTTS, OUTPUT_FORMAT } = await import('msedge-tts');
-            const tts = new MsEdgeTTS();
-            await tts.setMetadata('km-KH-PisethNeural', OUTPUT_FORMAT.AUDIO_24KHZ_48KBITRATE_MONO_MP3);
-            const { audioStream } = tts.toStream(clean, { rate: '+6%', pitch: '+3%' });
-            const chunks: Buffer[] = [];
-            const edgeBuffer = await new Promise<Buffer | null>((resolve) => {
-              const timer = setTimeout(() => {
-                try { tts.close(); } catch {}
-                resolve(chunks.length > 0 ? Buffer.concat(chunks) : null);
-              }, 3500);
-              audioStream.on('data', (c: Buffer) => chunks.push(c));
-              audioStream.on('end', () => {
-                clearTimeout(timer);
-                try { tts.close(); } catch {}
-                resolve(Buffer.concat(chunks));
-              });
-              audioStream.on('error', () => {
-                clearTimeout(timer);
-                try { tts.close(); } catch {}
-                resolve(chunks.length > 0 ? Buffer.concat(chunks) : null);
-              });
-            });
+          // Helper: wrap raw PCM with WAV header
+          const pcmToWav = (pcmBuffer: Buffer, sampleRate = 24000, numChannels = 1, bitsPerSample = 16): Buffer => {
+            const byteRate = (sampleRate * numChannels * bitsPerSample) / 8;
+            const blockAlign = (numChannels * bitsPerSample) / 8;
+            const dataSize = pcmBuffer.length;
+            const header = Buffer.alloc(44);
+            header.write('RIFF', 0);
+            header.writeUInt32LE(36 + dataSize, 4);
+            header.write('WAVE', 8);
+            header.write('fmt ', 12);
+            header.writeUInt32LE(16, 16);
+            header.writeUInt16LE(1, 20);
+            header.writeUInt16LE(numChannels, 22);
+            header.writeUInt32LE(sampleRate, 24);
+            header.writeUInt32LE(byteRate, 28);
+            header.writeUInt16LE(blockAlign, 32);
+            header.writeUInt16LE(bitsPerSample, 34);
+            header.write('data', 36);
+            header.writeUInt32LE(dataSize, 40);
+            return Buffer.concat([header, pcmBuffer]);
+          };
 
-            if (edgeBuffer && edgeBuffer.length > 0) {
-              res.statusCode = 200;
-              res.setHeader('Content-Type', 'audio/mpeg');
-              res.setHeader('Cache-Control', 'public, max-age=86400');
-              res.setHeader('Access-Control-Allow-Origin', '*');
-              res.end(edgeBuffer);
-              return;
+          // 1. Google Gemini 3.8 Live (Live API WebSocket)
+          if (model === 'gemini-live') {
+            const apiKey = env.GEMINI_API_KEY || env.NEXT_PUBLIC_GEMINI_API_KEY || process.env.GEMINI_API_KEY || '';
+            if (apiKey) {
+              try {
+                const { default: WebSocket } = await import('ws');
+                const gUrl = `wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContent?key=${apiKey}`;
+                const ws = new WebSocket(gUrl);
+                const pcmChunks: Buffer[] = [];
+
+                const geminiWav = await new Promise<Buffer | null>((resolve) => {
+                  const timer = setTimeout(() => {
+                    try { ws.close(); } catch {}
+                    resolve(pcmChunks.length > 0 ? pcmToWav(Buffer.concat(pcmChunks)) : null);
+                  }, 5000);
+
+                  ws.on('open', () => {
+                    ws.send(JSON.stringify({
+                      setup: {
+                        model: 'models/gemini-3.8-live',
+                        generationConfig: {
+                          responseModalities: ['AUDIO'],
+                          speechConfig: {
+                            voiceConfig: {
+                              prebuiltVoiceConfig: { voiceName: 'Aoede' }
+                            }
+                          }
+                        },
+                        systemInstruction: {
+                          parts: [{ text: 'You are a Text-to-Speech tool. You must ONLY read aloud the exact user text in Khmer without adding any extra words or greetings.' }]
+                        }
+                      }
+                    }));
+                  });
+
+                  ws.on('message', (data: any) => {
+                    try {
+                      const msg = JSON.parse(data.toString());
+                      if (msg.setupComplete) {
+                        ws.send(JSON.stringify({
+                          clientContent: {
+                            turns: [{ role: 'user', parts: [{ text: clean }] }],
+                            turnComplete: true
+                          }
+                        }));
+                      }
+                      if (msg.serverContent?.modelTurn?.parts) {
+                        for (const p of msg.serverContent.modelTurn.parts) {
+                          if (p.inlineData?.data) {
+                            pcmChunks.push(Buffer.from(p.inlineData.data, 'base64'));
+                          }
+                        }
+                      }
+                      if (msg.serverContent?.turnComplete) {
+                        clearTimeout(timer);
+                        try { ws.close(); } catch {}
+                        resolve(pcmChunks.length > 0 ? pcmToWav(Buffer.concat(pcmChunks)) : null);
+                      }
+                    } catch {}
+                  });
+
+                  ws.on('error', () => {
+                    clearTimeout(timer);
+                    try { ws.close(); } catch {}
+                    resolve(pcmChunks.length > 0 ? pcmToWav(Buffer.concat(pcmChunks)) : null);
+                  });
+                });
+
+                if (geminiWav && geminiWav.length > 0) {
+                  res.statusCode = 200;
+                  res.setHeader('Content-Type', 'audio/wav');
+                  res.setHeader('Cache-Control', 'public, max-age=86400');
+                  res.setHeader('Access-Control-Allow-Origin', '*');
+                  res.end(geminiWav);
+                  return;
+                }
+              } catch (err) {
+                console.warn('[Vite Gemini Live TTS] Error:', err);
+              }
             }
-          } catch (e) {
-            // fallback
           }
 
-          // 2. Fallback to Google Translate TTS
+          // 2. Primary: Microsoft Edge Neural Khmer Voice (Piseth - 100% human-like)
+          if (model !== 'google-translate') {
+            try {
+              const { MsEdgeTTS, OUTPUT_FORMAT } = await import('msedge-tts');
+              const tts = new MsEdgeTTS();
+              await tts.setMetadata('km-KH-PisethNeural', OUTPUT_FORMAT.AUDIO_24KHZ_48KBITRATE_MONO_MP3);
+              const { audioStream } = tts.toStream(clean, { rate: '+6%', pitch: '+3%' });
+              const chunks: Buffer[] = [];
+              const edgeBuffer = await new Promise<Buffer | null>((resolve) => {
+                const timer = setTimeout(() => {
+                  try { tts.close(); } catch {}
+                  resolve(chunks.length > 0 ? Buffer.concat(chunks) : null);
+                }, 3500);
+                audioStream.on('data', (c: Buffer) => chunks.push(c));
+                audioStream.on('end', () => {
+                  clearTimeout(timer);
+                  try { tts.close(); } catch {}
+                  resolve(Buffer.concat(chunks));
+                });
+                audioStream.on('error', () => {
+                  clearTimeout(timer);
+                  try { tts.close(); } catch {}
+                  resolve(chunks.length > 0 ? Buffer.concat(chunks) : null);
+                });
+              });
+
+              if (edgeBuffer && edgeBuffer.length > 0) {
+                res.statusCode = 200;
+                res.setHeader('Content-Type', 'audio/mpeg');
+                res.setHeader('Cache-Control', 'public, max-age=86400');
+                res.setHeader('Access-Control-Allow-Origin', '*');
+                res.end(edgeBuffer);
+                return;
+              }
+            } catch (e) {
+              // fallback
+            }
+          }
+
+          // 3. Fallback to Google Translate TTS
           try {
             const gUrl = `https://translate.google.com/translate_tts?ie=UTF-8&client=tw-ob&tl=km&q=${encodeURIComponent(clean)}`;
             const gRes = await fetch(gUrl, {
@@ -670,9 +777,11 @@ Output MUST be strict valid JSON with the following structure:
             res.setHeader('Cache-Control', 'public, max-age=86400');
             res.setHeader('Access-Control-Allow-Origin', '*');
             res.end(buf);
+            return;
           } catch (e: any) {
             res.statusCode = 500;
             res.end(e?.message || 'Error');
+            return;
           }
           return;
         }

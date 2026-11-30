@@ -43,7 +43,7 @@ import { ChatWallpaperLayer } from '@/components/ui/ChatWallpaperLayer';
 import { Input }       from '@/components/ui/Input';
 import { toast }       from '@/components/ui/Toast';
 import { useAuthStore } from '@/store/auth.store';
-import { ALL_KHMER_GOOGLE_FONTS_URL, ACCENT_COLORS, BG_THEMES, BUBBLE_COLOR_PRESETS, BUBBLE_STYLES, CHAT_WALLPAPERS, KHMER_FONTS, NAV_STYLES, useUIStore, type AccentId, type BgThemeId, type BubbleStyleId, type ChatWallpaperId, type KhmerFontId, type NavStyleId } from '@/store/ui.store';
+import { ALL_KHMER_GOOGLE_FONTS_URL, ACCENT_COLORS, BG_THEMES, BUBBLE_COLOR_PRESETS, BUBBLE_STYLES, CHAT_WALLPAPERS, KHMER_FONTS, NAV_STYLES, useUIStore, type AccentId, type BgThemeId, type BubbleStyleId, type ChatWallpaperId, type KhmerFontId, type NavStyleId, type VoiceModelId } from '@/store/ui.store';
 import { fetchRealProfile, isMTProtoConfigured, updateRealProfile } from '@/services/telegram.real';
 import { call } from '@/core/telegram/mtproto.client';
 import { logOut } from '@/services/auth.real';
@@ -872,7 +872,7 @@ export default function SettingsScreen() {
           <div className="flex items-center justify-between py-2.5 border-t border-tg-border/50">
             <div>
               <span className="text-tg-text text-sm font-medium">Voice Notification (TTS)</span>
-              <p className="text-[11px] text-tg-text-secondary">Announce incoming messages in Google Khmer voice</p>
+              <p className="text-[11px] text-tg-text-secondary">Announce incoming messages using voice</p>
             </div>
             <Toggle
               checked={ui.voiceNotifications ?? true}
@@ -880,16 +880,82 @@ export default function SettingsScreen() {
             />
           </div>
 
-          <button
-            type="button"
-            onClick={() => {
-              speakText('ចុម! ចរិយា ឆាតមកប្រូ!');
-            }}
-            className="w-full py-2.5 px-3 rounded-xl bg-tg-blue/15 text-tg-blue font-semibold text-xs active:scale-95 transition-all flex items-center justify-center gap-2"
-          >
-            <Volume2 className="w-4 h-4" />
-            <span>Test Edge Neural Voice (សំឡេងពិសិដ្ឋ)</span>
-          </button>
+          {(ui.voiceNotifications ?? true) && (
+            <div className="space-y-2 pt-1 border-t border-tg-border/30">
+              <label className="text-xs font-semibold text-tg-text-secondary">Voice Model / Engine</label>
+              <div className="space-y-1.5">
+                {[
+                  {
+                    id: 'edge-piseth' as VoiceModelId,
+                    name: 'Microsoft Edge Neural (Piseth)',
+                    tag: 'Recommended',
+                    desc: 'សម្លេងប្រុសខ្មែរ ធម្មជាតិ ១០០% • ល្បឿនលឿន (~400ms) • Unlimited',
+                  },
+                  {
+                    id: 'gemini-live' as VoiceModelId,
+                    name: 'Google Gemini 3.8 Live (Aoede)',
+                    tag: 'AI Realtime',
+                    desc: 'Gemini Live Bidi Stream • សម្លេង AI Realtime • Unlimited RPD',
+                  },
+                  {
+                    id: 'google-translate' as VoiceModelId,
+                    name: 'Google Translate (Khmer)',
+                    tag: 'Classic',
+                    desc: 'សម្លេងស្រីប្រពៃណី • លឿន • ឥតគិតថ្លៃ',
+                  },
+                  {
+                    id: 'native' as VoiceModelId,
+                    name: 'On-Device Native Speech',
+                    tag: 'Offline',
+                    desc: 'Apple / System Speech Synthesizer • ដំណើរការ Offline',
+                  },
+                ].map((vm) => {
+                  const isSelected = (ui.voiceModel || 'edge-piseth') === vm.id;
+                  return (
+                    <button
+                      key={vm.id}
+                      type="button"
+                      onClick={() => ui.setVoiceModel(vm.id)}
+                      className={`w-full p-2.5 rounded-xl border text-left transition-all ${
+                        isSelected
+                          ? 'border-tg-blue bg-tg-blue/10 shadow-sm'
+                          : 'border-tg-border/70 hover:border-tg-border bg-tg-bg/50'
+                      }`}
+                    >
+                      <div className="flex items-center justify-between">
+                        <span className={`text-xs font-semibold ${isSelected ? 'text-tg-blue' : 'text-tg-text'}`}>
+                          {vm.name}
+                        </span>
+                        <span
+                          className={`text-[10px] px-1.5 py-0.5 rounded font-medium ${
+                            isSelected
+                              ? 'bg-tg-blue text-white'
+                              : 'bg-tg-border/60 text-tg-text-secondary'
+                          }`}
+                        >
+                          {vm.tag}
+                        </span>
+                      </div>
+                      <p className="text-[11px] text-tg-text-secondary mt-0.5">{vm.desc}</p>
+                    </button>
+                  );
+                })}
+              </div>
+
+              <button
+                type="button"
+                onClick={() => {
+                  speakText('ចុម! ចរិយា ឆាតមកប្រូ!');
+                }}
+                className="w-full py-2.5 px-3 rounded-xl bg-tg-blue/15 text-tg-blue font-semibold text-xs active:scale-95 transition-all flex items-center justify-center gap-2 mt-2"
+              >
+                <Volume2 className="w-4 h-4" />
+                <span>
+                  Test Voice ({ui.voiceModel === 'gemini-live' ? 'Gemini 3.8 Live' : ui.voiceModel === 'google-translate' ? 'Google Translate' : ui.voiceModel === 'native' ? 'Device Native' : 'Edge Piseth'})
+                </span>
+              </button>
+            </div>
+          )}
           <Button onClick={() => setPanel(null)}>Done</Button>
         </div>
       </BottomSheet>

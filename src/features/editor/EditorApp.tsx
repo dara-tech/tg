@@ -32,6 +32,13 @@ type AspectRatio = '9:16' | '1:1' | '16:9';
 type ActiveTool = 'trim' | 'text' | 'audio' | 'filters' | 'effects' | 'speed' | null;
 type FilterPreset = 'none' | 'warm' | 'vintage' | 'bw' | 'vivid';
 type EffectPreset = 'none' | 'blur' | 'glow' | 'vignette';
+type CaptionStyle = 'karaoke' | 'classic' | 'bold' | 'mono';
+
+interface CaptionLine {
+  id: string;
+  time: number;
+  text: string;
+}
 
 interface TextLayer {
   id: string;
@@ -76,6 +83,11 @@ export function EditorApp({ onClose }: { onClose?: () => void }) {
   const [ytResults, setYtResults] = useState<YouTubeVideo[]>([]);
   const [isSearchingYt, setIsSearchingYt] = useState<boolean>(false);
   const [selectedYtTrack, setSelectedYtTrack] = useState<YouTubeVideo | null>(null);
+  const [textMode, setTextMode] = useState<'title' | 'captions'>('captions');
+  const [autoCaptions, setAutoCaptions] = useState<boolean>(true);
+  const [captionStyle, setCaptionStyle] = useState<CaptionStyle>('karaoke');
+  const [highlightColor, setHighlightColor] = useState<string>('#10B981');
+  const [captions, setCaptions] = useState<CaptionLine[]>([]);
 
   const [textLayers, setTextLayers] = useState<TextLayer[]>([]);
   const [selectedLayerId, setSelectedLayerId] = useState<string | null>(null);
@@ -691,57 +703,172 @@ export function EditorApp({ onClose }: { onClose?: () => void }) {
             )}
 
             {activeTool === 'text' && (
-              <div className="space-y-2">
-                <div className="flex items-center gap-2">
-                  <button
-                    onClick={addTextLayer}
-                    className="flex items-center gap-1 px-3 py-1.5 rounded-xl bg-[#10B981] text-black text-xs font-bold"
-                  >
-                    <Plus className="w-3.5 h-3.5" /> Add Text
-                  </button>
-                  {selectedLayer && (
-                    <>
+              <div className="space-y-2.5">
+                {/* Title | Captions segmented toggle */}
+                <div className="flex items-center justify-between gap-2">
+                  <div className="flex bg-white/5 border border-white/10 rounded-xl p-0.5">
+                    {(['title', 'captions'] as const).map((m) => (
                       <button
-                        onClick={() => setEditingLayerId(selectedLayer.id)}
-                        className="px-3 py-1.5 rounded-xl bg-white/10 text-xs font-medium"
+                        key={m}
+                        onClick={() => setTextMode(m)}
+                        className={`px-3 py-1 rounded-lg text-xs font-semibold capitalize transition-colors ${
+                          textMode === m ? 'bg-white/15 text-white' : 'text-white/50'
+                        }`}
                       >
-                        Edit
+                        {m}
                       </button>
-                      <button
-                        onClick={() => deleteLayer(selectedLayer.id)}
-                        className="p-1.5 rounded-xl bg-red-500/20 text-red-400 ml-auto"
-                      >
-                        <Trash2 className="w-4 h-4" />
-                      </button>
-                    </>
+                    ))}
+                  </div>
+                  {textMode === 'captions' && (
+                    <button
+                      onClick={() =>
+                        setCaptions((prev) => [
+                          ...prev,
+                          { id: `cap-${Date.now()}`, time: currentTime, text: 'Tap to edit caption' },
+                        ])
+                      }
+                      className="flex items-center gap-1 px-2.5 py-1 rounded-xl bg-[#10B981] text-black text-xs font-bold"
+                    >
+                      <Plus className="w-3.5 h-3.5" /> Add Line
+                    </button>
                   )}
                 </div>
 
-                {selectedLayer && (
-                  <div className="flex items-center gap-1.5 overflow-x-auto py-0.5">
-                    {TEXT_COLORS.map((c) => (
+                {textMode === 'captions' ? (
+                  <div className="space-y-2">
+                    <div className="flex items-center justify-between">
+                      <div>
+                        <div className="text-xs font-semibold text-white">Auto captions</div>
+                        <div className="text-[10px] text-white/45">Tap a line to edit transcript</div>
+                      </div>
                       <button
-                        key={c}
-                        onClick={() => updateLayer(selectedLayer.id, { color: c })}
-                        className={`w-6 h-6 rounded-full border-2 shrink-0 ${
-                          selectedLayer.color === c ? 'border-white scale-110' : 'border-white/20'
+                        onClick={() => setAutoCaptions((v) => !v)}
+                        className={`w-10 h-5.5 rounded-full p-0.5 transition-colors ${
+                          autoCaptions ? 'bg-[#10B981]' : 'bg-white/15'
                         }`}
-                        style={{ backgroundColor: c }}
-                      />
-                    ))}
-                    <div className="w-px h-5 bg-white/15 mx-1" />
-                    {BG_COLORS.map((bg, i) => (
-                      <button
-                        key={i}
-                        onClick={() => updateLayer(selectedLayer.id, { bgColor: bg })}
-                        className={`px-2 py-0.5 rounded-md text-[10px] border shrink-0 ${
-                          selectedLayer.bgColor === bg ? 'border-[#10B981]' : 'border-white/20'
-                        }`}
-                        style={{ backgroundColor: bg === 'transparent' ? '#222' : bg }}
                       >
-                        {bg === 'transparent' ? 'None' : 'Pill'}
+                        <div
+                          className={`w-4.5 h-4.5 rounded-full bg-white transition-transform ${
+                            autoCaptions ? 'translate-x-4.5' : 'translate-x-0'
+                          }`}
+                        />
                       </button>
-                    ))}
+                    </div>
+
+                    {captions.length > 0 && (
+                      <div className="max-h-28 overflow-y-auto space-y-1 pr-1">
+                        {captions.map((cap) => (
+                          <div
+                            key={cap.id}
+                            className="flex items-center gap-2 bg-white/5 rounded-xl px-2.5 py-1.5 text-xs"
+                          >
+                            <span className="font-mono text-[10px] text-[#10B981] shrink-0">
+                              {formatTimeDec(cap.time)}
+                            </span>
+                            <input
+                              value={cap.text}
+                              onChange={(e) =>
+                                setCaptions((prev) =>
+                                  prev.map((c) => (c.id === cap.id ? { ...c, text: e.target.value } : c))
+                                )
+                              }
+                              className="bg-transparent outline-none text-white flex-1 min-w-0"
+                            />
+                            <button
+                              onClick={() => setCaptions((prev) => prev.filter((c) => c.id !== cap.id))}
+                              className="text-white/30 hover:text-red-400"
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                            </button>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+
+                    <div className="grid grid-cols-4 gap-1.5">
+                      {(['karaoke', 'classic', 'bold', 'mono'] as CaptionStyle[]).map((st) => (
+                        <button
+                          key={st}
+                          onClick={() => setCaptionStyle(st)}
+                          className={`py-1.5 rounded-xl text-[11px] font-semibold capitalize border ${
+                            captionStyle === st
+                              ? 'border-[#10B981] bg-[#10B981]/15 text-white'
+                              : 'border-white/10 bg-white/5 text-white/60'
+                          }`}
+                        >
+                          {st}
+                        </button>
+                      ))}
+                    </div>
+
+                    <div className="flex items-center gap-2 pt-0.5">
+                      <span className="text-[11px] text-white/50">Highlight</span>
+                      {['#10B981', '#FFFFFF', '#F59E0B', '#EC4899', '#3B82F6', '#14B8A6'].map((c) => (
+                        <button
+                          key={c}
+                          onClick={() => setHighlightColor(c)}
+                          className={`w-5 h-5 rounded-full border-2 ${
+                            highlightColor === c ? 'border-white scale-110' : 'border-transparent'
+                          }`}
+                          style={{ backgroundColor: c }}
+                        />
+                      ))}
+                    </div>
+                  </div>
+                ) : (
+                  <div className="space-y-2">
+                    <div className="flex items-center gap-2">
+                      <button
+                        onClick={addTextLayer}
+                        className="flex items-center gap-1 px-3 py-1.5 rounded-xl bg-[#10B981] text-black text-xs font-bold"
+                      >
+                        <Plus className="w-3.5 h-3.5" /> Add Text
+                      </button>
+                      {selectedLayer && (
+                        <>
+                          <button
+                            onClick={() => setEditingLayerId(selectedLayer.id)}
+                            className="px-3 py-1.5 rounded-xl bg-white/10 text-xs font-medium"
+                          >
+                            Edit
+                          </button>
+                          <button
+                            onClick={() => deleteLayer(selectedLayer.id)}
+                            className="p-1.5 rounded-xl bg-red-500/20 text-red-400 ml-auto"
+                          >
+                            <Trash2 className="w-4 h-4" />
+                          </button>
+                        </>
+                      )}
+                    </div>
+
+                    {selectedLayer && (
+                      <div className="flex items-center gap-1.5 overflow-x-auto py-0.5">
+                        {TEXT_COLORS.map((c) => (
+                          <button
+                            key={c}
+                            onClick={() => updateLayer(selectedLayer.id, { color: c })}
+                            className={`w-6 h-6 rounded-full border-2 shrink-0 ${
+                              selectedLayer.color === c ? 'border-white scale-110' : 'border-white/20'
+                            }`}
+                            style={{ backgroundColor: c }}
+                          />
+                        ))}
+                        <div className="w-px h-5 bg-white/15 mx-1" />
+                        {BG_COLORS.map((bg, i) => (
+                          <button
+                            key={i}
+                            onClick={() => updateLayer(selectedLayer.id, { bgColor: bg })}
+                            className={`px-2 py-0.5 rounded-md text-[10px] border shrink-0 ${
+                              selectedLayer.bgColor === bg ? 'border-[#10B981]' : 'border-white/20'
+                            }`}
+                            style={{ backgroundColor: bg === 'transparent' ? '#222' : bg }}
+                          >
+                            {bg === 'transparent' ? 'None' : 'Pill'}
+                          </button>
+                        ))}
+                      </div>
+                    )}
                   </div>
                 )}
               </div>

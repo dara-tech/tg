@@ -71,7 +71,7 @@ export function MusicReelStudio() {
     try {
       const canvas = canvasRef.current || document.createElement('canvas');
       canvas.width = 720;
-      canvas.height = 720;
+      canvas.height = 1280;
       const ctx = canvas.getContext('2d');
       if (!ctx) throw new Error('Canvas not supported');
 
@@ -219,7 +219,7 @@ export function MusicReelStudio() {
           }}
           onPointerUp={() => setDragging(false)}
           onPointerLeave={() => setDragging(false)}
-          className="relative aspect-square max-h-[240px] w-full rounded-2xl bg-tg-surface border border-tg-border/40 overflow-hidden touch-none select-none"
+          className="relative aspect-[9/16] max-h-[380px] mx-auto w-full max-w-[230px] rounded-2xl bg-tg-surface border border-tg-border/40 overflow-hidden touch-none select-none shadow-md"
         >
           <label className="block w-full h-full cursor-pointer">
             {imageUrl ? (

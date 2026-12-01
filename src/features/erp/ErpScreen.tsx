@@ -171,6 +171,8 @@ export default function ErpScreen() {
   const [pendingMonth, setPendingMonth] = useState<string>('');
   const [pendingDay, setPendingDay] = useState<string>('');
   const [dateFilterMode, setDateFilterMode] = useState<'day' | 'month'>('day');
+  const [visibleCount, setVisibleCount] = useState<number>(50);
+  const loadMoreRef = useRef<HTMLDivElement | null>(null);
   const [dateFilterSheetOpen, setDateFilterSheetOpen] = useState(false);
   const [selectedCurrency, setSelectedCurrency] = useState<'USD' | 'KHR'>('USD');
   const [searchQuery, setSearchQuery] = useState('');
@@ -341,12 +343,33 @@ function parseAnyDateMs(d?: string): number {
     return Array.from(dateMap.values()).sort((a, b) => parseAnyDateMs(b.date) - parseAnyDateMs(a.date));
   }, [transactions]);
 
+  // Reset pagination when filters/search change
+  useEffect(() => {
+    setVisibleCount(50);
+  }, [filteredList]);
+
+  // Infinite scroll observer
+  useEffect(() => {
+    const el = loadMoreRef.current;
+    if (!el || visibleCount >= filteredList.length) return;
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries[0]?.isIntersecting) {
+          setVisibleCount((prev) => Math.min(prev + 50, filteredList.length));
+        }
+      },
+      { rootMargin: '200px' }
+    );
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [visibleCount, filteredList.length]);
+
   // Group transactions by Date for real Bank Statement layout (break by day, like EPR)
   const groupedByDate = useMemo(() => {
     const groups: { date: string; items: BankTransaction[]; netDay: number }[] = [];
     const dateMap = new Map<string, { date: string; items: BankTransaction[]; netDay: number }>();
 
-    filteredList.forEach((item) => {
+    filteredList.slice(0, visibleCount).forEach((item) => {
       let g = dateMap.get(item.date);
       if (!g) {
         g = { date: item.date, items: [], netDay: 0 };
@@ -367,7 +390,7 @@ function parseAnyDateMs(d?: string): number {
     });
 
     return groups;
-  }, [filteredList]);
+  }, [filteredList, visibleCount]);
 
   // Helper to sync transaction to calendar storage
   const syncTxToCalendar = (tx: BankTransaction) => {
@@ -1040,6 +1063,11 @@ function parseAnyDateMs(d?: string): number {
                 </div>
               );
             })}
+            {visibleCount < filteredList.length && (
+              <div ref={loadMoreRef} className="py-4 text-center text-xs text-tg-text-hint">
+                កំពុងផ្ទុកបន្ថែម... ({toKhmerNum(visibleCount)} / {toKhmerNum(filteredList.length)})
+              </div>
+            )}
           </div>
         )}
       </div>

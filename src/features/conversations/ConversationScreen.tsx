@@ -1142,7 +1142,7 @@ export default function ConversationScreen() {
         </button>
 
         <div className="flex items-center gap-1.5 shrink-0">
-          {(chatMeta.peerType === 'channel' || chatMeta.peerType === 'chat') && !chatPermissions?.isBroadcast && (
+          {chatMeta.isForum && (
             <button
               type="button"
               onClick={() => setTopicsOpen(true)}

@@ -43,6 +43,7 @@ export interface NormalizedDialog {
   isMuted: boolean;
   isOnline: boolean;
   peerType: 'user' | 'chat' | 'channel';
+  isForum?: boolean;
   peerId: number;
   accessHash?: string;
   readOutboxMaxId?: number;

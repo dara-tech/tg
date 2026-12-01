@@ -168,6 +168,7 @@ export default function ErpScreen() {
   // Filters
   const [activeTab, setActiveTab] = useState<'all' | 'credit' | 'debit'>('all');
   const [selectedDateFilter, setSelectedDateFilter] = useState<string>('all');
+  const [pendingMonth, setPendingMonth] = useState<string>('');
   const [dateFilterSheetOpen, setDateFilterSheetOpen] = useState(false);
   const [selectedCurrency, setSelectedCurrency] = useState<'USD' | 'KHR'>('USD');
   const [searchQuery, setSearchQuery] = useState('');
@@ -791,7 +792,8 @@ export default function ErpScreen() {
           let inc = 0;
           let exp = 0;
           for (const t of filteredList) {
-            const usd = t.currency === 'KHR' ? t.amount / 4000 : t.amount;
+            const amt = Math.abs(Number(t.amount) || 0);
+            const usd = t.currency === 'KHR' ? amt / 4000 : amt;
             if (t.type === 'income') inc += usd;
             else exp += usd;
           }
@@ -1675,19 +1677,30 @@ export default function ErpScreen() {
 
             <div className="pt-2">
               <span className="text-xs font-semibold text-tg-text block mb-2">ជ្រើសរើសខែ (Monthly)</span>
-              <div className="relative flex items-center bg-tg-bg rounded-xl border border-tg-border/25 px-3 py-2.5 focus-within:border-[#2481cc] transition-colors">
-                <Calendar className="w-4 h-4 text-[#2481cc] shrink-0 mr-2.5" />
-                <input
-                  type="month"
-                  value={selectedDateFilter.length === 7 ? selectedDateFilter : ''}
-                  onChange={(e) => {
-                    if (e.target.value) {
-                      setSelectedDateFilter(e.target.value);
+              <div className="flex items-center gap-2">
+                <div className="relative flex-1 flex items-center bg-tg-bg rounded-xl border border-tg-border/25 px-3 py-2.5 focus-within:border-[#2481cc] transition-colors">
+                  <Calendar className="w-4 h-4 text-[#2481cc] shrink-0 mr-2.5" />
+                  <input
+                    type="month"
+                    value={pendingMonth || (selectedDateFilter.length === 7 ? selectedDateFilter : '')}
+                    onChange={(e) => setPendingMonth(e.target.value)}
+                    className="w-full bg-transparent text-xs text-tg-text font-mono focus:outline-none cursor-pointer [color-scheme:dark]"
+                  />
+                </div>
+                <button
+                  type="button"
+                  disabled={!pendingMonth}
+                  onClick={() => {
+                    if (pendingMonth) {
+                      setSelectedDateFilter(pendingMonth);
+                      setPendingMonth('');
                       setDateFilterSheetOpen(false);
                     }
                   }}
-                  className="w-full bg-transparent text-xs text-tg-text font-mono focus:outline-none cursor-pointer [color-scheme:dark]"
-                />
+                  className="px-4 py-2.5 rounded-full bg-[#2481cc] text-white text-xs font-bold disabled:opacity-40 active:scale-95 transition-all shrink-0"
+                >
+                  Apply
+                </button>
               </div>
             </div>
           </div>

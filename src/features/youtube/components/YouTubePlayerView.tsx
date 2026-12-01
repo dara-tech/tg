@@ -134,6 +134,27 @@ export const YouTubePlayerView = memo(function YouTubePlayerView({
     };
   }, [currentVideo.id]);
 
+  // Autoplay next related video when current YouTube embed finishes (playerState === 0)
+  useEffect(() => {
+    const onMessage = (e: MessageEvent) => {
+      if (typeof e.data !== 'string' || !e.origin.includes('youtube.com')) return;
+      try {
+        const data = JSON.parse(e.data);
+        const state =
+          data?.event === 'infoDelivery'
+            ? data?.info?.playerState
+            : data?.event === 'onStateChange'
+            ? data?.info
+            : undefined;
+        if (state === 0 && upNextVideos.length > 0) {
+          onPlayNextVideo(upNextVideos[0]);
+        }
+      } catch {}
+    };
+    window.addEventListener('message', onMessage);
+    return () => window.removeEventListener('message', onMessage);
+  }, [upNextVideos, onPlayNextVideo]);
+
   const handleUnmute = () => {
     setIsMuted(false);
     try {

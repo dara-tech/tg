@@ -324,7 +324,7 @@ export default function YouTubeScreen() {
   // ── Up Next Recommendations (Watch Mode) ──
   const upNextVideos = useMemo(() => {
     if (!currentVideo) return [];
-    return categoryVideos.filter((v) => v.id !== currentVideo.id).slice(0, 10);
+    return categoryVideos.filter((v) => v.id !== currentVideo.id);
   }, [currentVideo, categoryVideos]);
 
   return (

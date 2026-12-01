@@ -1395,7 +1395,7 @@ export default function ConversationScreen() {
               <button
                 type="button"
                 onClick={handleToggleMute}
-                className="ml-2 px-3 py-1 rounded-full bg-tg-blue/15 text-tg-blue text-xs font-semibold hover:bg-tg-blue/25 active:scale-95 transition-all"
+                className="ml-2 px-3 py-1 rounded-xl bg-tg-blue/15 text-tg-blue text-xs font-semibold hover:bg-tg-blue/25 active:scale-95 transition-all"
               >
                 {chatMeta.muted ? 'Unmute' : 'Mute'}
               </button>

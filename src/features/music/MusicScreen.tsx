@@ -1,6 +1,8 @@
 'use client';
+import { useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { ChevronLeft, Search, Library, Compass } from 'lucide-react';
+import { ChevronLeft, Search, Library, Compass, Sparkles } from 'lucide-react';
+import { MusicReelStudio } from './components/MusicReelStudio';
 import { useMusicStore } from '@/store/music.store';
 import { MusicExploreView } from './components/MusicExploreView';
 import { MusicSearchView } from './components/MusicSearchView';

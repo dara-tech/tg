@@ -46,7 +46,7 @@ export const TOOLS_APPS: ToolAppItem[] = [
     id: 'notes',
     name: 'Notes',
     khmerName: 'កំណត់ត្រា',
-    iconSrc: '/icons/cloud-drive.png',
+    iconSrc: '/icons/notes.svg',
     hoverBorder: 'group-hover:border-sky-400/50',
     hoverColor: 'group-hover:text-sky-500',
     route: '/notes',

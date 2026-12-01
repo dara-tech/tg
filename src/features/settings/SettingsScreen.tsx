@@ -41,6 +41,8 @@ import {
   useRetentionStore,
 } from '@/store/retention.store';
 import { toDateKey } from '@/store/habitSaving.store';
+import { TOOLS_APPS } from '@/features/tools/ToolsScreen';
+import { useAppManagerStore } from '@/store/appManager.store';
 import { generateDynamicVoiceAlert } from '@/services/voiceAlert.service';
 import { AI_PERSONAS, getPersonaConfig } from '@/services/aiCall/personas';
 import type { AIPersona } from '@/services/aiCall/types';
@@ -82,6 +84,11 @@ export default function SettingsScreen() {
   const [name, setName] = useState('Account');
   const [themeExpanded, setThemeExpanded] = useState(false);
   const [sosOpen, setSosOpen] = useState(false);
+  const disabledApps = useAppManagerStore((s) => s.disabledApps);
+  const customIcons = useAppManagerStore((s) => s.customIcons);
+  const toggleApp = useAppManagerStore((s) => s.toggleApp);
+  const setAppIcon = useAppManagerStore((s) => s.setAppIcon);
+  const resetAppIcon = useAppManagerStore((s) => s.resetAppIcon);
   const [breathActive, setBreathActive] = useState(false);
   const [breathSec, setBreathSec] = useState(60);
   const [nowMs, setNowMs] = useState(() => Date.now());
@@ -767,6 +774,7 @@ export default function SettingsScreen() {
           <div className="bg-tg-bg-secondary border border-tg-border/25 shadow-sm rounded-2xl overflow-hidden">
             {[
               { id: 'notifications' as const, bg: 'bg-amber-500',   icon: <Bell className="w-4 h-4 text-white" />,       label: 'Notifications & Sounds', desc: ui.notifySound ? 'On' : 'Muted' },
+              { id: 'apps'          as const, bg: 'bg-blue-500',    icon: <Palette className="w-4 h-4 text-white" />,    label: 'App Management',         desc: `${TOOLS_APPS.length - disabledApps.length}/${TOOLS_APPS.length} Active` },
               { id: 'privacy'       as const, bg: 'bg-emerald-500', icon: <Shield className="w-4 h-4 text-white" />,     label: 'Privacy & Security',     desc: ui.lastSeenPrivacy },
               { id: 'storage'       as const, bg: 'bg-cyan-500',    icon: <Database className="w-4 h-4 text-white" />,   label: 'Data & Storage',         desc: ui.autoDownloadPhotos ? 'Auto' : 'Manual' },
               { id: 'wallpaper'     as const, bg: 'bg-pink-500',    icon: <ImageIcon className="w-4 h-4 text-white" />,  label: 'Chat Wallpaper',         desc: ui.chatWallpaper === 'custom' ? 'Custom Image' : (CHAT_WALLPAPERS[ui.chatWallpaper]?.name ?? 'Theme Default') },
@@ -1811,6 +1819,84 @@ export default function SettingsScreen() {
               <span>Reset Streak to Day 0</span>
             </button>
           )}
+        </div>
+      </BottomSheet>
+
+      {/* App Management BottomSheet */}
+      <BottomSheet
+        open={panel === 'apps'}
+        onClose={() => setPanel(null)}
+        title="App Management"
+        maxWidth="sm:max-w-md"
+      >
+        <div className="flex flex-col max-h-[75vh]">
+          <div className="p-4 space-y-2.5 overflow-y-auto flex-1 min-h-0">
+            {TOOLS_APPS.map((app) => {
+              const enabled = !disabledApps.includes(app.id);
+              const hasCustomIcon = Boolean(customIcons[app.id]);
+              const iconUrl = customIcons[app.id] || app.iconSrc;
+              return (
+                <div
+                  key={app.id}
+                  className="p-3 rounded-2xl bg-tg-bg-secondary border border-tg-border/30 flex items-center justify-between gap-3"
+                >
+                  <div className="flex items-center gap-3 min-w-0">
+                    <label className="relative w-11 h-11 rounded-2xl bg-tg-surface border border-tg-border/40 flex items-center justify-center overflow-hidden cursor-pointer shrink-0 group">
+                      <img
+                        src={iconUrl}
+                        alt={app.name}
+                        className="w-8 h-8 rounded-xl object-contain"
+                      />
+                      <input
+                        type="file"
+                        accept="image/*"
+                        className="hidden"
+                        onChange={(e) => {
+                          const file = e.target.files?.[0];
+                          if (!file) return;
+                          const reader = new FileReader();
+                          reader.onload = () => {
+                            if (typeof reader.result === 'string') {
+                              setAppIcon(app.id, reader.result);
+                              toast(`Updated ${app.name} icon`, 'success');
+                            }
+                          };
+                          reader.readAsDataURL(file);
+                          e.target.value = '';
+                        }}
+                      />
+                    </label>
+                    <div className="min-w-0">
+                      <p className="text-sm font-semibold text-tg-text truncate">{app.name}</p>
+                      <div className="flex items-center gap-2 text-[11px] text-tg-text-hint">
+                        <span>Tap icon to change</span>
+                        {hasCustomIcon && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              resetAppIcon(app.id);
+                              toast(`Reset ${app.name} icon`, 'info');
+                            }}
+                            className="text-tg-blue font-semibold hover:underline"
+                          >
+                            Reset
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                  </div>
+
+                  <Toggle
+                    checked={enabled}
+                    onChange={() => toggleApp(app.id)}
+                  />
+                </div>
+              );
+            })}
+          </div>
+          <div className="p-4 pt-2 border-t border-tg-border/20 shrink-0">
+            <Button onClick={() => setPanel(null)}>Done</Button>
+          </div>
         </div>
       </BottomSheet>
 

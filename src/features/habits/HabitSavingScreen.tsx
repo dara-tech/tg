@@ -309,13 +309,13 @@ export default function HabitSavingScreen() {
                     value={goalTarget}
                     onChange={(e) => setGoalTarget(e.target.value)}
                     placeholder="Target ($)"
-                    className="w-full h-10 px-3 rounded-xl bg-tg-surface border border-tg-border/40 text-xs text-tg-text placeholder:text-tg-text-hint focus:outline-none focus:border-tg-blue"
+                    className="w-full min-w-0 h-10 px-3 rounded-xl bg-tg-surface border border-tg-border/40 text-xs text-tg-text placeholder:text-tg-text-hint focus:outline-none focus:border-tg-blue"
                   />
                   <input
                     type="date"
                     value={goalDate}
                     onChange={(e) => setGoalDate(e.target.value)}
-                    className="w-full h-10 px-3 rounded-xl bg-tg-surface border border-tg-border/40 text-xs text-tg-text focus:outline-none focus:border-tg-blue"
+                    className="w-full min-w-0 appearance-none h-10 px-3 rounded-xl bg-tg-surface border border-tg-border/40 text-xs text-tg-text focus:outline-none focus:border-tg-blue"
                   />
                 </div>
                 <div className="flex justify-end gap-2">

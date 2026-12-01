@@ -2,6 +2,7 @@
 import { useState, useMemo } from 'react';
 import { Search, X, SlidersHorizontal } from 'lucide-react';
 import { useRouter } from 'next/navigation';
+import { useAppManagerStore } from '@/store/appManager.store';
 
 interface ToolAppItem {
   id: string;
@@ -13,7 +14,7 @@ interface ToolAppItem {
   route: string;
 }
 
-const APPS: ToolAppItem[] = [
+export const TOOLS_APPS: ToolAppItem[] = [
   {
     id: 'music',
     name: 'Music',
@@ -82,11 +83,14 @@ const APPS: ToolAppItem[] = [
 export default function ToolsScreen() {
   const router = useRouter();
   const [searchQuery, setSearchQuery] = useState('');
+  const disabledApps = useAppManagerStore((s) => s.disabledApps);
+  const customIcons = useAppManagerStore((s) => s.customIcons);
 
   const filteredApps = useMemo(() => {
-    if (!searchQuery.trim()) return APPS;
+    const visible = TOOLS_APPS.filter((a) => !disabledApps.includes(a.id));
+    if (!searchQuery.trim()) return visible;
     const q = searchQuery.toLowerCase();
-    return APPS.filter(
+    return visible.filter(
       (app) =>
         app.name.toLowerCase().includes(q) ||
         app.khmerName.toLowerCase().includes(q) ||
@@ -95,7 +99,7 @@ export default function ToolsScreen() {
         (app.id === 'music' && ('song'.includes(q) || 'audio'.includes(q) || 'player'.includes(q) || 'podcast'.includes(q))) ||
         (app.id === 'drive' && ('cloud'.includes(q) || 'storage'.includes(q) || 'channel'.includes(q) || 'file'.includes(q)))
     );
-  }, [searchQuery]);
+  }, [searchQuery, disabledApps]);
 
   return (
     <div className="flex-1 flex flex-col h-full bg-tg-bg overflow-y-auto scrollbar-hide pb-24 select-none">
@@ -172,7 +176,7 @@ export default function ToolsScreen() {
                 className={`relative w-16 h-16 rounded-[22px] p-2.5 shadow-sm border border-tg-border/30 bg-tg-surface ${app.hoverBorder} transition-all flex items-center justify-center overflow-hidden`}
               >
                 <img
-                  src={app.iconSrc}
+                  src={customIcons[app.id] || app.iconSrc}
                   alt={app.name}
                   className="w-full h-full object-contain rounded-xl drop-shadow-xs group-hover:scale-105 transition-transform"
                 />

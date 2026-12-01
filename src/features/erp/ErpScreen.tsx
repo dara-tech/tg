@@ -170,6 +170,7 @@ export default function ErpScreen() {
   const [selectedDateFilter, setSelectedDateFilter] = useState<string>('all');
   const [pendingMonth, setPendingMonth] = useState<string>('');
   const [pendingDay, setPendingDay] = useState<string>('');
+  const [dateFilterMode, setDateFilterMode] = useState<'day' | 'month'>('day');
   const [dateFilterSheetOpen, setDateFilterSheetOpen] = useState(false);
   const [selectedCurrency, setSelectedCurrency] = useState<'USD' | 'KHR'>('USD');
   const [searchQuery, setSearchQuery] = useState('');
@@ -1667,8 +1668,31 @@ function parseAnyDateMs(d?: string): number {
 
           {/* Custom Date Input */}
           <div className="bg-tg-bg-secondary rounded-2xl border border-tg-border/25 p-3.5 space-y-2">
-            <div className="flex items-center justify-between">
-              <span className="text-xs font-bold text-tg-text">ជ្រើសរើសថ្ងៃជាក់លាក់</span>
+            <div className="flex items-center justify-between gap-2">
+              <div className="inline-flex items-center bg-tg-bg p-1 rounded-full border border-tg-border/20">
+                <button
+                  type="button"
+                  onClick={() => setDateFilterMode('day')}
+                  className={`px-3.5 py-1.5 rounded-full text-xs font-bold transition-all ${
+                    dateFilterMode === 'day'
+                      ? 'bg-[#2481cc] text-white shadow-sm'
+                      : 'text-tg-hint hover:text-tg-text'
+                  }`}
+                >
+                  ថ្ងៃ (Day)
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setDateFilterMode('month')}
+                  className={`px-3.5 py-1.5 rounded-full text-xs font-bold transition-all ${
+                    dateFilterMode === 'month'
+                      ? 'bg-[#2481cc] text-white shadow-sm'
+                      : 'text-tg-hint hover:text-tg-text'
+                  }`}
+                >
+                  ខែ (Month)
+                </button>
+              </div>
               {selectedDateFilter !== 'all' && (
                 <button
                   type="button"
@@ -1682,34 +1706,33 @@ function parseAnyDateMs(d?: string): number {
                 </button>
               )}
             </div>
-            <div className="flex items-center gap-2">
-              <div className="relative flex-1 flex items-center bg-tg-bg rounded-xl border border-tg-border/25 px-3 py-2.5 focus-within:border-[#2481cc] transition-colors">
-                <Calendar className="w-4 h-4 text-[#2481cc] shrink-0 mr-2.5" />
-                <input
-                  type="date"
-                  value={pendingDay || (selectedDateFilter.length === 10 ? selectedDateFilter : '')}
-                  onChange={(e) => setPendingDay(e.target.value)}
-                  className="w-full bg-transparent text-xs text-tg-text font-mono focus:outline-none cursor-pointer [color-scheme:dark]"
-                />
+            {dateFilterMode === 'day' ? (
+              <div className="flex items-center gap-2">
+                <div className="relative flex-1 flex items-center bg-tg-bg rounded-xl border border-tg-border/25 px-3 py-2.5 focus-within:border-[#2481cc] transition-colors">
+                  <Calendar className="w-4 h-4 text-[#2481cc] shrink-0 mr-2.5" />
+                  <input
+                    type="date"
+                    value={pendingDay || (selectedDateFilter.length === 10 ? selectedDateFilter : '')}
+                    onChange={(e) => setPendingDay(e.target.value)}
+                    className="w-full bg-transparent text-xs text-tg-text font-mono focus:outline-none cursor-pointer [color-scheme:dark]"
+                  />
+                </div>
+                <button
+                  type="button"
+                  disabled={!pendingDay}
+                  onClick={() => {
+                    if (pendingDay) {
+                      setSelectedDateFilter(pendingDay);
+                      setPendingDay('');
+                      setDateFilterSheetOpen(false);
+                    }
+                  }}
+                  className="px-4 py-2.5 rounded-full bg-[#2481cc] text-white text-xs font-bold disabled:opacity-40 active:scale-95 transition-all shrink-0"
+                >
+                  Apply
+                </button>
               </div>
-              <button
-                type="button"
-                disabled={!pendingDay}
-                onClick={() => {
-                  if (pendingDay) {
-                    setSelectedDateFilter(pendingDay);
-                    setPendingDay('');
-                    setDateFilterSheetOpen(false);
-                  }
-                }}
-                className="px-4 py-2.5 rounded-full bg-[#2481cc] text-white text-xs font-bold disabled:opacity-40 active:scale-95 transition-all shrink-0"
-              >
-                Apply
-              </button>
-            </div>
-
-            <div className="pt-2">
-              <span className="text-xs font-semibold text-tg-text block mb-2">ជ្រើសរើសខែ (Monthly)</span>
+            ) : (
               <div className="flex items-center gap-2">
                 <div className="relative flex-1 flex items-center bg-tg-bg rounded-xl border border-tg-border/25 px-3 py-2.5 focus-within:border-[#2481cc] transition-colors">
                   <Calendar className="w-4 h-4 text-[#2481cc] shrink-0 mr-2.5" />
@@ -1735,7 +1758,7 @@ function parseAnyDateMs(d?: string): number {
                   Apply
                 </button>
               </div>
-            </div>
+            )}
           </div>
 
           {/* List of dates available in statement */}

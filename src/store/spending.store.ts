@@ -6,6 +6,7 @@ export type SpendingCategory =
   | 'transport'
   | 'shopping'
   | 'bills'
+  | 'rent'
   | 'entertainment'
   | 'health'
   | 'other';

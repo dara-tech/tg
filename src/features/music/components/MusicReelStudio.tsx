@@ -240,7 +240,7 @@ export function MusicReelStudio({ onClose }: { onClose?: () => void }) {
           }}
           onPointerUp={() => setDragging(false)}
           onPointerLeave={() => setDragging(false)}
-          className="relative aspect-[9/16] h-full max-h-[380px] rounded-2xl bg-[#16161B] border border-white/10 overflow-hidden touch-none shadow-2xl"
+          className="relative w-full h-full max-w-md rounded-2xl bg-[#16161B] border border-white/10 overflow-hidden touch-none shadow-2xl"
         >
           <label className="block w-full h-full cursor-pointer">
             {imageUrl ? (
@@ -347,7 +347,7 @@ export function MusicReelStudio({ onClose }: { onClose?: () => void }) {
       </div>
 
       {/* Bottom Editor Toolbar */}
-      <div className="shrink-0 grid grid-cols-4 gap-1 px-3 py-2 border-t border-white/10 bg-[#0D0D10]">
+      <div className="shrink-0 mx-3 mb-2 grid grid-cols-4 gap-1 px-2 py-2 rounded-2xl border border-white/10 bg-[#141418]/95 backdrop-blur-xl shadow-lg">
         <button
           type="button"
           onClick={() => setActiveTool((t) => (t === 'cut' ? null : 'cut'))}

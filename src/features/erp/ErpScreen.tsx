@@ -297,7 +297,8 @@ export default function ErpScreen() {
         if (!matchesDesc && !matchesParty && !matchesRef && !matchesBank) return false;
       }
       return true;
-    });
+    })
+    .sort((a, b) => (b.date || '').localeCompare(a.date || ''));
   }, [transactions, activeTab, selectedDateFilter, searchQuery]);
 
   // Available unique dates from transactions for the Date filter
@@ -794,7 +795,7 @@ export default function ErpScreen() {
           for (const t of filteredList) {
             const amt = Math.abs(Number(t.amount) || 0);
             const usd = t.currency === 'KHR' ? amt / 4000 : amt;
-            if (t.type === 'income') inc += usd;
+            if (t.type === 'credit') inc += usd;
             else exp += usd;
           }
           return (

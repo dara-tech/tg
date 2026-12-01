@@ -248,34 +248,6 @@ export default function ConversationScreen() {
   const [topicsOpen, setTopicsOpen] = useState(false);
   const [activeTopic, setActiveTopic] = useState<ForumTopicItem | null>(null);
   const [topicMsgIds, setTopicMsgIds] = useState<Set<number> | null>(null);
-
-  useEffect(() => {
-    if (!activeTopic || !chatMeta?.peerId) {
-      setTopicMsgIds(null);
-      return;
-    }
-    let cancelled = false;
-    import('@/services/channels.service').then(({ ChannelsService }) =>
-      import('@/core/telegram/mtproto.client').then(({ call: mtprotoCall }) => {
-        const svc = new ChannelsService({ call: mtprotoCall } as any);
-        return svc.getTopicReplies(chatMeta.peerId, accessHash, activeTopic.id, 0, 100);
-      })
-    )
-      .then((res: any) => {
-        if (cancelled) return;
-        const ids = new Set<number>(
-          (res?.messages ?? []).map((m: any) => Number(m.id)).filter(Boolean)
-        );
-        ids.add(activeTopic.id);
-        setTopicMsgIds(ids);
-      })
-      .catch(() => {
-        if (!cancelled) setTopicMsgIds(null);
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [activeTopic, chatMeta?.peerId, accessHash]);
   const [forwardMsgIds, setForwardMsgIds] = useState<number[] | null>(null);
   const [deleteTargetIds, setDeleteTargetIds] = useState<number[] | null>(null);
   const [selectMode, setSelectMode] = useState(false);

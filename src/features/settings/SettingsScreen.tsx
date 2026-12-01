@@ -32,6 +32,7 @@ import {
   Flame,
   ShieldAlert,
   RotateCcw,
+  Download,
 } from 'lucide-react';
 import { speakText } from '@/services/tts.service';
 import {

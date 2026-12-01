@@ -263,27 +263,29 @@ export default function HabitSavingScreen() {
           </>
         ) : (
           <>
-            {/* Total Saving Summary */}
-            <div className="p-3.5 rounded-2xl bg-tg-bg-secondary border border-tg-border/30 flex items-center justify-between">
-              <div>
-                <p className="text-[11px] text-tg-text-hint font-medium">Total Saved Across Goals</p>
-                <p className="text-lg font-bold text-tg-text font-mono">
-                  ${totalSaved.toLocaleString()}
-                  <span className="text-xs text-tg-text-hint font-normal">
-                    {' '}
-                    / ${totalTarget.toLocaleString()}
-                  </span>
-                </p>
+            {/* Total Saving Summary (shown when goals exist) */}
+            {savingGoals.length > 0 && (
+              <div className="p-3.5 rounded-2xl bg-tg-bg-secondary border border-tg-border/30 flex items-center justify-between">
+                <div>
+                  <p className="text-[11px] text-tg-text-hint font-medium">Total Saved Across Goals</p>
+                  <p className="text-lg font-bold text-tg-text font-mono">
+                    ${totalSaved.toLocaleString()}
+                    <span className="text-xs text-tg-text-hint font-normal">
+                      {' '}
+                      / ${totalTarget.toLocaleString()}
+                    </span>
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setShowAddGoal((v) => !v)}
+                  className="px-3 py-1.5 rounded-full bg-tg-blue text-white text-xs font-semibold flex items-center gap-1 active:scale-95 transition-transform"
+                >
+                  <Plus className="w-3.5 h-3.5" />
+                  <span>New Goal</span>
+                </button>
               </div>
-              <button
-                type="button"
-                onClick={() => setShowAddGoal((v) => !v)}
-                className="px-3 py-1.5 rounded-full bg-tg-blue text-white text-xs font-semibold flex items-center gap-1 active:scale-95 transition-transform"
-              >
-                <Plus className="w-3.5 h-3.5" />
-                <span>New Goal</span>
-              </button>
-            </div>
+            )}
 
             {/* Add Goal Form */}
             {showAddGoal && (
@@ -307,13 +309,13 @@ export default function HabitSavingScreen() {
                     value={goalTarget}
                     onChange={(e) => setGoalTarget(e.target.value)}
                     placeholder="Target ($)"
-                    className="w-full px-3 py-2 rounded-xl bg-tg-surface border border-tg-border/40 text-xs text-tg-text placeholder:text-tg-text-hint focus:outline-none focus:border-tg-blue"
+                    className="w-full h-10 px-3 rounded-xl bg-tg-surface border border-tg-border/40 text-xs text-tg-text placeholder:text-tg-text-hint focus:outline-none focus:border-tg-blue"
                   />
                   <input
                     type="date"
                     value={goalDate}
                     onChange={(e) => setGoalDate(e.target.value)}
-                    className="w-full px-3 py-2 rounded-xl bg-tg-surface border border-tg-border/40 text-xs text-tg-text focus:outline-none focus:border-tg-blue"
+                    className="w-full h-10 px-3 rounded-xl bg-tg-surface border border-tg-border/40 text-xs text-tg-text focus:outline-none focus:border-tg-blue"
                   />
                 </div>
                 <div className="flex justify-end gap-2">
@@ -336,7 +338,7 @@ export default function HabitSavingScreen() {
 
             {/* Saving Goals List */}
             <div className="space-y-2.5">
-              {savingGoals.length === 0 ? (
+              {savingGoals.length === 0 && !showAddGoal ? (
                 <div className="flex flex-col items-center justify-center py-12 px-6 text-center space-y-4">
                   <div className="w-20 h-20 rounded-3xl bg-tg-surface border border-tg-border/40 flex items-center justify-center shadow-sm overflow-hidden">
                     <img

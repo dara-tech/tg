@@ -1,7 +1,7 @@
 'use client';
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { ChevronLeft, Search, Library, Compass, Sparkles } from 'lucide-react';
+import { ChevronLeft, Search, Library, Compass, Film } from 'lucide-react';
 import { MusicReelStudio } from './components/MusicReelStudio';
 import { useMusicStore } from '@/store/music.store';
 import { MusicExploreView } from './components/MusicExploreView';
@@ -91,7 +91,7 @@ export default function MusicScreen() {
               )}
               title="Music Reel Studio"
             >
-              <Sparkles className="w-4 h-4" />
+              <Film className="w-4 h-4" />
             </button>
           </div>
         </div>
@@ -99,16 +99,12 @@ export default function MusicScreen() {
 
       {/* ── Scrollable Body ── */}
       <div className="flex-1 overflow-y-auto scrollbar-hide pt-3">
-        {showStudio ? (
-          <MusicReelStudio />
-        ) : (
-          <>
-            {activeTab === 'explore' && <MusicExploreView />}
-            {activeTab === 'search' && <MusicSearchView />}
-            {activeTab === 'library' && <MusicLibraryView />}
-          </>
-        )}
+        {activeTab === 'explore' && <MusicExploreView />}
+        {activeTab === 'search' && <MusicSearchView />}
+        {activeTab === 'library' && <MusicLibraryView />}
       </div>
+
+      {showStudio && <MusicReelStudio onClose={() => setShowStudio(false)} />}
 
       {/* ── Floating Mini Player Bar ── */}
       <MusicMiniPlayer />

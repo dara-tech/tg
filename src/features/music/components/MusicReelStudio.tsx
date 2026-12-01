@@ -1,9 +1,9 @@
 'use client';
 import { useEffect, useRef, useState } from 'react';
-import { Download, Image as ImageIcon, Music, Scissors, Type } from 'lucide-react';
+import { ChevronLeft, Download, Image as ImageIcon, Music, Scissors, Type, Upload } from 'lucide-react';
 import { toast } from '@/components/ui/Toast';
 
-export function MusicReelStudio() {
+export function MusicReelStudio({ onClose }: { onClose?: () => void }) {
   const [imageUrl, setImageUrl] = useState<string | null>(null);
   const [title, setTitle] = useState('');
   const [subtitle, setSubtitle] = useState('');
@@ -201,24 +201,34 @@ export function MusicReelStudio() {
   };
 
   return (
-    <div className="max-w-xl mx-auto px-3 pb-24 space-y-3">
-      {/* Pro Dark Workspace Canvas */}
-      <div className="p-3 rounded-3xl bg-[#0D0D10] border border-white/10 shadow-xl space-y-3">
-        {/* Top Bar */}
-        <div className="flex items-center justify-between px-1">
-          <span className="text-xs font-bold text-white/90 tracking-tight">Workspace</span>
+    <div className="fixed inset-0 z-50 bg-[#0A0A0C] text-white flex flex-col safe-top safe-bottom select-none">
+      {/* Top Workspace Bar */}
+      <div className="shrink-0 flex items-center justify-between px-4 h-12 border-b border-white/5">
+        <div className="flex items-center gap-2.5">
           <button
             type="button"
-            disabled={exporting}
-            onClick={handleExport}
-            className="px-3 py-1 rounded-full bg-rose-500 hover:bg-rose-600 disabled:opacity-60 text-white text-[11px] font-bold flex items-center gap-1.5 active:scale-95 transition-all"
+            onClick={onClose}
+            className="w-8 h-8 rounded-xl bg-white/8 hover:bg-white/15 flex items-center justify-center active:scale-95 transition-all"
+            aria-label="Close Workspace"
           >
-            <Download className="w-3.5 h-3.5" />
-            <span>{exporting ? `${exportPct}%` : 'Export'}</span>
+            <ChevronLeft className="w-4 h-4" />
           </button>
+          <span className="text-sm font-bold tracking-tight">Workspace</span>
         </div>
 
-        {/* 9:16 TikTok-style Preview */}
+        <button
+          type="button"
+          disabled={exporting}
+          onClick={handleExport}
+          className="px-3 py-1.5 rounded-xl bg-white/10 hover:bg-white/15 disabled:opacity-60 text-white text-xs font-semibold flex items-center gap-1.5 active:scale-95 transition-all"
+        >
+          <Upload className="w-3.5 h-3.5" />
+          <span>{exporting ? `${exportPct}%` : 'Export'}</span>
+        </button>
+      </div>
+
+      {/* Center 9:16 Preview */}
+      <div className="flex-1 min-h-0 flex items-center justify-center p-3 overflow-hidden">
         <div
           ref={previewRef}
           onPointerMove={(e) => {
@@ -230,7 +240,7 @@ export function MusicReelStudio() {
           }}
           onPointerUp={() => setDragging(false)}
           onPointerLeave={() => setDragging(false)}
-          className="relative aspect-[9/16] max-h-[340px] mx-auto w-full max-w-[200px] rounded-2xl bg-[#18181D] border border-white/10 overflow-hidden touch-none select-none shadow-lg"
+          className="relative aspect-[9/16] h-full max-h-[380px] rounded-2xl bg-[#16161B] border border-white/10 overflow-hidden touch-none shadow-2xl"
         >
           <label className="block w-full h-full cursor-pointer">
             {imageUrl ? (
@@ -256,15 +266,16 @@ export function MusicReelStudio() {
             {subtitle && <p className="text-[10px] text-white/75 truncate max-w-[150px]">{subtitle}</p>}
           </div>
         </div>
+      </div>
 
-        {/* Timeline Tracks */}
-        <div className="p-2.5 rounded-2xl bg-[#15151A] border border-white/5 space-y-2">
+      {/* Timeline & Active Tool Drawer */}
+      <div className="shrink-0 px-3 pb-2 space-y-2">
+        <div className="p-2.5 rounded-2xl bg-[#141418] border border-white/8 space-y-2">
           <div className="flex items-center justify-between text-[10px] font-mono text-white/50 px-1">
             <span>00:{String(startSec).padStart(2, '0')}</span>
             <span>00:{String(clipDuration).padStart(2, '0')}</span>
           </div>
 
-          {/* Text Track Pill */}
           <div className="flex items-center gap-2 px-2.5 py-1.5 rounded-xl bg-white/5 border border-white/10">
             <Type className="w-3.5 h-3.5 text-purple-400 shrink-0" />
             <span className="text-[11px] text-white/85 truncate">
@@ -272,8 +283,7 @@ export function MusicReelStudio() {
             </span>
           </div>
 
-          {/* Audio Waveform Track */}
-          <label className="flex items-center justify-between gap-2 px-2.5 py-2 rounded-xl bg-purple-500/10 border border-purple-500/25 cursor-pointer">
+          <label className="flex items-center justify-between gap-2 px-2.5 py-2 rounded-xl bg-purple-500/12 border border-purple-500/25 cursor-pointer">
             <div className="flex items-center gap-2 min-w-0">
               <Music className="w-3.5 h-3.5 text-purple-400 shrink-0" />
               <span className="text-[11px] text-white/85 truncate">
@@ -285,21 +295,20 @@ export function MusicReelStudio() {
           </label>
         </div>
 
-        {/* Active Tool Drawer */}
         {activeTool === 'text' && (
-          <div className="space-y-2 pt-1">
+          <div className="grid grid-cols-2 gap-2">
             <input
               type="text"
               value={title}
               onChange={(e) => setTitle(e.target.value)}
-              placeholder="Title (e.g. Midnight Vibe)"
+              placeholder="Title..."
               className="w-full px-3 py-2 rounded-xl bg-[#18181D] border border-white/10 text-xs text-white placeholder:text-white/35 focus:outline-none focus:border-purple-400"
             />
             <input
               type="text"
               value={subtitle}
               onChange={(e) => setSubtitle(e.target.value)}
-              placeholder="Artist / Subtitle (optional)"
+              placeholder="Subtitle..."
               className="w-full px-3 py-2 rounded-xl bg-[#18181D] border border-white/10 text-xs text-white placeholder:text-white/35 focus:outline-none focus:border-purple-400"
             />
           </div>
@@ -314,7 +323,7 @@ export function MusicReelStudio() {
                 max={Math.max(0, audioDuration - 3)}
                 value={startSec}
                 onChange={(e) => setStartSec(Number(e.target.value))}
-                className="w-full accent-rose-500"
+                className="w-full accent-purple-500"
               />
             )}
             <div className="grid grid-cols-3 gap-1.5">
@@ -325,7 +334,7 @@ export function MusicReelStudio() {
                   onClick={() => setClipDuration(sec)}
                   className={`py-1.5 rounded-lg text-xs font-semibold transition-all ${
                     clipDuration === sec
-                      ? 'bg-rose-500 text-white'
+                      ? 'bg-purple-500 text-white'
                       : 'bg-white/5 text-white/60'
                   }`}
                 >
@@ -335,47 +344,47 @@ export function MusicReelStudio() {
             </div>
           </div>
         )}
+      </div>
 
-        {/* Bottom Icon Toolbar */}
-        <div className="grid grid-cols-4 gap-1 pt-1 border-t border-white/10">
-          <button
-            type="button"
-            onClick={() => setActiveTool((t) => (t === 'cut' ? null : 'cut'))}
-            className={`py-2 rounded-xl flex flex-col items-center gap-1 text-[10px] font-medium transition-colors ${
-              activeTool === 'cut' ? 'text-rose-400 bg-white/5' : 'text-white/65 hover:text-white'
-            }`}
-          >
-            <Scissors className="w-4 h-4" />
-            <span>Cut</span>
-          </button>
+      {/* Bottom Editor Toolbar */}
+      <div className="shrink-0 grid grid-cols-4 gap-1 px-3 py-2 border-t border-white/10 bg-[#0D0D10]">
+        <button
+          type="button"
+          onClick={() => setActiveTool((t) => (t === 'cut' ? null : 'cut'))}
+          className={`py-1.5 rounded-xl flex flex-col items-center gap-1 text-[10px] font-medium transition-colors ${
+            activeTool === 'cut' ? 'text-purple-400 bg-white/8' : 'text-white/65 hover:text-white'
+          }`}
+        >
+          <Scissors className="w-4 h-4" />
+          <span>Cut</span>
+        </button>
 
-          <button
-            type="button"
-            onClick={() => setActiveTool((t) => (t === 'text' ? null : 'text'))}
-            className={`py-2 rounded-xl flex flex-col items-center gap-1 text-[10px] font-medium transition-colors ${
-              activeTool === 'text' ? 'text-purple-400 bg-white/5' : 'text-white/65 hover:text-white'
-            }`}
-          >
-            <Type className="w-4 h-4" />
-            <span>Text</span>
-          </button>
+        <button
+          type="button"
+          onClick={() => setActiveTool((t) => (t === 'text' ? null : 'text'))}
+          className={`py-1.5 rounded-xl flex flex-col items-center gap-1 text-[10px] font-medium transition-colors ${
+            activeTool === 'text' ? 'text-purple-400 bg-white/8' : 'text-white/65 hover:text-white'
+          }`}
+        >
+          <Type className="w-4 h-4" />
+          <span>Text</span>
+        </button>
 
-          <label className="py-2 rounded-xl flex flex-col items-center gap-1 text-[10px] font-medium text-white/65 hover:text-white cursor-pointer">
-            <ImageIcon className="w-4 h-4" />
-            <span>Media</span>
-            <input type="file" accept="image/*" className="hidden" onChange={handleImagePick} />
-          </label>
+        <label className="py-1.5 rounded-xl flex flex-col items-center gap-1 text-[10px] font-medium text-white/65 hover:text-white cursor-pointer">
+          <ImageIcon className="w-4 h-4" />
+          <span>Media</span>
+          <input type="file" accept="image/*" className="hidden" onChange={handleImagePick} />
+        </label>
 
-          <button
-            type="button"
-            disabled={exporting}
-            onClick={handleExport}
-            className="py-2 rounded-xl flex flex-col items-center gap-1 text-[10px] font-medium text-rose-400 hover:text-rose-300"
-          >
-            <Download className="w-4 h-4" />
-            <span>Export</span>
-          </button>
-        </div>
+        <button
+          type="button"
+          disabled={exporting}
+          onClick={handleExport}
+          className="py-1.5 rounded-xl flex flex-col items-center gap-1 text-[10px] font-medium text-purple-400 hover:text-purple-300"
+        >
+          <Download className="w-4 h-4" />
+          <span>Export</span>
+        </button>
       </div>
 
       <canvas ref={canvasRef} className="hidden" />

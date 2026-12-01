@@ -57,4 +57,67 @@ export class ChannelsService {
       increment,
     });
   }
+
+  // ── Forum Topics (Supergroup Topics) ──────────────────────────────────────
+  async getForumTopics(
+    channelId: number | string,
+    accessHash: string | bigint,
+    opts: { q?: string; offsetDate?: number; offsetId?: number; offsetTopic?: number; limit?: number } = {}
+  ) {
+    return this.client.call('channels.getForumTopics', {
+      channel: this.toInputChannel(channelId, accessHash),
+      q: opts.q ?? '',
+      offset_date: opts.offsetDate ?? 0,
+      offset_id: opts.offsetId ?? 0,
+      offset_topic: opts.offsetTopic ?? 0,
+      limit: opts.limit ?? 50,
+    });
+  }
+
+  async createForumTopic(
+    channelId: number | string,
+    accessHash: string | bigint,
+    title: string,
+    iconColor?: number
+  ) {
+    return this.client.call('channels.createForumTopic', {
+      channel: this.toInputChannel(channelId, accessHash),
+      title,
+      ...(iconColor !== undefined ? { icon_color: iconColor } : {}),
+      random_id: BigInt(Date.now()) * 1000n + BigInt(Math.floor(Math.random() * 1000)),
+    });
+  }
+
+  async editForumTopic(
+    channelId: number | string,
+    accessHash: string | bigint,
+    topicId: number,
+    opts: { title?: string; closed?: boolean; hidden?: boolean }
+  ) {
+    return this.client.call('channels.editForumTopic', {
+      channel: this.toInputChannel(channelId, accessHash),
+      topic_id: topicId,
+      ...opts,
+    });
+  }
+
+  async getTopicReplies(
+    channelId: number | string,
+    accessHash: string | bigint,
+    topicId: number,
+    offsetId = 0,
+    limit = 50
+  ) {
+    return this.client.call('messages.getReplies', {
+      peer: this.toInputPeerChannel(channelId, accessHash),
+      msg_id: topicId,
+      offset_id: offsetId,
+      offset_date: 0,
+      add_offset: 0,
+      limit,
+      max_id: 0,
+      min_id: 0,
+      hash: 0n,
+    });
+  }
 }

@@ -1630,7 +1630,7 @@ export default function ErpScreen() {
               <Calendar className="w-4 h-4 text-[#2481cc] shrink-0 mr-2.5" />
               <input
                 type="date"
-                value={selectedDateFilter === 'all' ? '' : selectedDateFilter}
+                value={selectedDateFilter.length === 10 ? selectedDateFilter : ''}
                 onChange={(e) => {
                   if (e.target.value) {
                     setSelectedDateFilter(e.target.value);
@@ -1639,6 +1639,24 @@ export default function ErpScreen() {
                 }}
                 className="w-full bg-transparent text-xs text-tg-text font-mono focus:outline-none cursor-pointer [color-scheme:dark]"
               />
+            </div>
+
+            <div className="pt-2">
+              <span className="text-xs font-semibold text-tg-text block mb-2">ជ្រើសរើសខែ (Monthly)</span>
+              <div className="relative flex items-center bg-tg-bg rounded-xl border border-tg-border/25 px-3 py-2.5 focus-within:border-[#2481cc] transition-colors">
+                <Calendar className="w-4 h-4 text-[#2481cc] shrink-0 mr-2.5" />
+                <input
+                  type="month"
+                  value={selectedDateFilter.length === 7 ? selectedDateFilter : ''}
+                  onChange={(e) => {
+                    if (e.target.value) {
+                      setSelectedDateFilter(e.target.value);
+                      setDateFilterSheetOpen(false);
+                    }
+                  }}
+                  className="w-full bg-transparent text-xs text-tg-text font-mono focus:outline-none cursor-pointer [color-scheme:dark]"
+                />
+              </div>
             </div>
           </div>
 

@@ -31,7 +31,9 @@ export default function HabitSavingScreen() {
   const deleteHabit = useHabitSavingStore((s) => s.deleteHabit);
   const addSavingGoal = useHabitSavingStore((s) => s.addSavingGoal);
   const addDeposit = useHabitSavingStore((s) => s.addDeposit);
+  const withdrawFromGoal = useHabitSavingStore((s) => s.withdrawFromGoal);
   const deleteSavingGoal = useHabitSavingStore((s) => s.deleteSavingGoal);
+  const [goalActionMode, setGoalActionMode] = useState<'add' | 'minus'>('add');
 
   const todayKey = toDateKey(new Date());
 
@@ -418,19 +420,40 @@ export default function HabitSavingScreen() {
                         </div>
                       </div>
 
-                      {/* Quick Deposit Buttons */}
+                      {/* Quick Deposit / Withdraw Buttons */}
                       <div className="flex items-center gap-1.5 pt-0.5">
+                        <button
+                          type="button"
+                          onClick={() => setGoalActionMode((m) => (m === 'add' ? 'minus' : 'add'))}
+                          className={`px-2.5 py-1.5 rounded-lg text-xs font-bold active:scale-95 transition-all shrink-0 ${
+                            goalActionMode === 'minus'
+                              ? 'bg-rose-500/15 text-rose-500 border border-rose-500/30'
+                              : 'bg-tg-blue/15 text-tg-blue border border-tg-blue/30'
+                          }`}
+                          title="Toggle Add / Minus"
+                        >
+                          {goalActionMode === 'minus' ? '−' : '+'}
+                        </button>
                         {[5, 10, 20, 50].map((amt) => (
                           <button
                             key={amt}
                             type="button"
                             onClick={() => {
-                              addDeposit(g.id, amt, todayKey);
-                              toast(`Saved +$${amt} to ${g.title}`, 'success');
+                              if (goalActionMode === 'minus') {
+                                withdrawFromGoal(g.id, amt, todayKey);
+                                toast(`Removed -$${amt} from ${g.title}`, 'info');
+                              } else {
+                                addDeposit(g.id, amt, todayKey);
+                                toast(`Saved +$${amt} to ${g.title}`, 'success');
+                              }
                             }}
-                            className="flex-1 py-1.5 rounded-lg bg-tg-surface hover:bg-tg-blue/15 hover:text-tg-blue text-tg-text text-xs font-semibold active:scale-95 transition-all"
+                            className={`flex-1 py-1.5 rounded-lg text-xs font-semibold active:scale-95 transition-all ${
+                              goalActionMode === 'minus'
+                                ? 'bg-tg-surface hover:bg-rose-500/15 hover:text-rose-500 text-tg-text'
+                                : 'bg-tg-surface hover:bg-tg-blue/15 hover:text-tg-blue text-tg-text'
+                            }`}
                           >
-                            +${amt}
+                            {goalActionMode === 'minus' ? `-$${amt}` : `+$${amt}`}
                           </button>
                         ))}
                       </div>

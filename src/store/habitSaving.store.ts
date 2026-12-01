@@ -36,6 +36,7 @@ interface HabitSavingState {
   deleteHabit: (habitId: string) => void;
   addSavingGoal: (title: string, targetAmount: number, targetDate: string) => void;
   addDeposit: (goalId: string, amount: number, dateKey: string, note?: string) => void;
+  withdrawFromGoal: (goalId: string, amount: number, dateKey: string, note?: string) => void;
   deleteSavingGoal: (goalId: string) => void;
 }
 
@@ -140,6 +141,24 @@ export const useHabitSavingStore = create<HabitSavingState>()(
               ...g,
               currentAmount: Math.round((g.currentAmount + amount) * 100) / 100,
               deposits: [deposit, ...g.deposits],
+            };
+          }),
+        })),
+      withdrawFromGoal: (goalId, amount, dateKey, note) =>
+        set((s) => ({
+          savingGoals: s.savingGoals.map((g) => {
+            if (g.id !== goalId || amount <= 0) return g;
+            const nextAmount = Math.max(0, Math.round((g.currentAmount - amount) * 100) / 100);
+            const withdrawal: SavingDeposit = {
+              id: `wd-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+              date: dateKey,
+              amount: -amount,
+              note,
+            };
+            return {
+              ...g,
+              currentAmount: nextAmount,
+              deposits: [withdrawal, ...g.deposits],
             };
           }),
         })),

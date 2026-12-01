@@ -360,7 +360,7 @@ export function EditorApp({ onClose }: { onClose?: () => void }) {
 
   return (
     <div
-      className="fixed inset-0 z-[100] bg-[#07080D] text-white flex flex-col safe-top select-none"
+      className="fixed inset-0 z-[100] bg-black text-white flex flex-col safe-top select-none"
       onTouchStart={(e) => {
         swipeStartX.current = e.touches[0].clientX;
       }}
@@ -416,7 +416,7 @@ export function EditorApp({ onClose }: { onClose?: () => void }) {
 
       {/* Canvas Container */}
       <div
-        className="mx-3 flex-1 min-h-0 bg-[#0D1017] border border-white/5 rounded-2xl relative flex items-center justify-center p-3 overflow-hidden"
+        className="mx-3 flex-1 min-h-0 bg-[#0B0E14] rounded-2xl relative flex items-center justify-center p-3 overflow-hidden"
         onClick={() => {
           setSelectedLayerId(null);
           setEditingLayerId(null);
@@ -843,7 +843,7 @@ export function EditorApp({ onClose }: { onClose?: () => void }) {
 
       {/* Bottom 6-Icon Toolbar matching reference */}
       <div
-        className="px-2 pt-1 border-t border-white/10 bg-[#0A0C12] shrink-0"
+        className="px-2 pt-1 border-t border-white/5 bg-black shrink-0"
         style={{ paddingBottom: 'max(8px, calc(env(safe-area-inset-bottom, 0px) - 8px))' }}
       >
         <div className="max-w-md mx-auto w-full grid grid-cols-6 gap-1">

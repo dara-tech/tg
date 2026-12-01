@@ -90,6 +90,46 @@ export function EditorApp({ onClose }: { onClose?: () => void }) {
   const [highlightColor, setHighlightColor] = useState<string>('#10B981');
   const [captions, setCaptions] = useState<CaptionLine[]>([]);
 
+  // IndexedDB draft restore & auto-save
+  useEffect(() => {
+    const req = indexedDB.open('editor_app_db', 1);
+    req.onupgradeneeded = () => {
+      req.result.createObjectStore('drafts');
+    };
+    req.onsuccess = () => {
+      const db = req.result;
+      const tx = db.transaction('drafts', 'readonly');
+      const getReq = tx.objectStore('drafts').get('current');
+      getReq.onsuccess = () => {
+        const d = getReq.result;
+        if (d) {
+          if (d.textLayers) setTextLayers(d.textLayers);
+          if (d.captions) setCaptions(d.captions);
+          if (d.duration) setDuration(d.duration);
+          if (d.aspectRatio) setAspectRatio(d.aspectRatio);
+          if (d.filter) setFilter(d.filter);
+          if (d.effect) setEffect(d.effect);
+          if (d.speed) setSpeed(d.speed);
+        }
+      };
+    };
+  }, []);
+
+  useEffect(() => {
+    const req = indexedDB.open('editor_app_db', 1);
+    req.onupgradeneeded = () => {
+      req.result.createObjectStore('drafts');
+    };
+    req.onsuccess = () => {
+      const db = req.result;
+      const tx = db.transaction('drafts', 'readwrite');
+      tx.objectStore('drafts').put(
+        { textLayers, captions, duration, aspectRatio, filter, effect, speed },
+        'current'
+      );
+    };
+  }, [textLayers, captions, duration, aspectRatio, filter, effect, speed]);
+
   const [textLayers, setTextLayers] = useState<TextLayer[]>([]);
   const [selectedLayerId, setSelectedLayerId] = useState<string | null>(null);
   const [editingLayerId, setEditingLayerId] = useState<string | null>(null);
@@ -870,6 +910,13 @@ export function EditorApp({ onClose }: { onClose?: () => void }) {
 
             {activeTool === 'audio' && (
               <div className="space-y-2">
+                <button
+                  onClick={() => audioInputRef.current?.click()}
+                  className="w-full py-2 rounded-xl bg-white/10 hover:bg-white/15 text-xs font-medium flex items-center justify-center gap-1.5"
+                >
+                  <Music className="w-3.5 h-3.5 text-[#10B981]" />
+                  <span>Choose Local Audio File (Free / Offline)</span>
+                </button>
                 <form onSubmit={handleYouTubeSearch} className="flex items-center gap-1.5">
                   <div className="flex-1 flex items-center gap-2 bg-white/5 border border-white/10 rounded-xl px-2.5 py-1.5">
                     <Search className="w-3.5 h-3.5 text-white/40 shrink-0" />

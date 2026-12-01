@@ -2,7 +2,7 @@
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { ChevronLeft, Search, Library, Compass, Film } from 'lucide-react';
-import { MusicReelStudio } from './components/MusicReelStudio';
+import { EditorApp } from '@/features/editor/EditorApp';
 import { useMusicStore } from '@/store/music.store';
 import { MusicExploreView } from './components/MusicExploreView';
 import { MusicSearchView } from './components/MusicSearchView';
@@ -89,7 +89,7 @@ export default function MusicScreen() {
                   ? 'bg-rose-500 text-white font-bold'
                   : 'bg-tg-surface text-tg-text-secondary hover:text-tg-text'
               )}
-              title="Music Reel Studio"
+              title="Editor"
             >
               <Film className="w-4 h-4" />
             </button>
@@ -104,7 +104,7 @@ export default function MusicScreen() {
         {activeTab === 'library' && <MusicLibraryView />}
       </div>
 
-      {showStudio && <MusicReelStudio onClose={() => setShowStudio(false)} />}
+      {showStudio && <EditorApp onClose={() => setShowStudio(false)} />}
 
       {/* ── Floating Mini Player Bar ── */}
       <MusicMiniPlayer />

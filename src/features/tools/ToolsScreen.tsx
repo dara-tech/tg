@@ -43,6 +43,15 @@ export const TOOLS_APPS: ToolAppItem[] = [
     route: '/habits',
   },
   {
+    id: 'notes',
+    name: 'Notes',
+    khmerName: 'កំណត់ត្រា',
+    iconSrc: '/icons/cloud-drive.png',
+    hoverBorder: 'group-hover:border-sky-400/50',
+    hoverColor: 'group-hover:text-sky-500',
+    route: '/notes',
+  },
+  {
     id: 'bank',
     name: 'Bank App',
     khmerName: 'ធនាគារ & ERP',

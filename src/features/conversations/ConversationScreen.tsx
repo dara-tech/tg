@@ -1391,6 +1391,15 @@ export default function ConversationScreen() {
             <span className="text-tg-text-hint text-sm text-center leading-tight">
               {chatPermissions.restrictionReason ?? (chatPermissions.isBroadcast ? 'Channel is read-only' : 'You cannot send messages here')}
             </span>
+            {chatMeta.peerType === 'channel' && (
+              <button
+                type="button"
+                onClick={handleToggleMute}
+                className="ml-2 px-3 py-1 rounded-full bg-tg-blue/15 text-tg-blue text-xs font-semibold hover:bg-tg-blue/25 active:scale-95 transition-all"
+              >
+                {chatMeta.muted ? 'Unmute' : 'Mute'}
+              </button>
+            )}
           </div>
         </div>
       ) : (

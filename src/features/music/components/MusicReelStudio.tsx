@@ -201,7 +201,7 @@ export function MusicReelStudio({ onClose }: { onClose?: () => void }) {
   };
 
   return (
-    <div className="fixed inset-0 z-50 bg-[#0A0A0C] text-white flex flex-col safe-top safe-bottom select-none">
+    <div className="fixed inset-0 z-[100] bg-[#0A0A0C] text-white flex flex-col safe-top safe-bottom select-none">
       {/* Top Workspace Bar */}
       <div className="shrink-0 flex items-center justify-between px-4 h-12 border-b border-white/5">
         <div className="flex items-center gap-2.5">

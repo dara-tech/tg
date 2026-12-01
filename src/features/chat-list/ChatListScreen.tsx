@@ -1,4 +1,8 @@
 'use client';
+import { ChannelsService } from '@/services/channels.service';
+import { call as mtprotoCall } from '@/core/telegram/mtproto.client';
+
+const forumPreviewCache = new Map<string, string[]>();
 import { useState, useEffect, useRef, useCallback, useMemo } from 'react';
 import { useRouter } from 'next/navigation';
 import clsx from 'clsx';

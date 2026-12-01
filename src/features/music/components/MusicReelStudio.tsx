@@ -201,7 +201,7 @@ export function MusicReelStudio({ onClose }: { onClose?: () => void }) {
   };
 
   return (
-    <div className="fixed inset-0 z-[100] bg-[#0A0A0C] text-white flex flex-col safe-top safe-bottom select-none">
+    <div className="fixed inset-0 z-[100] bg-[#0A0A0C] text-white flex flex-col safe-top select-none">
       {/* Top Workspace Bar */}
       <div className="shrink-0 flex items-center justify-between px-4 h-12 border-b border-white/5">
         <div className="flex items-center gap-2.5">
@@ -346,8 +346,12 @@ export function MusicReelStudio({ onClose }: { onClose?: () => void }) {
         )}
       </div>
 
-      {/* Bottom Editor Toolbar */}
-      <div className="shrink-0 mx-4 mb-2 h-[60px] grid grid-cols-4 gap-1 px-2 items-center rounded-2xl border border-white/10 bg-[#141418]/95 backdrop-blur-xl shadow-lg">
+      {/* Bottom Editor Toolbar (matches BottomNav) */}
+      <div
+        className="shrink-0 w-full px-4 pt-0 -mb-1"
+        style={{ paddingBottom: 'max(0px, calc(env(safe-area-inset-bottom, 0px) - 14px))' }}
+      >
+        <div className="max-w-md mx-auto w-full grid grid-cols-4 gap-1 px-3 py-2 border border-white/10 bg-[#141418]/95 backdrop-blur-xl shadow-lg rounded-t-none rounded-b-[38px] overflow-hidden">
         <button
           type="button"
           onClick={() => setActiveTool((t) => (t === 'cut' ? null : 'cut'))}
@@ -385,6 +389,7 @@ export function MusicReelStudio({ onClose }: { onClose?: () => void }) {
           <Download className="w-4 h-4" />
           <span>Export</span>
         </button>
+        </div>
       </div>
 
       <canvas ref={canvasRef} className="hidden" />

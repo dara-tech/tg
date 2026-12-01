@@ -1301,6 +1301,31 @@ function DialogRow({
   onLongPress: () => void;
 }) {
   const [isExpanded, setIsExpanded] = useState(false);
+  const [forumTopics, setForumTopics] = useState<string[]>(
+    () => (dialog.isForum ? forumPreviewCache.get(dialog.id) ?? [] : [])
+  );
+
+  useEffect(() => {
+    if (!dialog.isForum || forumPreviewCache.has(dialog.id)) return;
+    let cancelled = false;
+    const svc = new ChannelsService({ call: mtprotoCall } as any);
+    svc
+      .getForumTopics(dialog.peerId, dialog.accessHash ?? '0', { limit: 4 })
+      .then((res: any) => {
+        if (cancelled) return;
+        const titles: string[] = (res?.topics ?? [])
+          .filter((t: any) => t && t._ === 'forumTopic' && t.title)
+          .map((t: any) => String(t.title));
+        if (titles.length > 0) {
+          forumPreviewCache.set(dialog.id, titles);
+          setForumTopics(titles);
+        }
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [dialog.id, dialog.isForum, dialog.peerId, dialog.accessHash]);
   const time = formatDialogTime(dialog.lastMessageDate);
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const displayTitle = isSaved ? 'Saved Messages' : dialog.title;
@@ -1377,9 +1402,14 @@ function DialogRow({
 
         {dialog.isForum && (
           <div className="flex items-center gap-1.5 overflow-hidden mb-1">
-            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-tg-surface/90 border border-tg-border/20 text-[11px] font-medium text-tg-text-secondary shrink-0">
-              <span className="text-tg-blue font-bold">#</span> General
-            </span>
+            {(forumTopics.length > 0 ? forumTopics : ['General']).map((title, idx) => (
+              <span
+                key={`${title}-${idx}`}
+                className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-tg-surface/90 border border-tg-border/20 text-[11px] font-medium text-tg-text-secondary shrink-0"
+              >
+                <span className="text-tg-blue font-bold">#</span> {title}
+              </span>
+            ))}
           </div>
         )}
 

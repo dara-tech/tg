@@ -1271,7 +1271,7 @@ export function BankTransactionsModal({
                     <div className="flex items-center gap-2 mt-2 pt-2 border-t border-tg-border/15">
                       <button
                         onClick={() => handleCopyReceipt(tx)}
-                        className="px-2.5 py-1 rounded-lg bg-tg-surface hover:bg-tg-blue/15 text-tg-blue text-[11px] font-semibold border border-tg-border/30 flex items-center gap-1 active:scale-95 transition-all"
+                        className="px-2.5 py-1 rounded-full bg-tg-surface hover:bg-tg-blue/15 text-tg-blue text-[11px] font-semibold border border-tg-border/30 flex items-center gap-1 active:scale-95 transition-all"
                         title="Copy receipt to share in Telegram chat"
                       >
                         <Copy className="w-3 h-3" />

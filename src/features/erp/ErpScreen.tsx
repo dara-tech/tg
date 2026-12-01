@@ -873,7 +873,7 @@ export default function ErpScreen() {
             </p>
             <button
               onClick={() => setTransactions(DEFAULT_REAL_TRANSACTIONS)}
-              className="px-3 py-1.5 rounded-xl bg-tg-bg border border-tg-border/30 text-[#2481cc] text-xs font-bold hover:bg-tg-surface transition-all"
+              className="px-3 py-1.5 rounded-full bg-tg-bg border border-tg-border/30 text-[#2481cc] text-xs font-bold hover:bg-tg-surface transition-all"
             >
               ទិន្នន័យសាកល្បង
             </button>
@@ -1180,7 +1180,7 @@ export default function ErpScreen() {
                   type="button"
                   onClick={() => setBank(b)}
                   className={clsx(
-                    'py-2 px-1 rounded-xl text-xs font-bold border transition-all text-center truncate',
+                    'py-2 px-1 rounded-full text-xs font-bold border transition-all text-center truncate',
                     bank === b
                       ? 'bg-[#2481cc]/15 border-[#2481cc] text-[#2481cc]'
                       : 'bg-tg-bg border-tg-border text-tg-text'
@@ -1326,7 +1326,7 @@ export default function ErpScreen() {
                   </div>
                   <button
                     type="button"
-                    className="px-3.5 py-1.5 rounded-xl bg-emerald-500 hover:bg-emerald-600 text-white font-bold text-xs shadow-xs inline-flex items-center gap-1.5 active:scale-95 transition-transform"
+                    className="px-3.5 py-1.5 rounded-full bg-emerald-500 hover:bg-emerald-600 text-white font-bold text-xs shadow-xs inline-flex items-center gap-1.5 active:scale-95 transition-transform"
                   >
                     <span>Choose Excel File</span>
                   </button>
@@ -1350,7 +1350,7 @@ export default function ErpScreen() {
                     <button
                       type="button"
                       onClick={() => fileInputRef.current?.click()}
-                      className="px-2.5 py-1.5 rounded-xl bg-emerald-500/20 text-emerald-400 text-xs font-bold hover:bg-emerald-500/30 transition-all shrink-0 active:scale-95"
+                      className="px-2.5 py-1.5 rounded-full bg-emerald-500/20 text-emerald-400 text-xs font-bold hover:bg-emerald-500/30 transition-all shrink-0 active:scale-95"
                     >
                       ប្តូរ File
                     </button>
@@ -1743,14 +1743,14 @@ export default function ErpScreen() {
             <button
               type="button"
               onClick={() => setCleanConfirmOpen(false)}
-              className="py-3 px-4 rounded-xl bg-tg-bg-secondary hover:bg-tg-surface text-tg-text font-bold text-sm active:scale-98 transition-all border border-tg-border/25"
+              className="py-3 px-4 rounded-full bg-tg-bg-secondary hover:bg-tg-surface text-tg-text font-bold text-sm active:scale-98 transition-all border border-tg-border/25"
             >
               បោះបង់
             </button>
             <button
               type="button"
               onClick={handleCleanData}
-              className="py-3 px-4 rounded-xl bg-rose-500 hover:bg-rose-600 text-white font-bold text-sm active:scale-98 transition-all shadow-md flex items-center justify-center gap-1.5"
+              className="py-3 px-4 rounded-full bg-rose-500 hover:bg-rose-600 text-white font-bold text-sm active:scale-98 transition-all shadow-md flex items-center justify-center gap-1.5"
             >
               <Trash2 className="w-4 h-4" />
               <span>សម្អាត</span>

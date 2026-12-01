@@ -92,42 +92,58 @@ export function EditorApp({ onClose }: { onClose?: () => void }) {
 
   // IndexedDB draft restore & auto-save
   useEffect(() => {
-    const req = indexedDB.open('editor_app_db', 1);
-    req.onupgradeneeded = () => {
-      req.result.createObjectStore('drafts');
-    };
-    req.onsuccess = () => {
-      const db = req.result;
-      const tx = db.transaction('drafts', 'readonly');
-      const getReq = tx.objectStore('drafts').get('current');
-      getReq.onsuccess = () => {
-        const d = getReq.result;
-        if (d) {
-          if (d.textLayers) setTextLayers(d.textLayers);
-          if (d.captions) setCaptions(d.captions);
-          if (d.duration) setDuration(d.duration);
-          if (d.aspectRatio) setAspectRatio(d.aspectRatio);
-          if (d.filter) setFilter(d.filter);
-          if (d.effect) setEffect(d.effect);
-          if (d.speed) setSpeed(d.speed);
+    try {
+      if (typeof indexedDB === 'undefined') return;
+      const req = indexedDB.open('editor_app_db', 1);
+      req.onupgradeneeded = () => {
+        if (!req.result.objectStoreNames.contains('drafts')) {
+          req.result.createObjectStore('drafts');
         }
       };
-    };
+      req.onsuccess = () => {
+        try {
+          const db = req.result;
+          if (!db.objectStoreNames.contains('drafts')) return;
+          const tx = db.transaction('drafts', 'readonly');
+          const getReq = tx.objectStore('drafts').get('current');
+          getReq.onsuccess = () => {
+            const d = getReq.result;
+            if (d) {
+              if (Array.isArray(d.textLayers)) setTextLayers(d.textLayers);
+              if (Array.isArray(d.captions)) setCaptions(d.captions);
+              if (typeof d.duration === 'number') setDuration(d.duration);
+              if (d.aspectRatio) setAspectRatio(d.aspectRatio);
+              if (d.filter) setFilter(d.filter);
+              if (d.effect) setEffect(d.effect);
+              if (typeof d.speed === 'number') setSpeed(d.speed);
+            }
+          };
+        } catch {}
+      };
+    } catch {}
   }, []);
 
   useEffect(() => {
-    const req = indexedDB.open('editor_app_db', 1);
-    req.onupgradeneeded = () => {
-      req.result.createObjectStore('drafts');
-    };
-    req.onsuccess = () => {
-      const db = req.result;
-      const tx = db.transaction('drafts', 'readwrite');
-      tx.objectStore('drafts').put(
-        { textLayers, captions, duration, aspectRatio, filter, effect, speed },
-        'current'
-      );
-    };
+    try {
+      if (typeof indexedDB === 'undefined') return;
+      const req = indexedDB.open('editor_app_db', 1);
+      req.onupgradeneeded = () => {
+        if (!req.result.objectStoreNames.contains('drafts')) {
+          req.result.createObjectStore('drafts');
+        }
+      };
+      req.onsuccess = () => {
+        try {
+          const db = req.result;
+          if (!db.objectStoreNames.contains('drafts')) return;
+          const tx = db.transaction('drafts', 'readwrite');
+          tx.objectStore('drafts').put(
+            { textLayers, captions, duration, aspectRatio, filter, effect, speed },
+            'current'
+          );
+        } catch {}
+      };
+    } catch {}
   }, [textLayers, captions, duration, aspectRatio, filter, effect, speed]);
 
   const [textLayers, setTextLayers] = useState<TextLayer[]>([]);

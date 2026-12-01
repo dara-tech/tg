@@ -25,7 +25,8 @@ import {
   Search,
 } from 'lucide-react';
 import { toast } from '@/components/ui/Toast';
-import { searchYouTubeVideos, type YouTubeVideo } from '@/services/youtube.service';
+import { searchYouTubeVideos } from '@/services/youtube.service';
+type YouTubeVideo = Awaited<ReturnType<typeof searchYouTubeVideos>>[number];
 import { useMusicStore } from '@/store/music.store';
 
 type AspectRatio = '9:16' | '1:1' | '16:9';
@@ -155,7 +156,13 @@ export function EditorApp({ onClose }: { onClose?: () => void }) {
       setIsPlaying(true);
       if (selectedYtTrack) {
         if (musicStore.currentTrack?.id !== selectedYtTrack.id) {
-          musicStore.playTrack(selectedYtTrack);
+          musicStore.playTrack({
+            id: selectedYtTrack.id,
+            title: selectedYtTrack.title,
+            artist: selectedYtTrack.channel || 'YouTube',
+            thumbnail: selectedYtTrack.thumbnail || '',
+            duration: String(selectedYtTrack.duration || ''),
+          } as Parameters<typeof musicStore.playTrack>[0]);
         } else if (!musicStore.isPlaying) {
           musicStore.togglePlay();
         }
@@ -215,7 +222,7 @@ export function EditorApp({ onClose }: { onClose?: () => void }) {
 
   const selectYouTubeTrack = (video: YouTubeVideo) => {
     setSelectedYtTrack(video);
-    setAudioName(`${video.title} · ${video.channelTitle || 'YouTube'}`);
+    setAudioName(`${video.title} · ${video.channel || 'YouTube'}`);
     setAudioUrl(null);
     setActiveTool(null);
     toast(`Selected: ${video.title}`, 'success');
@@ -908,7 +915,7 @@ export function EditorApp({ onClose }: { onClose?: () => void }) {
                         )}
                         <div className="min-w-0 flex-1">
                           <div className="text-xs font-medium text-white truncate">{v.title}</div>
-                          <div className="text-[10px] text-white/45 truncate">{v.channelTitle}</div>
+                          <div className="text-[10px] text-white/45 truncate">{v.channel}</div>
                         </div>
                       </button>
                     ))}

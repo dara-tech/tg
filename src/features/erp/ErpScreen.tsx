@@ -786,6 +786,27 @@ export default function ErpScreen() {
           />
         </div>
 
+        {/* Live Filtered Income (+) / Expense (-) Strip */}
+        {(() => {
+          let inc = 0;
+          let exp = 0;
+          for (const t of filteredList) {
+            const usd = t.currency === 'KHR' ? t.amount / 4000 : t.amount;
+            if (t.type === 'income') inc += usd;
+            else exp += usd;
+          }
+          return (
+            <div className="flex items-center justify-between gap-2 px-1 text-xs font-bold">
+              <span className="px-2.5 py-1 rounded-full bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">
+                +${inc.toFixed(2)}
+              </span>
+              <span className="px-2.5 py-1 rounded-full bg-rose-500/10 text-rose-400 border border-rose-500/20">
+                -${exp.toFixed(2)}
+              </span>
+            </div>
+          );
+        })()}
+
         {/* Filter Controls (Date & Transaction Filters) */}
         <div className="flex items-center justify-between gap-2 overflow-x-auto pb-1 no-scrollbar">
           {/* Transaction Type Filter Pills */}

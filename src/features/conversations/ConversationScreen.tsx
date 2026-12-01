@@ -1066,6 +1066,18 @@ export default function ConversationScreen() {
   const replyMsg = replyTo ? messages.find(m => m.id === replyTo) : null;
   const editMsg  = editingId ? messages.find(m => m.id === editingId) : null;
 
+  if ('isForum' in chatMeta && chatMeta.isForum && !activeTopic) {
+    return (
+      <ForumTopicsView
+        groupTitle={chatMeta.title}
+        channelId={chatMeta.peerId}
+        accessHash={accessHash}
+        onBack={() => router.back()}
+        onSelectTopic={(t) => setActiveTopic(t)}
+      />
+    );
+  }
+
   return (
     <div className="flex flex-col h-full bg-tg-bg relative">
       {/* Header */}

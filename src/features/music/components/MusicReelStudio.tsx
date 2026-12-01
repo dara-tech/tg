@@ -14,8 +14,11 @@ export function MusicReelStudio() {
   const [clipDuration, setClipDuration] = useState<15 | 30 | 60>(15);
   const [exporting, setExporting] = useState(false);
   const [exportPct, setExportPct] = useState(0);
+  const [textPos, setTextPos] = useState<{ x: number; y: number }>({ x: 8, y: 82 });
+  const [dragging, setDragging] = useState(false);
 
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const previewRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
     return () => {
@@ -128,16 +131,18 @@ export function MusicReelStudio() {
         ctx.fillStyle = grad;
         ctx.fillRect(0, 0, canvas.width, canvas.height);
 
-        // Title & Subtitle
+        // Title & Subtitle at dragged position
+        const tx = Math.round((textPos.x / 100) * canvas.width);
+        const ty = Math.round((textPos.y / 100) * canvas.height);
         ctx.fillStyle = '#FFFFFF';
         ctx.font = 'bold 38px sans-serif';
         ctx.textAlign = 'left';
-        ctx.fillText((title || 'Untitled Track').slice(0, 32), 40, canvas.height - 110);
+        ctx.fillText((title || 'Untitled Track').slice(0, 32), tx, ty);
 
         if (subtitle.trim()) {
           ctx.fillStyle = 'rgba(255,255,255,0.78)';
           ctx.font = '500 24px sans-serif';
-          ctx.fillText(subtitle.trim().slice(0, 40), 40, canvas.height - 72);
+          ctx.fillText(subtitle.trim().slice(0, 40), tx, ty + 38);
         }
 
         // Progress bar
@@ -202,22 +207,44 @@ export function MusicReelStudio() {
           <h2 className="text-sm font-bold text-tg-text">Music Reel Studio</h2>
         </div>
 
-        {/* Cover Preview */}
-        <label className="relative block aspect-square max-h-[240px] w-full rounded-2xl bg-tg-surface border border-tg-border/40 overflow-hidden cursor-pointer">
-          {imageUrl ? (
-            <img src={imageUrl} alt="Cover" className="w-full h-full object-cover" />
-          ) : (
-            <div className="w-full h-full flex flex-col items-center justify-center gap-2 text-tg-text-hint">
-              <ImageIcon className="w-8 h-8" />
-              <span className="text-xs font-medium">Tap to add cover image</span>
-            </div>
-          )}
-          <div className="absolute inset-x-0 bottom-0 p-3 bg-gradient-to-t from-black/80 to-transparent">
-            <p className="text-sm font-bold text-white truncate">{title || 'Track Title'}</p>
-            {subtitle && <p className="text-[11px] text-white/75 truncate">{subtitle}</p>}
+        {/* Cover Preview with Draggable Text */}
+        <div
+          ref={previewRef}
+          onPointerMove={(e) => {
+            if (!dragging || !previewRef.current) return;
+            const rect = previewRef.current.getBoundingClientRect();
+            const x = Math.max(4, Math.min(75, ((e.clientX - rect.left) / rect.width) * 100));
+            const y = Math.max(10, Math.min(88, ((e.clientY - rect.top) / rect.height) * 100));
+            setTextPos({ x, y });
+          }}
+          onPointerUp={() => setDragging(false)}
+          onPointerLeave={() => setDragging(false)}
+          className="relative aspect-square max-h-[240px] w-full rounded-2xl bg-tg-surface border border-tg-border/40 overflow-hidden touch-none select-none"
+        >
+          <label className="block w-full h-full cursor-pointer">
+            {imageUrl ? (
+              <img src={imageUrl} alt="Cover" className="w-full h-full object-cover" />
+            ) : (
+              <div className="w-full h-full flex flex-col items-center justify-center gap-2 text-tg-text-hint">
+                <ImageIcon className="w-8 h-8" />
+                <span className="text-xs font-medium">Tap to add cover image</span>
+              </div>
+            )}
+            <input type="file" accept="image/*" className="hidden" onChange={handleImagePick} />
+          </label>
+          <div className="pointer-events-none absolute inset-x-0 bottom-0 h-1/2 bg-gradient-to-t from-black/80 to-transparent" />
+          <div
+            onPointerDown={(e) => {
+              e.stopPropagation();
+              setDragging(true);
+            }}
+            style={{ left: `${textPos.x}%`, top: `${textPos.y}%` }}
+            className="absolute -translate-y-1/2 cursor-grab active:cursor-grabbing px-2 py-1 rounded-lg border border-dashed border-white/40 bg-black/25 backdrop-blur-xs"
+          >
+            <p className="text-sm font-bold text-white truncate max-w-[180px]">{title || 'Track Title'}</p>
+            {subtitle && <p className="text-[11px] text-white/75 truncate max-w-[180px]">{subtitle}</p>}
           </div>
-          <input type="file" accept="image/*" className="hidden" onChange={handleImagePick} />
-        </label>
+        </div>
 
         {/* Title & Subtitle */}
         <div className="space-y-2">

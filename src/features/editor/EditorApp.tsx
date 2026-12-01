@@ -28,6 +28,7 @@ import { toast } from '@/components/ui/Toast';
 type AspectRatio = '9:16' | '1:1' | '16:9';
 type ActiveTool = 'trim' | 'text' | 'audio' | 'filters' | 'effects' | 'speed' | null;
 type FilterPreset = 'none' | 'warm' | 'vintage' | 'bw' | 'vivid';
+type EffectPreset = 'none' | 'blur' | 'glow' | 'vignette';
 
 interface TextLayer {
   id: string;
@@ -56,28 +57,21 @@ export function EditorApp({ onClose }: { onClose?: () => void }) {
   const [coverUrl, setCoverUrl] = useState<string | null>(null);
   const [audioUrl, setAudioUrl] = useState<string | null>(null);
   const [audioName, setAudioName] = useState<string>('');
-  const [duration, setDuration] = useState<number>(14);
-  const [currentTime, setCurrentTime] = useState<number>(4.2);
+  const [duration, setDuration] = useState<number>(15);
+  const [currentTime, setCurrentTime] = useState<number>(0);
   const [isPlaying, setIsPlaying] = useState<boolean>(false);
   const [filter, setFilter] = useState<FilterPreset>('none');
+  const [effect, setEffect] = useState<EffectPreset>('none');
   const [speed, setSpeed] = useState<number>(1);
   const [activeTool, setActiveTool] = useState<ActiveTool>(null);
   const [isExporting, setIsExporting] = useState<boolean>(false);
   const [isFullscreen, setIsFullscreen] = useState<boolean>(false);
+  const [isRecordingVoice, setIsRecordingVoice] = useState<boolean>(false);
+  const [voiceUrl, setVoiceUrl] = useState<string | null>(null);
+  const mediaRecorderRef = useRef<MediaRecorder | null>(null);
 
-  const [textLayers, setTextLayers] = useState<TextLayer[]>([
-    {
-      id: 'layer-1',
-      text: 'Sunday in Lisbon',
-      x: 50,
-      y: 72,
-      fontSize: 18,
-      color: '#FFFFFF',
-      bgColor: 'transparent',
-      align: 'center',
-    },
-  ]);
-  const [selectedLayerId, setSelectedLayerId] = useState<string | null>('layer-1');
+  const [textLayers, setTextLayers] = useState<TextLayer[]>([]);
+  const [selectedLayerId, setSelectedLayerId] = useState<string | null>(null);
   const [editingLayerId, setEditingLayerId] = useState<string | null>(null);
 
   const [history, setHistory] = useState<TextLayer[][]>([]);
@@ -151,6 +145,31 @@ export function EditorApp({ onClose }: { onClose?: () => void }) {
     const s = Math.floor(sec % 60);
     const d = Math.floor((sec % 1) * 10);
     return `${m}:${String(s).padStart(2, '0')}.${d}`;
+  };
+
+  const toggleVoiceRecord = async () => {
+    if (isRecordingVoice) {
+      mediaRecorderRef.current?.stop();
+      setIsRecordingVoice(false);
+      return;
+    }
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      const recorder = new MediaRecorder(stream);
+      const chunks: BlobPart[] = [];
+      recorder.ondataavailable = (e) => chunks.push(e.data);
+      recorder.onstop = () => {
+        const blob = new Blob(chunks, { type: 'audio/webm' });
+        setVoiceUrl(URL.createObjectURL(blob));
+        stream.getTracks().forEach((t) => t.stop());
+        toast('Voiceover recorded', 'success');
+      };
+      mediaRecorderRef.current = recorder;
+      recorder.start();
+      setIsRecordingVoice(true);
+    } catch {
+      toast('Microphone permission denied', 'error');
+    }
   };
 
   const handleCoverUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -377,8 +396,10 @@ export function EditorApp({ onClose }: { onClose?: () => void }) {
             <img
               src={coverUrl}
               alt="Canvas media"
-              className="w-full h-full object-cover pointer-events-none"
-              style={{ filter: FILTER_CSS[filter] }}
+              className="w-full h-full object-cover pointer-events-none transition-all"
+              style={{
+                filter: `${FILTER_CSS[filter]} ${effect === 'blur' ? 'blur(3px)' : effect === 'glow' ? 'brightness(1.15) contrast(1.08)' : ''}`.trim(),
+              }}
             />
           ) : (
             <button
@@ -567,14 +588,26 @@ export function EditorApp({ onClose }: { onClose?: () => void }) {
           {/* Row 4: Voice */}
           <div className="flex items-center gap-2">
             <div className="w-9 flex flex-col items-center text-white/50 shrink-0">
-              <Mic className="w-3.5 h-3.5" />
+              <Mic className={`w-3.5 h-3.5 ${isRecordingVoice ? 'text-red-500 animate-pulse' : ''}`} />
               <span className="text-[9px] mt-0.5">Voice</span>
             </div>
             <div
-              onClick={() => toast('Voiceover recording coming soon', 'info')}
-              className="flex-1 h-7 rounded-lg border border-dashed border-white/15 px-2.5 flex items-center text-[11px] text-white/35 cursor-pointer hover:border-white/30"
+              onClick={toggleVoiceRecord}
+              className={`flex-1 h-7 rounded-lg border px-2.5 flex items-center justify-between text-[11px] cursor-pointer transition-colors ${
+                isRecordingVoice
+                  ? 'border-red-500/60 bg-red-500/10 text-red-400'
+                  : voiceUrl
+                    ? 'border-[#10B981]/40 bg-[#10B981]/10 text-[#10B981]'
+                    : 'border-dashed border-white/15 text-white/40 hover:border-white/30'
+              }`}
             >
-              Tap to record voiceover
+              <span>
+                {isRecordingVoice
+                  ? 'Recording... Tap to stop'
+                  : voiceUrl
+                    ? 'Voiceover recorded (Tap to re-record)'
+                    : 'Tap to record voiceover'}
+              </span>
             </div>
           </div>
         </div>
@@ -691,7 +724,19 @@ export function EditorApp({ onClose }: { onClose?: () => void }) {
             )}
 
             {activeTool === 'effects' && (
-              <div className="text-xs text-white/50 text-center py-1">Effects presets coming soon</div>
+              <div className="flex items-center gap-2 overflow-x-auto">
+                {(['none', 'blur', 'glow', 'vignette'] as EffectPreset[]).map((ef) => (
+                  <button
+                    key={ef}
+                    onClick={() => setEffect(ef)}
+                    className={`px-3 py-2 rounded-xl text-xs font-medium capitalize shrink-0 ${
+                      effect === ef ? 'bg-[#10B981] text-black font-bold' : 'bg-white/5 text-white/70'
+                    }`}
+                  >
+                    {ef}
+                  </button>
+                ))}
+              </div>
             )}
 
             {activeTool === 'speed' && (

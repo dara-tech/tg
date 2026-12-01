@@ -1,64 +1,44 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" fill="none">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" fill="none">
   <defs>
-    <linearGradient id="bankBg" x1="0%" y1="0%" x2="100%" y2="100%">
-      <stop offset="0%" stop-color="#10B981" />
-      <stop offset="50%" stop-color="#059669" />
-      <stop offset="100%" stop-color="#047857" />
+    <linearGradient id="bankBg" x1="0" y1="0" x2="128" y2="128" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#10B981"/>
+      <stop offset="55%" stop-color="#059669"/>
+      <stop offset="100%" stop-color="#047857"/>
     </linearGradient>
-    <linearGradient id="goldPillar" x1="0%" y1="0%" x2="0%" y2="100%">
-      <stop offset="0%" stop-color="#FFFFFF" />
-      <stop offset="100%" stop-color="#E2E8F0" />
+    <linearGradient id="bankRoof" x1="64" y1="24" x2="64" y2="52" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FFFFFF"/>
+      <stop offset="100%" stop-color="#E2E8F0"/>
     </linearGradient>
-    <linearGradient id="goldAccent" x1="0%" y1="0%" x2="100%" y2="100%">
-      <stop offset="0%" stop-color="#FCD34D" />
-      <stop offset="100%" stop-color="#F59E0B" />
+    <linearGradient id="bankBase" x1="64" y1="88" x2="64" y2="104" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FFFFFF"/>
+      <stop offset="100%" stop-color="#CBD5E1"/>
     </linearGradient>
-    <filter id="shadow" x="-10%" y="-10%" width="120%" height="120%">
-      <feDropShadow dx="0" dy="8" stdDeviation="12" flood-color="#064E3B" flood-opacity="0.35" />
+    <filter id="softShadow" x="-10%" y="-10%" width="120%" height="125%">
+      <feDropShadow dx="0" dy="3" stdDeviation="3" flood-color="#022C22" flood-opacity="0.28"/>
     </filter>
   </defs>
 
-  <!-- Background Squircle / Shield -->
-  <rect width="512" height="512" rx="112" fill="url(#bankBg)" />
-  
-  <!-- Subtle decorative ring -->
-  <circle cx="256" cy="256" r="210" stroke="white" stroke-opacity="0.1" stroke-width="8" stroke-dasharray="16 16" />
+  <!-- Full-bleed Apple-style gradient background -->
+  <rect width="128" height="128" rx="28" fill="url(#bankBg)"/>
+  <!-- Subtle top inner highlight -->
+  <rect x="1" y="1" width="126" height="126" rx="27" stroke="#FFFFFF" stroke-opacity="0.18" stroke-width="2"/>
 
-  <!-- Bank Icon Geometry -->
-  <g filter="url(#shadow)" transform="translate(0, -6)">
-    <!-- Roof Pediment Triangle -->
-    <path d="M256 112L108 200H404L256 112Z" fill="url(#goldPillar)" />
-    
-    <!-- Gold Coin / Medallion in Pediment -->
-    <circle cx="256" cy="166" r="18" fill="url(#goldAccent)" stroke="#B45309" stroke-width="2.5" />
-    <path d="M256 157V175M250 161H260C262 161 263.5 162.5 263.5 164C263.5 165.5 262 166.5 260 166.5H252C250 166.5 248.5 167.5 248.5 169C248.5 170.5 250 171.5 252 171.5H262" stroke="#78350F" stroke-width="2" stroke-linecap="round" />
+  <g filter="url(#softShadow)">
+    <!-- Pediment / Roof -->
+    <path d="M64 25L102 45C103.5 45.8 103 48 101.3 48H26.7C25 48 24.5 45.8 26 45L64 25Z" fill="url(#bankRoof)"/>
+    <circle cx="64" cy="39" r="3.5" fill="#059669"/>
 
-    <!-- Architrave Beam under pediment -->
-    <rect x="116" y="206" width="280" height="22" rx="4" fill="url(#goldPillar)" />
+    <!-- Top Architrave -->
+    <rect x="28" y="50" width="72" height="5.5" rx="2.5" fill="#F8FAFC"/>
 
-    <!-- 4 Pillars -->
-    <!-- Pillar 1 -->
-    <rect x="138" y="238" width="36" height="132" rx="6" fill="url(#goldPillar)" />
-    <rect x="132" y="234" width="48" height="10" rx="3" fill="#F8FAFC" />
-    <rect x="132" y="364" width="48" height="10" rx="3" fill="#F8FAFC" />
+    <!-- 4 Crisp Pillars -->
+    <rect x="33" y="58" width="9" height="28" rx="3" fill="#FFFFFF" fill-opacity="0.95"/>
+    <rect x="49.5" y="58" width="9" height="28" rx="3" fill="#FFFFFF" fill-opacity="0.95"/>
+    <rect x="69.5" y="58" width="9" height="28" rx="3" fill="#FFFFFF" fill-opacity="0.95"/>
+    <rect x="86" y="58" width="9" height="28" rx="3" fill="#FFFFFF" fill-opacity="0.95"/>
 
-    <!-- Pillar 2 -->
-    <rect x="206" y="238" width="36" height="132" rx="6" fill="url(#goldPillar)" />
-    <rect x="200" y="234" width="48" height="10" rx="3" fill="#F8FAFC" />
-    <rect x="200" y="364" width="48" height="10" rx="3" fill="#F8FAFC" />
-
-    <!-- Pillar 3 -->
-    <rect x="270" y="238" width="36" height="132" rx="6" fill="url(#goldPillar)" />
-    <rect x="264" y="234" width="48" height="10" rx="3" fill="#F8FAFC" />
-    <rect x="264" y="364" width="48" height="10" rx="3" fill="#F8FAFC" />
-
-    <!-- Pillar 4 -->
-    <rect x="338" y="238" width="36" height="132" rx="6" fill="url(#goldPillar)" />
-    <rect x="332" y="234" width="48" height="10" rx="3" fill="#F8FAFC" />
-    <rect x="332" y="364" width="48" height="10" rx="3" fill="#F8FAFC" />
-
-    <!-- Stylobate Base Steps -->
-    <rect x="116" y="378" width="280" height="18" rx="4" fill="url(#goldPillar)" />
-    <rect x="96" y="398" width="320" height="22" rx="6" fill="#F1F5F9" />
+    <!-- Steps / Base -->
+    <rect x="26" y="88.5" width="76" height="6" rx="3" fill="url(#bankBase)"/>
+    <rect x="21" y="96.5" width="86" height="6.5" rx="3.25" fill="#FFFFFF"/>
   </g>
 </svg>

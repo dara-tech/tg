@@ -1,11 +1,16 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import { useRouter } from 'next/navigation';
 import { ChevronLeft, Hash, Lock, Pin, Plus } from 'lucide-react';
 import { ChannelsService } from '@/services/channels.service';
 import { call as mtprotoCall } from '@/core/telegram/mtproto.client';
 import { toast } from '@/components/ui/Toast';
+import { Avatar } from '@/components/ui/Avatar';
+import { useDialogsStore } from '@/store/dialogs.store';
 import type { ForumTopicItem } from './ForumTopicsSheet';
+
+const topicsCache = new Map<string, ForumTopicItem[]>();
 
 interface ForumTopicsViewProps {
   groupTitle: string;
@@ -15,6 +20,11 @@ interface ForumTopicsViewProps {
   onSelectTopic: (topic: ForumTopicItem) => void;
 }
 
+function topicColorHex(color?: number): string {
+  if (!color) return '#0A84FF';
+  return `#${(color & 0xffffff).toString(16).padStart(6, '0')}`;
+}
+
 export function ForumTopicsView({
   groupTitle,
   channelId,
@@ -22,14 +32,17 @@ export function ForumTopicsView({
   onBack,
   onSelectTopic,
 }: ForumTopicsViewProps) {
-  const [topics, setTopics] = useState<ForumTopicItem[]>([]);
-  const [loading, setLoading] = useState(true);
+  const router = useRouter();
+  const dialogs = useDialogsStore((s) => s.dialogs);
+  const cacheKey = String(channelId);
+  const [topics, setTopics] = useState<ForumTopicItem[]>(() => topicsCache.get(cacheKey) ?? []);
+  const [loading, setLoading] = useState(!topicsCache.has(cacheKey));
   const [showCreate, setShowCreate] = useState(false);
   const [newTitle, setNewTitle] = useState('');
   const [creating, setCreating] = useState(false);
 
   const loadTopics = async () => {
-    setLoading(true);
+    if (!topicsCache.has(cacheKey)) setLoading(true);
     try {
       const svc = new ChannelsService({ call: mtprotoCall } as any);
       const res: any = await svc.getForumTopics(channelId, accessHash, { limit: 50 });
@@ -43,9 +56,10 @@ export function ForumTopicsView({
           closed: Boolean(t.closed),
           iconColor: typeof t.icon_color === 'number' ? t.icon_color : undefined,
         }));
+      topicsCache.set(cacheKey, list);
       setTopics(list);
     } catch {
-      setTopics([]);
+      if (!topicsCache.has(cacheKey)) setTopics([]);
     } finally {
       setLoading(false);
     }
@@ -75,102 +89,151 @@ export function ForumTopicsView({
   };
 
   return (
-    <div className="flex-1 min-h-0 flex flex-col h-full bg-tg-bg text-tg-text overflow-hidden select-none">
-      {/* Header */}
-      <header className="sticky top-0 z-20 shrink-0 bg-tg-bg/95 backdrop-blur-2xl border-b border-tg-border/15 safe-top">
-        <div className="flex items-center justify-between px-3 h-12">
-          <button
-            type="button"
-            onClick={onBack}
-            className="w-8 h-8 rounded-full bg-tg-bg-secondary hover:bg-tg-surface border border-tg-border/30 text-tg-text flex items-center justify-center active:scale-95 transition-all shadow-xs cursor-pointer"
-            aria-label="Back to Chats"
-          >
-            <ChevronLeft className="w-4 h-4 stroke-[2.5] -ml-0.5" />
-          </button>
-
-          <div className="flex-1 min-w-0 px-3 text-center">
-            <p className="text-[15px] font-bold text-tg-text truncate">{groupTitle}</p>
-            <p className="text-[11px] text-tg-text-hint">
-              {loading ? 'Loading topics...' : `${topics.length} topics`}
-            </p>
-          </div>
-
-          <button
-            type="button"
-            onClick={() => setShowCreate((v) => !v)}
-            className="w-8 h-8 rounded-xl bg-tg-bg-secondary hover:bg-tg-surface border border-tg-border/30 text-tg-blue flex items-center justify-center active:scale-95 transition-all shadow-xs cursor-pointer"
-            aria-label="New Topic"
-            title="New Topic"
-          >
-            <Plus className="w-4 h-4" />
-          </button>
-        </div>
-      </header>
-
-      {/* Create Topic Inline Bar */}
-      {showCreate && (
-        <form
-          onSubmit={handleCreate}
-          className="px-3.5 py-2.5 border-b border-tg-border/15 bg-tg-surface/50 flex items-center gap-2"
+    <div className="flex-1 min-h-0 flex h-full bg-tg-bg text-tg-text overflow-hidden select-none">
+      {/* Left Narrow Chat Avatar Rail (Telegram Split-View) */}
+      <aside className="w-[64px] shrink-0 border-r border-tg-border/20 bg-tg-bg-secondary/40 flex flex-col items-center py-2 gap-2.5 overflow-y-auto no-scrollbar safe-top">
+        <button
+          type="button"
+          onClick={onBack}
+          className="w-10 h-10 rounded-full bg-tg-surface border border-tg-border/30 text-tg-text flex items-center justify-center active:scale-95 transition-all shrink-0"
+          aria-label="Back to Chats"
         >
-          <input
-            type="text"
-            value={newTitle}
-            onChange={(e) => setNewTitle(e.target.value)}
-            placeholder="New topic title..."
-            autoFocus
-            className="flex-1 bg-tg-bg border border-tg-border/30 rounded-xl px-3 py-1.5 text-sm text-tg-text placeholder:text-tg-text-hint focus:outline-none focus:border-tg-blue"
-          />
-          <button
-            type="submit"
-            disabled={!newTitle.trim() || creating}
-            className="px-3.5 py-1.5 rounded-xl bg-tg-blue text-white text-xs font-semibold disabled:opacity-50"
-          >
-            Create
-          </button>
-        </form>
-      )}
+          <ChevronLeft className="w-5 h-5" />
+        </button>
 
-      {/* Topics List */}
-      <main className="flex-1 min-h-0 overflow-y-auto divide-y divide-tg-border/15">
-        {loading ? (
-          <p className="text-xs text-tg-text-hint text-center py-12">Loading topics...</p>
-        ) : topics.length === 0 ? (
-          <p className="text-xs text-tg-text-hint text-center py-12">
-            No topics found in this group.
-          </p>
-        ) : (
-          topics.map((topic) => (
+        {dialogs.slice(0, 25).map((d) => {
+          const isCurrent = String(d.peerId) === String(channelId);
+          return (
             <button
-              key={topic.id}
+              key={d.id}
               type="button"
-              onClick={() => onSelectTopic(topic)}
-              className="w-full flex items-center justify-between gap-3 px-4 py-3 text-left hover:bg-tg-surface/60 active:bg-tg-surface transition-colors"
+              onClick={() => router.push(`/chat/${d.id}`)}
+              className={`relative shrink-0 transition-transform active:scale-95 ${
+                d.isForum ? 'rounded-xl overflow-hidden [&_img]:rounded-xl! [&>div]:rounded-xl!' : 'rounded-full'
+              } ${isCurrent ? 'ring-2 ring-tg-blue ring-offset-2 ring-offset-tg-bg' : 'opacity-80 hover:opacity-100'}`}
+              title={d.title}
             >
-              <div className="flex items-center gap-3 min-w-0">
-                <div className="w-10 h-10 rounded-xl bg-tg-surface border border-tg-border/25 flex items-center justify-center shrink-0">
-                  <Hash className="w-5 h-5 text-tg-blue" />
-                </div>
-                <div className="min-w-0">
-                  <div className="flex items-center gap-1.5">
-                    <span className="text-[15px] font-semibold text-tg-text truncate">
-                      {topic.title}
-                    </span>
-                    {topic.pinned && <Pin className="w-3.5 h-3.5 text-amber-500 shrink-0" />}
-                    {topic.closed && <Lock className="w-3.5 h-3.5 text-tg-text-hint shrink-0" />}
+              <Avatar
+                chatId={d.id}
+                src={d.avatarUrl}
+                letters={d.avatarLetters}
+                color={d.avatarColor}
+                size="md"
+                peerType={d.peerType}
+                peerId={d.peerId}
+                accessHash={d.accessHash}
+                hasPhoto={d.hasPhoto}
+                photoId={d.photoId}
+                dcId={d.dcId}
+              />
+            </button>
+          );
+        })}
+      </aside>
+
+      {/* Right Main Topics Panel */}
+      <div className="flex-1 min-w-0 flex flex-col h-full overflow-hidden">
+        <header className="sticky top-0 z-20 shrink-0 bg-tg-bg/95 backdrop-blur-2xl border-b border-tg-border/15 safe-top">
+          <div className="flex items-center justify-between px-3.5 h-12">
+            <div className="min-w-0">
+              <p className="text-[15px] font-bold text-tg-text truncate">{groupTitle}</p>
+              <p className="text-[11px] text-tg-text-hint">
+                {loading ? 'Loading...' : `${topics.length} topics`}
+              </p>
+            </div>
+
+            <button
+              type="button"
+              onClick={() => setShowCreate((v) => !v)}
+              className="w-8 h-8 rounded-xl bg-tg-bg-secondary hover:bg-tg-surface border border-tg-border/30 text-tg-blue flex items-center justify-center active:scale-95 transition-all shadow-xs cursor-pointer"
+              aria-label="New Topic"
+              title="New Topic"
+            >
+              <Plus className="w-4 h-4" />
+            </button>
+          </div>
+        </header>
+
+        {showCreate && (
+          <form
+            onSubmit={handleCreate}
+            className="px-3.5 py-2.5 border-b border-tg-border/15 bg-tg-surface/50 flex items-center gap-2"
+          >
+            <input
+              type="text"
+              value={newTitle}
+              onChange={(e) => setNewTitle(e.target.value)}
+              placeholder="New topic title..."
+              autoFocus
+              className="flex-1 bg-tg-bg border border-tg-border/30 rounded-xl px-3 py-1.5 text-sm text-tg-text placeholder:text-tg-text-hint focus:outline-none focus:border-tg-blue"
+            />
+            <button
+              type="submit"
+              disabled={!newTitle.trim() || creating}
+              className="px-3.5 py-1.5 rounded-xl bg-tg-blue text-white text-xs font-semibold disabled:opacity-50"
+            >
+              Create
+            </button>
+          </form>
+        )}
+
+        <main className="flex-1 min-h-0 overflow-y-auto divide-y divide-tg-border/15">
+          {loading ? (
+            <div className="p-3 space-y-3">
+              {Array.from({ length: 7 }).map((_, i) => (
+                <div key={i} className="flex items-center gap-3 animate-pulse">
+                  <div className="w-10 h-10 rounded-xl bg-tg-surface shrink-0" />
+                  <div className="flex-1 space-y-2">
+                    <div className="h-3.5 w-2/3 rounded bg-tg-surface" />
+                    <div className="h-2.5 w-1/3 rounded bg-tg-surface/70" />
                   </div>
                 </div>
-              </div>
+              ))}
+            </div>
+          ) : topics.length === 0 ? (
+            <p className="text-xs text-tg-text-hint text-center py-12">
+              No topics found in this group.
+            </p>
+          ) : (
+            topics.map((topic) => (
+              <button
+                key={topic.id}
+                type="button"
+                onClick={() => onSelectTopic(topic)}
+                className="w-full flex items-center justify-between gap-3 px-3.5 py-3 text-left hover:bg-tg-surface/60 active:bg-tg-surface transition-colors"
+              >
+                <div className="flex items-center gap-3 min-w-0">
+                  <div
+                    className="w-10 h-10 rounded-xl flex items-center justify-center shrink-0 text-white font-bold text-sm shadow-xs"
+                    style={{ backgroundColor: topicColorHex(topic.iconColor) }}
+                  >
+                    {topic.id === 1 ? (
+                      <Hash className="w-5 h-5 text-white" />
+                    ) : (
+                      <span>{topic.title.slice(0, 1).toUpperCase()}</span>
+                    )}
+                  </div>
+                  <div className="min-w-0">
+                    <div className="flex items-center gap-1.5">
+                      <span className="text-[15px] font-semibold text-tg-text truncate">
+                        {topic.title}
+                      </span>
+                      {topic.pinned && <Pin className="w-3.5 h-3.5 text-amber-500 shrink-0" />}
+                      {topic.closed && <Lock className="w-3.5 h-3.5 text-tg-text-hint shrink-0" />}
+                    </div>
+                  </div>
+                </div>
 
-              {topic.unreadCount > 0 && (
-                <span className="px-2 py-0.5 rounded-xl bg-tg-blue text-white text-xs font-bold shrink-0">
-                  {topic.unreadCount}
-                </span>
-              )}
-            </button>
-          ))
-        )}
-      </main>
+                {topic.unreadCount > 0 && (
+                  <span className="px-2 py-0.5 rounded-xl bg-tg-blue text-white text-xs font-bold shrink-0">
+                    {topic.unreadCount}
+                  </span>
+                )}
+              </button>
+            ))
+          )}
+        </main>
+      </div>
     </div>
   );
 }

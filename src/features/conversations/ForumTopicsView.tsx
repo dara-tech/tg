@@ -40,6 +40,7 @@ export function ForumTopicsView({
   const [showCreate, setShowCreate] = useState(false);
   const [newTitle, setNewTitle] = useState('');
   const [creating, setCreating] = useState(false);
+  const [collapsed, setCollapsed] = useState(false);
 
   const loadTopics = async () => {
     if (!topicsCache.has(cacheKey)) setLoading(true);
@@ -133,13 +134,15 @@ export function ForumTopicsView({
 
       {/* Right Main Topics Panel */}
       <div className="flex-1 min-w-0 flex flex-col h-full overflow-hidden">
-        <header className="sticky top-0 z-20 shrink-0 bg-tg-bg/95 backdrop-blur-2xl border-b border-tg-border/15 safe-top">
-          <div className="flex items-center justify-between px-3.5 h-12">
+        <header className="shrink-0 z-20 bg-tg-bg/95 backdrop-blur-2xl border-b border-tg-border/15 safe-top transition-all">
+          <div className={`flex items-center justify-between px-3.5 transition-all ${collapsed ? 'h-10' : 'h-12'}`}>
             <div className="min-w-0">
-              <p className="text-[15px] font-bold text-tg-text truncate">{groupTitle}</p>
-              <p className="text-[11px] text-tg-text-hint">
-                {loading ? 'Loading...' : `${topics.length} topics`}
-              </p>
+              <p className="text-[15px] font-bold text-tg-text truncate leading-tight">{groupTitle}</p>
+              {!collapsed && (
+                <p className="text-[11px] text-tg-text-hint leading-tight">
+                  {loading ? 'Loading...' : `${topics.length} topics`}
+                </p>
+              )}
             </div>
 
             <button
@@ -177,7 +180,10 @@ export function ForumTopicsView({
           </form>
         )}
 
-        <main className="flex-1 min-h-0 overflow-y-auto divide-y divide-tg-border/15">
+        <main
+          onScroll={(e) => setCollapsed(e.currentTarget.scrollTop > 24)}
+          className="flex-1 min-h-0 overflow-y-auto divide-y divide-tg-border/15"
+        >
           {loading ? (
             <div className="p-3 space-y-3">
               {Array.from({ length: 7 }).map((_, i) => (

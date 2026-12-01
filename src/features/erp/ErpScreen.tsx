@@ -275,6 +275,26 @@ export default function ErpScreen() {
     return { inflowUSD, outflowUSD, inflowKHR, outflowKHR };
   }, [parsedStatementResult, previewItems]);
 
+const KHMER_MONTH_MAP: Record<string, number> = {
+  'មករា': 1, 'កុម្ភៈ': 2, 'កុម្ភះ': 2, 'មីនា': 3, 'មិនា': 3,
+  'មេសា': 4, 'ឧសភា': 5, 'មិថុនា': 6, 'កក្កដា': 7, 'សីហា': 8,
+  'កញ្ញា': 9, 'តុលា': 10, 'វិច្ឆិកា': 11, 'ធ្នូ': 12,
+};
+
+function parseAnyDateMs(d?: string): number {
+  if (!d) return 0;
+  const s = d.trim();
+  if (/^\d{4}-\d{2}-\d{2}/.test(s)) return new Date(s.slice(0, 10)).getTime() || 0;
+  const parts = s.split(/\s+/);
+  if (parts.length >= 3) {
+    const day = Number(parts[0]);
+    const year = Number(parts[2]);
+    const km = KHMER_MONTH_MAP[parts[1]];
+    if (km && day && year) return new Date(year, km - 1, day).getTime() || 0;
+  }
+  return new Date(s).getTime() || 0;
+}
+
   // Filtered List (Date & Transaction Filters)
   const filteredList = useMemo(() => {
     return transactions.filter((t) => {
@@ -298,7 +318,7 @@ export default function ErpScreen() {
       }
       return true;
     })
-    .sort((a, b) => (b.date || '').localeCompare(a.date || ''));
+    .sort((a, b) => parseAnyDateMs(b.date) - parseAnyDateMs(a.date));
   }, [transactions, activeTab, selectedDateFilter, searchQuery]);
 
   // Available unique dates from transactions for the Date filter
@@ -316,7 +336,7 @@ export default function ErpScreen() {
       if (isCredit) d.net += t.amount;
       else d.net -= t.amount;
     });
-    return Array.from(dateMap.values()).sort((a, b) => b.date.localeCompare(a.date));
+    return Array.from(dateMap.values()).sort((a, b) => parseAnyDateMs(b.date) - parseAnyDateMs(a.date));
   }, [transactions]);
 
   // Group transactions by Date for real Bank Statement layout (break by day, like EPR)

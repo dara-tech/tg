@@ -314,9 +314,16 @@ export default function ConversationScreen() {
             const senderName = u
               ? [u.first_name, u.last_name].filter(Boolean).join(' ') || u.username || 'Member'
               : undefined;
+            const mediaLabel = m.media
+              ? m.media._ === 'messageMediaPhoto'
+                ? '[Photo]'
+                : m.media._ === 'messageMediaDocument'
+                ? '[Media]'
+                : '[Attachment]'
+              : '';
             return {
               id: Number(m.id),
-              text: String(m.message || ''),
+              text: String(m.message || mediaLabel),
               date: Number(m.date || 0),
               out: Boolean(m.out),
               sender: senderName ? { id: Number(uid), name: senderName } : undefined,

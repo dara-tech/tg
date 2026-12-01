@@ -52,6 +52,15 @@ export const TOOLS_APPS: ToolAppItem[] = [
     route: '/notes',
   },
   {
+    id: 'spending',
+    name: 'Spending',
+    khmerName: 'ចំណាយប្រចាំខែ',
+    iconSrc: '/icons/spending.svg',
+    hoverBorder: 'group-hover:border-blue-400/50',
+    hoverColor: 'group-hover:text-blue-500',
+    route: '/spending',
+  },
+  {
     id: 'bank',
     name: 'Bank App',
     khmerName: 'ធនាគារ & ERP',

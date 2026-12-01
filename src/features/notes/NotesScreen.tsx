@@ -13,7 +13,6 @@ import {
   Pin,
   Plus,
   Search,
-  Sparkles,
   Tag,
   Trash2,
   X,
@@ -270,7 +269,7 @@ export default function NotesScreen() {
           {filteredNotes.length === 0 ? (
             <div className="text-center py-16 px-4">
               <div className="w-12 h-12 rounded-2xl bg-tg-surface border border-tg-border/30 flex items-center justify-center mx-auto mb-3 shadow-xs">
-                <Sparkles className="w-5 h-5 text-tg-blue" />
+                <FileText className="w-5 h-5 text-tg-blue" />
               </div>
               <p className="text-sm font-semibold text-tg-text">
                 {query ? 'No matching notes found' : 'No notes yet'}

@@ -858,6 +858,17 @@ export default function ErpScreen() {
             </div>
 
             <span className="text-[11px] font-medium text-tg-text-hint">
+              {selectedDateFilter !== 'all' && (() => {
+                const net = filteredTransactions.reduce((sum, t) => {
+                  const usd = t.currency === 'KHR' ? t.amount / 4000 : t.amount;
+                  return sum + (t.type === 'income' ? usd : -usd);
+                }, 0);
+                return (
+                  <span className={`mr-2 font-bold ${net >= 0 ? 'text-emerald-400' : 'text-rose-400'}`}>
+                    Total: {net >= 0 ? '+' : '-'}${Math.abs(net).toFixed(2)}
+                  </span>
+                );
+              })()}
               {toKhmerNum(filteredList.length)} សរុប
             </span>
           </div>

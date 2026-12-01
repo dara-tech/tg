@@ -3,12 +3,20 @@
 import { useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import {
+  Car,
   ChevronLeft,
   ChevronRight,
+  Film,
+  HeartPulse,
+  Package,
   Plus,
+  ShoppingBag,
   Trash2,
+  Utensils,
   Wallet,
   X,
+  Zap,
+  type LucideIcon,
 } from 'lucide-react';
 import {
   SpendingCategory,
@@ -18,15 +26,15 @@ import { toast } from '@/components/ui/Toast';
 
 const CATEGORIES: Record<
   SpendingCategory,
-  { label: string; emoji: string; color: string }
+  { label: string; Icon: LucideIcon; color: string }
 > = {
-  food: { label: 'Food & Drink', emoji: '🍜', color: 'bg-amber-500' },
-  transport: { label: 'Transport', emoji: '🛵', color: 'bg-sky-500' },
-  shopping: { label: 'Shopping', emoji: '🛍️', color: 'bg-pink-500' },
-  bills: { label: 'Bills & Utilities', emoji: '⚡', color: 'bg-violet-500' },
-  entertainment: { label: 'Entertainment', emoji: '🎬', color: 'bg-emerald-500' },
-  health: { label: 'Health', emoji: '💊', color: 'bg-rose-500' },
-  other: { label: 'Other', emoji: '📦', color: 'bg-zinc-500' },
+  food: { label: 'Food & Drink', Icon: Utensils, color: 'bg-amber-500' },
+  transport: { label: 'Transport', Icon: Car, color: 'bg-sky-500' },
+  shopping: { label: 'Shopping', Icon: ShoppingBag, color: 'bg-pink-500' },
+  bills: { label: 'Bills & Utilities', Icon: Zap, color: 'bg-violet-500' },
+  entertainment: { label: 'Entertainment', Icon: Film, color: 'bg-emerald-500' },
+  health: { label: 'Health', Icon: HeartPulse, color: 'bg-rose-500' },
+  other: { label: 'Other', Icon: Package, color: 'bg-zinc-500' },
 };
 
 const KHR_PER_USD = 4000;
@@ -267,20 +275,24 @@ export default function MonthlySpendingScreen() {
                 </button>
               </div>
               <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar">
-                {(Object.keys(CATEGORIES) as SpendingCategory[]).map((cat) => (
-                  <button
-                    key={cat}
-                    type="button"
-                    onClick={() => setCategory(cat)}
-                    className={`px-3 py-1 rounded-full text-xs font-semibold whitespace-nowrap transition-all ${
-                      category === cat
-                        ? 'bg-tg-blue text-white'
-                        : 'bg-tg-bg-secondary text-tg-text-secondary'
-                    }`}
-                  >
-                    {CATEGORIES[cat].emoji} {CATEGORIES[cat].label}
-                  </button>
-                ))}
+                {(Object.keys(CATEGORIES) as SpendingCategory[]).map((cat) => {
+                  const CatIcon = CATEGORIES[cat].Icon;
+                  return (
+                    <button
+                      key={cat}
+                      type="button"
+                      onClick={() => setCategory(cat)}
+                      className={`px-3 py-1 rounded-full text-xs font-semibold whitespace-nowrap inline-flex items-center gap-1.5 transition-all ${
+                        category === cat
+                          ? 'bg-tg-blue text-white'
+                          : 'bg-tg-bg-secondary text-tg-text-secondary'
+                      }`}
+                    >
+                      <CatIcon className="w-3.5 h-3.5" />
+                      <span>{CATEGORIES[cat].label}</span>
+                    </button>
+                  );
+                })}
               </div>
               <div className="flex items-center justify-between gap-2">
                 <input
@@ -308,11 +320,13 @@ export default function MonthlySpendingScreen() {
               {byCategory.map(([cat, usd]) => {
                 const pct = totalUSD > 0 ? Math.round((usd / totalUSD) * 100) : 0;
                 const info = CATEGORIES[cat];
+                const CatIcon = info.Icon;
                 return (
                   <div key={cat} className="space-y-1">
                     <div className="flex items-center justify-between text-xs">
-                      <span className="font-medium text-tg-text">
-                        {info.emoji} {info.label}
+                      <span className="font-medium text-tg-text inline-flex items-center gap-1.5">
+                        <CatIcon className="w-3.5 h-3.5 text-tg-text-secondary" />
+                        <span>{info.label}</span>
                       </span>
                       <span className="text-tg-text-secondary font-semibold">
                         ${usd.toFixed(2)} ({pct}%)
@@ -342,13 +356,16 @@ export default function MonthlySpendingScreen() {
             ) : (
               monthItems.map((item) => {
                 const info = CATEGORIES[item.category] ?? CATEGORIES.other;
+                const CatIcon = info.Icon;
                 return (
                   <div
                     key={item.id}
                     className="flex items-center justify-between gap-3 rounded-2xl bg-tg-surface border border-tg-border/30 px-3.5 py-2.5"
                   >
                     <div className="flex items-center gap-3 min-w-0">
-                      <span className="text-xl shrink-0">{info.emoji}</span>
+                      <div className={`w-9 h-9 rounded-xl ${info.color}/15 flex items-center justify-center shrink-0`}>
+                        <CatIcon className="w-4 h-4 text-tg-text" />
+                      </div>
                       <div className="min-w-0">
                         <p className="text-sm font-semibold text-tg-text truncate">{item.title}</p>
                         <p className="text-[11px] text-tg-text-hint">

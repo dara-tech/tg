@@ -183,9 +183,9 @@ export function MessageInput({
         }),
       });
 
-      const data = await res.json();
+      const data = await res.json().catch(() => ({}));
       if (!res.ok) {
-        throw new Error(data.error || 'Failed to enhance message');
+        throw new Error(data.error || `Enhance failed (${res.status})`);
       }
 
       setEnhancedResult(data.enhanced);

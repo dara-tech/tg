@@ -248,6 +248,7 @@ export default function ConversationScreen() {
   const [topicsOpen, setTopicsOpen] = useState(false);
   const [activeTopic, setActiveTopic] = useState<ForumTopicItem | null>(null);
   const [topicMsgIds, setTopicMsgIds] = useState<Set<number> | null>(null);
+  const [topicMessages, setTopicMessages] = useState<any[] | null>(null);
   const [forwardMsgIds, setForwardMsgIds] = useState<number[] | null>(null);
   const [deleteTargetIds, setDeleteTargetIds] = useState<number[] | null>(null);
   const [selectMode, setSelectMode] = useState(false);
@@ -282,6 +283,7 @@ export default function ConversationScreen() {
   useEffect(() => {
     if (!activeTopic || !chatMeta?.peerId) {
       setTopicMsgIds(null);
+      setTopicMessages(null);
       return;
     }
     let cancelled = false;
@@ -293,14 +295,41 @@ export default function ConversationScreen() {
     )
       .then((res: any) => {
         if (cancelled) return;
+        const rawMsgs: any[] = res?.messages ?? [];
         const ids = new Set<number>(
-          (res?.messages ?? []).map((m: any) => Number(m.id)).filter(Boolean)
+          rawMsgs.map((m: any) => Number(m.id)).filter(Boolean)
         );
         ids.add(activeTopic.id);
         setTopicMsgIds(ids);
+
+        const userMap = new Map<string, any>();
+        for (const u of res?.users ?? []) {
+          if (u?.id) userMap.set(String(u.id), u);
+        }
+        const normalized = rawMsgs
+          .filter((m: any) => m && m._ !== 'messageEmpty')
+          .map((m: any) => {
+            const uid = m.from_id?.user_id ? String(m.from_id.user_id) : '';
+            const u = uid ? userMap.get(uid) : undefined;
+            const senderName = u
+              ? [u.first_name, u.last_name].filter(Boolean).join(' ') || u.username || 'Member'
+              : undefined;
+            return {
+              id: Number(m.id),
+              text: String(m.message || ''),
+              date: Number(m.date || 0),
+              out: Boolean(m.out),
+              sender: senderName ? { id: Number(uid), name: senderName } : undefined,
+            };
+          })
+          .sort((a, b) => a.date - b.date);
+        setTopicMessages(normalized);
       })
       .catch(() => {
-        if (!cancelled) setTopicMsgIds(null);
+        if (!cancelled) {
+          setTopicMsgIds(null);
+          setTopicMessages(null);
+        }
       });
     return () => {
       cancelled = true;
@@ -724,9 +753,14 @@ export default function ConversationScreen() {
   }, [messages, searchQuery]);
 
   const topicFilteredMessages = useMemo(() => {
-    if (!activeTopic || !topicMsgIds) return visibleMessages;
-    return visibleMessages.filter((m) => topicMsgIds.has(m.id));
-  }, [visibleMessages, activeTopic, topicMsgIds]);
+    if (!activeTopic) return visibleMessages;
+    if (topicMessages && topicMessages.length > 0) {
+      const byId = new Map(visibleMessages.map((m) => [m.id, m]));
+      return topicMessages.map((tm) => byId.get(tm.id) ?? tm);
+    }
+    if (topicMsgIds) return visibleMessages.filter((m) => topicMsgIds.has(m.id));
+    return visibleMessages;
+  }, [visibleMessages, activeTopic, topicMessages, topicMsgIds]);
 
   const groups = useMemo(() => groupByDateAndSender(topicFilteredMessages), [topicFilteredMessages]);
 

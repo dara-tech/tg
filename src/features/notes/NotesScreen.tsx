@@ -5,11 +5,15 @@ import { useRouter } from 'next/navigation';
 import {
   Archive,
   CalendarDays,
+  Check,
   CheckSquare,
   ChevronLeft,
+  Copy,
   FileText,
+  Heading2,
   LayoutGrid,
   List,
+  ListOrdered,
   Pin,
   Plus,
   Search,
@@ -91,6 +95,7 @@ export default function NotesScreen() {
   const [activeNoteId, setActiveNoteId] = useState<string | null>(null);
   const [newTagInput, setNewTagInput] = useState('');
   const [newCheckItemInput, setNewCheckItemInput] = useState('');
+  const [copiedId, setCopiedId] = useState<string | null>(null);
 
   const allTags = useMemo(() => {
     const set = new Set<string>();
@@ -154,7 +159,29 @@ export default function NotesScreen() {
     setNewCheckItemInput('');
   };
 
+  const handleCopyNote = async (note: NoteItem) => {
+    const body = note.isChecklist
+      ? note.checklist.map((c) => `${c.done ? '[x]' : '[ ]'} ${c.text}`).join('\n')
+      : note.content;
+    const full = [note.title, body].filter(Boolean).join('\n\n');
+    try {
+      await navigator.clipboard.writeText(full);
+      setCopiedId(note.id);
+      setTimeout(() => setCopiedId((prev) => (prev === note.id ? null : prev)), 1500);
+    } catch {
+      // ignore clipboard errors
+    }
+  };
+
+  const appendSnippet = (note: NoteItem, snippet: string) => {
+    const prefix = note.content && !note.content.endsWith('\n') ? '\n' : '';
+    updateNote(note.id, { content: `${note.content}${prefix}${snippet}` });
+  };
+
   if (activeNote) {
+    const wordCount = activeNote.content.trim()
+      ? activeNote.content.trim().split(/\s+/).length
+      : 0;
     return (
       <div className="flex-1 min-h-0 flex flex-col h-full bg-tg-bg text-tg-text overflow-hidden select-none">
         {/* Editor Header */}
@@ -202,6 +229,18 @@ export default function NotesScreen() {
               </button>
               <button
                 type="button"
+                onClick={() => handleCopyNote(activeNote)}
+                className="p-2 rounded-full hover:bg-tg-bg-secondary text-tg-text-secondary transition-colors"
+                title="Copy note"
+              >
+                {copiedId === activeNote.id ? (
+                  <Check className="w-4 h-4 text-emerald-500" />
+                ) : (
+                  <Copy className="w-4 h-4" />
+                )}
+              </button>
+              <button
+                type="button"
                 onClick={() => {
                   toggleArchive(activeNote.id);
                   setActiveNoteId(null);
@@ -241,8 +280,58 @@ export default function NotesScreen() {
               value={activeNote.title}
               onChange={(e) => updateNote(activeNote.id, { title: e.target.value })}
               placeholder="Title"
-              className="w-full bg-transparent text-lg font-bold text-tg-text focus:outline-none placeholder:text-tg-text-hint"
+              className="w-full bg-transparent text-xl font-bold text-tg-text focus:outline-none placeholder:text-tg-text-hint"
             />
+
+            <div className="flex items-center justify-between text-[11px] text-tg-text-hint -mt-2">
+              <span>Edited {formatRelativeTime(activeNote.updatedAt)}</span>
+              {!activeNote.isChecklist && (
+                <span>
+                  {wordCount} {wordCount === 1 ? 'word' : 'words'} · {activeNote.content.length} chars
+                </span>
+              )}
+            </div>
+
+            {!activeNote.isChecklist && (
+              <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar py-1">
+                <button
+                  type="button"
+                  onClick={() => appendSnippet(activeNote, '## ')}
+                  className="px-2.5 py-1 rounded-lg bg-tg-surface border border-tg-border/30 text-[11px] font-semibold text-tg-text-secondary hover:text-tg-text flex items-center gap-1 shrink-0"
+                >
+                  <Heading2 className="w-3.5 h-3.5" />
+                  <span>Heading</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => appendSnippet(activeNote, '- ')}
+                  className="px-2.5 py-1 rounded-lg bg-tg-surface border border-tg-border/30 text-[11px] font-semibold text-tg-text-secondary hover:text-tg-text flex items-center gap-1 shrink-0"
+                >
+                  <List className="w-3.5 h-3.5" />
+                  <span>Bullet</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => appendSnippet(activeNote, '1. ')}
+                  className="px-2.5 py-1 rounded-lg bg-tg-surface border border-tg-border/30 text-[11px] font-semibold text-tg-text-secondary hover:text-tg-text flex items-center gap-1 shrink-0"
+                >
+                  <ListOrdered className="w-3.5 h-3.5" />
+                  <span>Numbered</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() =>
+                    appendSnippet(
+                      activeNote,
+                      `${new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })} — `
+                    )
+                  }
+                  className="px-2.5 py-1 rounded-lg bg-tg-surface border border-tg-border/30 text-[11px] font-semibold text-tg-text-secondary hover:text-tg-text shrink-0"
+                >
+                  + Time
+                </button>
+              </div>
+            )}
 
             {activeNote.isChecklist ? (
               <div className="space-y-2.5">

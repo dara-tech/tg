@@ -43,6 +43,7 @@ import {
 import { toDateKey } from '@/store/habitSaving.store';
 import { TOOLS_APPS } from '@/features/tools/ToolsScreen';
 import { useAppManagerStore } from '@/store/appManager.store';
+import { backupToCloudStorage, restoreFromBackupFile } from '@/services/backup.service';
 import { generateDynamicVoiceAlert } from '@/services/voiceAlert.service';
 import { AI_PERSONAS, getPersonaConfig } from '@/services/aiCall/personas';
 import type { AIPersona } from '@/services/aiCall/types';
@@ -84,6 +85,7 @@ export default function SettingsScreen() {
   const [name, setName] = useState('Account');
   const [themeExpanded, setThemeExpanded] = useState(false);
   const [sosOpen, setSosOpen] = useState(false);
+  const [backingUp, setBackingUp] = useState(false);
   const disabledApps = useAppManagerStore((s) => s.disabledApps);
   const customIcons = useAppManagerStore((s) => s.customIcons);
   const toggleApp = useAppManagerStore((s) => s.toggleApp);
@@ -1191,6 +1193,56 @@ export default function SettingsScreen() {
             <span className="text-tg-text text-sm">Auto-download Videos</span>
             <Toggle checked={ui.autoDownloadVideos} onChange={(v) => ui.setAutoDownload('autoDownloadVideos', v)} />
           </div>
+
+          <div className="pt-2 space-y-2">
+            <p className="text-xs font-semibold text-tg-text-secondary">
+              Profile &amp; App Data Backup
+            </p>
+            <Button
+              disabled={backingUp}
+              onClick={async () => {
+                setBackingUp(true);
+                try {
+                  const res = await backupToCloudStorage();
+                  if (res.mode === 'cloud') {
+                    toast(`Backed up to ${res.driveName} (${res.fileName})`, 'success');
+                  } else {
+                    toast(`Downloaded backup ${res.fileName}`, 'success');
+                  }
+                } catch {
+                  toast('Backup failed. Please try again.', 'error');
+                } finally {
+                  setBackingUp(false);
+                }
+              }}
+            >
+              <Upload className="w-4 h-4" />
+              <span>{backingUp ? 'Backing up...' : 'Backup to Cloud Storage'}</span>
+            </Button>
+
+            <label className="w-full py-2.5 px-4 rounded-xl bg-tg-surface border border-tg-border/40 text-tg-text text-sm font-semibold flex items-center justify-center gap-2 cursor-pointer active:scale-[0.99] transition-transform">
+              <span>Restore from Backup (.json)</span>
+              <input
+                type="file"
+                accept=".json,application/json"
+                className="hidden"
+                onChange={async (e) => {
+                  const file = e.target.files?.[0];
+                  if (!file) return;
+                  try {
+                    const count = await restoreFromBackupFile(file);
+                    toast(`Restored ${count} data stores. Reloading...`, 'success');
+                    setTimeout(() => window.location.reload(), 800);
+                  } catch (err: any) {
+                    toast(err?.message || 'Invalid backup file', 'error');
+                  } finally {
+                    e.target.value = '';
+                  }
+                }}
+              />
+            </label>
+          </div>
+
           <Button variant="danger" onClick={handleClearCache}>
             <Trash2 className="w-4 h-4" />
             <span>Clear Cache</span>

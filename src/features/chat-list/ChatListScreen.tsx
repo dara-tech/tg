@@ -1374,6 +1374,14 @@ function DialogRow({
           </div>
         </div>
 
+        {dialog.isForum && (
+          <div className="flex items-center gap-1.5 overflow-hidden mb-1">
+            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-tg-surface/90 border border-tg-border/20 text-[11px] font-medium text-tg-text-secondary shrink-0">
+              <span className="text-tg-blue font-bold">#</span> General
+            </span>
+          </div>
+        )}
+
         <div className="flex items-start justify-between gap-1.5">
           <div
             className={clsx(

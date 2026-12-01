@@ -1358,11 +1358,6 @@ function DialogRow({
         <div className="flex items-center justify-between gap-2 mb-0.5">
           <div className="flex items-center gap-1 min-w-0">
             <span className="text-tg-text font-semibold truncate text-[15px] leading-normal py-0.5">{displayTitle}</span>
-            {dialog.isForum && (
-              <span className="px-1.5 py-0.2 rounded-md bg-tg-blue/15 text-tg-blue text-[10px] font-bold shrink-0">
-                # Topics
-              </span>
-            )}
             {dialog.isMuted && (
               <VolumeX className="w-3.5 h-3.5 text-tg-text-hint shrink-0" />
             )}

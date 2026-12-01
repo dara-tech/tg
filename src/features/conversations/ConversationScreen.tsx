@@ -723,7 +723,12 @@ export default function ConversationScreen() {
     return messages.filter((m) => m.text.toLowerCase().includes(q));
   }, [messages, searchQuery]);
 
-  const groups = useMemo(() => groupByDateAndSender(visibleMessages), [visibleMessages]);
+  const topicFilteredMessages = useMemo(() => {
+    if (!activeTopic || !topicMsgIds) return visibleMessages;
+    return visibleMessages.filter((m) => topicMsgIds.has(m.id));
+  }, [visibleMessages, activeTopic, topicMsgIds]);
+
+  const groups = useMemo(() => groupByDateAndSender(topicFilteredMessages), [topicFilteredMessages]);
 
   const handleSend = async (text: string) => {
     if (editingId) {

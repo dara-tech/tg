@@ -74,6 +74,35 @@ export async function backupToCloudStorage(): Promise<{
   return { mode: 'local', fileName: file.name };
 }
 
+const LAST_BACKUP_KEY = 'tg-last-auto-backup';
+const SIX_HOURS_MS = 6 * 60 * 60 * 1000;
+
+export async function runAutoBackupIfDue(): Promise<boolean> {
+  if (typeof window === 'undefined') return false;
+  if (typeof navigator !== 'undefined' && navigator.onLine === false) return false;
+
+  const drives = getConnectedDrives();
+  const activeId = getActiveDriveId();
+  const drive = drives.find((d) => d.id === activeId) || drives[0];
+  if (!drive) return false;
+
+  const last = Number(window.localStorage.getItem(LAST_BACKUP_KEY) || '0');
+  if (Date.now() - last < SIX_HOURS_MS) return false;
+
+  try {
+    const file = createBackupFile();
+    await uploadFileToDrive(
+      drive,
+      file,
+      `Auto Backup (${new Date().toLocaleString()})`
+    );
+    window.localStorage.setItem(LAST_BACKUP_KEY, String(Date.now()));
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 export async function restoreFromBackupFile(file: File): Promise<number> {
   const text = await file.text();
   const parsed = JSON.parse(text) as Partial<AppBackupPayload>;

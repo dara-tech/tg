@@ -7,6 +7,7 @@ import { MTProtoProvider } from '@/providers/MTProtoProvider';
 import { ToastContainer }  from '@/components/ui/Toast';
 import { ActiveCallOverlay } from '@/components/call/ActiveCallOverlay';
 import { ACCENT_COLORS, BG_THEMES, BUBBLE_COLOR_PRESETS, KHMER_FONTS, useUIStore } from '@/store/ui.store';
+import { runAutoBackupIfDue } from '@/services/backup.service';
 
 function hexToRgb(hex: string): string {
   const clean = hex.replace('#', '');
@@ -261,6 +262,19 @@ export function Providers({ children }: { children: React.ReactNode }) {
       window.removeEventListener('online', handleOnline);
       window.removeEventListener('offline', handleOffline);
       window.removeEventListener('unhandledrejection', handleRejection);
+    };
+  }, []);
+
+  useEffect(() => {
+    const startupTimer = setTimeout(() => {
+      runAutoBackupIfDue().catch(() => {});
+    }, 5000);
+    const interval = setInterval(() => {
+      runAutoBackupIfDue().catch(() => {});
+    }, 30 * 60 * 1000);
+    return () => {
+      clearTimeout(startupTimer);
+      clearInterval(interval);
     };
   }, []);
 

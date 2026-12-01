@@ -13,6 +13,7 @@ interface AvatarProps {
   online?: boolean;
   isSavedMessages?: boolean;
   className?: string;
+  roundedClass?: string;
   peerType?: 'user' | 'chat' | 'channel';
   peerId?: number;
   accessHash?: string;
@@ -33,6 +34,7 @@ export function Avatar({
   size = 'md',
   online,
   isSavedMessages,
+  roundedClass = 'rounded-full',
   className,
   peerType,
   peerId,
@@ -76,7 +78,7 @@ export function Avatar({
     <div className={clsx('relative shrink-0', className)}>
       <div
         data-slot="avatar-inner"
-        className={clsx('rounded-full flex items-center justify-center font-semibold text-white overflow-hidden', sizes[size])}
+        className={clsx(roundedClass, 'flex items-center justify-center font-semibold text-white overflow-hidden', sizes[size])}
         style={{ background: isSavedMessages ? '#2AABEE' : resolvedSrc ? undefined : color }}
       >
         {isSavedMessages ? (

@@ -1336,7 +1336,7 @@ function DialogRow({
         </div>
       )}
 
-      <div className={`shrink-0 mt-0.5 ${dialog.isForum ? 'rounded-xl overflow-hidden [&_img]:rounded-xl! [&>div]:rounded-xl!' : ''}`}>
+      <div className="shrink-0 mt-0.5">
         <Avatar
           chatId={dialog.id}
           src={dialog.avatarUrl}
@@ -1345,6 +1345,7 @@ function DialogRow({
           online={dialog.isOnline}
           isSavedMessages={isSaved}
           size="lg"
+          roundedClass={dialog.isForum ? 'rounded-xl' : 'rounded-full'}
           peerType={dialog.peerType}
           peerId={dialog.peerId}
           accessHash={dialog.accessHash}

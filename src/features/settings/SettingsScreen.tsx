@@ -1194,9 +1194,9 @@ export default function SettingsScreen() {
             <Toggle checked={ui.autoDownloadVideos} onChange={(v) => ui.setAutoDownload('autoDownloadVideos', v)} />
           </div>
 
-          <div className="pt-2 space-y-2">
-            <p className="text-xs font-semibold text-tg-text-secondary">
-              Profile &amp; App Data Backup
+          <div className="pt-2 space-y-2 border-t border-tg-border">
+            <p className="text-xs font-semibold text-tg-text-secondary uppercase tracking-wider">
+              Backup &amp; Restore
             </p>
             <Button
               disabled={backingUp}
@@ -1220,7 +1220,8 @@ export default function SettingsScreen() {
               <span>{backingUp ? 'Backing up...' : 'Backup to Cloud Storage'}</span>
             </Button>
 
-            <label className="w-full py-2.5 px-4 rounded-xl bg-tg-surface border border-tg-border/40 text-tg-text text-sm font-semibold flex items-center justify-center gap-2 cursor-pointer active:scale-[0.99] transition-transform">
+            <label className="w-full py-2.5 px-4 rounded-xl bg-tg-bg-secondary border border-tg-border/40 hover:bg-tg-surface text-tg-text text-sm font-semibold flex items-center justify-center gap-2 cursor-pointer active:scale-[0.98] transition-all shadow-2xs">
+              <Download className="w-4 h-4 text-tg-blue" />
               <span>Restore from Backup (.json)</span>
               <input
                 type="file"

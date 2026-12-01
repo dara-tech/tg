@@ -154,6 +154,220 @@ export default function NotesScreen() {
     setNewCheckItemInput('');
   };
 
+  if (activeNote) {
+    return (
+      <div className="flex-1 min-h-0 flex flex-col h-full bg-tg-bg text-tg-text overflow-hidden select-none">
+        {/* Editor Header */}
+        <header className="sticky top-0 z-20 shrink-0 bg-tg-bg/95 backdrop-blur-2xl border-b border-tg-border/15 safe-top">
+          <div className="flex items-center justify-between px-3 h-12">
+            <button
+              type="button"
+              onClick={() => setActiveNoteId(null)}
+              className="w-8 h-8 rounded-full bg-tg-bg-secondary hover:bg-tg-surface border border-tg-border/30 text-tg-text flex items-center justify-center active:scale-95 transition-all shadow-xs cursor-pointer"
+              aria-label="Back to Notes"
+            >
+              <ChevronLeft className="w-4 h-4 stroke-[2.5] -ml-0.5" />
+            </button>
+
+            <div className="flex items-center gap-1">
+              <button
+                type="button"
+                onClick={() => togglePin(activeNote.id)}
+                className={`p-2 rounded-full transition-colors ${
+                  activeNote.pinned
+                    ? 'bg-amber-500/15 text-amber-500'
+                    : 'hover:bg-tg-bg-secondary text-tg-text-secondary'
+                }`}
+                title={activeNote.pinned ? 'Unpin' : 'Pin'}
+              >
+                <Pin className="w-4 h-4" />
+              </button>
+              <button
+                type="button"
+                onClick={() =>
+                  updateNote(activeNote.id, { isChecklist: !activeNote.isChecklist })
+                }
+                className={`p-2 rounded-full transition-colors ${
+                  activeNote.isChecklist
+                    ? 'bg-tg-blue/15 text-tg-blue'
+                    : 'hover:bg-tg-bg-secondary text-tg-text-secondary'
+                }`}
+                title="Toggle Checklist Mode"
+              >
+                {activeNote.isChecklist ? (
+                  <FileText className="w-4 h-4" />
+                ) : (
+                  <CheckSquare className="w-4 h-4" />
+                )}
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  toggleArchive(activeNote.id);
+                  setActiveNoteId(null);
+                }}
+                className="p-2 rounded-full hover:bg-tg-bg-secondary text-tg-text-secondary transition-colors"
+                title={activeNote.archived ? 'Unarchive' : 'Archive'}
+              >
+                <Archive className="w-4 h-4" />
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  deleteNote(activeNote.id);
+                  setActiveNoteId(null);
+                }}
+                className="p-2 rounded-full hover:bg-rose-500/15 text-rose-500 transition-colors"
+                title="Delete"
+              >
+                <Trash2 className="w-4 h-4" />
+              </button>
+              <button
+                type="button"
+                onClick={() => setActiveNoteId(null)}
+                className="ml-1 px-3 py-1.5 rounded-full bg-tg-blue text-white text-xs font-semibold active:scale-95 transition-all"
+              >
+                Done
+              </button>
+            </div>
+          </div>
+        </header>
+
+        {/* Full-Page Editor Body */}
+        <main className="flex-1 min-h-0 overflow-y-auto px-4 py-4 select-text">
+          <div className="max-w-2xl w-full mx-auto space-y-4">
+            <input
+              type="text"
+              value={activeNote.title}
+              onChange={(e) => updateNote(activeNote.id, { title: e.target.value })}
+              placeholder="Title"
+              className="w-full bg-transparent text-lg font-bold text-tg-text focus:outline-none placeholder:text-tg-text-hint"
+            />
+
+            {activeNote.isChecklist ? (
+              <div className="space-y-2.5">
+                {activeNote.checklist.map((item) => (
+                  <div key={item.id} className="flex items-center gap-2.5">
+                    <input
+                      type="checkbox"
+                      checked={item.done}
+                      onChange={() => toggleChecklistItem(activeNote.id, item.id)}
+                      className="rounded accent-tg-blue w-4 h-4"
+                    />
+                    <span
+                      className={`flex-1 text-sm ${
+                        item.done ? 'line-through text-tg-text-hint' : 'text-tg-text'
+                      }`}
+                    >
+                      {item.text}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => removeChecklistItem(activeNote.id, item.id)}
+                      className="p-1 text-tg-text-hint hover:text-rose-500"
+                    >
+                      <X className="w-4 h-4" />
+                    </button>
+                  </div>
+                ))}
+                <div className="flex items-center gap-2 pt-1">
+                  <input
+                    type="text"
+                    value={newCheckItemInput}
+                    onChange={(e) => setNewCheckItemInput(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter') {
+                        e.preventDefault();
+                        handleAddChecklist(activeNote);
+                      }
+                    }}
+                    placeholder="Add checklist item..."
+                    className="flex-1 text-sm bg-tg-surface border border-tg-border/30 rounded-xl px-3 py-2 text-tg-text placeholder:text-tg-text-hint focus:outline-none focus:border-tg-blue"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => handleAddChecklist(activeNote)}
+                    className="px-3.5 py-2 rounded-xl bg-tg-blue text-white text-xs font-semibold"
+                  >
+                    Add
+                  </button>
+                </div>
+              </div>
+            ) : (
+              <textarea
+                value={activeNote.content}
+                onChange={(e) => updateNote(activeNote.id, { content: e.target.value })}
+                placeholder="Write your note..."
+                rows={14}
+                className="w-full bg-transparent text-[15px] text-tg-text leading-relaxed resize-none focus:outline-none placeholder:text-tg-text-hint"
+              />
+            )}
+
+            {/* Tags */}
+            <div className="pt-3 border-t border-tg-border/15 space-y-2.5">
+              {activeNote.tags.length > 0 && (
+                <div className="flex items-center gap-1.5 flex-wrap">
+                  {activeNote.tags.map((t) => (
+                    <span
+                      key={t}
+                      className="inline-flex items-center gap-1 text-xs px-2.5 py-0.5 rounded-full bg-tg-surface border border-tg-border/30 text-tg-text-secondary"
+                    >
+                      #{t}
+                      <button
+                        type="button"
+                        onClick={() =>
+                          updateNote(activeNote.id, {
+                            tags: activeNote.tags.filter((x) => x !== t),
+                          })
+                        }
+                        className="hover:text-rose-500"
+                      >
+                        <X className="w-3 h-3" />
+                      </button>
+                    </span>
+                  ))}
+                </div>
+              )}
+              <div className="flex items-center gap-2">
+                <Tag className="w-3.5 h-3.5 text-tg-text-hint" />
+                <input
+                  type="text"
+                  value={newTagInput}
+                  onChange={(e) => setNewTagInput(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter') {
+                      e.preventDefault();
+                      handleAddTag(activeNote);
+                    }
+                  }}
+                  placeholder="Add tag (press Enter)"
+                  className="flex-1 text-xs bg-transparent text-tg-text focus:outline-none placeholder:text-tg-text-hint"
+                />
+              </div>
+            </div>
+
+            {/* Color Picker */}
+            <div className="pt-2 flex items-center gap-2.5">
+              {(Object.keys(COLOR_STYLES) as NoteColor[]).map((c) => (
+                <button
+                  key={c}
+                  type="button"
+                  onClick={() => updateNote(activeNote.id, { color: c })}
+                  className={`w-6 h-6 rounded-full ${COLOR_STYLES[c].dot} ${
+                    activeNote.color === c
+                      ? 'ring-2 ring-offset-2 ring-tg-blue ring-offset-tg-bg'
+                      : ''
+                  }`}
+                  title={COLOR_STYLES[c].label}
+                />
+              ))}
+            </div>
+          </div>
+        </main>
+      </div>
+    );
+  }
+
   return (
     <div className="flex-1 min-h-0 flex flex-col h-full bg-tg-bg text-tg-text overflow-hidden select-none">
       {/* Header (iOS / Telegram Navigation Bar) */}
@@ -392,8 +606,9 @@ export default function NotesScreen() {
           <Plus className="w-6 h-6" />
         </button>
       </div>
-
-      {/* Note Editor Modal */}
+    </div>
+  );
+}
       {activeNote && (
         <div className="fixed inset-0 z-50 bg-black/50 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4">
           <div

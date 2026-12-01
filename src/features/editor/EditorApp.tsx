@@ -22,8 +22,10 @@ import {
   Smartphone,
   Video,
   Mic,
+  Search,
 } from 'lucide-react';
 import { toast } from '@/components/ui/Toast';
+import { searchYouTubeVideos, type YouTubeVideo } from '@/services/youtube.service';
 
 type AspectRatio = '9:16' | '1:1' | '16:9';
 type ActiveTool = 'trim' | 'text' | 'audio' | 'filters' | 'effects' | 'speed' | null;
@@ -69,6 +71,9 @@ export function EditorApp({ onClose }: { onClose?: () => void }) {
   const [isRecordingVoice, setIsRecordingVoice] = useState<boolean>(false);
   const [voiceUrl, setVoiceUrl] = useState<string | null>(null);
   const mediaRecorderRef = useRef<MediaRecorder | null>(null);
+  const [ytQuery, setYtQuery] = useState<string>('');
+  const [ytResults, setYtResults] = useState<YouTubeVideo[]>([]);
+  const [isSearchingYt, setIsSearchingYt] = useState<boolean>(false);
 
   const [textLayers, setTextLayers] = useState<TextLayer[]>([]);
   const [selectedLayerId, setSelectedLayerId] = useState<string | null>(null);
@@ -170,6 +175,27 @@ export function EditorApp({ onClose }: { onClose?: () => void }) {
     } catch {
       toast('Microphone permission denied', 'error');
     }
+  };
+
+  const handleYouTubeSearch = async (e?: React.FormEvent) => {
+    e?.preventDefault();
+    if (!ytQuery.trim()) return;
+    setIsSearchingYt(true);
+    try {
+      const results = await searchYouTubeVideos(ytQuery.trim());
+      setYtResults(results.slice(0, 8));
+    } catch {
+      toast('YouTube search failed', 'error');
+    } finally {
+      setIsSearchingYt(false);
+    }
+  };
+
+  const selectYouTubeTrack = (video: YouTubeVideo) => {
+    setAudioName(`${video.title} · ${video.channelTitle || 'YouTube'}`);
+    setAudioUrl(null);
+    setActiveTool(null);
+    toast(`Selected: ${video.title}`, 'success');
   };
 
   const handleCoverUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -573,10 +599,10 @@ export function EditorApp({ onClose }: { onClose?: () => void }) {
               <span className="text-[9px] mt-0.5">Music</span>
             </div>
             <div
-              onClick={() => audioInputRef.current?.click()}
+              onClick={() => setActiveTool('audio')}
               className="flex-1 h-7 rounded-lg bg-[#1E1B4B]/70 border border-[#6366F1]/40 px-2.5 flex items-center justify-between text-[11px] text-[#A5B4FC] cursor-pointer overflow-hidden"
             >
-              <span className="truncate">{audioName || 'Tap to add music'}</span>
+              <span className="truncate">{audioName || 'Tap to search YouTube music'}</span>
               <div className="flex items-center gap-0.5 opacity-60">
                 {[3, 6, 4, 8, 5, 9, 4, 7, 5, 8, 3, 6].map((h, i) => (
                   <span key={i} className="w-0.5 bg-current rounded-full" style={{ height: `${h * 2}px` }} />
@@ -698,13 +724,46 @@ export function EditorApp({ onClose }: { onClose?: () => void }) {
             )}
 
             {activeTool === 'audio' && (
-              <button
-                onClick={() => audioInputRef.current?.click()}
-                className="w-full py-2.5 rounded-xl bg-white/10 text-xs font-medium flex items-center justify-center gap-1.5"
-              >
-                <Music className="w-4 h-4 text-[#6366F1]" />
-                {audioName ? `Change (${audioName})` : 'Select Audio File'}
-              </button>
+              <div className="space-y-2">
+                <form onSubmit={handleYouTubeSearch} className="flex items-center gap-1.5">
+                  <div className="flex-1 flex items-center gap-2 bg-white/5 border border-white/10 rounded-xl px-2.5 py-1.5">
+                    <Search className="w-3.5 h-3.5 text-white/40 shrink-0" />
+                    <input
+                      value={ytQuery}
+                      onChange={(e) => setYtQuery(e.target.value)}
+                      placeholder="Search YouTube music..."
+                      className="bg-transparent outline-none text-xs text-white placeholder:text-white/35 w-full"
+                    />
+                  </div>
+                  <button
+                    type="submit"
+                    disabled={isSearchingYt}
+                    className="px-3 py-1.5 rounded-xl bg-[#10B981] text-black text-xs font-bold shrink-0 disabled:opacity-50"
+                  >
+                    {isSearchingYt ? '...' : 'Search'}
+                  </button>
+                </form>
+
+                {ytResults.length > 0 && (
+                  <div className="max-h-36 overflow-y-auto space-y-1.5 pr-1">
+                    {ytResults.map((v) => (
+                      <button
+                        key={v.id}
+                        onClick={() => selectYouTubeTrack(v)}
+                        className="w-full flex items-center gap-2.5 p-1.5 rounded-xl bg-white/5 hover:bg-white/10 text-left transition-colors"
+                      >
+                        {v.thumbnail && (
+                          <img src={v.thumbnail} alt="" className="w-9 h-9 rounded-lg object-cover shrink-0" />
+                        )}
+                        <div className="min-w-0 flex-1">
+                          <div className="text-xs font-medium text-white truncate">{v.title}</div>
+                          <div className="text-[10px] text-white/45 truncate">{v.channelTitle}</div>
+                        </div>
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </div>
             )}
 
             {activeTool === 'filters' && (

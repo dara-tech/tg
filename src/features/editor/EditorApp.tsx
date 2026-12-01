@@ -99,6 +99,7 @@ export function EditorApp({ onClose }: { onClose?: () => void }) {
 
   const canvasRef = useRef<HTMLDivElement>(null);
   const audioRef = useRef<HTMLAudioElement | null>(null);
+  const ytIframeRef = useRef<HTMLIFrameElement | null>(null);
   const coverInputRef = useRef<HTMLInputElement>(null);
   const audioInputRef = useRef<HTMLInputElement>(null);
   const draggingRef = useRef<{ id: string; startX: number; startY: number; origX: number; origY: number } | null>(null);
@@ -147,25 +148,20 @@ export function EditorApp({ onClose }: { onClose?: () => void }) {
   }, [isPlaying, duration, speed]);
 
   const togglePlay = () => {
-    const musicStore = useMusicStore.getState();
     if (isPlaying) {
       setIsPlaying(false);
       audioRef.current?.pause();
-      if (musicStore.isPlaying) musicStore.togglePlay();
+      ytIframeRef.current?.contentWindow?.postMessage(
+        JSON.stringify({ event: 'command', func: 'pauseVideo', args: '' }),
+        '*'
+      );
     } else {
       setIsPlaying(true);
       if (selectedYtTrack) {
-        if (musicStore.currentTrack?.id !== selectedYtTrack.id) {
-          musicStore.playTrack({
-            id: selectedYtTrack.id,
-            title: selectedYtTrack.title,
-            artist: selectedYtTrack.channel || 'YouTube',
-            thumbnail: selectedYtTrack.thumbnail || '',
-            duration: String(selectedYtTrack.duration || ''),
-          } as Parameters<typeof musicStore.playTrack>[0]);
-        } else if (!musicStore.isPlaying) {
-          musicStore.togglePlay();
-        }
+        ytIframeRef.current?.contentWindow?.postMessage(
+          JSON.stringify({ event: 'command', func: 'playVideo', args: '' }),
+          '*'
+        );
       } else if (audioRef.current) {
         audioRef.current.currentTime = currentTime;
         audioRef.current.playbackRate = speed;
@@ -391,6 +387,15 @@ export function EditorApp({ onClose }: { onClose?: () => void }) {
       }}
     >
       {audioUrl && <audio ref={audioRef} src={audioUrl} />}
+      {selectedYtTrack && (
+        <iframe
+          ref={ytIframeRef}
+          src={`https://www.youtube.com/embed/${selectedYtTrack.id}?enablejsapi=1&playsinline=1&autoplay=${isPlaying ? 1 : 0}`}
+          allow="autoplay; encrypted-media"
+          className="w-px h-px opacity-0 pointer-events-none fixed -top-10 -left-10"
+          title="YouTube Audio"
+        />
+      )}
       <input ref={coverInputRef} type="file" accept="image/*" className="hidden" onChange={handleCoverUpload} />
       <input ref={audioInputRef} type="file" accept="audio/*" className="hidden" onChange={handleAudioUpload} />
 

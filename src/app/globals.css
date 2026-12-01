@@ -153,6 +153,18 @@
 }
 *::-webkit-scrollbar {
   display: none;
+  width: 0;
+  height: 0;
+  background: transparent;
+}
+.no-scrollbar {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+  width: 0;
+  height: 0;
 }
 
 [data-theme='black'] {
@@ -199,6 +211,18 @@
 }
 *::-webkit-scrollbar {
   display: none;
+  width: 0;
+  height: 0;
+  background: transparent;
+}
+.no-scrollbar {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+  width: 0;
+  height: 0;
 }
 
 [data-theme='dark'] {
@@ -234,6 +258,18 @@
 }
 *::-webkit-scrollbar {
   display: none;
+  width: 0;
+  height: 0;
+  background: transparent;
+}
+.no-scrollbar {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+  width: 0;
+  height: 0;
 }
 
 [data-theme='white'] {
@@ -269,6 +305,18 @@
 }
 *::-webkit-scrollbar {
   display: none;
+  width: 0;
+  height: 0;
+  background: transparent;
+}
+.no-scrollbar {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+  width: 0;
+  height: 0;
 }
 
 [data-theme='clay'] {
@@ -304,6 +352,18 @@
 }
 *::-webkit-scrollbar {
   display: none;
+  width: 0;
+  height: 0;
+  background: transparent;
+}
+.no-scrollbar {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+  width: 0;
+  height: 0;
 }
 
 [data-theme='cream'] {
@@ -339,6 +399,18 @@
 }
 *::-webkit-scrollbar {
   display: none;
+  width: 0;
+  height: 0;
+  background: transparent;
+}
+.no-scrollbar {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+  width: 0;
+  height: 0;
 }
 
 [data-theme='zen'] {
@@ -755,6 +827,18 @@ body:has([data-camera-screen]),
 }
 *::-webkit-scrollbar {
   display: none;
+  width: 0;
+  height: 0;
+  background: transparent;
+}
+.no-scrollbar {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+  width: 0;
+  height: 0;
 }
 
 /* Native Bento modular cards with subtle micro-hairline */

@@ -347,7 +347,7 @@ export function MusicReelStudio({ onClose }: { onClose?: () => void }) {
       </div>
 
       {/* Bottom Editor Toolbar */}
-      <div className="shrink-0 mx-3 mb-2 grid grid-cols-4 gap-1 px-2 py-2 rounded-2xl border border-white/10 bg-[#141418]/95 backdrop-blur-xl shadow-lg">
+      <div className="shrink-0 mx-4 mb-2 h-[60px] grid grid-cols-4 gap-1 px-2 items-center rounded-2xl border border-white/10 bg-[#141418]/95 backdrop-blur-xl shadow-lg">
         <button
           type="button"
           onClick={() => setActiveTool((t) => (t === 'cut' ? null : 'cut'))}

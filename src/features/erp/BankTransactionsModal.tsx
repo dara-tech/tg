@@ -834,13 +834,19 @@ export function BankTransactionsModal({
     };
   }, [transactions]);
 
-  // Filtered List
+  // Filtered List (newest first)
   const filteredList = useMemo(() => {
-    return transactions.filter((t) => {
-      if (activeTab === 'credit' && t.type !== 'credit') return false;
-      if (activeTab === 'debit' && t.type !== 'debit') return false;
-      return true;
-    });
+    return transactions
+      .filter((t) => {
+        if (activeTab === 'credit' && t.type !== 'credit') return false;
+        if (activeTab === 'debit' && t.type !== 'debit') return false;
+        return true;
+      })
+      .sort((a, b) => {
+        const ta = new Date(a.date).getTime() || 0;
+        const tb = new Date(b.date).getTime() || 0;
+        return tb - ta;
+      });
   }, [transactions, activeTab]);
 
   // Fetch bank transactions from ERP API

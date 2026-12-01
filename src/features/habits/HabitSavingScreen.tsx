@@ -53,9 +53,12 @@ export default function HabitSavingScreen() {
   const totalSaved = savingGoals.reduce((sum, g) => sum + g.currentAmount, 0);
   const totalTarget = savingGoals.reduce((sum, g) => sum + g.targetAmount, 0);
 
-  const handleAddHabit = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!habitTitle.trim()) return;
+  const handleAddHabit = (e?: React.FormEvent) => {
+    e?.preventDefault();
+    if (!habitTitle.trim()) {
+      toast('Please enter a habit name', 'info');
+      return;
+    }
     addHabit(habitTitle.trim(), habitFreq);
     setHabitTitle('');
     toast('Habit added', 'success');
@@ -175,7 +178,11 @@ export default function HabitSavingScreen() {
               </select>
               <button
                 type="submit"
-                className="w-9 h-9 rounded-xl bg-tg-blue text-white flex items-center justify-center shrink-0 active:scale-95 transition-transform"
+                onClick={(e) => {
+                  e.preventDefault();
+                  handleAddHabit();
+                }}
+                className="w-9 h-9 rounded-xl bg-tg-blue text-white flex items-center justify-center shrink-0 active:scale-95 transition-transform cursor-pointer"
                 aria-label="Add habit"
               >
                 <Plus className="w-4 h-4" />

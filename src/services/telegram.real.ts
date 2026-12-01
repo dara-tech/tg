@@ -912,6 +912,7 @@ async function _fetchRealDialogs(
       isMuted,
       isOnline: false,
       peerType,
+      isForum: Boolean((c as any)?.forum),
       peerId: numId,
       accessHash: c?.access_hash ? String(c.access_hash) : '0',
       readOutboxMaxId: outboxMax,

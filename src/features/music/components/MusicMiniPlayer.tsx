@@ -17,8 +17,10 @@ export function MusicMiniPlayer() {
   } = useMusicStore();
 
   const [isHolding, setIsHolding] = useState(false);
+  const [swipeX, setSwipeX] = useState(0);
   const holdTimerRef = useRef<NodeJS.Timeout | null>(null);
   const holdTriggeredRef = useRef(false);
+  const touchStartXRef = useRef<number | null>(null);
 
   if (!currentTrack) return null;
 
@@ -64,15 +66,44 @@ export function MusicMiniPlayer() {
       onMouseDown={handleHoldStart}
       onMouseUp={handleHoldEnd}
       onMouseLeave={handleHoldEnd}
-      onTouchStart={handleHoldStart}
-      onTouchEnd={handleHoldEnd}
-      onTouchCancel={handleHoldEnd}
+      onTouchStart={(e) => {
+        touchStartXRef.current = e.touches[0]?.clientX ?? null;
+        handleHoldStart();
+      }}
+      onTouchMove={(e) => {
+        if (touchStartXRef.current === null) return;
+        const dx = (e.touches[0]?.clientX ?? 0) - touchStartXRef.current;
+        if (dx < -10) {
+          if (holdTimerRef.current) clearTimeout(holdTimerRef.current);
+          setIsHolding(false);
+          setSwipeX(Math.max(-220, dx));
+        }
+      }}
+      onTouchEnd={() => {
+        if (swipeX < -80) {
+          triggerHaptic();
+          useMusicStore.setState({ currentTrack: null, isPlaying: false });
+          setSwipeX(0);
+          touchStartXRef.current = null;
+          return;
+        }
+        setSwipeX(0);
+        touchStartXRef.current = null;
+        handleHoldEnd();
+      }}
+      onTouchCancel={() => {
+        setSwipeX(0);
+        touchStartXRef.current = null;
+        handleHoldEnd();
+      }}
       className={clsx(
         'fixed left-4 right-4 max-w-md mx-auto z-40 cursor-pointer select-none transition-all duration-200 animate-in fade-in slide-in-from-bottom-2',
         isHolding ? 'scale-[0.97]' : 'active:scale-[0.99]'
       )}
       style={{
         bottom: 'calc(60px + max(0px, calc(env(safe-area-inset-bottom, 0px) - 14px)) + 12px)',
+        transform: swipeX !== 0 ? `translateX(${swipeX}px)` : undefined,
+        opacity: swipeX < -40 ? Math.max(0.25, 1 + swipeX / 200) : 1,
       }}
     >
       <div className="relative overflow-hidden bg-tg-surface/95 backdrop-blur-2xl rounded-2xl shadow-xl p-2 flex items-center justify-between gap-3">

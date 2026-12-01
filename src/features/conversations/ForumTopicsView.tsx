@@ -56,6 +56,8 @@ export function ForumTopicsView({
   const [newTitle, setNewTitle] = useState('');
   const [creating, setCreating] = useState(false);
   const [collapsed, setCollapsed] = useState(false);
+  const [hasMore, setHasMore] = useState(true);
+  const [loadingMore, setLoadingMore] = useState(false);
 
   const loadTopics = async () => {
     if (!topicsCache.has(cacheKey)) setLoading(true);
@@ -84,10 +86,56 @@ export function ForumTopicsView({
         });
       topicsCache.set(cacheKey, list);
       setTopics(list);
+      setHasMore(list.length >= 50);
     } catch {
       if (!topicsCache.has(cacheKey)) setTopics([]);
     } finally {
       setLoading(false);
+    }
+  };
+
+  const loadMoreTopics = async () => {
+    if (loadingMore || !hasMore || topics.length === 0) return;
+    const last = topics[topics.length - 1];
+    setLoadingMore(true);
+    try {
+      const svc = new ChannelsService({ call: mtprotoCall } as any);
+      const res: any = await svc.getForumTopics(channelId, accessHash, {
+        offsetDate: last.lastDate ?? 0,
+        offsetTopic: last.id,
+        limit: 50,
+      });
+      const msgMap = new Map<number, any>();
+      for (const m of res?.messages ?? []) {
+        if (m && m.id) msgMap.set(Number(m.id), m);
+      }
+      const next: RichTopicItem[] = (res?.topics ?? [])
+        .filter((t: any) => t && t._ === 'forumTopic')
+        .map((t: any) => {
+          const topMsg = msgMap.get(Number(t.top_message));
+          const text = topMsg?.message || (topMsg?.media ? 'Media' : '');
+          return {
+            id: Number(t.id),
+            title: String(t.title || 'General'),
+            unreadCount: Number(t.unread_count || 0),
+            pinned: Boolean(t.pinned),
+            closed: Boolean(t.closed),
+            iconColor: typeof t.icon_color === 'number' ? t.icon_color : undefined,
+            lastMessage: text,
+            lastDate: topMsg?.date ? Number(topMsg.date) : undefined,
+          };
+        });
+      setTopics((prev) => {
+        const seen = new Set(prev.map((p) => p.id));
+        const merged = [...prev, ...next.filter((n) => !seen.has(n.id))];
+        topicsCache.set(cacheKey, merged);
+        return merged;
+      });
+      setHasMore(next.length >= 50);
+    } catch {
+      setHasMore(false);
+    } finally {
+      setLoadingMore(false);
     }
   };
 
@@ -212,7 +260,13 @@ export function ForumTopicsView({
         </aside>
 
         <main
-          onScroll={(e) => setCollapsed(e.currentTarget.scrollTop > 24)}
+          onScroll={(e) => {
+            const el = e.currentTarget;
+            setCollapsed(el.scrollTop > 24);
+            if (el.scrollHeight - el.scrollTop - el.clientHeight < 120) {
+              loadMoreTopics();
+            }
+          }}
           className="flex-1 min-w-0 overflow-y-auto divide-y divide-tg-border/15"
         >
           {loading ? (

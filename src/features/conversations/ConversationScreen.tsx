@@ -12,6 +12,7 @@ import { MessageSkeletonList } from '@/components/ui/Skeleton';
 import { ChatWallpaperLayer } from '@/components/ui/ChatWallpaperLayer';
 import { MessageBubble } from './MessageBubble';
 import { MessageInput }  from './MessageInput';
+import { ForumTopicsSheet, type ForumTopicItem } from './ForumTopicsSheet';
 import { useAuthStore } from '@/store/auth.store';
 import { useDialogsStore, getAvatarColor, getInitials } from '@/store/dialogs.store';
 import { useUIStore }    from '@/store/ui.store';
@@ -243,6 +244,8 @@ export default function ConversationScreen() {
   const [showScrollBottom, setShowScrollBottom] = useState(false);
   const [replyTo,  setReplyTo]  = useState<number | null>(null);
   const [editingId, setEditingId] = useState<number | null>(null);
+  const [topicsOpen, setTopicsOpen] = useState(false);
+  const [activeTopic, setActiveTopic] = useState<ForumTopicItem | null>(null);
   const [forwardMsgIds, setForwardMsgIds] = useState<number[] | null>(null);
   const [deleteTargetIds, setDeleteTargetIds] = useState<number[] | null>(null);
   const [selectMode, setSelectMode] = useState(false);
@@ -1461,6 +1464,15 @@ export default function ConversationScreen() {
           </div>
         </div>
       )}
+
+      <ForumTopicsSheet
+        open={topicsOpen}
+        onClose={() => setTopicsOpen(false)}
+        channelId={chatMeta.peerId}
+        accessHash={accessHash}
+        activeTopicId={activeTopic?.id ?? null}
+        onSelectTopic={(t) => setActiveTopic(t)}
+      />
 
       {mediaViewer && (
         <MediaViewer

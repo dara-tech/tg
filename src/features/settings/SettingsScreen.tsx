@@ -29,8 +29,18 @@ import {
   AlertCircle,
   Bot,
   Volume2,
+  Flame,
+  ShieldAlert,
+  RotateCcw,
 } from 'lucide-react';
 import { speakText } from '@/services/tts.service';
+import {
+  getNextMilestone,
+  getRetentionDays,
+  getRetentionHours,
+  useRetentionStore,
+} from '@/store/retention.store';
+import { toDateKey } from '@/store/habitSaving.store';
 import { generateDynamicVoiceAlert } from '@/services/voiceAlert.service';
 import { AI_PERSONAS, getPersonaConfig } from '@/services/aiCall/personas';
 import type { AIPersona } from '@/services/aiCall/types';
@@ -70,6 +80,42 @@ export default function SettingsScreen() {
   const ui = useUIStore();
 
   const [name, setName] = useState('Account');
+  const [themeExpanded, setThemeExpanded] = useState(false);
+  const [sosOpen, setSosOpen] = useState(false);
+  const [breathActive, setBreathActive] = useState(false);
+  const [breathSec, setBreathSec] = useState(60);
+  const [nowMs, setNowMs] = useState(() => Date.now());
+
+  const retentionStart = useRetentionStore((s) => s.startDate);
+  const retentionCheckIns = useRetentionStore((s) => s.checkIns);
+  const startRetention = useRetentionStore((s) => s.startStreak);
+  const checkInRetention = useRetentionStore((s) => s.checkInToday);
+  const resetRetention = useRetentionStore((s) => s.resetStreak);
+
+  useEffect(() => {
+    if (!retentionStart) return;
+    const id = setInterval(() => setNowMs(Date.now()), 1000);
+    return () => clearInterval(id);
+  }, [retentionStart]);
+
+  const todayKey = toDateKey(new Date());
+  const diffSec = retentionStart ? Math.max(0, Math.floor((nowMs - retentionStart) / 1000)) : 0;
+  const retentionDays = Math.floor(diffSec / 86400);
+  const retentionHours = Math.floor((diffSec % 86400) / 3600);
+  const retentionMins = Math.floor((diffSec % 3600) / 60);
+  const retentionSecs = diffSec % 60;
+  const nextMilestone = getNextMilestone(retentionDays);
+  const checkedInToday = retentionCheckIns.includes(todayKey);
+
+  useEffect(() => {
+    if (!breathActive) return;
+    if (breathSec <= 0) {
+      setBreathActive(false);
+      return;
+    }
+    const t = setTimeout(() => setBreathSec((s) => s - 1), 1000);
+    return () => clearTimeout(t);
+  }, [breathActive, breathSec]);
   const [username, setUsername] = useState('');
   const [phone, setPhone] = useState('');
   const [bio, setBio] = useState('');
@@ -353,22 +399,114 @@ export default function SettingsScreen() {
           </div>
         </button>
 
-        {/* Inline Accent Color + 5 Background Themes Card (Screenshot 8) */}
+        {/* Discipline / Retention Streak Core Card (Legend Live Counter) */}
+        <div className="bg-tg-bg-secondary border border-tg-border/20 shadow-sm rounded-2xl p-4 space-y-3">
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex items-center gap-3 min-w-0">
+              <div className="w-9 h-9 rounded-full bg-amber-500/15 text-amber-500 flex items-center justify-center shrink-0">
+                <Flame className="w-4.5 h-4.5" />
+              </div>
+              <div className="min-w-0">
+                {retentionStart ? (
+                  <p className="text-tg-text text-base font-bold font-mono tabular-nums tracking-tight">
+                    {String(retentionDays).padStart(2, '0')}d : {String(retentionHours).padStart(2, '0')}h :{' '}
+                    {String(retentionMins).padStart(2, '0')}m : {String(retentionSecs).padStart(2, '0')}s
+                  </p>
+                ) : (
+                  <p className="text-tg-text text-sm font-bold">00d : 00h : 00m : 00s</p>
+                )}
+              </div>
+            </div>
+
+            <button
+              type="button"
+              onClick={() => {
+                setBreathSec(60);
+                setBreathActive(false);
+                setSosOpen(true);
+              }}
+              className="px-2.5 py-1.5 rounded-full bg-rose-500/15 text-rose-500 text-[11px] font-bold flex items-center gap-1 active:scale-95 transition-transform shrink-0"
+            >
+              <ShieldAlert className="w-3.5 h-3.5" />
+              <span>SOS</span>
+            </button>
+          </div>
+
+          {retentionStart && (
+            <div className="w-full h-1.5 rounded-full bg-tg-surface overflow-hidden">
+              <div
+                className="h-full bg-amber-500 rounded-full transition-all duration-300"
+                style={{ width: `${Math.min(100, Math.round((retentionDays / nextMilestone) * 100))}%` }}
+              />
+            </div>
+          )}
+
+          <div className="flex items-center gap-2">
+            {!retentionStart ? (
+              <button
+                type="button"
+                onClick={() => {
+                  startRetention();
+                  toast('Streak started!', 'success');
+                }}
+                className="flex-1 py-2 rounded-xl bg-tg-blue text-white text-xs font-semibold active:scale-95 transition-transform"
+              >
+                Start
+              </button>
+            ) : (
+              <button
+                type="button"
+                onClick={() => {
+                  if (!checkedInToday) {
+                    checkInRetention();
+                    toast(`Day ${retentionDays} checked in!`, 'success');
+                  }
+                }}
+                disabled={checkedInToday}
+                className={`flex-1 py-2 rounded-xl text-xs font-semibold transition-all ${
+                  checkedInToday
+                    ? 'bg-emerald-500/15 text-emerald-500 cursor-default'
+                    : 'bg-tg-blue text-white active:scale-95'
+                }`}
+              >
+                {checkedInToday ? 'Checked In ✓' : 'Check In'}
+              </button>
+            )}
+          </div>
+        </div>
+
+        {/* Inline Accent Color + Background Themes Card (Collapsed by default) */}
         <div className="bg-tg-bg-secondary border border-tg-border/20 shadow-sm rounded-2xl p-4 space-y-4">
-          <div className="flex items-center justify-between">
+          <button
+            type="button"
+            onClick={() => setThemeExpanded((v) => !v)}
+            className="w-full flex items-center justify-between text-left focus:outline-none"
+          >
             <div className="flex items-center gap-3">
               <div className="w-8 h-8 rounded-full bg-tg-blue/20 text-tg-blue flex items-center justify-center">
                 <Palette className="w-4 h-4" />
               </div>
               <div>
-                <p className="text-tg-text text-sm font-semibold">Accent Color</p>
-                <p className="text-tg-blue text-xs">{ACCENT_COLORS[safeAccent].name}</p>
+                <p className="text-tg-text text-sm font-semibold">Theme &amp; Appearance</p>
+                <p className="text-tg-blue text-xs">
+                  {ACCENT_COLORS[safeAccent].name} · {BG_THEMES[safeTheme].name}
+                </p>
               </div>
             </div>
-            <span className="px-2.5 py-1 rounded-full bg-emerald-500/15 text-emerald-400 text-[11px] font-semibold">
-              Active
-            </span>
-          </div>
+            <div className="flex items-center gap-2">
+              <span className="px-2.5 py-1 rounded-full bg-emerald-500/15 text-emerald-400 text-[11px] font-semibold">
+                Active
+              </span>
+              <ChevronRight
+                className={`w-4 h-4 text-tg-text-hint transition-transform duration-200 ${
+                  themeExpanded ? 'rotate-90' : ''
+                }`}
+              />
+            </div>
+          </button>
+
+          {themeExpanded && (
+            <>
 
           <div className="grid grid-cols-6 gap-2">
             {(Object.keys(ACCENT_COLORS) as AccentId[]).map((id) => {
@@ -412,7 +550,7 @@ export default function SettingsScreen() {
               <p className="text-tg-text text-sm font-semibold">Background Theme</p>
               <p className="text-tg-text-hint text-xs">{BG_THEMES[safeTheme].name} · {BG_THEMES[safeTheme].subtitle}</p>
             </div>
-            <div className="grid grid-cols-7 gap-1 sm:gap-1.5">
+            <div className="grid grid-cols-4 gap-2.5">
               {(Object.keys(BG_THEMES) as BgThemeId[]).map((id) => {
                 const active = safeTheme === id;
                 const t = BG_THEMES[id];
@@ -423,6 +561,7 @@ export default function SettingsScreen() {
                     className="flex flex-col items-center gap-1.5 focus:outline-none"
                   >
                     <div
+                      style={{ borderRadius: '9999px' }}
                       className={`w-10 h-10 rounded-full p-[2px] flex items-center justify-center transition-all ${
                         active
                           ? 'border-2 border-tg-blue scale-105 shadow-sm'
@@ -430,8 +569,8 @@ export default function SettingsScreen() {
                       }`}
                     >
                       <div
-                        className="w-full h-full rounded-full overflow-hidden flex items-center justify-center relative shadow-inner"
-                        style={{ background: t.preview }}
+                        className="w-full h-full rounded-full flex items-center justify-center relative"
+                        style={{ background: t.preview, borderRadius: '9999px' }}
                       >
                         {active && (
                           <div className="w-4 h-4 rounded-full bg-tg-blue text-white flex items-center justify-center shadow-md">
@@ -567,48 +706,9 @@ export default function SettingsScreen() {
               })}
             </div>
 
-            {/* Bubble Color / Gradient Presets */}
-            <div className="pt-2">
-              <div className="flex items-center justify-between mb-1.5">
-                <p className="text-tg-text-secondary text-xs font-medium">Bubble Tint & Gradient</p>
-                {ui.bubbleColor !== null && (
-                  <button
-                    onClick={() => ui.setBubbleColor(null)}
-                    className="text-[11px] text-tg-blue hover:underline font-semibold"
-                  >
-                    Reset to Accent
-                  </button>
-                )}
-              </div>
-              <div className="flex items-center gap-2 overflow-x-auto no-scrollbar py-1">
-                {BUBBLE_COLOR_PRESETS.map((preset) => {
-                  const active =
-                    preset.id === 'theme' ? ui.bubbleColor === null : ui.bubbleColor === preset.gradient;
-                  return (
-                    <button
-                      key={preset.id}
-                      onClick={() => ui.setBubbleColor(preset.gradient)}
-                      className={`px-3 py-1.5 rounded-full text-xs font-semibold shrink-0 transition-all flex items-center gap-1.5 border ${
-                        active
-                          ? 'border-tg-blue shadow-sm scale-105'
-                          : 'border-tg-border/40 hover:border-tg-border/70 text-tg-text-secondary'
-                      }`}
-                    >
-                      <span
-                        className="w-3 h-3 rounded-full border border-black/10 shrink-0 shadow-inner"
-                        style={{
-                          background: preset.gradient || 'var(--tg-blue, #2563EB)',
-                        }}
-                      />
-                      <span className={active ? 'text-tg-text font-bold' : ''}>
-                        {preset.id === 'theme' ? 'Accent' : preset.name}
-                      </span>
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
           </div>
+            </>
+          )}
         </div>
 
         {/* ACCOUNT section */}
@@ -893,25 +993,21 @@ export default function SettingsScreen() {
                   {[
                     {
                       id: 'slang' as VoiceAlertPersona,
-                      icon: '🤪',
                       title: 'Khmer Slang / Fun',
                       desc: 'ចុម! ឆាតមកប្រូ! ឆ្លើយគេលឿនទៅ!',
                     },
                     {
                       id: 'assistant' as VoiceAlertPersona,
-                      icon: '🤖',
                       title: 'Smart Assistant',
                       desc: 'សារថ្មីពី... / សារបន្ទាន់',
                     },
                     {
                       id: 'cute' as VoiceAlertPersona,
-                      icon: '💖',
                       title: 'Sweet & Cute',
                       desc: 'បងអើយ! ឆាតមករកបងហើយ!',
                     },
                     {
                       id: 'minimal' as VoiceAlertPersona,
-                      icon: '⚡',
                       title: 'Concise / Minimal',
                       desc: 'សារពី... (ខ្លី & រហ័ស)',
                     },
@@ -936,7 +1032,6 @@ export default function SettingsScreen() {
                         }`}
                       >
                         <div className="flex items-center gap-1.5 mb-1">
-                          <span className="text-sm">{p.icon}</span>
                           <span className={`text-xs font-semibold truncate ${active ? 'text-tg-blue' : 'text-tg-text'}`}>
                             {p.title}
                           </span>
@@ -1030,11 +1125,11 @@ export default function SettingsScreen() {
                 </label>
                 <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar py-0.5">
                   {[
-                    { label: '💬 Chat', fn: () => generateDynamicVoiceAlert({ chatTitle: 'ចរិយា', persona: ui.voiceAlertPersona }) },
-                    { label: '🎙️ Voice Note', fn: () => generateDynamicVoiceAlert({ chatTitle: 'បូផា', mediaKind: 'voice', persona: ui.voiceAlertPersona }) },
-                    { label: '💸 Money Alert', fn: () => generateDynamicVoiceAlert({ chatTitle: 'ដារ៉ា', messageText: 'បាញ់លុយ 20$ ទៅហើយណាប្រូ!', persona: ui.voiceAlertPersona }) },
-                    { label: '❓ Question', fn: () => generateDynamicVoiceAlert({ chatTitle: 'សុខា', messageText: 'យប់ហ្នឹងទំនេរអត់?', persona: ui.voiceAlertPersona }) },
-                    { label: '❤️ Love & Miss', fn: () => generateDynamicVoiceAlert({ chatTitle: 'សំណព្វចិត្ត', messageText: 'នឹកបងណាស់ ❤️', persona: ui.voiceAlertPersona }) },
+                    { label: 'Chat', fn: () => generateDynamicVoiceAlert({ chatTitle: 'ចរិយា', persona: ui.voiceAlertPersona }) },
+                    { label: 'Voice Note', fn: () => generateDynamicVoiceAlert({ chatTitle: 'បូផា', mediaKind: 'voice', persona: ui.voiceAlertPersona }) },
+                    { label: 'Money Alert', fn: () => generateDynamicVoiceAlert({ chatTitle: 'ដារ៉ា', messageText: 'បាញ់លុយ 20$ ទៅហើយណាប្រូ!', persona: ui.voiceAlertPersona }) },
+                    { label: 'Question', fn: () => generateDynamicVoiceAlert({ chatTitle: 'សុខា', messageText: 'យប់ហ្នឹងទំនេរអត់?', persona: ui.voiceAlertPersona }) },
+                    { label: 'Love & Miss', fn: () => generateDynamicVoiceAlert({ chatTitle: 'សំណព្វចិត្ត', messageText: 'នឹកបងណាស់ ❤️', persona: ui.voiceAlertPersona }) },
                   ].map((s) => (
                     <button
                       key={s.label}
@@ -1635,6 +1730,88 @@ export default function SettingsScreen() {
             </div>
           </div>
         )}
+      </BottomSheet>
+
+      {/* Urge SOS & AI Coach BottomSheet */}
+      <BottomSheet
+        open={sosOpen}
+        onClose={() => {
+          setBreathActive(false);
+          setSosOpen(false);
+        }}
+        title="Urge SOS · AI Coach"
+        maxWidth="sm:max-w-md"
+      >
+        <div className="p-5 space-y-4">
+          <div className="p-4 rounded-2xl bg-tg-surface border border-tg-border/30 text-center space-y-2">
+            <p className="text-xs font-semibold text-tg-text-secondary">
+              60-Second Reset Breathing
+            </p>
+            <p className="text-3xl font-bold font-mono text-tg-blue">{breathSec}s</p>
+            <p className="text-[11px] text-tg-text-hint">
+              {breathActive
+                ? 'Inhale 4s · Hold 4s · Exhale 4s — let the urge pass'
+                : 'Tap Start to calm your mind and reset'}
+            </p>
+            <button
+              type="button"
+              onClick={() => {
+                if (breathSec === 0) setBreathSec(60);
+                setBreathActive((v) => !v);
+              }}
+              className="px-4 py-1.5 rounded-full bg-tg-blue text-white text-xs font-semibold active:scale-95 transition-transform"
+            >
+              {breathActive ? 'Pause' : breathSec === 0 ? 'Restart 60s' : 'Start 60s Reset'}
+            </button>
+          </div>
+
+          <div className="p-3.5 rounded-2xl bg-tg-bg-secondary border border-tg-border/30 space-y-2.5">
+            <div className="flex items-center justify-between">
+              <span className="text-xs font-bold text-tg-text">AI Coach Reminder</span>
+              <button
+                type="button"
+                onClick={() => {
+                  const msg = `Stay strong! You are on Day ${retentionDays}. Do not trade your long-term focus and energy for five minutes of regret. Go drink cold water or do 20 pushups right now.`;
+                  speakText(msg);
+                }}
+                className="px-2.5 py-1 rounded-full bg-tg-blue/15 text-tg-blue text-[11px] font-semibold flex items-center gap-1 active:scale-95 transition-transform"
+              >
+                <Volume2 className="w-3.5 h-3.5" />
+                <span>Speak</span>
+              </button>
+            </div>
+            <p className="text-xs text-tg-text-secondary leading-relaxed">
+              You are on <strong className="text-tg-text">Day {retentionDays}</strong>. Urges peak for only a few minutes—shift your state right now:
+            </p>
+            <div className="grid grid-cols-3 gap-1.5">
+              {['20 Pushups', 'Cold Water', '10m Walk'].map((act) => (
+                <button
+                  key={act}
+                  type="button"
+                  onClick={() => toast(`Action: ${act} — stay locked in!`, 'success')}
+                  className="py-2 px-2 rounded-xl bg-tg-surface hover:bg-tg-blue/15 hover:text-tg-blue text-tg-text text-[11px] font-semibold transition-colors"
+                >
+                  {act}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          {retentionStart && (
+            <button
+              type="button"
+              onClick={() => {
+                resetRetention();
+                setSosOpen(false);
+                toast('Streak reset. Keep going—every day counts.', 'info');
+              }}
+              className="w-full py-2.5 rounded-xl border border-rose-500/30 text-rose-500 text-xs font-semibold flex items-center justify-center gap-1.5 hover:bg-rose-500/10 transition-colors"
+            >
+              <RotateCcw className="w-3.5 h-3.5" />
+              <span>Reset Streak to Day 0</span>
+            </button>
+          )}
+        </div>
       </BottomSheet>
 
       {/* Cloudflare AI Panel */}

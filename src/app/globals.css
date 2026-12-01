@@ -691,7 +691,7 @@ body:has([data-camera-screen]),
 
 /* Bento Speech Bubbles */
 [data-theme='bento'] [data-align='end'] [data-slot='bubble-surface'] {
-  background: #0A84FF !important;
+  background: var(--tg-blue) !important;
   color: #FFFFFF !important;
   border: none !important;
   box-shadow: 0 1px 3px rgba(0, 0, 0, 0.2) !important;

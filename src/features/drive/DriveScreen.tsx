@@ -57,6 +57,7 @@ export default function DriveScreen() {
   const [loading, setLoading] = useState<boolean>(false);
   const [uploading, setUploading] = useState<boolean>(false);
   const [uploadProgress, setUploadProgress] = useState<number>(0);
+  const [uploadStatus, setUploadStatus] = useState<{ current: number; total: number; fileName: string } | null>(null);
 
   // Filters & display modes
   const [searchQuery, setSearchQuery] = useState<string>('');
@@ -122,21 +123,29 @@ export default function DriveScreen() {
     const uploadedFiles = e.target.files;
     if (!uploadedFiles || uploadedFiles.length === 0 || !activeDrive) return;
 
+    const total = uploadedFiles.length;
     setUploading(true);
-    setUploadProgress(10);
+    setUploadProgress(2);
+    setUploadStatus({ current: 1, total, fileName: uploadedFiles[0].name });
 
     try {
-      for (let i = 0; i < uploadedFiles.length; i++) {
+      for (let i = 0; i < total; i++) {
         const file = uploadedFiles[i];
-        await uploadFileToDrive(activeDrive, file, '', (pct) => setUploadProgress(pct));
+        setUploadStatus({ current: i + 1, total, fileName: file.name });
+        await uploadFileToDrive(activeDrive, file, '', (pct) => {
+          const overall = Math.min(99, Math.round(((i + pct / 100) / total) * 100));
+          setUploadProgress(Math.max(2, overall));
+        });
       }
-      toast(`Uploaded ${uploadedFiles.length} file(s) to ${activeDrive.name} ☁️`, 'success');
+      setUploadProgress(100);
+      toast(`Uploaded ${total} file(s) to ${activeDrive.name} ☁️`, 'success');
       await loadFiles(activeDrive);
     } catch (err) {
       toast('Upload failed. Please check network connection.', 'error');
     } finally {
       setUploading(false);
       setUploadProgress(0);
+      setUploadStatus(null);
       e.target.value = '';
     }
   };
@@ -322,12 +331,31 @@ export default function DriveScreen() {
               <button
                 onClick={() => fileInputRef.current?.click()}
                 disabled={uploading}
-                className="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-tg-blue hover:bg-tg-blue-dark text-white text-xs font-bold active:scale-95 transition-all shadow-xs cursor-pointer"
+                className="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-tg-blue hover:bg-tg-blue-dark disabled:opacity-60 text-white text-xs font-bold active:scale-95 transition-all shadow-xs cursor-pointer"
               >
-                <Upload className="w-3.5 h-3.5" />
-                <span>{uploading ? 'Uploading...' : 'Upload'}</span>
+                <Upload className={`w-3.5 h-3.5 ${uploading ? 'animate-bounce' : ''}`} />
+                <span>{uploading ? `${uploadProgress}%` : 'Upload'}</span>
               </button>
             </div>
+
+            {uploading && (
+              <div className="space-y-1.5 pt-1 animate-fade-in">
+                <div className="flex items-center justify-between text-[11px]">
+                  <span className="text-tg-text font-medium truncate max-w-[200px]">
+                    {uploadStatus
+                      ? `Uploading (${uploadStatus.current}/${uploadStatus.total}): ${uploadStatus.fileName}`
+                      : 'Uploading...'}
+                  </span>
+                  <span className="text-tg-blue font-bold font-mono">{uploadProgress}%</span>
+                </div>
+                <div className="w-full h-1.5 rounded-full bg-tg-border/40 overflow-hidden">
+                  <div
+                    className="h-full bg-tg-blue rounded-full transition-all duration-300"
+                    style={{ width: `${uploadProgress}%` }}
+                  />
+                </div>
+              </div>
+            )}
 
             {/* Quick Metrics Bar */}
             <div className="grid grid-cols-3 gap-2 pt-1 border-t border-tg-border/20 text-center">

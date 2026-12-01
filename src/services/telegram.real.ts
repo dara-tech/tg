@@ -418,7 +418,7 @@ export function getMediaPreviewLabel(m?: MediaAttachment): string {
   if (m.kind === 'photo') return 'Photo';
   if (m.kind === 'voice') return 'Voice message';
   if (m.kind === 'video') return 'Video';
-  if (m.kind === 'sticker') return m.fileName || 'Sticker';
+  if (m.kind === 'sticker') return 'Sticker';
   if (m.kind === 'geo') return 'Location';
   if (m.kind === 'contact') return `Contact: ${m.contactName}`;
   if (m.kind === 'poll') return `Poll: ${m.pollQuestion}`;
@@ -2403,16 +2403,20 @@ export async function uploadAndSendMedia(
   file: File,
   accessHash = '0',
   caption = '',
-  asDocument = false
+  asDocument = false,
+  onProgress?: (pct: number) => void
 ) {
   const fileId = Math.floor(Math.random() * Number.MAX_SAFE_INTEGER);
   const chunkSize = 512 * 1024;
   const parts = Math.max(1, Math.ceil(file.size / chunkSize));
 
+  onProgress?.(5);
   for (let i = 0; i < parts; i++) {
     const chunk = file.slice(i * chunkSize, (i + 1) * chunkSize);
     const bytes = new Uint8Array(await chunk.arrayBuffer());
     await call('upload.saveFilePart', { file_id: fileId, file_part: i, bytes });
+    const pct = Math.min(90, Math.round(((i + 1) / parts) * 85) + 5);
+    onProgress?.(pct);
   }
 
   const inputFile = { _: 'inputFile', id: fileId, parts, name: file.name, md5_checksum: '' };
@@ -2438,10 +2442,12 @@ export async function uploadAndSendMedia(
         attributes: docAttributes,
       };
 
-  return call('messages.sendMedia', {
+  const result = await call('messages.sendMedia', {
     peer: buildInputPeer(chatId, accessHash),
     media,
     message: caption,
     random_id: Math.floor(Math.random() * Number.MAX_SAFE_INTEGER),
   });
+  onProgress?.(100);
+  return result;
 }

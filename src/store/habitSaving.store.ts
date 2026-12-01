@@ -1,0 +1,155 @@
+import { create } from 'zustand';
+import { persist } from 'zustand/middleware';
+
+export type HabitFrequency = 'daily' | 'weekdays';
+
+export interface HabitItem {
+  id: string;
+  title: string;
+  frequency: HabitFrequency;
+  completedDates: string[]; // YYYY-MM-DD
+  createdAt: number;
+}
+
+export interface SavingDeposit {
+  id: string;
+  date: string; // YYYY-MM-DD
+  amount: number;
+  note?: string;
+}
+
+export interface SavingGoal {
+  id: string;
+  title: string;
+  targetAmount: number;
+  currentAmount: number;
+  targetDate: string; // YYYY-MM-DD
+  deposits: SavingDeposit[];
+  createdAt: number;
+}
+
+interface HabitSavingState {
+  habits: HabitItem[];
+  savingGoals: SavingGoal[];
+  addHabit: (title: string, frequency?: HabitFrequency) => void;
+  toggleHabitDate: (habitId: string, dateKey: string) => void;
+  deleteHabit: (habitId: string) => void;
+  addSavingGoal: (title: string, targetAmount: number, targetDate: string) => void;
+  addDeposit: (goalId: string, amount: number, dateKey: string, note?: string) => void;
+  deleteSavingGoal: (goalId: string) => void;
+}
+
+export function toDateKey(d: Date = new Date()): string {
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, '0');
+  const day = String(d.getDate()).padStart(2, '0');
+  return `${y}-${m}-${day}`;
+}
+
+export function getHabitStreak(completedDates: string[]): number {
+  if (!completedDates.length) return 0;
+  const set = new Set(completedDates);
+  const today = new Date();
+  let streak = 0;
+
+  // Check if today is completed; if not, start counting from yesterday
+  const todayKey = toDateKey(today);
+  const cursor = new Date(today);
+  if (!set.has(todayKey)) {
+    cursor.setDate(cursor.getDate() - 1);
+  }
+
+  while (set.has(toDateKey(cursor))) {
+    streak++;
+    cursor.setDate(cursor.getDate() - 1);
+  }
+  return streak;
+}
+
+export function getDailySavingTarget(goal: SavingGoal): number {
+  const remaining = Math.max(0, goal.targetAmount - goal.currentAmount);
+  if (remaining <= 0) return 0;
+  const now = new Date();
+  now.setHours(0, 0, 0, 0);
+  const target = new Date(`${goal.targetDate}T00:00:00`);
+  const diffDays = Math.max(1, Math.ceil((target.getTime() - now.getTime()) / (1000 * 60 * 60 * 24)));
+  return Math.ceil((remaining / diffDays) * 100) / 100;
+}
+
+export const useHabitSavingStore = create<HabitSavingState>()(
+  persist(
+    (set) => ({
+      habits: [],
+      savingGoals: [],
+      addHabit: (title, frequency = 'daily') =>
+        set((s) => ({
+          habits: [
+            {
+              id: `habit-${Date.now()}`,
+              title: title.trim(),
+              frequency,
+              completedDates: [],
+              createdAt: Date.now(),
+            },
+            ...s.habits,
+          ],
+        })),
+      toggleHabitDate: (habitId, dateKey) =>
+        set((s) => ({
+          habits: s.habits.map((h) => {
+            if (h.id !== habitId) return h;
+            const exists = h.completedDates.includes(dateKey);
+            return {
+              ...h,
+              completedDates: exists
+                ? h.completedDates.filter((d) => d !== dateKey)
+                : [...h.completedDates, dateKey],
+            };
+          }),
+        })),
+      deleteHabit: (habitId) =>
+        set((s) => ({
+          habits: s.habits.filter((h) => h.id !== habitId),
+        })),
+      addSavingGoal: (title, targetAmount, targetDate) =>
+        set((s) => ({
+          savingGoals: [
+            {
+              id: `goal-${Date.now()}`,
+              title: title.trim(),
+              targetAmount: Math.max(1, targetAmount),
+              currentAmount: 0,
+              targetDate,
+              deposits: [],
+              createdAt: Date.now(),
+            },
+            ...s.savingGoals,
+          ],
+        })),
+      addDeposit: (goalId, amount, dateKey, note) =>
+        set((s) => ({
+          savingGoals: s.savingGoals.map((g) => {
+            if (g.id !== goalId || amount <= 0) return g;
+            const deposit: SavingDeposit = {
+              id: `dep-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+              date: dateKey,
+              amount,
+              note,
+            };
+            return {
+              ...g,
+              currentAmount: Math.round((g.currentAmount + amount) * 100) / 100,
+              deposits: [deposit, ...g.deposits],
+            };
+          }),
+        })),
+      deleteSavingGoal: (goalId) =>
+        set((s) => ({
+          savingGoals: s.savingGoals.filter((g) => g.id !== goalId),
+        })),
+    }),
+    {
+      name: 'tg-habit-saving',
+    }
+  )
+);

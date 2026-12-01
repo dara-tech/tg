@@ -29,6 +29,7 @@ import { BottomSheet } from '@/components/ui/BottomSheet';
 import { BankTransactionsModal, type BankTransaction } from '@/features/erp/BankTransactionsModal';
 import { Avatar } from '@/components/ui/Avatar';
 import { toast } from '@/components/ui/Toast';
+import { useHabitSavingStore, getDailySavingTarget } from '@/store/habitSaving.store';
 import clsx from 'clsx';
 import {
   format,
@@ -155,6 +156,9 @@ const CARD_THEMES = [
 
 export default function CalendarScreen() {
   const router = useRouter();
+  const habits = useHabitSavingStore((s) => s.habits);
+  const toggleHabitDate = useHabitSavingStore((s) => s.toggleHabitDate);
+  const savingGoals = useHabitSavingStore((s) => s.savingGoals);
   const [activeView, setActiveView] = useState<'today' | 'calendar'>('today');
   const [calendarMode, setCalendarMode] = useState<'timeline' | 'grid'>('timeline');
   const [taskFilter, setTaskFilter] = useState<'all' | 'github' | 'erp' | 'reminders'>('all');
@@ -1257,6 +1261,70 @@ export default function CalendarScreen() {
                     })}
                   </div>
                 </div>
+
+                {/* Selected Day Habits & Saving Connector */}
+                {(habits.length > 0 || savingGoals.length > 0) && (
+                  <div className="bg-tg-bg-secondary/80 rounded-2xl border border-tg-border/25 p-3 space-y-2">
+                    <div className="flex items-center justify-between">
+                      <span className="text-xs font-bold text-tg-text">Habits &amp; Saving</span>
+                      <button
+                        type="button"
+                        onClick={() => router.push('/habits')}
+                        className="text-[11px] font-semibold text-tg-blue hover:underline"
+                      >
+                        Open Plan
+                      </button>
+                    </div>
+                    {habits.length > 0 && (
+                      <div className="flex flex-wrap gap-1.5">
+                        {habits.map((h) => {
+                          const done = h.completedDates.includes(selectedKey);
+                          return (
+                            <button
+                              key={h.id}
+                              type="button"
+                              onClick={() => toggleHabitDate(h.id, selectedKey)}
+                              className={clsx(
+                                'px-2.5 py-1 rounded-full text-[11px] font-medium border transition-all flex items-center gap-1',
+                                done
+                                  ? 'bg-tg-blue/15 border-tg-blue/40 text-tg-blue font-semibold'
+                                  : 'bg-tg-surface/70 border-tg-border/30 text-tg-text-secondary hover:text-tg-text'
+                              )}
+                            >
+                              <span>{done ? '✓' : '○'}</span>
+                              <span className="truncate max-w-[140px]">{h.title}</span>
+                            </button>
+                          );
+                        })}
+                      </div>
+                    )}
+                    {savingGoals.length > 0 && (
+                      <div className="flex items-center justify-between text-[11px] text-tg-text-hint pt-1 border-t border-tg-border/20">
+                        <span>
+                          Saved on {format(selectedDate, 'MMM d')}:{' '}
+                          <strong className="text-emerald-500 font-mono">
+                            $
+                            {savingGoals
+                              .flatMap((g) => g.deposits)
+                              .filter((d) => d.date === selectedKey)
+                              .reduce((sum, d) => sum + d.amount, 0)
+                              .toLocaleString()}
+                          </strong>
+                        </span>
+                        <span>
+                          Daily target:{' '}
+                          <strong className="text-tg-text font-mono">
+                            $
+                            {savingGoals
+                              .reduce((sum, g) => sum + getDailySavingTarget(g), 0)
+                              .toFixed(0)}
+                            /day
+                          </strong>
+                        </span>
+                      </div>
+                    )}
+                  </div>
+                )}
 
                 {/* Selected Day Agenda in Grid Mode */}
                 <div className="space-y-2.5">

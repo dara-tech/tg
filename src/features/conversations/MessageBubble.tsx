@@ -1340,7 +1340,7 @@ export function MessageBubble({
             onTouchMove={() => { if (longPressTimer.current) clearTimeout(longPressTimer.current); }}
           >
             <BubbleContent className={clsx(
-              (isEdgeMedia || hasEdgeCaption || ((isAlbum || message.media) && hasReactions)) && '!p-0 overflow-hidden'
+              (isEdgeMedia || hasEdgeCaption || ((isAlbum || (message.media && ['photo', 'video', 'geo', 'sticker'].includes(message.media.kind))) && hasReactions)) && '!p-0 overflow-hidden'
             )}>
               {hasSenderName && senderMeta?.name && (
                 <p

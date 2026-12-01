@@ -32,6 +32,7 @@ const VoiceTranscribeScreen = lazy(() => import('./features/transcribe/VoiceTran
 const PhotographyScreen = lazy(() => import('./features/photography/PhotographyScreen'));
 const DriveScreen = lazy(() => import('./features/drive/DriveScreen'));
 const MusicScreen = lazy(() => import('./features/music/MusicScreen'));
+const HabitSavingScreen = lazy(() => import('./features/habits/HabitSavingScreen'));
 import { GlobalYouTubePlayer } from './components/youtube/GlobalYouTubePlayer';
 
 function RouteLoadingFallback() {
@@ -270,6 +271,7 @@ export default function App() {
                 <Route path="/bank" element={<Navigate to="/erp" replace />} />
                 <Route path="/music" element={<MusicScreen />} />
                 <Route path="/drive" element={<DriveScreen />} />
+                <Route path="/habits" element={<HabitSavingScreen />} />
                 <Route path="/youtube" element={<YouTubeScreen />} />
                 <Route path="/dailymotion" element={<DailymotionScreen />} />
                 <Route path="/transcribe" element={<VoiceTranscribeScreen />} />

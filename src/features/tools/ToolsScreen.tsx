@@ -33,6 +33,15 @@ const APPS: ToolAppItem[] = [
     route: '/drive',
   },
   {
+    id: 'habits',
+    name: 'Habit & Saving',
+    khmerName: 'ទម្លាប់ & សន្សំ',
+    iconSrc: '/icons/habit-saving.jpg',
+    hoverBorder: 'group-hover:border-emerald-400/50',
+    hoverColor: 'group-hover:text-emerald-500',
+    route: '/habits',
+  },
+  {
     id: 'bank',
     name: 'Bank App',
     khmerName: 'ធនាគារ & ERP',
@@ -165,7 +174,7 @@ export default function ToolsScreen() {
                 <img
                   src={app.iconSrc}
                   alt={app.name}
-                  className="w-full h-full object-contain drop-shadow-xs group-hover:scale-105 transition-transform"
+                  className="w-full h-full object-contain rounded-xl drop-shadow-xs group-hover:scale-105 transition-transform"
                 />
               </div>
 

@@ -1149,41 +1149,6 @@ export default function ConversationScreen() {
             </svg>
           </button>
           <button
-            onClick={() => {
-              unlockAudioPlayback();
-              if ((chatMeta as any).isAiChat) {
-                const pId = (chatMeta as any).aiPersonaId || id.replace('ai_', '');
-                setAiPersona(pId);
-                startAiCall(pId);
-              } else {
-                startAiCall();
-              }
-            }}
-            className="w-[34px] h-[34px] rounded-full bg-tg-surface/70 border border-tg-border/20 flex items-center justify-center text-tg-blue hover:opacity-80 active:scale-95 transition-all shadow-sm"
-            aria-label="AI Voice Call"
-            title="AI Voice Call"
-          >
-            <Bot className="w-4 h-4" />
-          </button>
-          <button
-            onClick={() => {
-              if ((chatMeta as any).isAiChat) {
-                unlockAudioPlayback();
-                const pId = (chatMeta as any).aiPersonaId || id.replace('ai_', '');
-                setAiPersona(pId);
-                startAiCall(pId);
-              } else {
-                setActiveCall(chatMeta.peerId, chatMeta.title);
-              }
-            }}
-            className="w-[34px] h-[34px] rounded-full bg-tg-surface/70 border border-tg-border/20 flex items-center justify-center text-tg-text-secondary active:opacity-60 transition-opacity"
-            aria-label="Voice Call"
-          >
-            <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3 5a2 2 0 012-2h3.28a1 1 0 01.948.684l1.498 4.493a1 1 0 01-.502 1.21l-2.257 1.13a11.042 11.042 0 005.516 5.516l1.13-2.257a1 1 0 011.21-.502l4.493 1.498A1 1 0 0121 17.72V19a2 2 0 01-2 2h-1C9.716 21 3 14.284 3 6V5z"/>
-            </svg>
-          </button>
-          <button
             onClick={() => setMenuOpen(true)}
             className="w-[34px] h-[34px] rounded-full bg-tg-surface/70 border border-tg-border/20 flex items-center justify-center text-tg-text-secondary active:opacity-60 transition-opacity"
             aria-label="More options"

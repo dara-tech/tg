@@ -193,17 +193,19 @@ export async function uploadFileToDrive(
       const res = await uploadAndSendMedia(
         drive.id,
         file,
-        caption,
         drive.accessHash || '0',
+        caption,
         true, // asDocument to keep 100% original uncompressed quality
         onProgress
       );
       if (res) {
-        newDriveFile.messageId = res;
+        newDriveFile.messageId = typeof res === 'number' ? res : (res as any)?.id || newDriveFile.messageId;
       }
     } catch (err) {
       console.warn('MTProto channel upload failed, saving file locally into drive bucket:', err);
     }
+  } else {
+    onProgress?.(100);
   }
 
   const existing = getCachedDriveFiles(drive.id);

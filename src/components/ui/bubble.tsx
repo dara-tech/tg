@@ -15,7 +15,7 @@ export type BubbleVariant =
 export type BubbleAlign = 'start' | 'end';
 
 const variantStyles: Record<BubbleVariant, string> = {
-  default:     'bg-tg-bubble text-white',
+  default:     'bg-tg-blue text-white',
   secondary:   'bg-tg-bg-secondary border border-tg-border/20 text-tg-text',
   muted:       'bg-tg-surface text-tg-text-secondary',
   tinted:      'bg-tg-blue/15 text-tg-blue border border-tg-blue/30',
@@ -46,40 +46,18 @@ const getBubbleCornerClass = (style: BubbleStyleId, align: BubbleAlign): string 
   }
 };
 
-const getBubbleTailColor = (
-  align: BubbleAlign,
-  hasCustomColor: boolean,
-  bubbleColor: string | null
-): string => {
+const getBubbleTailColor = (align: BubbleAlign): string => {
   if (align === 'start') {
     return 'var(--tg-bg-secondary, #FFFFFF)';
   }
-  if (hasCustomColor && bubbleColor) {
-    if (bubbleColor.startsWith('#') || bubbleColor.startsWith('rgb')) {
-      return bubbleColor;
-    }
-    const preset = BUBBLE_COLOR_PRESETS.find((p) => p.gradient === bubbleColor || p.color === bubbleColor);
-    if (preset) {
-      if (preset.id === 'ocean') return '#3B82F6';
-      if (preset.id === 'sunset') return '#EC4899';
-      if (preset.id === 'aurora') return '#06B6D4';
-      if (preset.id === 'violet') return '#D946EF';
-      if (preset.id === 'charcoal') return '#18181B';
-      if (preset.id === 'cherry') return '#BE123C';
-      if (preset.color) return preset.color;
-    }
-    return 'var(--tg-bubble, var(--tg-blue, #0A84FF))';
-  }
-  return 'var(--tg-bubble, var(--tg-blue, #0A84FF))';
+  return 'rgb(var(--tg-blue-rgb, 10 132 255))';
 };
 
 export const Bubble = React.forwardRef<HTMLDivElement, BubbleProps>(
   ({ className, variant = 'default', align = 'start', hasTail = true, children, style, ...props }, ref) => {
     const bubbleStyle = useUIStore((s) => s.bubbleStyle) || 'modern';
-    const bubbleColor = useUIStore((s) => s.bubbleColor);
 
     const isGlass = bubbleStyle === 'glass';
-    const hasCustomColor = align === 'end' && variant === 'default' && Boolean(bubbleColor);
     const showTail = hasTail && variant !== 'ghost' && bubbleStyle === 'modern';
 
     return (
@@ -108,18 +86,14 @@ export const Bubble = React.forwardRef<HTMLDivElement, BubbleProps>(
           <div
             data-slot="bubble-surface"
             style={
-              hasCustomColor
-                ? {
-                    background: bubbleColor!,
-                    borderColor: 'transparent',
-                    color: '#FFFFFF',
-                  }
+              variant === 'default' && align === 'end' && !isGlass
+                ? { backgroundColor: 'rgb(var(--tg-blue-rgb, 10 132 255))' }
                 : undefined
             }
             className={clsx(
               'relative max-w-full min-w-0 overflow-hidden text-sm transition-all',
               getBubbleCornerClass(bubbleStyle, align),
-              isGlass && align === 'end' && '!backdrop-blur-2xl !bg-tg-bubble/85 !border !border-white/20 !text-white',
+              isGlass && align === 'end' && '!backdrop-blur-2xl !bg-tg-blue/85 !border !border-white/20 !text-white',
               isGlass && align === 'start' && '!backdrop-blur-2xl !bg-white/70 dark:!bg-white/10 !border !border-white/30 dark:!border-white/10',
               variantStyles[variant]
             )}
@@ -144,7 +118,7 @@ export const Bubble = React.forwardRef<HTMLDivElement, BubbleProps>(
                     ? 'M 6 17 H 0 V 0 C 0.193 2.84 0.876 5.767 2.05 8.782 C 2.954 11.107 4.496 13.267 6.675 15.262 A 1 1 0 0 1 6 17 Z'
                     : 'M 1 17 H 7 V 0 C 6.807 2.84 6.124 5.767 4.95 8.782 C 4.046 11.107 2.504 13.267 0.325 15.262 A 1 1 0 0 0 1 17 Z'
                 }
-                fill={getBubbleTailColor(align, hasCustomColor, bubbleColor)}
+                fill={getBubbleTailColor(align)}
               />
             </svg>
           )}

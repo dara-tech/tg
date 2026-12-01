@@ -492,6 +492,9 @@ export function MessageInput({
             {/* Right Action Circle */}
             {text.trim() ? (
               <button
+                type="button"
+                onMouseDown={(e) => e.preventDefault()}
+                onPointerDown={(e) => e.preventDefault()}
                 onClick={handleSend}
                 className="w-9 h-9 rounded-full bg-tg-blue text-white shadow-sm flex items-center justify-center shrink-0 active:scale-95 transition-transform mb-0.5"
                 aria-label="Send"

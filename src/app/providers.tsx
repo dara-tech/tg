@@ -77,17 +77,10 @@ export function Providers({ children }: { children: React.ReactNode }) {
       root.style.setProperty('--tg-blue-dark', colors.dark);
       root.style.setProperty('--tg-blue-dark-rgb', hexToRgb(colors.dark));
 
-      if (bubbleColor) {
-        root.style.setProperty('--tg-bubble', bubbleColor);
-        const preset = BUBBLE_COLOR_PRESETS.find((p) => p.gradient === bubbleColor || p.color === bubbleColor);
-        const repColor = preset?.color || (bubbleColor.startsWith('#') ? bubbleColor : colors.primary);
-        root.style.setProperty('--tg-bubble-rgb', hexToRgb(repColor));
-      } else {
-        root.style.setProperty('--tg-bubble', colors.primary);
-        root.style.setProperty('--tg-bubble-rgb', hexToRgb(colors.primary));
-      }
+      root.style.setProperty('--tg-bubble', colors.primary);
+      root.style.setProperty('--tg-bubble-rgb', hexToRgb(colors.primary));
     }
-  }, [theme, accent, bubbleColor]);
+  }, [theme, accent]);
 
   useEffect(() => {
     let cancelled = false;

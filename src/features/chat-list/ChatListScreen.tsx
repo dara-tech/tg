@@ -1380,7 +1380,7 @@ function DialogRow({
               'text-tg-text-secondary text-[13.5px] flex-1 text-left break-words [overflow-wrap:anywhere] transition-all',
               isExpanded
                 ? 'line-clamp-none whitespace-pre-line leading-relaxed py-0.5'
-                : 'line-clamp-2 leading-[1.5]'
+                : 'line-clamp-2 leading-[1.45] max-h-[2.9em] overflow-hidden'
             )}
           >
             <DialogMediaBadge media={dialog.lastMessageMedia} lastMessage={dialog.lastMessage} />

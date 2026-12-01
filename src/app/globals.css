@@ -109,6 +109,43 @@
    ========================================= */
 
 :root,
+[data-theme='sblack'] {
+  color-scheme: dark;
+
+  --safe-top: env(safe-area-inset-top, 0px);
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+  --safe-left: env(safe-area-inset-left, 0px);
+  --safe-right: env(safe-area-inset-right, 0px);
+
+  --tg-blue: #1D9BF0;
+  --tg-blue-rgb: 29 155 240;
+  --tg-blue-dark: #1A8CD8;
+  --tg-blue-dark-rgb: 26 140 216;
+
+  --tg-bg: #000000;
+  --tg-bg-rgb: 0 0 0;
+  --tg-bg-secondary: #000000;
+  --tg-bg-secondary-rgb: 0 0 0;
+  --tg-bg-tertiary: #000000;
+  --tg-bg-tertiary-rgb: 0 0 0;
+
+  --tg-surface: #0A0A0A;
+  --tg-surface-rgb: 10 10 10;
+
+  --tg-text: #E7E9EA;
+  --tg-text-rgb: 231 233 234;
+  --tg-text-secondary: #71767B;
+  --tg-text-secondary-rgb: 113 118 123;
+  --tg-text-hint: #536471;
+  --tg-text-hint-rgb: 83 100 113;
+
+  --tg-border: #2F3336;
+  --tg-border-rgb: 47 51 54;
+
+  --tg-bubble: var(--tg-blue);
+  --tg-bubble-rgb: var(--tg-blue-rgb);
+}
+
 [data-theme='black'] {
   color-scheme: dark;
 

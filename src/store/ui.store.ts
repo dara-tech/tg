@@ -2,7 +2,7 @@ import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 
 export type AccentId = 'blue' | 'purple' | 'emerald' | 'orange' | 'rose' | 'slate';
-export type BgThemeId = 'white' | 'clay' | 'cream' | 'zen' | 'manga' | 'bento' | 'dark' | 'black';
+export type BgThemeId = 'white' | 'clay' | 'cream' | 'zen' | 'manga' | 'bento' | 'dark' | 'black' | 'sblack';
 export type NavStyleId = 'pill' | 'classic' | 'card' | 'minimal';
 export type BubbleStyleId = 'modern' | 'squircle' | 'sharp' | 'pill' | 'glass';
 
@@ -148,7 +148,8 @@ export const BG_THEMES: Record<BgThemeId, { name: string; subtitle: string; shor
   manga: { name: 'Manga UI',      subtitle: 'Ink & Screentone',      short: 'Manga', preview: 'linear-gradient(135deg, #000000 50%, #FFFFFF 50%)', isDark: false },
   bento: { name: 'Bento Grid',    subtitle: 'Modular Frosted Glass', short: 'Bento', preview: 'linear-gradient(135deg, #27272A 0%, #09090B 100%)', isDark: true },
   dark:  { name: 'Dark Slate',    subtitle: 'Modern Charcoal',       short: 'Slate', preview: '#0F172A', isDark: true },
-  black: { name: 'OLED Black',    subtitle: 'Pitch Dark',            short: 'Black', preview: '#000000', isDark: true },
+  black: { name: 'OLED Black',    subtitle: 'Pitch Dark',            short: 'Black',  preview: '#000000', isDark: true },
+  sblack:{ name: 'sblack',        subtitle: 'X Lights Out Pure Black',short: 'sblack', preview: '#000000', isDark: true },
 };
 
 interface UIState {

@@ -325,7 +325,7 @@ export default function NotesScreen() {
                 <button
                   type="button"
                   onClick={() => appendSnippet(activeNote, '## ')}
-                  className="px-2.5 py-1 rounded-lg bg-tg-surface border border-tg-border/30 text-[11px] font-semibold text-tg-text-secondary hover:text-tg-text flex items-center gap-1 shrink-0"
+                  className="px-3 py-1 rounded-full bg-tg-surface border border-tg-border/30 text-[11px] font-semibold text-tg-text-secondary hover:text-tg-text flex items-center gap-1 shrink-0"
                 >
                   <Heading2 className="w-3.5 h-3.5" />
                   <span>Heading</span>
@@ -333,7 +333,7 @@ export default function NotesScreen() {
                 <button
                   type="button"
                   onClick={() => appendSnippet(activeNote, '- ')}
-                  className="px-2.5 py-1 rounded-lg bg-tg-surface border border-tg-border/30 text-[11px] font-semibold text-tg-text-secondary hover:text-tg-text flex items-center gap-1 shrink-0"
+                  className="px-3 py-1 rounded-full bg-tg-surface border border-tg-border/30 text-[11px] font-semibold text-tg-text-secondary hover:text-tg-text flex items-center gap-1 shrink-0"
                 >
                   <List className="w-3.5 h-3.5" />
                   <span>Bullet</span>
@@ -341,7 +341,7 @@ export default function NotesScreen() {
                 <button
                   type="button"
                   onClick={() => appendSnippet(activeNote, '1. ')}
-                  className="px-2.5 py-1 rounded-lg bg-tg-surface border border-tg-border/30 text-[11px] font-semibold text-tg-text-secondary hover:text-tg-text flex items-center gap-1 shrink-0"
+                  className="px-3 py-1 rounded-full bg-tg-surface border border-tg-border/30 text-[11px] font-semibold text-tg-text-secondary hover:text-tg-text flex items-center gap-1 shrink-0"
                 >
                   <ListOrdered className="w-3.5 h-3.5" />
                   <span>Numbered</span>
@@ -354,7 +354,7 @@ export default function NotesScreen() {
                       `${new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })} — `
                     )
                   }
-                  className="px-2.5 py-1 rounded-lg bg-tg-surface border border-tg-border/30 text-[11px] font-semibold text-tg-text-secondary hover:text-tg-text shrink-0"
+                  className="px-3 py-1 rounded-full bg-tg-surface border border-tg-border/30 text-[11px] font-semibold text-tg-text-secondary hover:text-tg-text shrink-0"
                 >
                   + Time
                 </button>
@@ -404,7 +404,7 @@ export default function NotesScreen() {
                   <button
                     type="button"
                     onClick={() => handleAddChecklist(activeNote)}
-                    className="px-3.5 py-2 rounded-xl bg-tg-blue text-white text-xs font-semibold"
+                    className="px-3.5 py-2 rounded-full bg-tg-blue text-white text-xs font-semibold"
                   >
                     Add
                   </button>

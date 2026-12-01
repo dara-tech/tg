@@ -76,6 +76,9 @@ export async function call<T = unknown>(
   params: Record<string, unknown> = {},
   options?: { dcId?: number; syncAuth?: boolean; _retryCount?: number }
 ): Promise<T> {
+  if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+    return Promise.reject({ error_code: 503, error_message: 'OFFLINE' });
+  }
   const mt = getMTProto();
   const { _retryCount = 0, ...mtOptions } = options ?? {};
   try {

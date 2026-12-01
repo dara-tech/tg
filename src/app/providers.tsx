@@ -1,5 +1,5 @@
 'use client';
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { Capacitor } from '@capacitor/core';
 import { Keyboard } from '@capacitor/keyboard';
 import { StatusBar, Style } from '@capacitor/status-bar';
@@ -238,8 +238,39 @@ export function Providers({ children }: { children: React.ReactNode }) {
     }
   }, []);
 
+  const [isOffline, setIsOffline] = useState(() =>
+    typeof navigator !== 'undefined' ? navigator.onLine === false : false
+  );
+
+  useEffect(() => {
+    const handleOnline = () => setIsOffline(false);
+    const handleOffline = () => setIsOffline(true);
+    const handleRejection = (e: PromiseRejectionEvent) => {
+      const msg = String(e.reason?.error_message || e.reason?.message || e.reason || '');
+      if (
+        (typeof navigator !== 'undefined' && navigator.onLine === false) ||
+        /OFFLINE|Failed to fetch|NetworkError|Load failed|WebSocket/i.test(msg)
+      ) {
+        e.preventDefault();
+      }
+    };
+    window.addEventListener('online', handleOnline);
+    window.addEventListener('offline', handleOffline);
+    window.addEventListener('unhandledrejection', handleRejection);
+    return () => {
+      window.removeEventListener('online', handleOnline);
+      window.removeEventListener('offline', handleOffline);
+      window.removeEventListener('unhandledrejection', handleRejection);
+    };
+  }, []);
+
   return (
     <MTProtoProvider>
+      {isOffline && (
+        <div className="fixed top-[max(env(safe-area-inset-top),8px)] left-1/2 -translate-x-1/2 z-[90] px-3 py-1 rounded-full bg-amber-500/90 text-white text-[11px] font-semibold shadow-md backdrop-blur-md pointer-events-none">
+          Offline Mode · Local Data Active
+        </div>
+      )}
       {children}
       <ActiveCallOverlay />
       <ToastContainer />

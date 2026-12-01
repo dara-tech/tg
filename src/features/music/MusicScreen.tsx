@@ -13,6 +13,7 @@ import clsx from 'clsx';
 export default function MusicScreen() {
   const router = useRouter();
   const { activeTab, setActiveTab } = useMusicStore();
+  const [showStudio, setShowStudio] = useState(false);
 
   return (
     <div className="flex-1 flex flex-col h-full bg-tg-bg overflow-hidden select-none relative">
@@ -63,10 +64,13 @@ export default function MusicScreen() {
             </button>
 
             <button
-              onClick={() => setActiveTab('library')}
+              onClick={() => {
+                setShowStudio(false);
+                setActiveTab('library');
+              }}
               className={clsx(
                 'w-8 h-8 rounded-full flex items-center justify-center active:scale-95 transition-all cursor-pointer',
-                activeTab === 'library'
+                !showStudio && activeTab === 'library'
                   ? 'bg-rose-500 text-white font-bold'
                   : 'bg-tg-surface text-tg-text-secondary hover:text-tg-text'
               )}
@@ -74,15 +78,34 @@ export default function MusicScreen() {
             >
               <Library className="w-4 h-4" />
             </button>
+
+            <button
+              onClick={() => setShowStudio((v) => !v)}
+              className={clsx(
+                'w-8 h-8 rounded-full flex items-center justify-center active:scale-95 transition-all cursor-pointer',
+                showStudio
+                  ? 'bg-rose-500 text-white font-bold'
+                  : 'bg-tg-surface text-tg-text-secondary hover:text-tg-text'
+              )}
+              title="Music Reel Studio"
+            >
+              <Sparkles className="w-4 h-4" />
+            </button>
           </div>
         </div>
       </header>
 
       {/* ── Scrollable Body ── */}
       <div className="flex-1 overflow-y-auto scrollbar-hide pt-3">
-        {activeTab === 'explore' && <MusicExploreView />}
-        {activeTab === 'search' && <MusicSearchView />}
-        {activeTab === 'library' && <MusicLibraryView />}
+        {showStudio ? (
+          <MusicReelStudio />
+        ) : (
+          <>
+            {activeTab === 'explore' && <MusicExploreView />}
+            {activeTab === 'search' && <MusicSearchView />}
+            {activeTab === 'library' && <MusicLibraryView />}
+          </>
+        )}
       </div>
 
       {/* ── Floating Mini Player Bar ── */}

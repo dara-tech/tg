@@ -1,6 +1,6 @@
 'use client';
 
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import {
   Archive,
@@ -96,6 +96,8 @@ export default function NotesScreen() {
   const [newTagInput, setNewTagInput] = useState('');
   const [newCheckItemInput, setNewCheckItemInput] = useState('');
   const [copiedId, setCopiedId] = useState<string | null>(null);
+  const [visibleCount, setVisibleCount] = useState(100);
+  const loadMoreRef = useRef<HTMLDivElement | null>(null);
 
   const allTags = useMemo(() => {
     const set = new Set<string>();
@@ -126,6 +128,32 @@ export default function NotesScreen() {
         return new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime();
       });
   }, [notes, tab, selectedTag, query]);
+
+  const visibleNotes = useMemo(
+    () => filteredNotes.slice(0, visibleCount),
+    [filteredNotes, visibleCount]
+  );
+
+  const hasMore = visibleCount < filteredNotes.length;
+
+  useEffect(() => {
+    setVisibleCount(100);
+  }, [tab, selectedTag, query]);
+
+  useEffect(() => {
+    const el = loadMoreRef.current;
+    if (!el || !hasMore) return;
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries[0]?.isIntersecting) {
+          setVisibleCount((prev) => prev + 100);
+        }
+      },
+      { rootMargin: '200px' }
+    );
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [hasMore]);
 
   const activeNote = useMemo(
     () => notes.find((n) => n.id === activeNoteId) ?? null,
@@ -589,7 +617,7 @@ export default function NotesScreen() {
                   : 'flex flex-col gap-2.5'
               }
             >
-              {filteredNotes.map((note) => {
+              {visibleNotes.map((note) => {
                 const style = COLOR_STYLES[note.color] ?? COLOR_STYLES.default;
                 const doneCount = note.checklist.filter((c) => c.done).length;
                 return (
@@ -670,6 +698,11 @@ export default function NotesScreen() {
                   </div>
                 );
               })}
+            </div>
+          )}
+          {hasMore && (
+            <div ref={loadMoreRef} className="py-6 text-center text-xs text-tg-text-hint">
+              Loading more ({visibleNotes.length} / {filteredNotes.length})...
             </div>
           )}
         </div>

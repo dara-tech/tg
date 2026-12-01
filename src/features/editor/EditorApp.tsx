@@ -567,18 +567,21 @@ export function EditorApp({ onClose }: { onClose?: () => void }) {
               <span className="text-[9px] mt-0.5">Video</span>
             </div>
             <div className="flex-1 flex items-center gap-1 h-10">
-              <div
-                onClick={() => coverInputRef.current?.click()}
-                className="flex-1 h-full rounded-lg bg-[#161922] border border-[#10B981]/60 overflow-hidden flex items-center cursor-pointer"
-              >
-                {coverUrl ? (
+              {coverUrl ? (
+                <div
+                  onClick={() => coverInputRef.current?.click()}
+                  className="flex-1 h-full rounded-lg bg-[#161922] border border-[#10B981]/60 overflow-hidden flex items-center cursor-pointer"
+                >
                   <img src={coverUrl} alt="clip" className="w-full h-full object-cover opacity-80" />
-                ) : (
-                  <div className="w-full h-full flex items-center justify-center text-[10px] text-white/40">
-                    Tap to add clip
-                  </div>
-                )}
-              </div>
+                </div>
+              ) : (
+                <div
+                  onClick={() => coverInputRef.current?.click()}
+                  className="flex-1 h-full rounded-lg border border-dashed border-white/15 flex items-center justify-center text-[10px] text-white/30 cursor-pointer hover:border-white/30"
+                >
+                  Empty
+                </div>
+              )}
               <button
                 onClick={() => coverInputRef.current?.click()}
                 className="w-9 h-full rounded-lg border border-dashed border-white/20 flex items-center justify-center text-white/50 hover:text-white hover:border-white/40"
@@ -597,9 +600,13 @@ export function EditorApp({ onClose }: { onClose?: () => void }) {
             </div>
             <div
               onClick={() => setActiveTool('text')}
-              className="flex-1 h-7 rounded-lg bg-[#1E293B]/80 border border-[#3B82F6]/40 px-2.5 flex items-center text-[11px] text-white/90 truncate cursor-pointer"
+              className={`flex-1 h-7 rounded-lg px-2.5 flex items-center text-[11px] truncate cursor-pointer ${
+                textLayers.length > 0
+                  ? 'bg-[#1E293B]/80 border border-[#3B82F6]/40 text-white/90'
+                  : 'border border-dashed border-white/15 text-white/30 hover:border-white/30'
+              }`}
             >
-              {selectedLayer ? selectedLayer.text : `${textLayers.length} Text Layer(s)`}
+              {selectedLayer ? selectedLayer.text : textLayers.length > 0 ? `${textLayers.length} Text` : 'Empty'}
             </div>
           </div>
 
@@ -611,14 +618,20 @@ export function EditorApp({ onClose }: { onClose?: () => void }) {
             </div>
             <div
               onClick={() => setActiveTool('audio')}
-              className="flex-1 h-7 rounded-lg bg-[#1E1B4B]/70 border border-[#6366F1]/40 px-2.5 flex items-center justify-between text-[11px] text-[#A5B4FC] cursor-pointer overflow-hidden"
+              className={`flex-1 h-7 rounded-lg px-2.5 flex items-center justify-between text-[11px] cursor-pointer overflow-hidden ${
+                audioName
+                  ? 'bg-[#1E1B4B]/70 border border-[#6366F1]/40 text-[#A5B4FC]'
+                  : 'border border-dashed border-white/15 text-white/30 hover:border-white/30'
+              }`}
             >
-              <span className="truncate">{audioName || 'Tap to search YouTube music'}</span>
-              <div className="flex items-center gap-0.5 opacity-60">
-                {[3, 6, 4, 8, 5, 9, 4, 7, 5, 8, 3, 6].map((h, i) => (
-                  <span key={i} className="w-0.5 bg-current rounded-full" style={{ height: `${h * 2}px` }} />
-                ))}
-              </div>
+              <span className="truncate">{audioName || 'Empty'}</span>
+              {audioName && (
+                <div className="flex items-center gap-0.5 opacity-60">
+                  {[3, 6, 4, 8, 5, 9, 4, 7, 5, 8, 3, 6].map((h, i) => (
+                    <span key={i} className="w-0.5 bg-current rounded-full" style={{ height: `${h * 2}px` }} />
+                  ))}
+                </div>
+              )}
             </div>
           </div>
 

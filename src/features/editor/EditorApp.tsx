@@ -151,18 +151,9 @@ export function EditorApp({ onClose }: { onClose?: () => void }) {
     if (isPlaying) {
       setIsPlaying(false);
       audioRef.current?.pause();
-      ytIframeRef.current?.contentWindow?.postMessage(
-        JSON.stringify({ event: 'command', func: 'pauseVideo', args: '' }),
-        '*'
-      );
     } else {
       setIsPlaying(true);
-      if (selectedYtTrack) {
-        ytIframeRef.current?.contentWindow?.postMessage(
-          JSON.stringify({ event: 'command', func: 'playVideo', args: '' }),
-          '*'
-        );
-      } else if (audioRef.current) {
+      if (audioRef.current) {
         audioRef.current.currentTime = currentTime;
         audioRef.current.playbackRate = speed;
         audioRef.current.play().catch(() => {});
@@ -219,9 +210,9 @@ export function EditorApp({ onClose }: { onClose?: () => void }) {
   const selectYouTubeTrack = (video: YouTubeVideo) => {
     setSelectedYtTrack(video);
     setAudioName(`${video.title} · ${video.channel || 'YouTube'}`);
-    setAudioUrl(null);
+    setAudioUrl(`/api/youtube/stream?id=${video.id}`);
     setActiveTool(null);
-    toast(`Selected: ${video.title}`, 'success');
+    toast(`Loaded: ${video.title}`, 'success');
   };
 
   const handleCoverUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -386,16 +377,7 @@ export function EditorApp({ onClose }: { onClose?: () => void }) {
         swipeStartX.current = null;
       }}
     >
-      {audioUrl && <audio ref={audioRef} src={audioUrl} />}
-      {selectedYtTrack && (
-        <iframe
-          ref={ytIframeRef}
-          src={`https://www.youtube.com/embed/${selectedYtTrack.id}?enablejsapi=1&playsinline=1&autoplay=${isPlaying ? 1 : 0}`}
-          allow="autoplay; encrypted-media"
-          className="w-px h-px opacity-0 pointer-events-none fixed -top-10 -left-10"
-          title="YouTube Audio"
-        />
-      )}
+      {audioUrl && <audio ref={audioRef} src={audioUrl} playsInline preload="auto" />}
       <input ref={coverInputRef} type="file" accept="image/*" className="hidden" onChange={handleCoverUpload} />
       <input ref={audioInputRef} type="file" accept="audio/*" className="hidden" onChange={handleAudioUpload} />
 

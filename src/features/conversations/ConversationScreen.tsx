@@ -13,6 +13,7 @@ import { ChatWallpaperLayer } from '@/components/ui/ChatWallpaperLayer';
 import { MessageBubble } from './MessageBubble';
 import { MessageInput }  from './MessageInput';
 import { ForumTopicsSheet, type ForumTopicItem } from './ForumTopicsSheet';
+import { ForumTopicsView } from './ForumTopicsView';
 import { useAuthStore } from '@/store/auth.store';
 import { useDialogsStore, getAvatarColor, getInitials } from '@/store/dialogs.store';
 import { useUIStore }    from '@/store/ui.store';
@@ -1142,16 +1143,6 @@ export default function ConversationScreen() {
         </button>
 
         <div className="flex items-center gap-1.5 shrink-0">
-          {'isForum' in chatMeta && chatMeta.isForum && (
-            <button
-              type="button"
-              onClick={() => setTopicsOpen(true)}
-              className="px-2.5 h-[34px] rounded-xl bg-tg-surface/70 border border-tg-border/20 text-tg-blue text-xs font-semibold flex items-center gap-1 active:opacity-60 transition-opacity"
-              title="Group Topics"
-            >
-              <span>{activeTopic ? `#${activeTopic.title}` : 'Topics'}</span>
-            </button>
-          )}
           <button
             onClick={() => { setSearchOpen((v) => !v); setSearchQuery(''); }}
             className="w-8.5 h-8.5 w-[34px] h-[34px] rounded-full bg-tg-surface/70 border border-tg-border/20 flex items-center justify-center text-tg-text-secondary active:opacity-60 transition-opacity"

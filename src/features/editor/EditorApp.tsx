@@ -26,6 +26,7 @@ import {
 } from 'lucide-react';
 import { toast } from '@/components/ui/Toast';
 import { searchYouTubeVideos, type YouTubeVideo } from '@/services/youtube.service';
+import { useMusicStore } from '@/store/music.store';
 
 type AspectRatio = '9:16' | '1:1' | '16:9';
 type ActiveTool = 'trim' | 'text' | 'audio' | 'filters' | 'effects' | 'speed' | null;
@@ -74,6 +75,7 @@ export function EditorApp({ onClose }: { onClose?: () => void }) {
   const [ytQuery, setYtQuery] = useState<string>('');
   const [ytResults, setYtResults] = useState<YouTubeVideo[]>([]);
   const [isSearchingYt, setIsSearchingYt] = useState<boolean>(false);
+  const [selectedYtTrack, setSelectedYtTrack] = useState<YouTubeVideo | null>(null);
 
   const [textLayers, setTextLayers] = useState<TextLayer[]>([]);
   const [selectedLayerId, setSelectedLayerId] = useState<string | null>(null);
@@ -132,12 +134,20 @@ export function EditorApp({ onClose }: { onClose?: () => void }) {
   }, [isPlaying, duration, speed]);
 
   const togglePlay = () => {
+    const musicStore = useMusicStore.getState();
     if (isPlaying) {
       setIsPlaying(false);
       audioRef.current?.pause();
+      if (musicStore.isPlaying) musicStore.togglePlay();
     } else {
       setIsPlaying(true);
-      if (audioRef.current) {
+      if (selectedYtTrack) {
+        if (musicStore.currentTrack?.id !== selectedYtTrack.id) {
+          musicStore.playTrack(selectedYtTrack);
+        } else if (!musicStore.isPlaying) {
+          musicStore.togglePlay();
+        }
+      } else if (audioRef.current) {
         audioRef.current.currentTime = currentTime;
         audioRef.current.playbackRate = speed;
         audioRef.current.play().catch(() => {});
@@ -192,6 +202,7 @@ export function EditorApp({ onClose }: { onClose?: () => void }) {
   };
 
   const selectYouTubeTrack = (video: YouTubeVideo) => {
+    setSelectedYtTrack(video);
     setAudioName(`${video.title} · ${video.channelTitle || 'YouTube'}`);
     setAudioUrl(null);
     setActiveTool(null);

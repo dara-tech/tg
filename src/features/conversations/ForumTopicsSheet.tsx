@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react';
 import { Hash, Lock, Pin, Plus, X } from 'lucide-react';
 import { BottomSheet } from '@/components/ui/BottomSheet';
 import { ChannelsService } from '@/services/channels.service';
-import { getMTProtoClient } from '@/core/telegram/mtproto.client';
+import { call as mtprotoCall } from '@/core/telegram/mtproto.client';
 import { toast } from '@/components/ui/Toast';
 
 export interface ForumTopicItem {
@@ -41,8 +41,7 @@ export function ForumTopicsSheet({
   const loadTopics = async () => {
     setLoading(true);
     try {
-      const client = getMTProtoClient();
-      const svc = new ChannelsService(client);
+      const svc = new ChannelsService({ call: mtprotoCall } as any);
       const res: any = await svc.getForumTopics(channelId, accessHash, { limit: 50 });
       const list: ForumTopicItem[] = (res?.topics ?? [])
         .filter((t: any) => t && t._ === 'forumTopic')
@@ -74,8 +73,7 @@ export function ForumTopicsSheet({
     if (!title || creating) return;
     setCreating(true);
     try {
-      const client = getMTProtoClient();
-      const svc = new ChannelsService(client);
+      const svc = new ChannelsService({ call: mtprotoCall } as any);
       await svc.createForumTopic(channelId, accessHash, title);
       setNewTitle('');
       toast('Topic created', 'success');

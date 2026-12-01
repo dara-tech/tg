@@ -859,7 +859,7 @@ export default function ErpScreen() {
 
             <span className="text-[11px] font-medium text-tg-text-hint">
               {selectedDateFilter !== 'all' && (() => {
-                const net = filteredTransactions.reduce((sum, t) => {
+                const net = filteredList.reduce((sum, t) => {
                   const usd = t.currency === 'KHR' ? t.amount / 4000 : t.amount;
                   return sum + (t.type === 'income' ? usd : -usd);
                 }, 0);

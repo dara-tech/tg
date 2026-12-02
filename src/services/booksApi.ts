@@ -24,6 +24,44 @@ export const BOOK_CATEGORIES = [
 export type BookCategoryId = (typeof BOOK_CATEGORIES)[number]['id'];
 
 export async function fetchFreeBooks(category: BookCategoryId, searchQuery: string): Promise<FreeBookSummary[]> {
+  const q = searchQuery.trim() || (category === 'trending' ? 'bestseller' : category);
+
+  // 1. Google Books API (fast globally, no key required for basic search)
+  const gbController = new AbortController();
+  const gbTimer = setTimeout(() => gbController.abort(), 5000);
+  try {
+    const gbRes = await fetch(
+      `https://www.googleapis.com/books/v1/volumes?q=${encodeURIComponent(q)}&maxResults=20`,
+      { signal: gbController.signal }
+    );
+    clearTimeout(gbTimer);
+    if (gbRes.ok) {
+      const gbData = await gbRes.json();
+      const items = Array.isArray(gbData.items) ? gbData.items : [];
+      if (items.length > 0) {
+        return items.map((item: any, idx: number) => {
+          const info = item.volumeInfo || {};
+          const thumb = info.imageLinks?.thumbnail || info.imageLinks?.smallThumbnail || '';
+          return {
+            id: idx + 200000,
+            title: info.title || 'Untitled',
+            author: Array.isArray(info.authors) ? info.authors[0] : 'Unknown Author',
+            coverUrl: thumb.replace('http://', 'https://'),
+            subjects: Array.isArray(info.categories)
+              ? info.categories.slice(0, 3)
+              : info.description
+                ? [String(info.description).slice(0, 180)]
+                : [],
+            downloadCount: info.ratingsCount || 0,
+          };
+        });
+      }
+    }
+  } catch {
+    clearTimeout(gbTimer);
+  }
+
+  // 2. Gutendex fallback (full-text public domain books)
   const params = new URLSearchParams();
   if (searchQuery.trim()) {
     params.set('search', searchQuery.trim());
@@ -37,7 +75,7 @@ export async function fetchFreeBooks(category: BookCategoryId, searchQuery: stri
   }
 
   const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), 7000);
+  const timer = setTimeout(() => controller.abort(), 5000);
 
   try {
     const res = await fetch(`https://gutendex.com/books?${params.toString()}`, {

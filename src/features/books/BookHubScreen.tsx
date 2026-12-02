@@ -547,15 +547,6 @@ export default function BookHubScreen() {
               className="w-full bg-tg-surface border border-tg-border/25 rounded-xl pl-8 pr-3 py-1.5 text-xs text-tg-text placeholder:text-tg-text-hint focus:outline-none"
             />
           </form>
-
-          <button
-            type="button"
-            onClick={() => setShowAddModal(true)}
-            className="w-9 h-9 rounded-full bg-tg-blue text-white flex items-center justify-center shrink-0"
-            title="Add Physical Book"
-          >
-            <Plus className="w-4 h-4" />
-          </button>
         </div>
 
         {/* Category Pills (Trending by default) */}
@@ -672,69 +663,6 @@ export default function BookHubScreen() {
       </div>
 
       {readingBook && <BookReader3D book={readingBook} onClose={() => setReadingBook(null)} />}
-
-      {showAddModal && (
-        <div className="fixed inset-0 z-50 bg-black/60 flex items-end sm:items-center justify-center p-4">
-          <div className="w-full max-w-md bg-tg-surface rounded-2xl p-4 space-y-3 border border-tg-border/30">
-            <div className="flex items-center justify-between">
-              <span className="text-sm font-semibold">Add Physical Book</span>
-              <button type="button" onClick={() => setShowAddModal(false)} className="p-1 text-tg-text-hint">
-                <X className="w-4 h-4" />
-              </button>
-            </div>
-
-            <input
-              ref={coverInputRef}
-              type="file"
-              accept="image/*"
-              capture="environment"
-              onChange={handleCoverFile}
-              className="hidden"
-            />
-            <button
-              type="button"
-              disabled={isScanningCover}
-              onClick={() => coverInputRef.current?.click()}
-              className="w-full py-2.5 rounded-xl bg-tg-blue/15 text-tg-blue text-xs font-semibold flex items-center justify-center gap-2"
-            >
-              {isScanningCover ? <Loader2 className="w-4 h-4 animate-spin" /> : <Camera className="w-4 h-4" />}
-              <span>{isScanningCover ? 'Scanning cover...' : 'Snap Book Cover (Auto-Fill)'}</span>
-            </button>
-
-            <input
-              type="text"
-              value={title}
-              onChange={(e) => setTitle(e.target.value)}
-              placeholder="Book Title"
-              className="w-full bg-tg-bg border border-tg-border/25 rounded-xl px-3 py-2 text-xs text-tg-text focus:outline-none"
-            />
-            <div className="flex gap-2">
-              <input
-                type="text"
-                value={author}
-                onChange={(e) => setAuthor(e.target.value)}
-                placeholder="Author"
-                className="flex-1 bg-tg-bg border border-tg-border/25 rounded-xl px-3 py-2 text-xs text-tg-text focus:outline-none"
-              />
-              <input
-                type="number"
-                value={totalPages}
-                onChange={(e) => setTotalPages(e.target.value)}
-                placeholder="Pages"
-                className="w-24 bg-tg-bg border border-tg-border/25 rounded-xl px-3 py-2 text-xs text-tg-text focus:outline-none"
-              />
-            </div>
-
-            <button
-              type="button"
-              onClick={handleAddBook}
-              className="w-full py-2.5 rounded-xl bg-tg-blue text-white text-xs font-semibold"
-            >
-              Save to Shelf
-            </button>
-          </div>
-        </div>
-      )}
     </div>
   );
 }

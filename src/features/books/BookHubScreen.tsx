@@ -17,6 +17,7 @@ import {
 } from 'lucide-react';
 import { useBooksStore, type UploadedBook } from '@/store/books.store';
 import { enhanceNoteWithAI } from '@/services/aiEnhance.service';
+import { parsePdfBook } from '@/services/pdfParser';
 import { getActiveDriveId, getConnectedDrives, uploadFileToDrive } from '@/features/drive/drive.service';
 import { toast } from '@/components/ui/Toast';
 
@@ -276,8 +277,24 @@ export default function BookHubScreen() {
     setUploadPct(0);
 
     try {
-      const text = await file.text();
-      const pages = paginateText(text);
+      const header = await file.slice(0, 5).text();
+      const isPdf =
+        file.type === 'application/pdf' ||
+        file.name.toLowerCase().endsWith('.pdf') ||
+        header === '%PDF-';
+
+      let pages: string[] = [];
+      let coverDataUrl: string | undefined;
+
+      if (isPdf) {
+        const parsed = await parsePdfBook(file);
+        pages = parsed.pages;
+        coverDataUrl = parsed.coverDataUrl;
+      } else {
+        const text = await file.text();
+        pages = paginateText(text);
+      }
+
       const cleanTitle = file.name.replace(/\.[^/.]+$/, '').replace(/[_-]+/g, ' ').trim() || file.name;
 
       let uploadedToDrive = false;
@@ -300,10 +317,11 @@ export default function BookHubScreen() {
 
       const id = addBook({
         title: cleanTitle,
-        author: 'Uploaded Book',
+        author: isPdf ? 'PDF Book' : 'Uploaded Book',
         fileName: file.name,
         pages,
         currentPage: 0,
+        coverDataUrl,
         uploadedToDrive,
       });
 

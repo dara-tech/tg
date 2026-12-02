@@ -41,6 +41,7 @@ import {
   getRetentionHours,
   useRetentionStore,
 } from '@/store/retention.store';
+import { StreakRoadmap } from '@/features/habits/StreakRoadmap';
 import { toDateKey } from '@/store/habitSaving.store';
 import { TOOLS_APPS } from '@/features/tools/ToolsScreen';
 import { useAppManagerStore } from '@/store/appManager.store';
@@ -408,6 +409,8 @@ export default function SettingsScreen() {
             <Pencil className="w-4 h-4" />
           </div>
         </button>
+
+        <StreakRoadmap bestStreak={retentionDays} />
 
         {/* Discipline / Retention Streak Core Card (Legend Live Counter) */}
         <div className="bg-tg-bg-secondary border border-tg-border/20 shadow-sm rounded-2xl p-4 space-y-3">

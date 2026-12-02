@@ -112,7 +112,7 @@ function BookReader3D({ book, onClose }: { book: FreeBookSummary; onClose: () =>
 
   return (
     <div className="fixed inset-0 z-50 bg-stone-950/95 backdrop-blur-xl flex flex-col">
-      <header className="h-14 px-3 border-b border-stone-800 flex items-center justify-between gap-2 shrink-0 safe-top">
+      <header className="px-3 pt-[max(0.75rem,env(safe-area-inset-top))] pb-2.5 border-b border-stone-800 flex items-center justify-between gap-2 shrink-0">
         <button
           type="button"
           onClick={onClose}

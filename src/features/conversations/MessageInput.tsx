@@ -7,6 +7,7 @@ import { useUIStore }      from '@/store/ui.store';
 import { Spinner }         from '@/components/ui/Spinner';
 import { Check, ChevronUp, Copy, Keyboard, Mic, Paperclip, RefreshCw, Send, Smile, X } from 'lucide-react';
 import type { RealContactItem, StickerItem, TypingActionType } from '@/services/telegram.real';
+import { enhanceMessageWithAI } from '@/services/aiEnhance.service';
 import clsx from 'clsx';
 
 export type EnhanceTone = 'standard' | 'pro-work' | 'flirt' | 'short' | 'directly' | 'pitchy';

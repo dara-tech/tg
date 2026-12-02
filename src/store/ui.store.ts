@@ -181,6 +181,8 @@ interface UIState {
   isAiCall: boolean;
   aiPersona: string;
   aiApiKey: string;
+  geminiKeys: Array<{ id: string; label: string; key: string; enabled: boolean }>;
+  activeGeminiKeyId: string | null;
   cfAccountId: string;
   cfApiToken: string;
   setTheme: (t: BgThemeId) => void;
@@ -206,6 +208,12 @@ interface UIState {
   setActiveCall: (id: number | null, name?: string, isAi?: boolean) => void;
   startAiCall: (persona?: string) => void;
   setAiPersona: (persona: string) => void;
+  setAiApiKey: (key: string) => void;
+  addGeminiKey: (label: string, key: string) => void;
+  removeGeminiKey: (id: string) => void;
+  toggleGeminiKey: (id: string) => void;
+  setActiveGeminiKey: (id: string) => void;
+  rotateGeminiKey: () => string;
   setAiApiKey: (key: string) => void;
   setCfAccountId: (id: string) => void;
   setCfApiToken: (token: string) => void;
@@ -242,6 +250,8 @@ export const useUIStore = create<UIState>()(
       isAiCall: false,
       aiPersona: 'telegram',
       aiApiKey: '',
+      geminiKeys: [],
+      activeGeminiKeyId: null,
       cfAccountId: typeof process !== 'undefined' ? process.env.NEXT_PUBLIC_CF_ACCOUNT_ID || '' : '',
       cfApiToken: typeof process !== 'undefined' ? process.env.NEXT_PUBLIC_CF_API_TOKEN || '' : '',
       setTheme: (theme) => set({ theme }),
@@ -276,6 +286,48 @@ export const useUIStore = create<UIState>()(
       }),
       setAiPersona: (aiPersona) => set({ aiPersona: (aiPersona || 'telegram').toLowerCase().trim() }),
       setAiApiKey: (aiApiKey) => set({ aiApiKey }),
+      addGeminiKey: (label: string, key: string) =>
+        set((s) => {
+          const cleanKey = key.trim();
+          if (!cleanKey) return s;
+          const id = `gk_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
+          const next = [...s.geminiKeys, { id, label: label.trim() || `Key ${s.geminiKeys.length + 1}`, key: cleanKey, enabled: true }];
+          const activeId = s.activeGeminiKeyId || id;
+          const activeKey = next.find((k) => k.id === activeId)?.key || cleanKey;
+          return { geminiKeys: next, activeGeminiKeyId: activeId, aiApiKey: activeKey };
+        }),
+      removeGeminiKey: (id: string) =>
+        set((s) => {
+          const next = s.geminiKeys.filter((k) => k.id !== id);
+          const nextActive = s.activeGeminiKeyId === id ? next.find((k) => k.enabled) || next[0] || null : next.find((k) => k.id === s.activeGeminiKeyId) || null;
+          return { geminiKeys: next, activeGeminiKeyId: nextActive?.id ?? null, aiApiKey: nextActive?.key ?? '' };
+        }),
+      toggleGeminiKey: (id: string) =>
+        set((s) => {
+          const next = s.geminiKeys.map((k) => (k.id === id ? { ...k, enabled: !k.enabled } : k));
+          const currentActive = next.find((k) => k.id === s.activeGeminiKeyId);
+          const fallback = next.find((k) => k.enabled) || null;
+          const resolved = currentActive?.enabled ? currentActive : fallback;
+          return { geminiKeys: next, activeGeminiKeyId: resolved?.id ?? null, aiApiKey: resolved?.key ?? '' };
+        }),
+      setActiveGeminiKey: (id: string) =>
+        set((s) => {
+          const target = s.geminiKeys.find((k) => k.id === id);
+          if (!target) return s;
+          return { activeGeminiKeyId: target.id, aiApiKey: target.key };
+        }),
+      rotateGeminiKey: () => {
+        let rotatedKey = '';
+        set((s) => {
+          const enabled = s.geminiKeys.filter((k) => k.enabled);
+          if (enabled.length <= 1) return s;
+          const idx = enabled.findIndex((k) => k.id === s.activeGeminiKeyId);
+          const next = enabled[(idx + 1) % enabled.length];
+          rotatedKey = next.key;
+          return { activeGeminiKeyId: next.id, aiApiKey: next.key };
+        });
+        return rotatedKey;
+      },
       setCfAccountId: (cfAccountId) => set({ cfAccountId: cfAccountId.trim() }),
       setCfApiToken: (cfApiToken) => set({ cfApiToken: cfApiToken.trim() }),
     }),
@@ -313,6 +365,8 @@ export const useUIStore = create<UIState>()(
         autoDownloadVideos: s.autoDownloadVideos,
         aiPersona: s.aiPersona,
         aiApiKey: s.aiApiKey,
+        geminiKeys: s.geminiKeys,
+        activeGeminiKeyId: s.activeGeminiKeyId,
         cfAccountId: s.cfAccountId,
         cfApiToken: s.cfApiToken,
       }),

@@ -18,12 +18,13 @@ import {
   Pin,
   Plus,
   Search,
-  Sparkles,
   Tag,
   Trash2,
+  Wand2,
   X,
 } from 'lucide-react';
 import { NoteColor, NoteItem, useNotesStore } from '@/store/notes.store';
+import { enhanceNoteWithAI } from '@/services/aiEnhance.service';
 
 type FilterTab = 'all' | 'pinned' | 'checklists' | 'archived';
 
@@ -224,18 +225,7 @@ export default function NotesScreen() {
     };
     setIsAiLoading(true);
     try {
-      const res = await fetch('/api/ai/chat', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          messages: [
-            { role: 'user', content: `${prompts[mode]}\n\n${activeNote.content}` },
-          ],
-        }),
-      });
-      if (!res.ok) throw new Error('AI request failed');
-      const data = await res.json();
-      const result = data.reply || data.text || data.content || '';
+      const result = await enhanceNoteWithAI(activeNote.content, mode);
       if (result) {
         updateNote(activeNote.id, {
           content: mode === 'summarize' ? `${result}\n\n---\n${activeNote.content}` : result,
@@ -243,8 +233,9 @@ export default function NotesScreen() {
         toast('Note enhanced with AI', 'success');
         setShowAiMenu(false);
       }
-    } catch {
-      toast('AI unavailable right now', 'error');
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'AI unavailable right now';
+      toast(msg, 'error');
     } finally {
       setIsAiLoading(false);
     }
@@ -558,7 +549,7 @@ export default function NotesScreen() {
                 showAiMenu ? 'bg-tg-blue text-white' : 'bg-white/10 text-white/85 hover:bg-white/15'
               }`}
             >
-              {isAiLoading ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Sparkles className="w-3.5 h-3.5" />}
+              {isAiLoading ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Wand2 className="w-3.5 h-3.5" />}
               <span>AI</span>
             </button>
           </div>

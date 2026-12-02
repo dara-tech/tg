@@ -109,6 +109,36 @@ Enhanced Message:
   });
 
   if (!geminiRes.ok) {
+    if (geminiRes.status === 429) {
+      const nextKey = useUIStore.getState().rotateGeminiKey();
+      if (nextKey && nextKey !== apiKey) {
+        const retryRes = await fetch(
+          `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${nextKey}`,
+          {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              contents: [{ parts: [{ text: `${systemInstruction}\n\n${userPrompt}` }] }],
+              generationConfig: {
+                temperature: tone === 'flirt' || tone === 'pitchy' ? 0.85 : 0.65,
+                maxOutputTokens: 600,
+              },
+            }),
+          }
+        );
+        if (retryRes.ok) {
+          const retryData = await retryRes.json();
+          let retried = retryData.candidates?.[0]?.content?.parts?.[0]?.text?.trim() || '';
+          if (
+            (retried.startsWith('"') && retried.endsWith('"')) ||
+            (retried.startsWith("'") && retried.endsWith("'"))
+          ) {
+            retried = retried.slice(1, -1).trim();
+          }
+          return retried;
+        }
+      }
+    }
     throw new Error(`Gemini API error: ${geminiRes.statusText || geminiRes.status}`);
   }
 
@@ -158,4 +188,97 @@ export async function enhanceMessageWithAI(req: EnhanceRequest): Promise<string>
     }
     throw err;
   }
+}
+
+export type NoteEnhanceMode = 'polish' | 'summarize' | 'todo' | 'translate';
+
+const NOTE_MODE_INSTRUCTIONS: Record<NoteEnhanceMode, string> = {
+  polish:
+    'Fix grammar, spelling, and punctuation. Improve clarity and structure using clean paragraphs or bullet points where appropriate. Preserve the original meaning and language.',
+  summarize:
+    'Summarize the note into 3-6 clear, concise bullet points using "- " prefixes. Capture the key takeaways cleanly.',
+  todo:
+    'Extract all actionable tasks from the note as a clean markdown checklist using "- [ ] " for each item.',
+  translate:
+    'Translate the note naturally between Khmer and English (if in Khmer, translate to English; if in English, translate to Khmer; if mixed, translate cleanly). Preserve formatting and structure.',
+};
+
+/**
+ * Formats and enhances a note using Gemini directly with note-specific
+ * formatting rules (instead of Telegram 1-liner chat rules).
+ */
+export async function enhanceNoteWithAI(content: string, mode: NoteEnhanceMode): Promise<string> {
+  const apiKey = getClientGeminiKey();
+  if (!apiKey) {
+    throw new Error('Gemini API Key missing. Please configure it in Settings.');
+  }
+
+  const systemInstruction = `You are an expert note-taking and writing assistant.
+Format the user's note cleanly and professionally.
+Rules:
+1. Return ONLY the formatted note content. Do NOT wrap the output in markdown code fences or quotes, and do NOT add introductory or closing remarks.
+2. Use clean spacing, line breaks, and markdown bullets ("- ") or checklists ("- [ ] ") when appropriate.
+3. Preserve all important details from the original note.`;
+
+  const userPrompt = `Task: ${NOTE_MODE_INSTRUCTIONS[mode]}
+
+Note Content:
+${content.trim()}
+
+Formatted Output:`;
+
+  const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${apiKey}`;
+
+  const geminiRes = await fetch(apiUrl, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      contents: [
+        {
+          parts: [{ text: `${systemInstruction}\n\n${userPrompt}` }],
+        },
+      ],
+      generationConfig: {
+        temperature: 0.4,
+        maxOutputTokens: 2048,
+      },
+    }),
+  });
+
+  if (!geminiRes.ok) {
+    if (geminiRes.status === 429) {
+      const nextKey = useUIStore.getState().rotateGeminiKey();
+      if (nextKey && nextKey !== apiKey) {
+        const retryRes = await fetch(
+          `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${nextKey}`,
+          {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              contents: [{ parts: [{ text: `${systemInstruction}\n\n${userPrompt}` }] }],
+              generationConfig: {
+                temperature: tone === 'flirt' || tone === 'pitchy' ? 0.85 : 0.65,
+                maxOutputTokens: 600,
+              },
+            }),
+          }
+        );
+        if (retryRes.ok) {
+          const retryData = await retryRes.json();
+          let retried = retryData.candidates?.[0]?.content?.parts?.[0]?.text?.trim() || '';
+          if (
+            (retried.startsWith('"') && retried.endsWith('"')) ||
+            (retried.startsWith("'") && retried.endsWith("'"))
+          ) {
+            retried = retried.slice(1, -1).trim();
+          }
+          return retried;
+        }
+      }
+    }
+    throw new Error(`Gemini API error: ${geminiRes.statusText || geminiRes.status}`);
+  }
+
+  const data = await geminiRes.json();
+  return data.candidates?.[0]?.content?.parts?.[0]?.text?.trim() || '';
 }

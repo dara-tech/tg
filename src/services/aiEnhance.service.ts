@@ -282,3 +282,86 @@ Formatted Output:`;
   const data = await geminiRes.json();
   return data.candidates?.[0]?.content?.parts?.[0]?.text?.trim() || '';
 }
+
+async function callGeminiVision(prompt: string, imageBase64: string, mimeType = 'image/jpeg'): Promise<string> {
+  const apiKey = getClientGeminiKey();
+  if (!apiKey) {
+    throw new Error('Gemini API Key missing. Please configure it in Settings → API Hub.');
+  }
+
+  const cleanBase64 = imageBase64.includes(',') ? imageBase64.split(',')[1] : imageBase64;
+  const body = JSON.stringify({
+    contents: [
+      {
+        parts: [
+          { text: prompt },
+          { inline_data: { mime_type: mimeType, data: cleanBase64 } },
+        ],
+      },
+    ],
+    generationConfig: {
+      temperature: 0.3,
+      maxOutputTokens: 1500,
+    },
+  });
+
+  const makeReq = (key: string) =>
+    fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${key}`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body,
+    });
+
+  let res = await makeReq(apiKey);
+  if (res.status === 429) {
+    const nextKey = useUIStore.getState().rotateGeminiKey();
+    if (nextKey && nextKey !== apiKey) {
+      res = await makeReq(nextKey);
+    }
+  }
+
+  if (!res.ok) {
+    throw new Error(`Gemini Vision error: ${res.statusText || res.status}`);
+  }
+
+  const data = await res.json();
+  return data.candidates?.[0]?.content?.parts?.[0]?.text?.trim() || '';
+}
+
+export async function scanBookCoverWithAI(
+  imageBase64: string,
+  mimeType = 'image/jpeg'
+): Promise<{ title: string; author: string; totalPages: number }> {
+  const prompt = `Identify the physical book from this cover photo.
+Return ONLY valid JSON with keys: "title" (string), "author" (string), "totalPages" (number, estimate if unknown, default 250).
+Do not wrap in markdown code fences.`;
+
+  const raw = await callGeminiVision(prompt, imageBase64, mimeType);
+  const cleaned = raw.replace(/^```json\s*/i, '').replace(/```$/i, '').trim();
+  try {
+    const parsed = JSON.parse(cleaned);
+    return {
+      title: String(parsed.title || 'Untitled Book'),
+      author: String(parsed.author || 'Unknown Author'),
+      totalPages: Number(parsed.totalPages) > 0 ? Number(parsed.totalPages) : 250,
+    };
+  } catch {
+    return { title: 'Scanned Book', author: 'Unknown Author', totalPages: 250 };
+  }
+}
+
+export type BookPageScanMode = 'quote' | 'summary' | 'translate' | 'explain';
+
+export async function scanBookPageWithAI(
+  imageBase64: string,
+  mode: BookPageScanMode,
+  mimeType = 'image/jpeg'
+): Promise<string> {
+  const modePrompts: Record<BookPageScanMode, string> = {
+    quote: 'Extract the main text or key quote from this book page cleanly. Return only the extracted text.',
+    summary: 'Summarize this book page into 3-5 concise, clear bullet points ("- ").',
+    translate: 'Read the text on this book page and translate it naturally between English and Khmer (or Khmer to English). Return only the translation.',
+    explain: 'Explain the core concept on this book page in simple, easy-to-understand terms with 1 practical takeaway.',
+  };
+  return await callGeminiVision(modePrompts[mode], imageBase64, mimeType);
+}

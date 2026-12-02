@@ -35,6 +35,7 @@ const DriveScreen = lazy(() => import('./features/drive/DriveScreen'));
 const MusicScreen = lazy(() => import('./features/music/MusicScreen'));
 const HabitSavingScreen = lazy(() => import('./features/habits/HabitSavingScreen'));
 const NotesScreen = lazy(() => import('./features/notes/NotesScreen'));
+const BookHubScreen = lazy(() => import('./features/books/BookHubScreen'));
 const MonthlySpendingScreen = lazy(() => import('./features/spending/MonthlySpendingScreen'));
 import { GlobalYouTubePlayer } from './components/youtube/GlobalYouTubePlayer';
 
@@ -277,6 +278,7 @@ export default function App() {
                 <Route path="/drive" element={<DriveScreen />} />
                 <Route path="/habits" element={<HabitSavingScreen />} />
                 <Route path="/notes" element={<NotesScreen />} />
+                <Route path="/books" element={<BookHubScreen />} />
                 <Route path="/spending" element={<MonthlySpendingScreen />} />
                 <Route path="/youtube" element={<YouTubeScreen />} />
                 <Route path="/dailymotion" element={<DailymotionScreen />} />

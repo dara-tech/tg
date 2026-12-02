@@ -52,6 +52,15 @@ export const TOOLS_APPS: ToolAppItem[] = [
     route: '/notes',
   },
   {
+    id: 'books',
+    name: 'My Book',
+    khmerName: 'សៀវភៅខ្ញុំ',
+    iconSrc: '/icons/books.jpg',
+    hoverBorder: 'group-hover:border-emerald-400/50',
+    hoverColor: 'group-hover:text-emerald-500',
+    route: '/books',
+  },
+  {
     id: 'spending',
     name: 'Spending',
     khmerName: 'ចំណាយប្រចាំខែ',

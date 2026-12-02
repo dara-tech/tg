@@ -681,13 +681,21 @@ export default function BookHubScreen() {
                       src={book.coverUrl}
                       alt={book.title}
                       loading="lazy"
+                      onError={(e) => {
+                        e.currentTarget.style.display = 'none';
+                        const fallback = e.currentTarget.nextElementSibling as HTMLElement | null;
+                        if (fallback) fallback.style.display = 'flex';
+                      }}
                       className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
                     />
-                  ) : (
-                    <div className="w-full h-full flex items-center justify-center text-tg-text-hint">
-                      <BookOpen className="w-7 h-7" />
-                    </div>
-                  )}
+                  ) : null}
+                  <div
+                    style={{ display: book.coverUrl ? 'none' : 'flex' }}
+                    className="w-full h-full flex-col items-center justify-center p-3 text-center bg-gradient-to-br from-emerald-950/60 to-stone-900 text-tg-text-hint"
+                  >
+                    <BookOpen className="w-7 h-7 text-emerald-500/80 mb-1.5" />
+                    <span className="text-[10px] font-medium text-stone-300 line-clamp-2">{book.title}</span>
+                  </div>
                 </div>
                 <div className="text-xs font-semibold text-tg-text line-clamp-2 leading-snug">{book.title}</div>
                 <div className="text-[10px] text-tg-text-hint truncate mt-0.5">{book.author}</div>

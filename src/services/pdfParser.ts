@@ -34,7 +34,7 @@ export interface ParsedPdfBook {
  */
 export async function parsePdfBook(file: File | Blob): Promise<ParsedPdfBook> {
   const buffer = await file.arrayBuffer();
-  const pdf = await pdfjsLib.getDocument({ data: buffer }).promise;
+  const pdf = await pdfjsLib.getDocument({ data: buffer, disableWorker: true } as any).promise;
 
   let coverDataUrl: string | undefined;
   try {

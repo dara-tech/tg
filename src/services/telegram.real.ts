@@ -1,6 +1,6 @@
 'use client';
 import { call } from '@/core/telegram/mtproto.client';
-import { getAvatarColor, getInitials, type DialogMediaMeta, type ChatPermissions } from '@/store/dialogs.store';
+import { getAvatarColor, getInitials, useDialogsStore, type DialogMediaMeta, type ChatPermissions } from '@/store/dialogs.store';
 import { useAuthStore } from '@/store/auth.store';
 
 export type { ChatPermissions } from '@/store/dialogs.store';
@@ -30,6 +30,7 @@ export interface RealDialogItem {
   title: string;
   avatarLetters: string;
   avatarColor: string;
+  avatarUrl?: string;
   lastMessage: string;
   lastMessageOut?: boolean;
   lastMessageRead?: boolean;
@@ -51,6 +52,7 @@ export interface RealDialogItem {
   lastMessageMedia?: DialogMediaMeta;
   isBroadcast?: boolean;
   isMegagroup?: boolean;
+  isForum?: boolean;
   isCreator?: boolean;
   isAdmin?: boolean;
   isLeft?: boolean;
@@ -58,7 +60,6 @@ export interface RealDialogItem {
 }
 
 export interface MediaAttachment {
-  [x: string]: null;
   kind: 'photo' | 'voice' | 'video' | 'sticker' | 'document' | 'geo' | 'contact' | 'poll' | 'webpage';
   id: string;
   accessHash: string;
@@ -262,8 +263,8 @@ export function parseMedia(
     );
     // Sort descending by resolution (w * h) or file size to identify the highest original quality
     const sortedSizes = [...rawSizes].sort((a, b) => {
-      const areaA = (a.w || 0) * (a.h || 0) || (a.size || 0);
-      const areaB = (b.w || 0) * (b.h || 0) || (b.size || 0);
+      const areaA = (a.w || 0) * (a.h || 0) || ((a as { size?: number }).size || 0);
+      const areaB = (b.w || 0) * (b.h || 0) || ((b as { size?: number }).size || 0);
       return areaB - areaA;
     });
 
@@ -289,7 +290,7 @@ export function parseMedia(
       originalSize: highestRes?.type || 'w',
       width: highestRes?.w || thumb?.w,
       height: highestRes?.h || thumb?.h,
-      size: highestRes?.size,
+      size: (highestRes as { size?: number } | undefined)?.size,
       messageId,
       chatId,
     };
@@ -849,7 +850,7 @@ async function _fetchRealDialogs(
         : u?.photo?.photo_id ?? (u?.photo as any)?.id
         ? String(u?.photo?.photo_id ?? (u?.photo as any)?.id)
         : undefined;
-      const userDcId = u?.photo?.dc_id;
+      const userDcId = (u?.photo as { dc_id?: number } | undefined)?.dc_id;
       const userPermissions = computeChatPermissions(undefined, 'user');
       items.push({
         id: `u_${uid}`,
@@ -893,7 +894,7 @@ async function _fetchRealDialogs(
     const photoId = c?.photo?.photo_id ?? (c?.photo as any)?.id
       ? String(c?.photo?.photo_id ?? (c?.photo as any)?.id)
       : undefined;
-    const chatDcId = c?.photo?.dc_id;
+    const chatDcId = (c?.photo as { dc_id?: number } | undefined)?.dc_id;
     const permissions = computeChatPermissions(c as any, peerType);
     const peerKey = `${d.peer.channel_id !== undefined ? 'c' : 'g'}_${cid}`;
     chatPermissionsCache.set(peerKey, permissions);
@@ -1590,7 +1591,7 @@ export async function downloadMediaUrl(media: MediaAttachment, thumbOnly = false
         mime = 'video/mp4';
       }
 
-      const blob = new Blob([bytes], { type: mime });
+      const blob = new Blob([new Uint8Array(bytes)], { type: mime });
       const url = URL.createObjectURL(blob);
       mediaBlobCache.set(cacheKey, url);
       return url;

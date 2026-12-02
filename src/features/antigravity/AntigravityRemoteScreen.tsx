@@ -180,6 +180,30 @@ export default function AntigravityRemoteScreen() {
 
       {/* Body */}
       <div className="max-w-md mx-auto px-4 pt-4 space-y-4">
+        {/* Google Sign-In First Card */}
+        <button
+          type="button"
+          onClick={() =>
+            window.open(
+              'https://accounts.google.com/ServiceLogin?continue=https%3A%2F%2Fantigravity.google.com%2F',
+              '_blank',
+              'noopener,noreferrer'
+            )
+          }
+          className="w-full p-4 rounded-2xl bg-tg-bg-secondary border border-tg-border/20 flex items-center justify-between active:scale-[0.99] transition-all"
+        >
+          <div className="flex items-center gap-3.5 text-left">
+            <div className="w-11 h-11 rounded-2xl bg-white/10 border border-tg-border/25 flex items-center justify-center shrink-0">
+              <img src="/icons/antigravity.png" alt="Google" className="w-6 h-6 rounded-md object-cover" />
+            </div>
+            <div>
+              <p className="text-sm font-bold text-tg-text">1. Sign in with Google</p>
+              <p className="text-xs text-tg-text-hint">Sign in first before opening a remote session</p>
+            </div>
+          </div>
+          <ExternalLink className="w-4 h-4 text-tg-text-hint shrink-0" />
+        </button>
+
         {/* Scan QR Card */}
         <button
           type="button"

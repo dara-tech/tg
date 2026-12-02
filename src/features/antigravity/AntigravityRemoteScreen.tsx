@@ -79,41 +79,43 @@ export default function AntigravityRemoteScreen() {
   };
 
   return (
-    <div className="h-full flex flex-col bg-tg-bg text-tg-text">
+    <div className="min-h-screen bg-tg-bg text-tg-text pb-24">
       {/* Header */}
-      <div className="flex items-center justify-between px-4 py-3 border-b border-tg-border/20 bg-tg-bg-secondary/60 backdrop-blur-md">
-        <button
-          type="button"
-          onClick={() => router.back()}
-          className="w-9 h-9 rounded-full flex items-center justify-center bg-tg-surface hover:bg-tg-surface/80 active:scale-95 transition-all"
-          aria-label="Back"
-        >
-          <ArrowLeft className="w-4 h-4" />
-        </button>
-        <div className="flex items-center gap-2">
-          <Sparkles className="w-4 h-4 text-[#2481cc]" />
-          <h1 className="text-base font-bold">Antigravity Remote</h1>
+      <div className="sticky top-0 z-20 bg-tg-bg/90 backdrop-blur-xl border-b border-tg-border/15">
+        <div className="max-w-md mx-auto px-4 py-3 flex items-center justify-between">
+          <button
+            type="button"
+            onClick={() => router.back()}
+            className="w-9 h-9 rounded-full flex items-center justify-center bg-tg-surface border border-tg-border/20 text-tg-text active:scale-95 transition-all"
+            aria-label="Back"
+          >
+            <ArrowLeft className="w-4 h-4" />
+          </button>
+          <div className="flex items-center gap-2">
+            <img src="/icons/antigravity.png" alt="Antigravity" className="w-5 h-5 rounded-md object-cover" />
+            <h1 className="text-[15px] font-bold tracking-tight">Antigravity Remote</h1>
+          </div>
+          <button
+            type="button"
+            onClick={() => router.push('/qr-scan')}
+            className="w-9 h-9 rounded-full flex items-center justify-center bg-[#2481cc] text-white active:scale-95 transition-all"
+            aria-label="Scan QR"
+          >
+            <QrCode className="w-4 h-4" />
+          </button>
         </div>
-        <button
-          type="button"
-          onClick={() => router.push('/qr-scan')}
-          className="w-9 h-9 rounded-full flex items-center justify-center bg-[#2481cc] text-white active:scale-95 transition-all"
-          aria-label="Scan QR"
-        >
-          <QrCode className="w-4 h-4" />
-        </button>
       </div>
 
       {/* Body */}
-      <div className="flex-1 overflow-y-auto p-4 space-y-4">
+      <div className="max-w-md mx-auto px-4 pt-4 space-y-4">
         {/* Scan QR Card */}
         <button
           type="button"
           onClick={() => router.push('/qr-scan')}
-          className="w-full p-4 rounded-2xl bg-gradient-to-r from-[#2481cc]/20 via-purple-500/15 to-pink-500/15 border border-[#2481cc]/30 flex items-center justify-between active:scale-[0.99] transition-all"
+          className="w-full p-4 rounded-2xl bg-tg-bg-secondary border border-tg-border/20 flex items-center justify-between active:scale-[0.99] transition-all"
         >
-          <div className="flex items-center gap-3 text-left">
-            <div className="w-11 h-11 rounded-2xl bg-[#2481cc] text-white flex items-center justify-center shrink-0">
+          <div className="flex items-center gap-3.5 text-left">
+            <div className="w-11 h-11 rounded-2xl bg-[#2481cc]/15 border border-[#2481cc]/30 text-[#2481cc] flex items-center justify-center shrink-0">
               <QrCode className="w-5 h-5" />
             </div>
             <div>
@@ -121,7 +123,7 @@ export default function AntigravityRemoteScreen() {
               <p className="text-xs text-tg-text-hint">Scan remote QR code to connect</p>
             </div>
           </div>
-          <ExternalLink className="w-4 h-4 text-[#2481cc] shrink-0" />
+          <ExternalLink className="w-4 h-4 text-tg-text-hint shrink-0" />
         </button>
 
         {/* Paste Link Card */}

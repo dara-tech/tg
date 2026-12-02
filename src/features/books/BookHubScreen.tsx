@@ -192,18 +192,20 @@ function BookReader3D({
           </div>
 
           <div
-            className={`flex-1 bg-[#fbf6ec] text-stone-800 rounded-2xl md:rounded-l-none md:rounded-r-2xl shadow-2xl p-5 flex flex-col justify-between overflow-hidden relative preserve-3d ${
+            className={`flex-1 ${pdfDoc ? 'bg-white p-0' : 'bg-[#fbf6ec] p-5'} text-stone-800 rounded-2xl md:rounded-l-none md:rounded-r-2xl shadow-2xl flex flex-col justify-between overflow-hidden relative preserve-3d ${
               flipDir === 'next' ? 'animate-book-flip-next' : flipDir === 'prev' ? 'animate-book-flip-prev' : ''
             }`}
           >
-            <div className="text-[11px] font-medium text-stone-500 flex justify-between">
-              <span className="md:hidden truncate">{book.title}</span>
-              <span className="hidden md:inline">Next Page</span>
-              <span>p. {Math.min(pages.length, pageIndex + (typeof window !== 'undefined' && window.innerWidth >= 768 ? 2 : 1))}</span>
-            </div>
-            <div className="flex-1 overflow-y-auto py-2 text-sm leading-relaxed font-serif whitespace-pre-wrap flex items-start justify-center">
+            {!pdfDoc && (
+              <div className="text-[11px] font-medium text-stone-500 flex justify-between">
+                <span className="md:hidden truncate">{book.title}</span>
+                <span className="hidden md:inline">Next Page</span>
+                <span>p. {Math.min(pages.length, pageIndex + (typeof window !== 'undefined' && window.innerWidth >= 768 ? 2 : 1))}</span>
+              </div>
+            )}
+            <div className={`flex-1 overflow-y-auto ${pdfDoc ? 'p-0' : 'py-2'} text-sm leading-relaxed font-serif whitespace-pre-wrap flex items-center justify-center`}>
               {pdfDoc ? (
-                <canvas ref={rightCanvasRef} className="w-full h-auto rounded shadow-sm" />
+                <canvas ref={rightCanvasRef} className="w-full h-auto" />
               ) : (
                 <>
                   <span className="md:hidden">{currentText}</span>
@@ -211,7 +213,7 @@ function BookReader3D({
                 </>
               )}
             </div>
-            <div className="flex items-center justify-between pt-2 border-t border-stone-300/60">
+            <div className={`flex items-center justify-between ${pdfDoc ? 'px-3 py-2 bg-stone-100/90' : 'pt-2'} border-t border-stone-300/60`}>
               <button
                 type="button"
                 onClick={goPrev}

@@ -142,13 +142,13 @@ export function StreakRoadmap({
           })}
         </div>
 
-        {/* Compact Insight Bar */}
-        <div className="rounded-xl bg-white/[0.04] border border-white/10 px-3 py-2 flex items-center justify-between gap-3">
-          <p className="text-[11px] text-white/70 truncate">
-            <span className="font-bold text-white mr-1.5">{selected.title}:</span>
-            {selected.insight}
+        {/* Centered Quote Insight Bar */}
+        <div className="rounded-xl bg-white/[0.04] border border-white/10 px-3.5 py-2.5 text-center space-y-1">
+          <p className="text-[11px] text-white/80 italic leading-relaxed">
+            “<span className="font-bold not-italic text-white mr-1">{selected.title}:</span>
+            {selected.insight}”
           </p>
-          <span className="text-[11px] font-mono font-bold text-emerald-400 shrink-0">{progressPct}%</span>
+          <div className="text-[10px] font-mono font-bold text-emerald-400">{progressPct}%</div>
         </div>
       </div>
 

@@ -67,8 +67,8 @@ export class AICallService extends EventTarget {
   private lastSpeechStartTime: number = 0;
 
   // VAD (Voice Activity Detection) - Matching v_call
-  private readonly NORMAL_VAD_THRESHOLD = 0.002;
-  private readonly INTERRUPT_VAD_THRESHOLD = 0.045;
+  private readonly NORMAL_VAD_THRESHOLD = 0.0015;
+  private readonly INTERRUPT_VAD_THRESHOLD = 0.02;
   private readonly SILENCE_CHUNKS_BEFORE_PAUSE = 24;
   private silenceCount = 0;
   private isSendingAudio = false;
@@ -288,7 +288,7 @@ export class AICallService extends EventTarget {
         // While AI is actively speaking, require sustained human voice to barge in
         if (rms > this.INTERRUPT_VAD_THRESHOLD) {
           this.interruptStreak++;
-          if (this.interruptStreak >= 4) {
+          if (this.interruptStreak >= 2) {
             this.silenceCount = 0;
             this.isSendingAudio = true;
             this.interrupt(false);
@@ -305,15 +305,15 @@ export class AICallService extends EventTarget {
         }
       } else {
         this.interruptStreak = 0;
+        // Always stream mic audio to Gemini Live when AI is not speaking so server-side VAD never misses quiet speech
+        this.isSendingAudio = true;
         if (rms > this.NORMAL_VAD_THRESHOLD) {
           this.silenceCount = 0;
-          this.isSendingAudio = true;
           this.setState('listening');
           this.dispatchEvent(new CustomEvent('userSpeaking', { detail: true }));
         } else {
           this.silenceCount++;
           if (this.silenceCount > this.SILENCE_CHUNKS_BEFORE_PAUSE) {
-            this.isSendingAudio = false;
             if (this.currentState === 'listening') {
               this.setState('connected');
             }

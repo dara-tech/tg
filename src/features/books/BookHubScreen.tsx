@@ -516,9 +516,9 @@ export default function BookHubScreen() {
 
   return (
     <div className="flex-1 min-h-0 flex flex-col h-full bg-tg-bg text-tg-text overflow-hidden">
-      {/* Top Bar: Back + Search + Add Physical Book */}
+      {/* Top Bar: Consistent with other screens */}
       <header className="sticky top-0 z-20 shrink-0 bg-tg-bg/95 backdrop-blur-2xl border-b border-tg-border/15 safe-top">
-        <div className="px-3 py-2.5 flex items-center gap-2">
+        <div className="h-[52px] px-2 flex items-center justify-between">
           <button
             type="button"
             onClick={() => router.back()}
@@ -526,14 +526,18 @@ export default function BookHubScreen() {
           >
             <ChevronLeft className="w-5 h-5" />
           </button>
+          <span className="text-[15px] font-semibold text-tg-text">My Book</span>
+          <div className="w-9 h-9 shrink-0" />
+        </div>
 
+        <div className="px-3 pb-2.5">
           <form
             onSubmit={(e) => {
               e.preventDefault();
               if (category === 'shelf') setCategory('trending');
               setSubmittedQuery(searchInput.trim());
             }}
-            className="flex-1 relative"
+            className="relative"
           >
             <Search className="w-3.5 h-3.5 text-tg-text-hint absolute left-3 top-1/2 -translate-y-1/2" />
             <input

@@ -189,9 +189,15 @@ export async function loadFreeBookPages(book: FreeBookSummary): Promise<string[]
   }
 
   try {
-    const res = await fetch(book.textUrl);
-    if (!res.ok) throw new Error('Fetch failed');
-    const raw = await res.text();
+    let raw = '';
+    const proxyRes = await fetch(`/api/book-text?url=${encodeURIComponent(book.textUrl)}`);
+    if (proxyRes.ok) {
+      raw = await proxyRes.text();
+    } else {
+      const directRes = await fetch(book.textUrl);
+      if (!directRes.ok) throw new Error('Fetch failed');
+      raw = await directRes.text();
+    }
     const cleaned = raw.replace(/\r\n/g, '\n').replace(/\n{3,}/g, '\n\n').trim();
 
     const startMarker = '*** START OF';

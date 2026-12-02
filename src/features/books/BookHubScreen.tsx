@@ -7,12 +7,12 @@ import {
   ChevronLeft,
   ChevronRight,
   Cloud,
+  CloudUpload,
   Languages,
   ListChecks,
   Loader2,
   Search,
   Trash2,
-  Upload,
   X,
 } from 'lucide-react';
 import { useBooksStore, type UploadedBook } from '@/store/books.store';
@@ -344,7 +344,7 @@ export default function BookHubScreen() {
             onClick={() => fileInputRef.current?.click()}
             className="px-3 py-1.5 rounded-full bg-tg-blue text-white text-xs font-medium flex items-center gap-1.5 disabled:opacity-60 shrink-0"
           >
-            {uploading ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Upload className="w-3.5 h-3.5" />}
+            {uploading ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <CloudUpload className="w-3.5 h-3.5" />}
             <span>{uploading ? `${uploadPct}%` : 'Upload'}</span>
           </button>
         </div>
@@ -381,7 +381,7 @@ export default function BookHubScreen() {
               onClick={() => fileInputRef.current?.click()}
               className="px-4 py-2 rounded-xl bg-tg-blue text-white text-xs font-semibold flex items-center gap-1.5"
             >
-              <Upload className="w-3.5 h-3.5" />
+              <CloudUpload className="w-3.5 h-3.5" />
               <span>Upload Book</span>
             </button>
           </div>

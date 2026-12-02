@@ -8,6 +8,7 @@ export interface UploadedBook {
   fileName: string;
   pages: string[];
   currentPage: number;
+  coverDataUrl?: string;
   uploadedToDrive: boolean;
   createdAt: number;
 }

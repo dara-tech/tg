@@ -17,6 +17,7 @@ import {
 } from 'lucide-react';
 import { useBooksStore, type UploadedBook } from '@/store/books.store';
 import { enhanceNoteWithAI } from '@/services/aiEnhance.service';
+import { parsePdfBook } from '@/services/pdfParser';
 import { getActiveDriveId, getConnectedDrives, uploadFileToDrive } from '@/features/drive/drive.service';
 import { toast } from '@/components/ui/Toast';
 
@@ -276,8 +277,19 @@ export default function BookHubScreen() {
     setUploadPct(0);
 
     try {
-      const text = await file.text();
-      const pages = paginateText(text);
+      const isPdf = file.type === 'application/pdf' || file.name.toLowerCase().endsWith('.pdf');
+      let pages: string[] = [];
+      let coverDataUrl: string | undefined;
+
+      if (isPdf) {
+        const parsed = await parsePdfBook(file);
+        pages = parsed.pages;
+        coverDataUrl = parsed.coverDataUrl;
+      } else {
+        const text = await file.text();
+        pages = paginateText(text);
+      }
+
       const cleanTitle = file.name.replace(/\.[^/.]+$/, '').replace(/[_-]+/g, ' ').trim() || file.name;
 
       let uploadedToDrive = false;
@@ -300,10 +312,11 @@ export default function BookHubScreen() {
 
       const id = addBook({
         title: cleanTitle,
-        author: 'Uploaded Book',
+        author: isPdf ? 'PDF Book' : 'Uploaded Book',
         fileName: file.name,
         pages,
         currentPage: 0,
+        coverDataUrl,
         uploadedToDrive,
       });
 
@@ -334,7 +347,7 @@ export default function BookHubScreen() {
           <input
             ref={fileInputRef}
             type="file"
-            accept=".txt,.md,text/plain"
+            accept=".pdf,.txt,.md,application/pdf,text/plain"
             onChange={handleUploadFile}
             className="hidden"
           />
@@ -388,7 +401,7 @@ export default function BookHubScreen() {
         ) : (
           <div className="space-y-2.5">
             {filteredBooks.map((b) => {
-              const pct = b.pages.length > 1 ? Math.round((b.currentPage / (b.pages.length - 1)) * 100) : 100;
+              const pct = b.pages.length > 1 ? Math.round((b.currentPage / (b.pages.length - 1)) * 100) : 0;
               return (
                 <div
                   key={b.id}
@@ -399,9 +412,13 @@ export default function BookHubScreen() {
                     onClick={() => setReadingBookId(b.id)}
                     className="flex-1 min-w-0 flex items-center gap-3 text-left"
                   >
-                    <div className="w-11 h-14 rounded-xl bg-tg-blue/15 text-tg-blue flex items-center justify-center shrink-0">
-                      <BookOpen className="w-5 h-5" />
-                    </div>
+                    {b.coverDataUrl ? (
+                      <img src={b.coverDataUrl} alt={b.title} className="w-11 h-14 rounded-xl object-cover shrink-0" />
+                    ) : (
+                      <div className="w-11 h-14 rounded-xl bg-tg-blue/15 text-tg-blue flex items-center justify-center shrink-0">
+                        <BookOpen className="w-5 h-5" />
+                      </div>
+                    )}
                     <div className="flex-1 min-w-0 space-y-1">
                       <div className="flex items-center gap-1.5">
                         <span className="text-xs font-semibold text-tg-text truncate">{b.title}</span>

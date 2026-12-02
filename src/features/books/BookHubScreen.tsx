@@ -90,12 +90,15 @@ function BookReader3D({ book, onClose }: { book: FreeBookSummary; onClose: () =>
     setAiMode(mode);
     setAiLoading(true);
     try {
-      const noteMode = mode === 'explain' ? 'polish' : mode === 'translate' ? 'translate' : 'summarize';
-      const prefix =
-        mode === 'explain'
-          ? `Explain Page ${pageIndex + 1} of "${book.title}" clearly in simple terms:\n\n`
-          : '';
-      const res = await enhanceNoteWithAI(`${prefix}${pages[pageIndex] || ''}`, noteMode);
+      const pageText = pages[pageIndex] || '';
+      const isPlaceholder = pageText.includes('No plain-text version is available') || pageText.includes('Preview mode:');
+      const noteMode = mode === 'translate' ? 'translate' : 'summarize';
+      const promptInput = isPlaceholder
+        ? `Book: "${book.title}" by ${book.author}.\nGive a clear, helpful explanation of what this book is about, its main themes, and 3 key takeaways.`
+        : mode === 'explain'
+          ? `Explain Page ${pageIndex + 1} of "${book.title}" clearly in simple terms:\n\n${pageText}`
+          : pageText;
+      const res = await enhanceNoteWithAI(promptInput, noteMode);
       setAiResult(res);
     } catch (err) {
       toast(err instanceof Error ? err.message : 'AI unavailable', 'error');

@@ -6,6 +6,8 @@ import { Avatar }        from '@/components/ui/Avatar';
 import { BubbleGroup }   from '@/components/ui/bubble';
 import { BottomSheet }   from '@/components/ui/BottomSheet';
 import { useBooksStore } from '@/store/books.store';
+import { parsePdfBook } from '@/services/pdfParser';
+import { downloadMediaUrl } from '@/services/telegram.real';
 import { toast }         from '@/components/ui/Toast';
 import { MediaViewer }   from '@/features/media/MediaViewer';
 import { LocationPreviewModal, type LocationPreviewData } from '@/components/ui/LocationPreviewModal';
@@ -1645,43 +1647,71 @@ export default function ConversationScreen() {
         <div className="max-h-72 overflow-y-auto px-4 pb-6 space-y-1">
           <button
             type="button"
-            onClick={() => {
+            onClick={async () => {
               const ids = forwardMsgIds || [];
               const selected = messages.filter((m) => ids.includes(m.id));
               if (selected.length === 0) return;
 
-              const addBook = useBooksStore.getState().addBook;
-              selected.forEach((m) => {
-                const fileName = m.media?.fileName || `Telegram_${m.id}.txt`;
-                const cleanTitle = fileName.replace(/\.[^/.]+$/, '').replace(/[_-]+/g, ' ').trim() || 'Forwarded Book';
-                const rawText = m.text?.trim() || `${cleanTitle}\n\nForwarded from Telegram (${fileName}).\nTap Explain to get an AI breakdown of this book.`;
-                const words = rawText.split(/\s+/);
-                const pages: string[] = [];
-                let cur = '';
-                for (const w of words) {
-                  if ((cur + ' ' + w).length > 900) {
-                    pages.push(cur.trim());
-                    cur = w;
-                  } else {
-                    cur += (cur ? ' ' : '') + w;
-                  }
-                }
-                if (cur.trim()) pages.push(cur.trim());
-
-                addBook({
-                  title: cleanTitle,
-                  author: 'Telegram Saved',
-                  fileName,
-                  pages: pages.length > 0 ? pages : [rawText],
-                  currentPage: 0,
-                  uploadedToDrive: true,
-                });
-              });
-
               setForwardMsgIds(null);
               setSelectMode(false);
               setSelectedIds(new Set());
-              toast(`Added ${selected.length} item${selected.length > 1 ? 's' : ''} to My Book`, 'success');
+              toast('Downloading book from Telegram...', 'info');
+
+              const addBook = useBooksStore.getState().addBook;
+              for (const m of selected) {
+                const fileName = m.media?.fileName || `Telegram_${m.id}.txt`;
+                const cleanTitle = fileName.replace(/\.[^/.]+$/, '').replace(/[_-]+/g, ' ').trim() || 'Forwarded Book';
+                const isPdf = fileName.toLowerCase().endsWith('.pdf') || m.media?.mimeType === 'application/pdf';
+
+                let pages: string[] = [];
+                let coverDataUrl: string | undefined;
+
+                if (m.media) {
+                  try {
+                    const url = await downloadMediaUrl(m.media);
+                    if (url) {
+                      const blob = await fetch(url).then((r) => r.blob());
+                      if (isPdf) {
+                        const parsed = await parsePdfBook(blob);
+                        pages = parsed.pages;
+                        coverDataUrl = parsed.coverDataUrl;
+                      } else {
+                        const txt = await blob.text();
+                        const words = txt.replace(/\r\n/g, '\n').trim().split(/\s+/);
+                        let cur = '';
+                        for (const w of words) {
+                          if ((cur + ' ' + w).length > 900) {
+                            pages.push(cur.trim());
+                            cur = w;
+                          } else {
+                            cur += (cur ? ' ' : '') + w;
+                          }
+                        }
+                        if (cur.trim()) pages.push(cur.trim());
+                      }
+                    }
+                  } catch {
+                    // Fallback to message text below
+                  }
+                }
+
+                if (pages.length === 0) {
+                  const rawText = m.text?.trim() || `${cleanTitle}\n\nForwarded from Telegram (${fileName}).`;
+                  pages = [rawText];
+                }
+
+                addBook({
+                  title: cleanTitle,
+                  author: isPdf ? 'PDF Book' : 'Telegram Saved',
+                  fileName,
+                  pages,
+                  currentPage: 0,
+                  coverDataUrl,
+                  uploadedToDrive: true,
+                });
+              }
+
+              toast(`Added ${selected.length} book${selected.length > 1 ? 's' : ''} to My Book`, 'success');
               router.push('/books');
             }}
             className="w-full flex items-center gap-3 px-2 py-2.5 rounded-xl active:bg-tg-surface text-left"

@@ -93,7 +93,3 @@ export async function restoreFromBackupFile(file: File): Promise<number> {
   }
   return restoredCount;
 }
-
-export async function runAutoBackupIfDue(): Promise<void> {
-  // Auto-backup entrypoint
-}

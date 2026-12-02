@@ -4,30 +4,43 @@ import { openDB } from 'idb';
 
 const DB_NAME = 'tg-books-db';
 const STORE_NAME = 'books-store';
+const PDF_STORE = 'pdf-files';
+
+async function getBooksDb() {
+  return openDB(DB_NAME, 2, {
+    upgrade(d) {
+      if (!d.objectStoreNames.contains(STORE_NAME)) d.createObjectStore(STORE_NAME);
+      if (!d.objectStoreNames.contains(PDF_STORE)) d.createObjectStore(PDF_STORE);
+    },
+  });
+}
+
+export async function savePdfBytes(bookId: string, data: ArrayBuffer): Promise<void> {
+  const db = await getBooksDb();
+  await db.put(PDF_STORE, data, bookId);
+}
+
+export async function getPdfBytes(bookId: string): Promise<ArrayBuffer | null> {
+  const db = await getBooksDb();
+  return (await db.get(PDF_STORE, bookId)) ?? null;
+}
+
+export async function deletePdfBytes(bookId: string): Promise<void> {
+  const db = await getBooksDb();
+  await db.delete(PDF_STORE, bookId);
+}
 
 const idbStorage: StateStorage = {
   getItem: async (name) => {
-    const db = await openDB(DB_NAME, 1, {
-      upgrade(d) {
-        if (!d.objectStoreNames.contains(STORE_NAME)) d.createObjectStore(STORE_NAME);
-      },
-    });
+    const db = await getBooksDb();
     return (await db.get(STORE_NAME, name)) ?? null;
   },
   setItem: async (name, value) => {
-    const db = await openDB(DB_NAME, 1, {
-      upgrade(d) {
-        if (!d.objectStoreNames.contains(STORE_NAME)) d.createObjectStore(STORE_NAME);
-      },
-    });
+    const db = await getBooksDb();
     await db.put(STORE_NAME, value, name);
   },
   removeItem: async (name) => {
-    const db = await openDB(DB_NAME, 1, {
-      upgrade(d) {
-        if (!d.objectStoreNames.contains(STORE_NAME)) d.createObjectStore(STORE_NAME);
-      },
-    });
+    const db = await getBooksDb();
     await db.delete(STORE_NAME, name);
   },
 };
@@ -40,6 +53,7 @@ export interface UploadedBook {
   pages: string[];
   currentPage: number;
   coverDataUrl?: string;
+  hasPdfBlob?: boolean;
   uploadedToDrive: boolean;
   createdAt: number;
 }
@@ -70,10 +84,12 @@ export const useBooksStore = create<BooksState>()(
               : b
           ),
         })),
-      deleteBook: (id) =>
+      deleteBook: (id) => {
+        deletePdfBytes(id).catch(() => {});
         set((s) => ({
           books: s.books.filter((b) => b.id !== id),
-        })),
+        }));
+      },
     }),
     {
       name: 'tg-books-hub',

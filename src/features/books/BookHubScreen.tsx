@@ -1,6 +1,6 @@
 'use client';
 
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import {
   BookOpen,
@@ -15,9 +15,9 @@ import {
   Trash2,
   X,
 } from 'lucide-react';
-import { useBooksStore, type UploadedBook } from '@/store/books.store';
+import { getPdfBytes, savePdfBytes, useBooksStore, type UploadedBook } from '@/store/books.store';
 import { enhanceNoteWithAI } from '@/services/aiEnhance.service';
-import { parsePdfBook } from '@/services/pdfParser';
+import { loadPdfDocument, parsePdfBook, renderPdfPage } from '@/services/pdfParser';
 import { getActiveDriveId, getConnectedDrives, uploadFileToDrive } from '@/features/drive/drive.service';
 import { toast } from '@/components/ui/Toast';
 
@@ -55,6 +55,39 @@ function BookReader3D({
   const [aiLoading, setAiLoading] = useState(false);
   const [aiResult, setAiResult] = useState<string | null>(null);
   const touchStartX = useRef<number | null>(null);
+
+  const [pdfDoc, setPdfDoc] = useState<any>(null);
+  const leftCanvasRef = useRef<HTMLCanvasElement | null>(null);
+  const rightCanvasRef = useRef<HTMLCanvasElement | null>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    if (!book.hasPdfBlob) {
+      setPdfDoc(null);
+      return;
+    }
+    getPdfBytes(book.id).then(async (bytes) => {
+      if (!bytes || cancelled) return;
+      const doc = await loadPdfDocument(bytes);
+      if (!cancelled) setPdfDoc(doc);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [book.id, book.hasPdfBlob]);
+
+  useEffect(() => {
+    if (!pdfDoc) return;
+    const isDesktop = typeof window !== 'undefined' && window.innerWidth >= 768;
+    if (isDesktop) {
+      if (leftCanvasRef.current) renderPdfPage(pdfDoc, pageIndex + 1, leftCanvasRef.current);
+      if (rightCanvasRef.current && pageIndex + 2 <= pdfDoc.numPages) {
+        renderPdfPage(pdfDoc, pageIndex + 2, rightCanvasRef.current);
+      }
+    } else if (rightCanvasRef.current) {
+      renderPdfPage(pdfDoc, pageIndex + 1, rightCanvasRef.current);
+    }
+  }, [pdfDoc, pageIndex]);
 
   const pages = book.pages.length > 0 ? book.pages : ['Empty book.'];
 
@@ -149,7 +182,11 @@ function BookReader3D({
               <span>p. {pageIndex + 1}</span>
             </div>
             <div className="flex-1 overflow-y-auto py-3 text-sm leading-relaxed font-serif whitespace-pre-wrap">
-              {currentText}
+              {pdfDoc ? (
+                <canvas ref={leftCanvasRef} className="w-full h-auto rounded shadow-sm" />
+              ) : (
+                currentText
+              )}
             </div>
             <div className="text-[10px] text-stone-400 text-center">Swipe or tap Next to flip</div>
           </div>
@@ -164,9 +201,15 @@ function BookReader3D({
               <span className="hidden md:inline">Next Page</span>
               <span>p. {Math.min(pages.length, pageIndex + (typeof window !== 'undefined' && window.innerWidth >= 768 ? 2 : 1))}</span>
             </div>
-            <div className="flex-1 overflow-y-auto py-3 text-sm leading-relaxed font-serif whitespace-pre-wrap">
-              <span className="md:hidden">{currentText}</span>
-              <span className="hidden md:inline">{nextText || '— End of book —'}</span>
+            <div className="flex-1 overflow-y-auto py-2 text-sm leading-relaxed font-serif whitespace-pre-wrap flex items-start justify-center">
+              {pdfDoc ? (
+                <canvas ref={rightCanvasRef} className="w-full h-auto rounded shadow-sm" />
+              ) : (
+                <>
+                  <span className="md:hidden">{currentText}</span>
+                  <span className="hidden md:inline">{nextText || '— End of book —'}</span>
+                </>
+              )}
             </div>
             <div className="flex items-center justify-between pt-2 border-t border-stone-300/60">
               <button
@@ -285,8 +328,10 @@ export default function BookHubScreen() {
 
       let pages: string[] = [];
       let coverDataUrl: string | undefined;
+      let pdfBuffer: ArrayBuffer | undefined;
 
       if (isPdf) {
+        pdfBuffer = await file.arrayBuffer();
         const parsed = await parsePdfBook(file);
         pages = parsed.pages;
         coverDataUrl = parsed.coverDataUrl;
@@ -322,8 +367,13 @@ export default function BookHubScreen() {
         pages,
         currentPage: 0,
         coverDataUrl,
+        hasPdfBlob: Boolean(pdfBuffer),
         uploadedToDrive,
       });
+
+      if (pdfBuffer) {
+        await savePdfBytes(id, pdfBuffer);
+      }
 
       if (uploadedToDrive) {
         toast(`"${cleanTitle}" uploaded to Cloud Storage`, 'success');

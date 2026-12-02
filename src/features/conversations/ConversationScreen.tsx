@@ -5,7 +5,7 @@ import { ArrowDown, Bell, BellOff, Copy, Forward, Pin, Share2, Trash2, User, X, 
 import { Avatar }        from '@/components/ui/Avatar';
 import { BubbleGroup }   from '@/components/ui/bubble';
 import { BottomSheet }   from '@/components/ui/BottomSheet';
-import { useBooksStore } from '@/store/books.store';
+import { savePdfBytes, useBooksStore } from '@/store/books.store';
 import { parsePdfBook } from '@/services/pdfParser';
 import { downloadMediaUrl } from '@/services/telegram.real';
 import { toast }         from '@/components/ui/Toast';
@@ -1665,6 +1665,7 @@ export default function ConversationScreen() {
 
                 let pages: string[] = [];
                 let coverDataUrl: string | undefined;
+                let pdfBuffer: ArrayBuffer | undefined;
 
                 if (m.media) {
                   try {
@@ -1672,6 +1673,7 @@ export default function ConversationScreen() {
                     if (url) {
                       const blob = await fetch(url).then((r) => r.blob());
                       if (isPdf) {
+                        pdfBuffer = await blob.arrayBuffer();
                         const parsed = await parsePdfBook(blob);
                         pages = parsed.pages;
                         coverDataUrl = parsed.coverDataUrl;
@@ -1700,15 +1702,19 @@ export default function ConversationScreen() {
                   pages = [rawText];
                 }
 
-                addBook({
+                const bookId = addBook({
                   title: cleanTitle,
                   author: isPdf ? 'PDF Book' : 'Telegram Saved',
                   fileName,
                   pages,
                   currentPage: 0,
                   coverDataUrl,
+                  hasPdfBlob: Boolean(pdfBuffer),
                   uploadedToDrive: true,
                 });
+                if (pdfBuffer) {
+                  await savePdfBytes(bookId, pdfBuffer);
+                }
               }
 
               toast(`Added ${selected.length} book${selected.length > 1 ? 's' : ''} to My Book`, 'success');

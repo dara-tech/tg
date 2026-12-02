@@ -93,3 +93,23 @@ export async function parsePdfBook(file: File | Blob): Promise<ParsedPdfBook> {
     coverDataUrl,
   };
 }
+
+export async function loadPdfDocument(buffer: ArrayBuffer) {
+  return await pdfjsLib.getDocument({ data: buffer, disableWorker: true } as any).promise;
+}
+
+export async function renderPdfPage(pdf: any, pageNum: number, canvas: HTMLCanvasElement): Promise<void> {
+  if (!pdf || pageNum < 1 || pageNum > pdf.numPages) return;
+  const page = await pdf.getPage(pageNum);
+  const dpr = Math.min(window.devicePixelRatio || 1, 2);
+  const baseViewport = page.getViewport({ scale: 1 });
+  const targetWidth = Math.max(canvas.parentElement?.clientWidth || 360, 320);
+  const scale = (targetWidth / baseViewport.width) * dpr;
+  const viewport = page.getViewport({ scale });
+  canvas.width = viewport.width;
+  canvas.height = viewport.height;
+  const ctx = canvas.getContext('2d');
+  if (ctx) {
+    await page.render({ canvasContext: ctx, viewport, canvas } as any).promise;
+  }
+}

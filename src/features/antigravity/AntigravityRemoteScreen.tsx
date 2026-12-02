@@ -30,6 +30,7 @@ export default function AntigravityRemoteScreen() {
   const [urlInput, setUrlInput] = useState('');
   const [sessions, setSessions] = useState<SavedSession[]>([]);
   const [activeUrl, setActiveUrl] = useState<string | null>(null);
+  const [iframeKey, setIframeKey] = useState<number>(0);
 
   useEffect(() => {
     try {
@@ -118,17 +119,28 @@ export default function AntigravityRemoteScreen() {
             <span className="text-xs font-bold truncate flex-1 text-center">
               {extractSessionLabel(activeUrl)}
             </span>
-            <button
-              type="button"
-              onClick={() => window.open(activeUrl, '_blank', 'noopener,noreferrer')}
-              className="w-9 h-9 rounded-full flex items-center justify-center bg-tg-surface border border-tg-border/20 text-tg-text active:scale-95 transition-all shrink-0"
-              aria-label="Open in browser"
-            >
-              <ExternalLink className="w-4 h-4" />
-            </button>
+            <div className="flex items-center gap-1.5 shrink-0">
+              <button
+                type="button"
+                onClick={() => setIframeKey((k) => k + 1)}
+                className="w-9 h-9 rounded-full flex items-center justify-center bg-tg-surface border border-tg-border/20 text-tg-text active:scale-95 transition-all"
+                aria-label="Reload session"
+              >
+                <RotateCw className="w-4 h-4" />
+              </button>
+              <button
+                type="button"
+                onClick={() => window.open(activeUrl, '_blank', 'noopener,noreferrer')}
+                className="w-9 h-9 rounded-full flex items-center justify-center bg-tg-surface border border-tg-border/20 text-tg-text active:scale-95 transition-all"
+                aria-label="Open in browser"
+              >
+                <ExternalLink className="w-4 h-4" />
+              </button>
+            </div>
           </div>
         </div>
         <iframe
+          key={iframeKey}
           src={activeUrl}
           title="Antigravity Remote"
           className="flex-1 w-full border-0 bg-white"

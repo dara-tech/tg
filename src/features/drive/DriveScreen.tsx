@@ -128,20 +128,35 @@ export default function DriveScreen() {
     setUploadProgress(2);
     setUploadStatus({ current: 1, total, fileName: uploadedFiles[0].name });
 
+    let succeeded = 0;
+    let failed = 0;
+
     try {
       for (let i = 0; i < total; i++) {
         const file = uploadedFiles[i];
         setUploadStatus({ current: i + 1, total, fileName: file.name });
-        await uploadFileToDrive(activeDrive, file, '', (pct) => {
-          const overall = Math.min(99, Math.round(((i + pct / 100) / total) * 100));
-          setUploadProgress(Math.max(2, overall));
-        });
+        try {
+          await uploadFileToDrive(activeDrive, file, '', (pct) => {
+            const overall = Math.min(99, Math.round(((i + pct / 100) / total) * 100));
+            setUploadProgress(Math.max(2, overall));
+          });
+          succeeded++;
+        } catch {
+          failed++;
+        }
       }
       setUploadProgress(100);
-      toast(`Uploaded ${total} file(s) to ${activeDrive.name} ☁️`, 'success');
-      await loadFiles(activeDrive);
-    } catch (err) {
-      toast('Upload failed. Please check network connection.', 'error');
+      if (succeeded > 0) {
+        toast(
+          failed > 0
+            ? `Uploaded ${succeeded}/${total} file(s) (${failed} failed)`
+            : `Uploaded ${succeeded} file(s) to ${activeDrive.name} ☁️`,
+          failed > 0 ? 'info' : 'success'
+        );
+        await loadFiles(activeDrive);
+      } else {
+        toast('Upload failed. Please check network connection.', 'error');
+      }
     } finally {
       setUploading(false);
       setUploadProgress(0);
@@ -333,7 +348,11 @@ export default function DriveScreen() {
                 disabled={uploading}
                 className="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-tg-blue hover:bg-tg-blue-dark disabled:opacity-60 text-white text-xs font-bold active:scale-95 transition-all shadow-xs cursor-pointer"
               >
-                <Upload className={`w-3.5 h-3.5 ${uploading ? 'animate-bounce' : ''}`} />
+                {uploading ? (
+                  <RefreshCw className="w-3.5 h-3.5 animate-spin" />
+                ) : (
+                  <Upload className="w-3.5 h-3.5" />
+                )}
                 <span>{uploading ? `${uploadProgress}%` : 'Upload'}</span>
               </button>
             </div>

@@ -2,7 +2,7 @@
 
 import React, { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { ArrowLeft, ExternalLink, QrCode, Trash2, Link2, Sparkles } from 'lucide-react';
+import { ArrowLeft, ExternalLink, QrCode, Trash2, Link2, Sparkles, RotateCw } from 'lucide-react';
 import { toast } from '@/components/ui/Toast';
 
 interface SavedSession {

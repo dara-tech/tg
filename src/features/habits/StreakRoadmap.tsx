@@ -1,10 +1,11 @@
 'use client';
 
 import React, { useState } from 'react';
-import { Check, X, ChevronRight } from 'lucide-react';
+import { Check, ChevronRight, X } from 'lucide-react';
 
 interface Milestone {
   hours: number;
+  day?: number;
   label: string;
   title: string;
   insight: string;
@@ -21,6 +22,7 @@ const MILESTONES: Milestone[] = [
   },
   {
     hours: 24,
+    day: 1,
     label: '24h',
     title: 'Day 1',
     insight: 'First 24h complete. Sleep & morning energy improve.',
@@ -28,6 +30,7 @@ const MILESTONES: Milestone[] = [
   },
   {
     hours: 72,
+    day: 3,
     label: '72h',
     title: 'Spark',
     insight: 'Brain fog lifts and willpower gets noticeably stronger.',
@@ -35,6 +38,7 @@ const MILESTONES: Milestone[] = [
   },
   {
     hours: 168,
+    day: 7,
     label: '7d',
     title: 'Warrior',
     insight: 'Testosterone & drive peak; confidence and focus rise.',
@@ -42,6 +46,7 @@ const MILESTONES: Milestone[] = [
   },
   {
     hours: 336,
+    day: 14,
     label: '14d',
     title: 'Momentum',
     insight: 'Deep mental clarity, calm mood, and steady energy.',
@@ -49,6 +54,7 @@ const MILESTONES: Milestone[] = [
   },
   {
     hours: 720,
+    day: 30,
     label: '30d',
     title: 'Master',
     insight: 'New neural pathways locked in. Discipline feels natural.',
@@ -56,6 +62,7 @@ const MILESTONES: Milestone[] = [
   },
   {
     hours: 2160,
+    day: 90,
     label: '90d',
     title: 'Legend',
     insight: 'Full 90-day transformation: peak vitality and mastery.',
@@ -73,7 +80,7 @@ export function StreakRoadmap({
   const currentHours = totalHours ?? bestStreak * 24;
   const nextMilestone = MILESTONES.find((m) => m.hours > currentHours) || MILESTONES[MILESTONES.length - 1];
   const [selectedHours, setSelectedHours] = useState<number>(nextMilestone.hours);
-  const [isFullScreen, setIsFullScreen] = useState<boolean>(false);
+  const [showFullMap, setShowFullMap] = useState<boolean>(false);
   const selected = MILESTONES.find((m) => m.hours === selectedHours) || nextMilestone;
 
   const progressPct = Math.min(100, Math.round((currentHours / nextMilestone.hours) * 100));
@@ -81,18 +88,18 @@ export function StreakRoadmap({
   return (
     <>
       <div
-        onClick={() => setIsFullScreen(true)}
+        onClick={() => setShowFullMap(true)}
         className="rounded-2xl bg-[#111216] border border-white/10 p-3.5 space-y-3 shadow-xl cursor-pointer active:scale-[0.99] transition-transform"
       >
         {/* Minimal Header */}
         <div className="flex items-center justify-between">
-          <span className="text-xs font-bold text-white/90 tracking-tight">Roadmap</span>
           <div className="flex items-center gap-1.5">
-            <span className="text-[11px] font-mono font-bold text-emerald-400">
-              {currentHours}h / {nextMilestone.label}
-            </span>
+            <span className="text-xs font-bold text-white/90 tracking-tight">Roadmap</span>
             <ChevronRight className="w-3.5 h-3.5 text-white/40" />
           </div>
+          <span className="text-[11px] font-mono font-bold text-emerald-400">
+            {currentHours}h / {nextMilestone.label}
+          </span>
         </div>
 
         {/* Horizontal Scroll-Right 3D Clay Icons */}
@@ -146,53 +153,54 @@ export function StreakRoadmap({
       </div>
 
       {/* Full-Screen 90-Day Roadmap Modal */}
-      {isFullScreen && (
-        <div className="fixed inset-0 z-[100] bg-black text-white flex flex-col safe-top">
+      {showFullMap && (
+        <div className="fixed inset-0 z-[100] bg-[#0A0A0C] text-white flex flex-col safe-top">
           <div className="flex items-center justify-between px-4 py-3 border-b border-white/10 shrink-0">
-            <div>
-              <h2 className="text-base font-bold">90-Day Roadmap</h2>
-              <p className="text-xs text-white/50 font-mono">
-                Day {Math.min(90, bestStreak)} / 90 · {currentHours}h
-              </p>
-            </div>
             <button
               type="button"
-              onClick={() => setIsFullScreen(false)}
-              className="w-8 h-8 rounded-full bg-white/10 flex items-center justify-center text-white/80 hover:text-white"
-              aria-label="Close"
+              onClick={() => setShowFullMap(false)}
+              className="w-8 h-8 rounded-full bg-white/10 flex items-center justify-center"
+              aria-label="Close Roadmap"
             >
               <X className="w-4 h-4" />
             </button>
+            <span className="text-sm font-bold">90-Day Roadmap</span>
+            <span className="text-xs font-mono font-bold text-emerald-400">
+              Day {Math.min(90, bestStreak)} / 90
+            </span>
           </div>
 
-          <div className="flex-1 overflow-y-auto p-4 space-y-5">
-            {/* 90-Day Grid */}
-            <div className="grid grid-cols-6 gap-2">
+          <div className="flex-1 overflow-y-auto p-4 space-y-4">
+            <div className="grid grid-cols-5 gap-2.5">
               {Array.from({ length: 90 }, (_, idx) => {
                 const day = idx + 1;
                 const done = day <= bestStreak;
                 const isCurrent = day === bestStreak + 1 || (bestStreak >= 90 && day === 90);
-                const milestone = MILESTONES.find((m) => m.hours === day * 24);
+                const milestone = MILESTONES.find((m) => m.day === day);
 
                 return (
                   <div
                     key={day}
-                    className={`aspect-square rounded-2xl flex flex-col items-center justify-center gap-0.5 text-xs font-mono transition-all ${
+                    className={`rounded-2xl p-2 flex flex-col items-center justify-center gap-1 min-h-[64px] border transition-all ${
                       done
-                        ? 'bg-emerald-500/20 border border-emerald-500/50 text-emerald-300'
+                        ? 'bg-emerald-500/15 border-emerald-500/40 text-emerald-300'
                         : isCurrent
-                          ? 'bg-white/10 border border-white/50 text-white'
-                          : 'bg-[#111216] border border-white/5 text-white/35'
+                          ? 'bg-white/10 border-white/40 text-white'
+                          : 'bg-white/[0.02] border-white/5 text-white/35'
                     }`}
                   >
                     {milestone ? (
                       <img
                         src={milestone.iconUrl}
                         alt={milestone.title}
-                        className={`w-6 h-6 object-contain ${done ? '' : 'opacity-45 grayscale'}`}
+                        className={`w-7 h-7 object-contain ${done ? 'opacity-100' : 'opacity-40 grayscale'}`}
                       />
-                    ) : null}
-                    <span className="text-[10px] font-bold">{day}</span>
+                    ) : (
+                      <span className="text-xs font-mono font-bold">{day}</span>
+                    )}
+                    <span className="text-[9px] font-medium opacity-75">
+                      {milestone ? milestone.title : `Day ${day}`}
+                    </span>
                   </div>
                 );
               })}

@@ -57,11 +57,32 @@ export async function parsePdfBook(file: File | Blob): Promise<ParsedPdfBook> {
   for (let i = 1; i <= maxPages; i++) {
     const page = await pdf.getPage(i);
     const content = await page.getTextContent();
-    const text = content.items
-      .map((item: any) => ('str' in item ? item.str : ''))
-      .join(' ')
-      .replace(/\s+/g, ' ')
-      .trim();
+    let lines: string[] = [];
+    let currentLine = '';
+    let lastY: number | null = null;
+
+    for (const rawItem of content.items as any[]) {
+      if (!('str' in rawItem)) continue;
+      const str = rawItem.str as string;
+      const y = Array.isArray(rawItem.transform) ? rawItem.transform[5] : null;
+
+      if (lastY !== null && y !== null && Math.abs(lastY - y) > 4) {
+        if (currentLine.trim()) lines.push(currentLine.trim());
+        // Larger vertical gap indicates a new paragraph
+        if (Math.abs(lastY - y) > 16) lines.push('');
+        currentLine = '';
+      }
+
+      currentLine += (currentLine && str && !currentLine.endsWith(' ') && !str.startsWith(' ') ? ' ' : '') + str;
+      if (rawItem.hasEOL) {
+        if (currentLine.trim()) lines.push(currentLine.trim());
+        currentLine = '';
+      }
+      if (y !== null) lastY = y;
+    }
+    if (currentLine.trim()) lines.push(currentLine.trim());
+
+    const text = lines.join('\n').replace(/\n{3,}/g, '\n\n').trim();
     if (text) {
       pages.push(text);
     }

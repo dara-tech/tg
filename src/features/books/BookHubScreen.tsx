@@ -116,16 +116,13 @@ function BookReader3D({ book, onClose }: { book: FreeBookSummary; onClose: () =>
         <button
           type="button"
           onClick={onClose}
-          className="px-3 py-1.5 rounded-xl bg-stone-900 text-stone-200 text-xs font-medium flex items-center gap-1"
+          className="w-9 h-9 rounded-full bg-stone-900 text-stone-200 flex items-center justify-center shrink-0"
+          aria-label="Close"
         >
           <X className="w-4 h-4" />
-          <span>Close</span>
         </button>
         <div className="flex-1 min-w-0 text-center">
           <div className="text-xs font-semibold text-stone-100 truncate">{book.title}</div>
-          <div className="text-[10px] text-stone-400 truncate">
-            {book.author} • p. {pageIndex + 1}/{Math.max(1, pages.length)}
-          </div>
         </div>
         <button
           type="button"

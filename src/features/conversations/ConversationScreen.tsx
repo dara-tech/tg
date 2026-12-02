@@ -1690,8 +1690,8 @@ export default function ConversationScreen() {
                         if (cur.trim()) pages.push(cur.trim());
                       }
                     }
-                  } catch {
-                    // Fallback to message text below
+                  } catch (err) {
+                    toast(err instanceof Error ? err.message : 'PDF download/parse failed', 'error');
                   }
                 }
 

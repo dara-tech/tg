@@ -1,50 +1,53 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import { useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import {
   BookOpen,
-  Camera,
   ChevronLeft,
   ChevronRight,
-  Copy,
+  Cloud,
   Languages,
   ListChecks,
   Loader2,
-  Plus,
   Search,
   Trash2,
+  Upload,
   X,
 } from 'lucide-react';
-import { useBooksStore, type BookItem } from '@/store/books.store';
-import {
-  enhanceNoteWithAI,
-  scanBookCoverWithAI,
-  scanBookPageWithAI,
-  type BookPageScanMode,
-} from '@/services/aiEnhance.service';
-import {
-  BOOK_CATEGORIES,
-  fetchFreeBooks,
-  loadFreeBookPages,
-  type BookCategoryId,
-  type FreeBookSummary,
-} from '@/services/booksApi';
+import { useBooksStore, type UploadedBook } from '@/store/books.store';
+import { enhanceNoteWithAI } from '@/services/aiEnhance.service';
+import { getActiveDriveId, getConnectedDrives, uploadFileToDrive } from '@/features/drive/drive.service';
 import { toast } from '@/components/ui/Toast';
 
-function readFileAsDataUrl(file: File): Promise<{ dataUrl: string; mimeType: string }> {
-  return new Promise((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onload = () => resolve({ dataUrl: String(reader.result || ''), mimeType: file.type || 'image/jpeg' });
-    reader.onerror = () => reject(new Error('Failed to read image'));
-    reader.readAsDataURL(file);
-  });
+function paginateText(raw: string): string[] {
+  const cleaned = raw.replace(/\r\n/g, '\n').replace(/\n{3,}/g, '\n\n').trim();
+  if (!cleaned) return ['Empty book file.'];
+  const words = cleaned.split(/\s+/);
+  const pages: string[] = [];
+  let current = '';
+  for (const w of words) {
+    if ((current + ' ' + w).length > 900) {
+      pages.push(current.trim());
+      current = w;
+    } else {
+      current += (current ? ' ' : '') + w;
+    }
+  }
+  if (current.trim()) pages.push(current.trim());
+  return pages;
 }
 
-function BookReader3D({ book, onClose }: { book: FreeBookSummary; onClose: () => void }) {
-  const [pages, setPages] = useState<string[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [pageIndex, setPageIndex] = useState(0);
+function BookReader3D({
+  book,
+  onPageChange,
+  onClose,
+}: {
+  book: UploadedBook;
+  onPageChange: (page: number) => void;
+  onClose: () => void;
+}) {
+  const [pageIndex, setPageIndex] = useState(book.currentPage || 0);
   const [flipDir, setFlipDir] = useState<'next' | 'prev' | null>(null);
 
   const [aiMode, setAiMode] = useState<'explain' | 'translate' | 'summarize'>('explain');
@@ -52,26 +55,16 @@ function BookReader3D({ book, onClose }: { book: FreeBookSummary; onClose: () =>
   const [aiResult, setAiResult] = useState<string | null>(null);
   const touchStartX = useRef<number | null>(null);
 
-  useEffect(() => {
-    let active = true;
-    setLoading(true);
-    loadFreeBookPages(book).then((p) => {
-      if (!active) return;
-      setPages(p);
-      setPageIndex(0);
-      setLoading(false);
-    });
-    return () => {
-      active = false;
-    };
-  }, [book]);
+  const pages = book.pages.length > 0 ? book.pages : ['Empty book.'];
 
   const goNext = () => {
     if (pageIndex >= pages.length - 1 || flipDir) return;
     setFlipDir('next');
     setAiResult(null);
     setTimeout(() => {
-      setPageIndex((i) => Math.min(pages.length - 1, i + 1));
+      const next = Math.min(pages.length - 1, pageIndex + 1);
+      setPageIndex(next);
+      onPageChange(next);
       setFlipDir(null);
     }, 480);
   };
@@ -81,7 +74,9 @@ function BookReader3D({ book, onClose }: { book: FreeBookSummary; onClose: () =>
     setFlipDir('prev');
     setAiResult(null);
     setTimeout(() => {
-      setPageIndex((i) => Math.max(0, i - 1));
+      const prev = Math.max(0, pageIndex - 1);
+      setPageIndex(prev);
+      onPageChange(prev);
       setFlipDir(null);
     }, 480);
   };
@@ -91,11 +86,9 @@ function BookReader3D({ book, onClose }: { book: FreeBookSummary; onClose: () =>
     setAiLoading(true);
     try {
       const pageText = pages[pageIndex] || '';
-      const isPlaceholder = pageText.includes('No plain-text version is available') || pageText.includes('Preview mode:');
       const noteMode = mode === 'translate' ? 'translate' : 'summarize';
-      const promptInput = isPlaceholder
-        ? `Book: "${book.title}" by ${book.author}.\nGive a clear, helpful explanation of what this book is about, its main themes, and 3 key takeaways.`
-        : mode === 'explain'
+      const promptInput =
+        mode === 'explain'
           ? `Explain Page ${pageIndex + 1} of "${book.title}" clearly in simple terms:\n\n${pageText}`
           : pageText;
       const res = await enhanceNoteWithAI(promptInput, noteMode);
@@ -127,8 +120,8 @@ function BookReader3D({ book, onClose }: { book: FreeBookSummary; onClose: () =>
         <button
           type="button"
           onClick={() => runAi('explain')}
-          disabled={loading || aiLoading}
-          className="px-3 py-1.5 rounded-xl bg-amber-500 text-stone-950 text-xs font-semibold flex items-center gap-1 disabled:opacity-50"
+          disabled={aiLoading}
+          className="px-3 py-1.5 rounded-xl bg-amber-500 text-stone-950 text-xs font-semibold flex items-center gap-1 disabled:opacity-50 shrink-0"
         >
           {aiLoading ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <BookOpen className="w-3.5 h-3.5" />}
           <span>Explain</span>
@@ -148,88 +141,57 @@ function BookReader3D({ book, onClose }: { book: FreeBookSummary; onClose: () =>
           else if (dx > 45) goPrev();
         }}
       >
-        {loading ? (
-          <div className="w-full max-w-4xl h-full max-h-[620px] flex items-stretch gap-0">
-            <div className="hidden md:flex flex-1 bg-stone-900/80 rounded-l-2xl p-6 flex-col justify-between animate-pulse border-r border-stone-800">
-              <div className="h-3 w-1/3 bg-stone-800 rounded" />
-              <div className="space-y-3 my-4">
-                <div className="h-3 w-full bg-stone-800 rounded" />
-                <div className="h-3 w-11/12 bg-stone-800 rounded" />
-                <div className="h-3 w-5/6 bg-stone-800 rounded" />
-                <div className="h-3 w-full bg-stone-800 rounded" />
-                <div className="h-3 w-4/5 bg-stone-800 rounded" />
-              </div>
-              <div className="h-3 w-1/4 mx-auto bg-stone-800 rounded" />
+        <div className="relative w-full max-w-4xl h-full max-h-[620px] flex items-stretch preserve-3d">
+          <div className="hidden md:flex flex-1 bg-[#f6efe2] text-stone-800 rounded-l-2xl shadow-2xl border-r border-stone-300/80 p-6 flex-col justify-between overflow-hidden relative">
+            <div className="text-[11px] font-medium text-stone-500 flex justify-between">
+              <span className="truncate">{book.title}</span>
+              <span>p. {pageIndex + 1}</span>
             </div>
-            <div className="flex-1 bg-stone-900 rounded-2xl md:rounded-l-none md:rounded-r-2xl p-5 flex flex-col justify-between animate-pulse">
-              <div className="h-3 w-1/3 bg-stone-800 rounded" />
-              <div className="space-y-3 my-4">
-                <div className="h-3 w-full bg-stone-800 rounded" />
-                <div className="h-3 w-11/12 bg-stone-800 rounded" />
-                <div className="h-3 w-5/6 bg-stone-800 rounded" />
-                <div className="h-3 w-full bg-stone-800 rounded" />
-                <div className="h-3 w-3/4 bg-stone-800 rounded" />
-              </div>
-              <div className="flex justify-between pt-2 border-t border-stone-800">
-                <div className="h-7 w-16 bg-stone-800 rounded-lg" />
-                <div className="h-4 w-12 bg-stone-800 rounded self-center" />
-                <div className="h-7 w-16 bg-stone-800 rounded-lg" />
-              </div>
+            <div className="flex-1 overflow-y-auto py-3 text-sm leading-relaxed font-serif whitespace-pre-wrap">
+              {currentText}
             </div>
+            <div className="text-[10px] text-stone-400 text-center">Swipe or tap Next to flip</div>
           </div>
-        ) : (
-          <div className="relative w-full max-w-4xl h-full max-h-[620px] flex items-stretch preserve-3d">
-            <div className="hidden md:flex flex-1 bg-[#f6efe2] text-stone-800 rounded-l-2xl shadow-2xl border-r border-stone-300/80 p-6 flex-col justify-between overflow-hidden relative">
-              <div className="text-[11px] font-medium text-stone-500 flex justify-between">
-                <span className="truncate">{book.title}</span>
-                <span>p. {pageIndex + 1}</span>
-              </div>
-              <div className="flex-1 overflow-y-auto py-3 text-sm leading-relaxed font-serif whitespace-pre-wrap">
-                {currentText}
-              </div>
-              <div className="text-[10px] text-stone-400 text-center">Swipe or tap Next to flip</div>
-            </div>
 
-            <div
-              className={`flex-1 bg-[#fbf6ec] text-stone-800 rounded-2xl md:rounded-l-none md:rounded-r-2xl shadow-2xl p-5 flex flex-col justify-between overflow-hidden relative preserve-3d ${
-                flipDir === 'next' ? 'animate-book-flip-next' : flipDir === 'prev' ? 'animate-book-flip-prev' : ''
-              }`}
-            >
-              <div className="text-[11px] font-medium text-stone-500 flex justify-between">
-                <span className="md:hidden truncate">{book.title}</span>
-                <span className="hidden md:inline">Next Page</span>
-                <span>p. {Math.min(pages.length, pageIndex + (typeof window !== 'undefined' && window.innerWidth >= 768 ? 2 : 1))}</span>
-              </div>
-              <div className="flex-1 overflow-y-auto py-3 text-sm leading-relaxed font-serif whitespace-pre-wrap">
-                <span className="md:hidden">{currentText}</span>
-                <span className="hidden md:inline">{nextText || '— End of preview —'}</span>
-              </div>
-              <div className="flex items-center justify-between pt-2 border-t border-stone-300/60">
-                <button
-                  type="button"
-                  onClick={goPrev}
-                  disabled={pageIndex <= 0 || Boolean(flipDir)}
-                  className="px-3 py-1.5 rounded-lg bg-stone-200 text-stone-800 text-xs font-medium flex items-center gap-1 disabled:opacity-40"
-                >
-                  <ChevronLeft className="w-4 h-4" />
-                  Prev
-                </button>
-                <span className="text-[11px] text-stone-500">
-                  {pageIndex + 1} / {pages.length}
-                </span>
-                <button
-                  type="button"
-                  onClick={goNext}
-                  disabled={pageIndex >= pages.length - 1 || Boolean(flipDir)}
-                  className="px-3 py-1.5 rounded-lg bg-stone-200 text-stone-800 text-xs font-medium flex items-center gap-1 disabled:opacity-40"
-                >
-                  Next
-                  <ChevronRight className="w-4 h-4" />
-                </button>
-              </div>
+          <div
+            className={`flex-1 bg-[#fbf6ec] text-stone-800 rounded-2xl md:rounded-l-none md:rounded-r-2xl shadow-2xl p-5 flex flex-col justify-between overflow-hidden relative preserve-3d ${
+              flipDir === 'next' ? 'animate-book-flip-next' : flipDir === 'prev' ? 'animate-book-flip-prev' : ''
+            }`}
+          >
+            <div className="text-[11px] font-medium text-stone-500 flex justify-between">
+              <span className="md:hidden truncate">{book.title}</span>
+              <span className="hidden md:inline">Next Page</span>
+              <span>p. {Math.min(pages.length, pageIndex + (typeof window !== 'undefined' && window.innerWidth >= 768 ? 2 : 1))}</span>
+            </div>
+            <div className="flex-1 overflow-y-auto py-3 text-sm leading-relaxed font-serif whitespace-pre-wrap">
+              <span className="md:hidden">{currentText}</span>
+              <span className="hidden md:inline">{nextText || '— End of book —'}</span>
+            </div>
+            <div className="flex items-center justify-between pt-2 border-t border-stone-300/60">
+              <button
+                type="button"
+                onClick={goPrev}
+                disabled={pageIndex <= 0 || Boolean(flipDir)}
+                className="px-3 py-1.5 rounded-lg bg-stone-200 text-stone-800 text-xs font-medium flex items-center gap-1 disabled:opacity-40"
+              >
+                <ChevronLeft className="w-4 h-4" />
+                Prev
+              </button>
+              <span className="text-[11px] text-stone-500">
+                {pageIndex + 1} / {pages.length}
+              </span>
+              <button
+                type="button"
+                onClick={goNext}
+                disabled={pageIndex >= pages.length - 1 || Boolean(flipDir)}
+                className="px-3 py-1.5 rounded-lg bg-stone-200 text-stone-800 text-xs font-medium flex items-center gap-1 disabled:opacity-40"
+              >
+                Next
+                <ChevronRight className="w-4 h-4" />
+              </button>
             </div>
           </div>
-        )}
+        </div>
       </div>
 
       {(aiLoading || aiResult) && (
@@ -289,257 +251,76 @@ function BookReader3D({ book, onClose }: { book: FreeBookSummary; onClose: () =>
 
 export default function BookHubScreen() {
   const router = useRouter();
-  const { books, addBook, updateProgress, deleteBook, addHighlight, removeHighlight } = useBooksStore();
+  const { books, addBook, updateProgress, deleteBook } = useBooksStore();
 
-  const [category, setCategory] = useState<BookCategoryId | 'shelf'>('trending');
-  const [searchInput, setSearchInput] = useState('');
-  const [submittedQuery, setSubmittedQuery] = useState('');
-  const [freeBooks, setFreeBooks] = useState<FreeBookSummary[]>([]);
-  const [loadingBooks, setLoadingBooks] = useState(true);
-  const [readingBook, setReadingBook] = useState<FreeBookSummary | null>(null);
+  const [query, setQuery] = useState('');
+  const [uploading, setUploading] = useState(false);
+  const [uploadPct, setUploadPct] = useState(0);
+  const [readingBookId, setReadingBookId] = useState<string | null>(null);
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
 
-  const [activeBookId, setActiveBookId] = useState<string | null>(null);
-  const [showAddModal, setShowAddModal] = useState(false);
-  const [title, setTitle] = useState('');
-  const [author, setAuthor] = useState('');
-  const [totalPages, setTotalPages] = useState('250');
-  const [coverDataUrl, setCoverDataUrl] = useState<string | undefined>(undefined);
-  const [isScanningCover, setIsScanningCover] = useState(false);
+  const readingBook = books.find((b) => b.id === readingBookId) || null;
 
-  const [scanMode, setScanMode] = useState<BookPageScanMode>('summary');
-  const [isScanningPage, setIsScanningPage] = useState(false);
+  const filteredBooks = books.filter((b) => {
+    const q = query.trim().toLowerCase();
+    if (!q) return true;
+    return b.title.toLowerCase().includes(q) || b.fileName.toLowerCase().includes(q);
+  });
 
-  const coverInputRef = useRef<HTMLInputElement | null>(null);
-  const pageInputRef = useRef<HTMLInputElement | null>(null);
-
-  useEffect(() => {
-    if (category === 'shelf') return;
-    let active = true;
-    setLoadingBooks(true);
-    fetchFreeBooks(category, submittedQuery)
-      .then((res) => {
-        if (active) setFreeBooks(res);
-      })
-      .catch(() => {
-        if (active) setFreeBooks([]);
-      })
-      .finally(() => {
-        if (active) setLoadingBooks(false);
-      });
-    return () => {
-      active = false;
-    };
-  }, [category, submittedQuery]);
-
-  const activeBook: BookItem | undefined = books.find((b) => b.id === activeBookId);
-
-  const handleCoverFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handleUploadFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     e.target.value = '';
     if (!file) return;
-    setIsScanningCover(true);
-    try {
-      const { dataUrl, mimeType } = await readFileAsDataUrl(file);
-      setCoverDataUrl(dataUrl);
-      const info = await scanBookCoverWithAI(dataUrl, mimeType);
-      setTitle(info.title);
-      setAuthor(info.author);
-      setTotalPages(String(info.totalPages));
-      toast('Book cover recognized!', 'success');
-    } catch (err) {
-      toast(err instanceof Error ? err.message : 'Could not scan cover', 'error');
-    } finally {
-      setIsScanningCover(false);
-    }
-  };
 
-  const handleAddBook = () => {
-    if (!title.trim()) {
-      toast('Enter a book title', 'info');
-      return;
-    }
-    const id = addBook({
-      title: title.trim(),
-      author: author.trim() || 'Unknown Author',
-      totalPages: Math.max(1, Number(totalPages) || 250),
-      currentPage: 0,
-      coverDataUrl,
-    });
-    setTitle('');
-    setAuthor('');
-    setTotalPages('250');
-    setCoverDataUrl(undefined);
-    setShowAddModal(false);
-    setCategory('shelf');
-    setActiveBookId(id);
-    toast('Book added to shelf', 'success');
-  };
+    setUploading(true);
+    setUploadPct(0);
 
-  const handlePageFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    e.target.value = '';
-    if (!file || !activeBook) return;
-    setIsScanningPage(true);
     try {
-      const { dataUrl, mimeType } = await readFileAsDataUrl(file);
-      const result = await scanBookPageWithAI(dataUrl, scanMode, mimeType);
-      if (result) {
-        addHighlight(activeBook.id, {
-          page: activeBook.currentPage || undefined,
-          text: result,
-          mode: scanMode,
-        });
-        toast('Page scanned & saved', 'success');
+      const text = await file.text();
+      const pages = paginateText(text);
+      const cleanTitle = file.name.replace(/\.[^/.]+$/, '').replace(/[_-]+/g, ' ').trim() || file.name;
+
+      let uploadedToDrive = false;
+      const drives = getConnectedDrives();
+      const activeId = getActiveDriveId();
+      const activeDrive = drives.find((d) => d.id === activeId) || drives[0];
+
+      if (activeDrive) {
+        try {
+          await uploadFileToDrive(activeDrive, file, `📚 Book Hub: ${cleanTitle}`, (pct) => {
+            setUploadPct(pct);
+          });
+          uploadedToDrive = true;
+        } catch {
+          toast('Saved locally (Cloud Drive upload failed)', 'info');
+        }
+      } else {
+        toast('Saved locally (Connect a Drive channel for cloud backup)', 'info');
       }
+
+      const id = addBook({
+        title: cleanTitle,
+        author: 'Uploaded Book',
+        fileName: file.name,
+        pages,
+        currentPage: 0,
+        uploadedToDrive,
+      });
+
+      if (uploadedToDrive) {
+        toast(`"${cleanTitle}" uploaded to Cloud Storage`, 'success');
+      }
+      setReadingBookId(id);
     } catch (err) {
-      toast(err instanceof Error ? err.message : 'Failed to scan page', 'error');
+      toast(err instanceof Error ? err.message : 'Failed to read book file', 'error');
     } finally {
-      setIsScanningPage(false);
+      setUploading(false);
+      setUploadPct(0);
     }
   };
-
-  if (activeBook) {
-    const pct = activeBook.totalPages > 0
-      ? Math.min(100, Math.round((activeBook.currentPage / activeBook.totalPages) * 100))
-      : 0;
-
-    return (
-      <div className="flex-1 min-h-0 flex flex-col h-full bg-tg-bg text-tg-text overflow-hidden">
-        <header className="sticky top-0 z-20 shrink-0 bg-tg-bg/95 backdrop-blur-2xl border-b border-tg-border/15 safe-top">
-          <div className="h-[52px] px-2 flex items-center justify-between gap-2">
-            <button
-              type="button"
-              onClick={() => setActiveBookId(null)}
-              className="w-9 h-9 rounded-full flex items-center justify-center hover:bg-tg-surface"
-            >
-              <ChevronLeft className="w-5 h-5" />
-            </button>
-            <div className="flex-1 min-w-0 text-center">
-              <div className="text-sm font-semibold truncate">{activeBook.title}</div>
-              <div className="text-[11px] text-tg-text-hint truncate">{activeBook.author}</div>
-            </div>
-            <button
-              type="button"
-              onClick={() => {
-                deleteBook(activeBook.id);
-                setActiveBookId(null);
-                toast('Book removed', 'info');
-              }}
-              className="w-9 h-9 rounded-full flex items-center justify-center text-red-400 hover:bg-red-500/10"
-            >
-              <Trash2 className="w-4 h-4" />
-            </button>
-          </div>
-        </header>
-
-        <div className="flex-1 overflow-y-auto p-4 space-y-4">
-          <div className="bg-tg-surface rounded-2xl p-4 border border-tg-border/25 space-y-3">
-            <div className="flex items-center justify-between text-xs">
-              <span className="font-medium text-tg-text">Reading Progress</span>
-              <span className="text-tg-blue font-semibold">{pct}%</span>
-            </div>
-            <div className="h-2 rounded-full bg-tg-bg overflow-hidden">
-              <div className="h-full bg-tg-blue transition-all" style={{ width: `${pct}%` }} />
-            </div>
-            <div className="flex items-center gap-2 text-xs">
-              <span className="text-tg-text-hint">Page:</span>
-              <input
-                type="number"
-                min={0}
-                max={activeBook.totalPages}
-                value={activeBook.currentPage}
-                onChange={(e) => updateProgress(activeBook.id, Number(e.target.value) || 0)}
-                className="w-20 bg-tg-bg border border-tg-border/30 rounded-lg px-2 py-1 text-xs text-tg-text focus:outline-none"
-              />
-              <span className="text-tg-text-hint">/ {activeBook.totalPages}</span>
-            </div>
-          </div>
-
-          <div className="bg-tg-surface rounded-2xl p-4 border border-tg-border/25 space-y-3">
-            <div className="text-xs font-semibold text-tg-text">Snap Physical Page → AI</div>
-            <div className="grid grid-cols-4 gap-1.5">
-              {(
-                [
-                  { id: 'summary', label: 'Summarize' },
-                  { id: 'translate', label: 'Translate' },
-                  { id: 'quote', label: 'Quote' },
-                  { id: 'explain', label: 'Explain' },
-                ] as const
-              ).map((m) => (
-                <button
-                  key={m.id}
-                  type="button"
-                  onClick={() => setScanMode(m.id)}
-                  className={`py-1.5 rounded-lg text-[11px] font-medium transition-colors ${
-                    scanMode === m.id
-                      ? 'bg-tg-blue text-white'
-                      : 'bg-tg-bg text-tg-text-hint hover:text-tg-text'
-                  }`}
-                >
-                  {m.label}
-                </button>
-              ))}
-            </div>
-            <input
-              ref={pageInputRef}
-              type="file"
-              accept="image/*"
-              capture="environment"
-              onChange={handlePageFile}
-              className="hidden"
-            />
-            <button
-              type="button"
-              disabled={isScanningPage}
-              onClick={() => pageInputRef.current?.click()}
-              className="w-full py-2.5 rounded-xl bg-tg-blue text-white text-xs font-semibold flex items-center justify-center gap-2 disabled:opacity-60"
-            >
-              {isScanningPage ? <Loader2 className="w-4 h-4 animate-spin" /> : <Camera className="w-4 h-4" />}
-              <span>{isScanningPage ? 'Reading page with AI...' : 'Snap Page Photo'}</span>
-            </button>
-          </div>
-
-          <div className="space-y-2">
-            <div className="text-xs font-semibold text-tg-text-hint uppercase tracking-wider px-1">
-              Saved Highlights ({activeBook.highlights.length})
-            </div>
-            {activeBook.highlights.map((h) => (
-              <div key={h.id} className="bg-tg-surface rounded-xl p-3 border border-tg-border/20 space-y-2">
-                <div className="flex items-center justify-between text-[10px] text-tg-text-hint">
-                  <span className="uppercase font-semibold text-tg-blue">
-                    {h.mode}{h.page ? ` • p.${h.page}` : ''}
-                  </span>
-                  <div className="flex items-center gap-2">
-                    <button
-                      type="button"
-                      onClick={() => {
-                        navigator.clipboard.writeText(h.text);
-                        toast('Copied', 'success');
-                      }}
-                    >
-                      <Copy className="w-3.5 h-3.5" />
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => removeHighlight(activeBook.id, h.id)}
-                      className="text-red-400"
-                    >
-                      <Trash2 className="w-3.5 h-3.5" />
-                    </button>
-                  </div>
-                </div>
-                <p className="text-xs text-tg-text whitespace-pre-wrap leading-relaxed">{h.text}</p>
-              </div>
-            ))}
-          </div>
-        </div>
-      </div>
-    );
-  }
 
   return (
     <div className="flex-1 min-h-0 flex flex-col h-full bg-tg-bg text-tg-text overflow-hidden">
-      {/* Top Bar: Consistent with other screens */}
       <header className="sticky top-0 z-20 shrink-0 bg-tg-bg/95 backdrop-blur-2xl border-b border-tg-border/15 safe-top">
         <div className="h-[52px] px-2 flex items-center justify-between">
           <button
@@ -550,162 +331,117 @@ export default function BookHubScreen() {
             <ChevronLeft className="w-5 h-5" />
           </button>
           <span className="text-[15px] font-semibold text-tg-text">My Book</span>
-          <div className="w-9 h-9 shrink-0" />
+          <input
+            ref={fileInputRef}
+            type="file"
+            accept=".txt,.md,text/plain"
+            onChange={handleUploadFile}
+            className="hidden"
+          />
+          <button
+            type="button"
+            disabled={uploading}
+            onClick={() => fileInputRef.current?.click()}
+            className="px-3 py-1.5 rounded-full bg-tg-blue text-white text-xs font-medium flex items-center gap-1.5 disabled:opacity-60 shrink-0"
+          >
+            {uploading ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Upload className="w-3.5 h-3.5" />}
+            <span>{uploading ? `${uploadPct}%` : 'Upload'}</span>
+          </button>
         </div>
 
         <div className="px-3 pb-2.5">
-          <form
-            onSubmit={(e) => {
-              e.preventDefault();
-              if (category === 'shelf') setCategory('trending');
-              setSubmittedQuery(searchInput.trim());
-            }}
-            className="relative"
-          >
+          <div className="relative">
             <Search className="w-3.5 h-3.5 text-tg-text-hint absolute left-3 top-1/2 -translate-y-1/2" />
             <input
               type="text"
-              value={searchInput}
-              onChange={(e) => {
-                setSearchInput(e.target.value);
-                if (!e.target.value.trim()) setSubmittedQuery('');
-              }}
-              placeholder="Search books, authors..."
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              placeholder="Search your uploaded books..."
               className="w-full bg-tg-surface border border-tg-border/25 rounded-xl pl-8 pr-3 py-1.5 text-xs text-tg-text placeholder:text-tg-text-hint focus:outline-none"
             />
-          </form>
-        </div>
-
-        {/* Category Pills (Trending by default) */}
-        <div className="px-3 pb-2.5 flex items-center gap-1.5 overflow-x-auto no-scrollbar">
-          {BOOK_CATEGORIES.map((cat) => {
-            const active = category === cat.id && !submittedQuery;
-            return (
-              <button
-                key={cat.id}
-                type="button"
-                onClick={() => {
-                  setSubmittedQuery('');
-                  setSearchInput('');
-                  setCategory(cat.id);
-                }}
-                className={`px-3 py-1 rounded-full text-[11px] font-medium whitespace-nowrap transition-colors ${
-                  active ? 'bg-tg-blue text-white' : 'bg-tg-surface text-tg-text-hint hover:text-tg-text'
-                }`}
-              >
-                {cat.label}
-              </button>
-            );
-          })}
-          <button
-            type="button"
-            onClick={() => setCategory('shelf')}
-            className={`px-3 py-1 rounded-full text-[11px] font-medium whitespace-nowrap transition-colors ${
-              category === 'shelf' ? 'bg-tg-blue text-white' : 'bg-tg-surface text-tg-text-hint hover:text-tg-text'
-            }`}
-          >
-            My Shelf ({books.length})
-          </button>
+          </div>
         </div>
       </header>
 
       <div className="flex-1 overflow-y-auto p-3.5 pb-24">
-        {category === 'shelf' ? (
-          books.length === 0 ? (
-            <div className="flex flex-col items-center justify-center py-16 text-center space-y-3">
-              <BookOpen className="w-10 h-10 text-tg-blue opacity-80" />
-              <p className="text-xs text-tg-text-hint max-w-xs">
-                Tap + to snap a physical book cover and track your reading.
+        {filteredBooks.length === 0 ? (
+          <div className="flex flex-col items-center justify-center py-20 text-center space-y-3">
+            <div className="w-14 h-14 rounded-2xl bg-tg-blue/15 text-tg-blue flex items-center justify-center">
+              <BookOpen className="w-7 h-7" />
+            </div>
+            <div>
+              <p className="text-sm font-semibold text-tg-text">No Books Uploaded Yet</p>
+              <p className="text-xs text-tg-text-hint mt-1 max-w-xs">
+                Upload a `.txt` or `.md` book to read it in 3D, auto-save to Cloud Storage, and use AI Explain on every page.
               </p>
             </div>
-          ) : (
-            <div className="space-y-2.5">
-              {books.map((b) => {
-                const pct = b.totalPages > 0 ? Math.min(100, Math.round((b.currentPage / b.totalPages) * 100)) : 0;
-                return (
+            <button
+              type="button"
+              disabled={uploading}
+              onClick={() => fileInputRef.current?.click()}
+              className="px-4 py-2 rounded-xl bg-tg-blue text-white text-xs font-semibold flex items-center gap-1.5"
+            >
+              <Upload className="w-3.5 h-3.5" />
+              <span>Upload Book</span>
+            </button>
+          </div>
+        ) : (
+          <div className="space-y-2.5">
+            {filteredBooks.map((b) => {
+              const pct = b.pages.length > 1 ? Math.round((b.currentPage / (b.pages.length - 1)) * 100) : 100;
+              return (
+                <div
+                  key={b.id}
+                  className="bg-tg-surface rounded-2xl p-3 border border-tg-border/20 flex items-center gap-3"
+                >
                   <button
-                    key={b.id}
                     type="button"
-                    onClick={() => setActiveBookId(b.id)}
-                    className="w-full bg-tg-surface rounded-2xl p-3 border border-tg-border/20 flex items-center gap-3 text-left"
+                    onClick={() => setReadingBookId(b.id)}
+                    className="flex-1 min-w-0 flex items-center gap-3 text-left"
                   >
-                    {b.coverDataUrl ? (
-                      <img src={b.coverDataUrl} alt={b.title} className="w-11 h-14 rounded-lg object-cover shrink-0" />
-                    ) : (
-                      <div className="w-11 h-14 rounded-lg bg-tg-blue/15 text-tg-blue flex items-center justify-center shrink-0">
-                        <BookOpen className="w-5 h-5" />
-                      </div>
-                    )}
+                    <div className="w-11 h-14 rounded-xl bg-tg-blue/15 text-tg-blue flex items-center justify-center shrink-0">
+                      <BookOpen className="w-5 h-5" />
+                    </div>
                     <div className="flex-1 min-w-0 space-y-1">
-                      <div className="text-xs font-semibold text-tg-text truncate">{b.title}</div>
-                      <div className="text-[11px] text-tg-text-hint truncate">{b.author}</div>
-                      <div className="flex items-center gap-2 pt-0.5">
-                        <div className="flex-1 h-1.5 rounded-full bg-tg-bg overflow-hidden">
-                          <div className="h-full bg-tg-blue" style={{ width: `${pct}%` }} />
-                        </div>
-                        <span className="text-[10px] text-tg-text-hint">
-                          {b.currentPage}/{b.totalPages}
-                        </span>
+                      <div className="flex items-center gap-1.5">
+                        <span className="text-xs font-semibold text-tg-text truncate">{b.title}</span>
+                        {b.uploadedToDrive && (
+                          <Cloud className="w-3.5 h-3.5 text-emerald-500 shrink-0" aria-label="Backed up to Cloud" />
+                        )}
+                      </div>
+                      <div className="text-[11px] text-tg-text-hint truncate">
+                        {b.pages.length} pages • p. {b.currentPage + 1}
+                      </div>
+                      <div className="h-1.5 rounded-full bg-tg-bg overflow-hidden">
+                        <div className="h-full bg-tg-blue" style={{ width: `${pct}%` }} />
                       </div>
                     </div>
                   </button>
-                );
-              })}
-            </div>
-          )
-        ) : loadingBooks ? (
-          <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3">
-            {Array.from({ length: 8 }).map((_, i) => (
-              <div
-                key={i}
-                className="bg-tg-surface border border-tg-border/20 rounded-2xl p-2 flex flex-col animate-pulse"
-              >
-                <div className="aspect-[2/3] w-full rounded-xl bg-tg-bg mb-2" />
-                <div className="h-3 w-5/6 bg-tg-bg rounded mb-1.5" />
-                <div className="h-2.5 w-1/2 bg-tg-bg rounded" />
-              </div>
-            ))}
-          </div>
-        ) : (
-          <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3">
-            {freeBooks.map((book) => (
-              <button
-                key={book.id}
-                type="button"
-                onClick={() => setReadingBook(book)}
-                className="group bg-tg-surface border border-tg-border/20 hover:border-tg-blue/50 rounded-2xl p-2 flex flex-col text-left transition-all"
-              >
-                <div className="aspect-[2/3] w-full rounded-xl overflow-hidden bg-tg-bg mb-2">
-                  {book.coverUrl ? (
-                    <img
-                      src={book.coverUrl}
-                      alt={book.title}
-                      loading="lazy"
-                      onError={(e) => {
-                        e.currentTarget.style.display = 'none';
-                        const fallback = e.currentTarget.nextElementSibling as HTMLElement | null;
-                        if (fallback) fallback.style.display = 'flex';
-                      }}
-                      className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
-                    />
-                  ) : null}
-                  <div
-                    style={{ display: book.coverUrl ? 'none' : 'flex' }}
-                    className="w-full h-full flex-col items-center justify-center p-3 text-center bg-gradient-to-br from-emerald-950/60 to-stone-900 text-tg-text-hint"
+                  <button
+                    type="button"
+                    onClick={() => {
+                      deleteBook(b.id);
+                      toast('Book removed', 'info');
+                    }}
+                    className="p-2 text-red-400 hover:bg-red-500/10 rounded-xl shrink-0"
+                    aria-label="Delete book"
                   >
-                    <BookOpen className="w-7 h-7 text-emerald-500/80 mb-1.5" />
-                    <span className="text-[10px] font-medium text-stone-300 line-clamp-2">{book.title}</span>
-                  </div>
+                    <Trash2 className="w-4 h-4" />
+                  </button>
                 </div>
-                <div className="text-xs font-semibold text-tg-text line-clamp-2 leading-snug">{book.title}</div>
-                <div className="text-[10px] text-tg-text-hint truncate mt-0.5">{book.author}</div>
-              </button>
-            ))}
+              );
+            })}
           </div>
         )}
       </div>
 
-      {readingBook && <BookReader3D book={readingBook} onClose={() => setReadingBook(null)} />}
+      {readingBook && (
+        <BookReader3D
+          book={readingBook}
+          onPageChange={(p) => updateProgress(readingBook.id, p)}
+          onClose={() => setReadingBookId(null)}
+        />
+      )}
     </div>
   );
 }

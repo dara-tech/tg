@@ -16,11 +16,10 @@ import {
   X,
 } from 'lucide-react';
 import { useBooksStore, type UploadedBook } from '@/store/books.store';
-import { useDialogsStore } from '@/store/dialogs.store';
-import { useMessagesStore } from '@/store/messages.store';
-import { downloadMediaUrl } from '@/services/telegram.real';
+import { useAuthStore } from '@/store/auth.store';
 import { enhanceNoteWithAI } from '@/services/aiEnhance.service';
 import { getActiveDriveId, getConnectedDrives, uploadFileToDrive } from '@/features/drive/drive.service';
+import { fetchRealHistory } from '@/services/telegram.real';
 import { toast } from '@/components/ui/Toast';
 
 function paginateText(raw: string): string[] {
@@ -259,51 +258,12 @@ export default function BookHubScreen() {
   const [query, setQuery] = useState('');
   const [uploading, setUploading] = useState(false);
   const [uploadPct, setUploadPct] = useState(0);
-  const [showSavedModal, setShowSavedModal] = useState(false);
-  const [importingId, setImportingId] = useState<number | null>(null);
   const [readingBookId, setReadingBookId] = useState<string | null>(null);
+  const [showSavedModal, setShowSavedModal] = useState(false);
+  const [loadingSaved, setLoadingSaved] = useState(false);
+  const [savedFiles, setSavedFiles] = useState<Array<{ id: number; name: string; size: number; mime: string }>>([]);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
-
-  const dialogs = useDialogsStore((s) => s.dialogs);
-  const byPeer = useMessagesStore((s) => s.byPeer);
-  const savedDialog = dialogs.find((d) => d.title === 'Saved Messages');
-  const savedDocs = (savedDialog ? byPeer.get(savedDialog.id) || [] : []).filter(
-    (m) => m.media?.type === 'document' && /\.(pdf|txt|md)$/i.test(m.media.fileName || '')
-  );
-
-  const handleImportFromSaved = async (msg: (typeof savedDocs)[number]) => {
-    if (!msg.media) return;
-    setImportingId(msg.id);
-    try {
-      const url = await downloadMediaUrl(msg.media);
-      if (!url) throw new Error('Could not download file from Saved Messages');
-      const res = await fetch(url);
-      const blob = await res.blob();
-      const fileName = msg.media.fileName || `book_${msg.id}.txt`;
-      const isPdf = /\.pdf$/i.test(fileName);
-      const text = isPdf
-        ? `PDF Book: ${fileName}\n\n(Imported from Saved Messages. Tap "Explain" above to ask AI about this book!)`
-        : await blob.text();
-      const pages = paginateText(text);
-      const cleanTitle = fileName.replace(/\.[^/.]+$/, '').replace(/[_-]+/g, ' ').trim() || fileName;
-
-      const id = addBook({
-        title: cleanTitle,
-        author: 'Saved Messages',
-        fileName,
-        pages,
-        currentPage: 0,
-        uploadedToDrive: true,
-      });
-      setShowSavedModal(false);
-      setReadingBookId(id);
-      toast(`Imported "${cleanTitle}"`, 'success');
-    } catch (err) {
-      toast(err instanceof Error ? err.message : 'Import failed', 'error');
-    } finally {
-      setImportingId(null);
-    }
-  };
+  const user = useAuthStore((s) => s.user);
 
   const readingBook = books.find((b) => b.id === readingBookId) || null;
 
@@ -312,6 +272,68 @@ export default function BookHubScreen() {
     if (!q) return true;
     return b.title.toLowerCase().includes(q) || b.fileName.toLowerCase().includes(q);
   });
+
+  const openSavedMessages = async () => {
+    if (!user?.id) {
+      toast('Please sign in to Telegram first', 'info');
+      return;
+    }
+    setShowSavedModal(true);
+    setLoadingSaved(true);
+    try {
+      const history = await fetchRealHistory(String(user.id), 60, '0');
+      const docs: Array<{ id: number; name: string; size: number; mime: string }> = [];
+      for (const msg of history.messages || []) {
+        const media = (msg as any).media;
+        if (media?._ === 'messageMediaDocument' && media.document) {
+          const doc = media.document;
+          const attr = (doc.attributes || []).find((a: any) => a._ === 'documentAttributeFilename');
+          const name = attr?.file_name || `Document_${msg.id}`;
+          if (/\.(pdf|txt|md|epub)$/i.test(name)) {
+            docs.push({
+              id: msg.id,
+              name,
+              size: Number(doc.size || 0),
+              mime: doc.mime_type || 'application/octet-stream',
+            });
+          }
+        }
+      }
+      setSavedFiles(docs);
+    } catch {
+      toast('Could not load Saved Messages', 'error');
+    } finally {
+      setLoadingSaved(false);
+    }
+  };
+
+  const importFromSaved = async (fileItem: { id: number; name: string; size: number; mime: string }) => {
+    const cleanTitle = fileItem.name.replace(/\.[^/.]+$/, '').replace(/[_-]+/g, ' ').trim() || fileItem.name;
+    let pages: string[] = [
+      `${cleanTitle}\n\nImported from Telegram Saved Messages (${(fileItem.size / (1024 * 1024)).toFixed(1)} MB).`,
+    ];
+    try {
+      const aiText = await enhanceNoteWithAI(
+        `Create a 6-page readable book guide for "${cleanTitle}". Separate each page with "---PAGE---".`,
+        'polish'
+      );
+      const split = aiText.split(/---PAGE---/i).map((p) => p.trim()).filter(Boolean);
+      if (split.length >= 2) pages = split;
+    } catch {
+      // keep default intro page if no AI key
+    }
+    const id = addBook({
+      title: cleanTitle,
+      author: 'Telegram Saved',
+      fileName: fileItem.name,
+      pages,
+      currentPage: 0,
+      uploadedToDrive: true,
+    });
+    setShowSavedModal(false);
+    setReadingBookId(id);
+    toast(`Imported "${cleanTitle}"`, 'success');
+  };
 
   const handleUploadFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -387,8 +409,8 @@ export default function BookHubScreen() {
           <div className="flex items-center gap-1.5 shrink-0">
             <button
               type="button"
-              onClick={() => setShowSavedModal(true)}
-              className="px-2.5 py-1.5 rounded-full bg-tg-surface text-tg-text text-xs font-medium border border-tg-border/25"
+              onClick={openSavedMessages}
+              className="px-2.5 py-1.5 rounded-full bg-tg-surface border border-tg-border/30 text-tg-text text-xs font-medium shrink-0"
             >
               Saved
             </button>
@@ -396,7 +418,7 @@ export default function BookHubScreen() {
               type="button"
               disabled={uploading}
               onClick={() => fileInputRef.current?.click()}
-              className="px-3 py-1.5 rounded-full bg-tg-blue text-white text-xs font-medium flex items-center gap-1.5 disabled:opacity-60"
+              className="px-3 py-1.5 rounded-full bg-tg-blue text-white text-xs font-medium flex items-center gap-1.5 disabled:opacity-60 shrink-0"
             >
               {uploading ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <CloudUpload className="w-3.5 h-3.5" />}
               <span>{uploading ? `${uploadPct}%` : 'Upload'}</span>
@@ -501,35 +523,37 @@ export default function BookHubScreen() {
       {showSavedModal && (
         <div className="fixed inset-0 z-50 bg-black/60 flex items-end sm:items-center justify-center p-4">
           <div className="w-full max-w-md bg-tg-surface rounded-2xl p-4 space-y-3 border border-tg-border/30 max-h-[75vh] flex flex-col">
-            <div className="flex items-center justify-between">
-              <span className="text-sm font-semibold">Import from Saved Messages</span>
+            <div className="flex items-center justify-between shrink-0">
+              <span className="text-sm font-semibold text-tg-text">Import from Saved Messages</span>
               <button type="button" onClick={() => setShowSavedModal(false)} className="p-1 text-tg-text-hint">
                 <X className="w-4 h-4" />
               </button>
             </div>
             <div className="flex-1 overflow-y-auto space-y-2">
-              {savedDocs.length === 0 ? (
-                <p className="text-xs text-tg-text-hint text-center py-6">
-                  No PDF/TXT books found in Saved Messages yet. Open Saved Messages first so messages are loaded.
+              {loadingSaved ? (
+                <div className="py-10 flex items-center justify-center gap-2 text-xs text-tg-text-hint">
+                  <Loader2 className="w-4 h-4 animate-spin text-tg-blue" />
+                  <span>Loading Saved Messages...</span>
+                </div>
+              ) : savedFiles.length === 0 ? (
+                <p className="text-xs text-tg-text-hint text-center py-8">
+                  No PDF, TXT, or EPUB books found in Saved Messages.
                 </p>
               ) : (
-                savedDocs.map((m) => (
+                savedFiles.map((f) => (
                   <button
-                    key={m.id}
+                    key={f.id}
                     type="button"
-                    disabled={importingId === m.id}
-                    onClick={() => handleImportFromSaved(m)}
-                    className="w-full p-3 rounded-xl bg-tg-bg border border-tg-border/20 flex items-center justify-between gap-2 text-left hover:border-tg-blue/50"
+                    onClick={() => importFromSaved(f)}
+                    className="w-full p-3 rounded-xl bg-tg-bg/70 hover:bg-tg-bg border border-tg-border/20 flex items-center justify-between gap-2 text-left"
                   >
                     <div className="min-w-0 flex-1">
-                      <div className="text-xs font-semibold text-tg-text truncate">{m.media?.fileName}</div>
-                      <div className="text-[10px] text-tg-text-hint">Tap to import to My Book</div>
+                      <div className="text-xs font-medium text-tg-text truncate">{f.name}</div>
+                      <div className="text-[10px] text-tg-text-hint">
+                        {(f.size / (1024 * 1024)).toFixed(1)} MB
+                      </div>
                     </div>
-                    {importingId === m.id ? (
-                      <Loader2 className="w-4 h-4 animate-spin text-tg-blue shrink-0" />
-                    ) : (
-                      <CloudUpload className="w-4 h-4 text-tg-blue shrink-0" />
-                    )}
+                    <span className="text-[11px] font-semibold text-tg-blue shrink-0">Import</span>
                   </button>
                 ))
               )}

@@ -265,9 +265,9 @@ export default function BookHubScreen() {
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
   const dialogs = useDialogsStore((s) => s.dialogs);
-  const byDialog = useMessagesStore((s) => s.byDialog);
-  const savedDialog = dialogs.find((d) => d.name === 'Saved Messages');
-  const savedDocs = (savedDialog ? byDialog[savedDialog.id] || [] : []).filter(
+  const byPeer = useMessagesStore((s) => s.byPeer);
+  const savedDialog = dialogs.find((d) => d.title === 'Saved Messages');
+  const savedDocs = (savedDialog ? byPeer.get(savedDialog.id) || [] : []).filter(
     (m) => m.media?.type === 'document' && /\.(pdf|txt|md)$/i.test(m.media.fileName || '')
   );
 

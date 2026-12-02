@@ -29,7 +29,6 @@ export default function AntigravityRemoteScreen() {
   const [labelInput, setLabelInput] = useState('');
   const [urlInput, setUrlInput] = useState('');
   const [sessions, setSessions] = useState<SavedSession[]>([]);
-  const [activeUrl, setActiveUrl] = useState<string | null>(null);
   const [iframeKey, setIframeKey] = useState<number>(0);
 
   useEffect(() => {
@@ -96,59 +95,12 @@ export default function AntigravityRemoteScreen() {
       setUrlInput('');
       setLabelInput('');
     }
-    setActiveUrl(clean);
+    window.open(clean, '_blank', 'noopener,noreferrer');
   };
 
   const handleDelete = (id: string) => {
     saveSessions(sessions.filter((s) => s.id !== id));
   };
-
-  if (activeUrl) {
-    return (
-      <div className="h-screen flex flex-col bg-tg-bg text-tg-text">
-        <div className="bg-tg-bg/90 backdrop-blur-xl border-b border-tg-border/15 safe-top">
-          <div className="max-w-md mx-auto px-4 py-3 flex items-center justify-between gap-2">
-            <button
-              type="button"
-              onClick={() => setActiveUrl(null)}
-              className="w-9 h-9 rounded-full flex items-center justify-center bg-tg-surface border border-tg-border/20 text-tg-text active:scale-95 transition-all shrink-0"
-              aria-label="Close session"
-            >
-              <ArrowLeft className="w-4 h-4" />
-            </button>
-            <span className="text-xs font-bold truncate flex-1 text-center">
-              {extractSessionLabel(activeUrl)}
-            </span>
-            <div className="flex items-center gap-1.5 shrink-0">
-              <button
-                type="button"
-                onClick={() => setIframeKey((k) => k + 1)}
-                className="w-9 h-9 rounded-full flex items-center justify-center bg-tg-surface border border-tg-border/20 text-tg-text active:scale-95 transition-all"
-                aria-label="Reload session"
-              >
-                <RotateCw className="w-4 h-4" />
-              </button>
-              <button
-                type="button"
-                onClick={() => window.open(activeUrl, '_blank', 'noopener,noreferrer')}
-                className="w-9 h-9 rounded-full flex items-center justify-center bg-tg-surface border border-tg-border/20 text-tg-text active:scale-95 transition-all"
-                aria-label="Open in browser"
-              >
-                <ExternalLink className="w-4 h-4" />
-              </button>
-            </div>
-          </div>
-        </div>
-        <iframe
-          key={iframeKey}
-          src={activeUrl}
-          title="Antigravity Remote"
-          className="flex-1 w-full border-0 bg-white"
-          allow="clipboard-read; clipboard-write; microphone; camera"
-        />
-      </div>
-    );
-  }
 
   return (
     <div className="min-h-screen bg-tg-bg text-tg-text pb-24">

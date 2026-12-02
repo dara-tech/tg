@@ -93,3 +93,18 @@ export async function restoreFromBackupFile(file: File): Promise<number> {
   }
   return restoredCount;
 }
+
+export async function runAutoBackupIfDue(): Promise<void> {
+  try {
+    if (typeof window === 'undefined') return;
+    const enabled = localStorage.getItem('tg_auto_backup_enabled') === 'true';
+    if (!enabled) return;
+    const last = Number(localStorage.getItem('tg_last_auto_backup') || '0');
+    const ONE_DAY_MS = 24 * 60 * 60 * 1000;
+    if (Date.now() - last < ONE_DAY_MS) return;
+    await backupToCloudStorage();
+    localStorage.setItem('tg_last_auto_backup', String(Date.now()));
+  } catch {
+    // ignore auto-backup errors
+  }
+}

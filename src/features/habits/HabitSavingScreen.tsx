@@ -11,6 +11,7 @@ import {
   Target,
   Trash2,
 } from 'lucide-react';
+import { StreakRoadmap } from './StreakRoadmap';
 import {
   getDailySavingTarget,
   getHabitStreak,
@@ -210,7 +211,11 @@ export default function HabitSavingScreen() {
                   </div>
                 </div>
               ) : (
-                habits.map((h) => {
+                <>
+                  <StreakRoadmap
+                    bestStreak={Math.max(0, ...habits.map((h) => getHabitStreak(h.completedDates)))}
+                  />
+                  {habits.map((h) => {
                   const done = h.completedDates.includes(todayKey);
                   const streak = getHabitStreak(h.completedDates);
                   return (
@@ -266,7 +271,8 @@ export default function HabitSavingScreen() {
                       </button>
                     </div>
                   );
-                })
+                })}
+                </>
               )}
             </div>
           </>

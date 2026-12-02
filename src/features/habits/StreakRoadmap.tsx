@@ -124,6 +124,38 @@ export function StreakRoadmap({
         })}
       </div>
 
+      {/* 1 to 90 Day-by-Day Road Line */}
+      <div className="space-y-1.5">
+        <div className="flex items-center justify-between text-[10px] font-mono text-white/45">
+          <span>Day {Math.min(90, bestStreak)} / 90</span>
+          <span>{Math.min(100, Math.round((bestStreak / 90) * 100))}%</span>
+        </div>
+        <div className="relative flex items-center gap-1 overflow-x-auto scrollbar-hide py-1">
+          {Array.from({ length: 90 }, (_, idx) => {
+            const day = idx + 1;
+            const done = day <= bestStreak;
+            const isCurrent = day === bestStreak + 1 || (bestStreak >= 90 && day === 90);
+            return (
+              <div key={day} className="flex items-center shrink-0">
+                <div
+                  title={`Day ${day}`}
+                  className={`rounded-full transition-all ${
+                    done
+                      ? 'w-2 h-2 bg-emerald-400 shadow-[0_0_6px_rgba(52,211,153,0.7)]'
+                      : isCurrent
+                        ? 'w-2.5 h-2.5 bg-white ring-2 ring-emerald-400/60'
+                        : 'w-1.5 h-1.5 bg-white/15'
+                  }`}
+                />
+                {day < 90 && (
+                  <div className={`w-1.5 h-0.5 ${done ? 'bg-emerald-400/60' : 'bg-white/10'}`} />
+                )}
+              </div>
+            );
+          })}
+        </div>
+      </div>
+
       {/* Compact Insight Bar */}
       <div className="rounded-xl bg-white/[0.04] border border-white/10 px-3 py-2 flex items-center justify-between gap-3">
         <p className="text-[11px] text-white/70 truncate">

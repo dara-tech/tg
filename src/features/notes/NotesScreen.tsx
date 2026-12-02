@@ -210,6 +210,10 @@ export default function NotesScreen() {
   };
 
   const [showAiMenu, setShowAiMenu] = useState(false);
+  const [aiPreview, setAiPreview] = useState<{
+    mode: 'polish' | 'summarize' | 'todo' | 'translate';
+    text: string;
+  } | null>(null);
   const [isAiLoading, setIsAiLoading] = useState(false);
 
   const handleAiEnhance = async (mode: 'polish' | 'summarize' | 'todo' | 'translate') => {
@@ -227,10 +231,10 @@ export default function NotesScreen() {
     try {
       const result = await enhanceNoteWithAI(activeNote.content, mode);
       if (result) {
-        updateNote(activeNote.id, {
-          content: mode === 'summarize' ? `${result}\n\n---\n${activeNote.content}` : result,
+        setAiPreview({
+          mode,
+          text: mode === 'summarize' ? `${result}\n\n---\n${activeNote.content}` : result,
         });
-        toast('Note enhanced with AI', 'success');
         setShowAiMenu(false);
       }
     } catch (err) {
@@ -554,6 +558,55 @@ export default function NotesScreen() {
             </button>
           </div>
         </div>
+
+        {/* AI Preview Modal */}
+        {aiPreview && (
+          <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/60 backdrop-blur-sm p-4">
+            <div className="w-full max-w-md rounded-3xl bg-tg-bg-secondary border border-tg-border/25 shadow-2xl p-5 space-y-4">
+              <div className="flex items-center justify-between">
+                <div className="flex items-center gap-2">
+                  <Sparkles className="w-4 h-4 text-[#2481cc]" />
+                  <h3 className="text-sm font-bold text-tg-text capitalize">
+                    AI {aiPreview.mode} Preview
+                  </h3>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setAiPreview(null)}
+                  className="w-8 h-8 rounded-full bg-tg-surface text-tg-text-hint flex items-center justify-center active:scale-95 transition-all"
+                  aria-label="Close preview"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+
+              <div className="max-h-72 overflow-y-auto rounded-2xl bg-tg-bg border border-tg-border/20 p-3.5 text-xs text-tg-text whitespace-pre-wrap leading-relaxed select-text">
+                {aiPreview.text}
+              </div>
+
+              <div className="flex items-center gap-2.5">
+                <button
+                  type="button"
+                  onClick={() => setAiPreview(null)}
+                  className="flex-1 py-2.5 rounded-full bg-tg-surface border border-tg-border/25 text-tg-text text-xs font-bold active:scale-95 transition-all"
+                >
+                  Discard
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    updateNote(activeNote.id, { content: aiPreview.text });
+                    setAiPreview(null);
+                    toast('Note updated with AI', 'success');
+                  }}
+                  className="flex-1 py-2.5 rounded-full bg-[#2481cc] text-white text-xs font-bold active:scale-95 transition-all"
+                >
+                  Accept &amp; Replace
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
       </div>
     );
   }

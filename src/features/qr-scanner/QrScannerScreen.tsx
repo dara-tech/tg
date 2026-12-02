@@ -191,7 +191,21 @@ export default function QrScannerScreen() {
                 {isUrl && (
                   <Button
                     onClick={() => {
-                      window.open(scannedValue.trim(), '_blank', 'noopener,noreferrer');
+                      const clean = scannedValue.trim();
+                      if (isAntigravity) {
+                        try {
+                          const raw = localStorage.getItem('antigravity_remote_sessions');
+                          const prev = raw ? JSON.parse(raw) : [];
+                          const match = clean.match(/\/r\/([a-zA-Z0-9-]+)/) || clean.match(/%2Fr%2F([a-zA-Z0-9-]+)/);
+                          const label = match?.[1] ? `Session ${match[1].slice(0, 8)}` : 'Antigravity Remote';
+                          const next = [
+                            { id: `${Date.now()}`, label, url: clean, addedAt: new Date().toLocaleString() },
+                            ...prev.filter((s: { url?: string }) => s.url !== clean),
+                          ].slice(0, 20);
+                          localStorage.setItem('antigravity_remote_sessions', JSON.stringify(next));
+                        } catch {}
+                      }
+                      window.open(clean, '_blank', 'noopener,noreferrer');
                     }}
                     disabled={processing}
                   >

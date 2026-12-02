@@ -26,6 +26,7 @@ function extractSessionLabel(url: string): string {
 
 export default function AntigravityRemoteScreen() {
   const router = useRouter();
+  const [labelInput, setLabelInput] = useState('');
   const [urlInput, setUrlInput] = useState('');
   const [sessions, setSessions] = useState<SavedSession[]>([]);
 
@@ -47,6 +48,36 @@ export default function AntigravityRemoteScreen() {
     }
   };
 
+  const upsertSession = (cleanUrl: string, customLabel?: string) => {
+    const existing = sessions.filter((s) => s.url !== cleanUrl);
+    const updated: SavedSession[] = [
+      {
+        id: `${Date.now()}`,
+        label: (customLabel ?? labelInput).trim() || extractSessionLabel(cleanUrl),
+        url: cleanUrl,
+        addedAt: new Date().toLocaleString(),
+      },
+      ...existing,
+    ].slice(0, 20);
+    saveSessions(updated);
+  };
+
+  const handleSaveOnly = () => {
+    const clean = urlInput.trim();
+    if (!clean) {
+      toast('Please paste an Antigravity Remote link', 'error');
+      return;
+    }
+    if (!/^https?:\/\//i.test(clean)) {
+      toast('Invalid URL (must start with https://)', 'error');
+      return;
+    }
+    upsertSession(clean);
+    setUrlInput('');
+    setLabelInput('');
+    toast('Session saved', 'success');
+  };
+
   const handleConnect = (targetUrl?: string) => {
     const clean = (targetUrl ?? urlInput).trim();
     if (!clean) {
@@ -58,19 +89,11 @@ export default function AntigravityRemoteScreen() {
       return;
     }
 
-    const existing = sessions.filter((s) => s.url !== clean);
-    const updated: SavedSession[] = [
-      {
-        id: `${Date.now()}`,
-        label: extractSessionLabel(clean),
-        url: clean,
-        addedAt: new Date().toLocaleString(),
-      },
-      ...existing,
-    ].slice(0, 10);
-
-    saveSessions(updated);
-    if (!targetUrl) setUrlInput('');
+    upsertSession(clean, targetUrl ? sessions.find((s) => s.url === clean)?.label : undefined);
+    if (!targetUrl) {
+      setUrlInput('');
+      setLabelInput('');
+    }
     window.open(clean, '_blank', 'noopener,noreferrer');
   };
 
@@ -126,26 +149,40 @@ export default function AntigravityRemoteScreen() {
           <ExternalLink className="w-4 h-4 text-tg-text-hint shrink-0" />
         </button>
 
-        {/* Paste Link Card */}
-        <div className="p-4 rounded-2xl bg-tg-bg-secondary border border-tg-border/20 space-y-3">
+        {/* Paste & Save Link Card */}
+        <div className="p-4 rounded-2xl bg-tg-bg-secondary border border-tg-border/20 space-y-2.5">
           <div className="flex items-center gap-2">
             <Link2 className="w-4 h-4 text-[#2481cc]" />
-            <span className="text-xs font-bold text-tg-text">Paste Remote Link</span>
+            <span className="text-xs font-bold text-tg-text">Add Remote Session</span>
           </div>
-          <div className="flex items-center gap-2">
-            <input
-              type="url"
-              value={urlInput}
-              onChange={(e) => setUrlInput(e.target.value)}
-              placeholder="https://antigravity.google.com/r/..."
-              className="flex-1 bg-tg-bg border border-tg-border/30 rounded-full px-4 py-2.5 text-xs text-tg-text placeholder:text-tg-text-hint focus:outline-none focus:border-[#2481cc]"
-            />
+          <input
+            type="text"
+            value={labelInput}
+            onChange={(e) => setLabelInput(e.target.value)}
+            placeholder="Session name (optional, e.g. MacBook Pro)"
+            className="w-full bg-tg-bg border border-tg-border/25 rounded-full px-4 py-2 text-xs text-tg-text placeholder:text-tg-text-hint focus:outline-none focus:border-[#2481cc]"
+          />
+          <input
+            type="url"
+            value={urlInput}
+            onChange={(e) => setUrlInput(e.target.value)}
+            placeholder="https://antigravity.google.com/r/..."
+            className="w-full bg-tg-bg border border-tg-border/25 rounded-full px-4 py-2 text-xs text-tg-text placeholder:text-tg-text-hint focus:outline-none focus:border-[#2481cc]"
+          />
+          <div className="flex items-center gap-2 pt-0.5">
+            <button
+              type="button"
+              onClick={handleSaveOnly}
+              className="flex-1 py-2.5 rounded-full bg-tg-surface border border-tg-border/25 text-tg-text text-xs font-bold active:scale-95 transition-all"
+            >
+              Save Session
+            </button>
             <button
               type="button"
               onClick={() => handleConnect()}
-              className="px-4 py-2.5 rounded-full bg-[#2481cc] text-white text-xs font-bold active:scale-95 transition-all shrink-0"
+              className="flex-1 py-2.5 rounded-full bg-[#2481cc] text-white text-xs font-bold active:scale-95 transition-all"
             >
-              Connect
+              Save &amp; Connect
             </button>
           </div>
         </div>

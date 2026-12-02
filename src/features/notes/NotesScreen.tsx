@@ -206,6 +206,48 @@ export default function NotesScreen() {
     updateNote(note.id, { content: `${note.content}${prefix}${snippet}` });
   };
 
+  const [showAiMenu, setShowAiMenu] = useState(false);
+  const [isAiLoading, setIsAiLoading] = useState(false);
+
+  const handleAiEnhance = async (mode: 'polish' | 'summarize' | 'todo' | 'translate') => {
+    if (!activeNote || !activeNote.content.trim()) {
+      toast('Write something in your note first', 'info');
+      return;
+    }
+    const prompts: Record<typeof mode, string> = {
+      polish: 'Fix grammar, spelling, and formatting cleanly. Return only the improved text:',
+      summarize: 'Summarize this note into 3-5 concise bullet points:',
+      todo: 'Extract actionable tasks from this note as a markdown checklist (- [ ] task):',
+      translate: 'Translate this note between Khmer and English naturally. Return only the translation:',
+    };
+    setIsAiLoading(true);
+    try {
+      const res = await fetch('/api/ai/chat', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          messages: [
+            { role: 'user', content: `${prompts[mode]}\n\n${activeNote.content}` },
+          ],
+        }),
+      });
+      if (!res.ok) throw new Error('AI request failed');
+      const data = await res.json();
+      const result = data.reply || data.text || data.content || '';
+      if (result) {
+        updateNote(activeNote.id, {
+          content: mode === 'summarize' ? `${result}\n\n---\n${activeNote.content}` : result,
+        });
+        toast('Note enhanced with AI', 'success');
+        setShowAiMenu(false);
+      }
+    } catch {
+      toast('AI unavailable right now', 'error');
+    } finally {
+      setIsAiLoading(false);
+    }
+  };
+
   if (activeNote) {
     const wordCount = activeNote.content.trim()
       ? activeNote.content.trim().split(/\s+/).length
@@ -465,47 +507,6 @@ export default function NotesScreen() {
           </div>
         </main>
 
-  const [showAiMenu, setShowAiMenu] = useState(false);
-  const [isAiLoading, setIsAiLoading] = useState(false);
-
-  const handleAiEnhance = async (mode: 'polish' | 'summarize' | 'todo' | 'translate') => {
-    if (!activeNote || !activeNote.content.trim()) {
-      toast('Write something in your note first', 'info');
-      return;
-    }
-    const prompts: Record<typeof mode, string> = {
-      polish: 'Fix grammar, spelling, and formatting cleanly. Return only the improved text:',
-      summarize: 'Summarize this note into 3-5 concise bullet points:',
-      todo: 'Extract actionable tasks from this note as a markdown checklist (- [ ] task):',
-      translate: 'Translate this note between Khmer and English naturally. Return only the translation:',
-    };
-    setIsAiLoading(true);
-    try {
-      const res = await fetch('/api/ai/chat', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          messages: [
-            { role: 'user', content: `${prompts[mode]}\n\n${activeNote.content}` },
-          ],
-        }),
-      });
-      if (!res.ok) throw new Error('AI request failed');
-      const data = await res.json();
-      const result = data.reply || data.text || data.content || '';
-      if (result) {
-        updateNote(activeNote.id, {
-          content: mode === 'summarize' ? `${result}\n\n---\n${activeNote.content}` : result,
-        });
-        toast('Note enhanced with AI', 'success');
-        setShowAiMenu(false);
-      }
-    } catch {
-      toast('AI unavailable right now', 'error');
-    } finally {
-      setIsAiLoading(false);
-    }
-  };
 
         {/* Bottom Color Picker & AI Footer (stays above keyboard) */}
         <div className="shrink-0 px-4 py-2.5 pb-[max(12px,env(safe-area-inset-bottom,0px))] border-t border-tg-border/20 bg-tg-bg/95 backdrop-blur-md space-y-2">

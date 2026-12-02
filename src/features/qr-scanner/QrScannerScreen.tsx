@@ -176,29 +176,45 @@ export default function QrScannerScreen() {
         )}
 
         {/* Scanned Result Sheet */}
-        {scannedValue && (
-          <div className="absolute inset-x-0 bottom-0 bg-tg-bg-secondary rounded-t-2xl p-6 safe-bottom border-t border-tg-border space-y-4 animate-slide-up">
-            <p className="text-tg-text font-semibold text-base">QR Code Detected</p>
-            <p className="text-tg-text-secondary text-xs break-all bg-tg-surface p-3 rounded-xl border border-tg-border">
-              {scannedValue}
-            </p>
-            <div className="flex gap-3">
-              <Button
-                variant="secondary"
-                onClick={() => {
-                  navigator.clipboard.writeText(scannedValue);
-                  toast('Copied to clipboard', 'success');
-                }}
-                disabled={processing}
-              >
-                Copy
-              </Button>
-              <Button onClick={startCamera} loading={processing}>
-                Scan Again
-              </Button>
+        {scannedValue && (() => {
+          const isUrl = /^https?:\/\//i.test(scannedValue.trim());
+          const isAntigravity = /antigravity\.google\.com(\/|%2F)r(\/|%2F)/i.test(scannedValue);
+          return (
+            <div className="absolute inset-x-0 bottom-0 bg-tg-bg-secondary rounded-t-2xl p-6 safe-bottom border-t border-tg-border space-y-4 animate-slide-up">
+              <p className="text-tg-text font-semibold text-base">
+                {isAntigravity ? 'Antigravity Remote Link Detected' : 'QR Code Detected'}
+              </p>
+              <p className="text-tg-text-secondary text-xs break-all bg-tg-surface p-3 rounded-xl border border-tg-border">
+                {scannedValue}
+              </p>
+              <div className="flex gap-3">
+                {isUrl && (
+                  <Button
+                    onClick={() => {
+                      window.open(scannedValue.trim(), '_blank', 'noopener,noreferrer');
+                    }}
+                    disabled={processing}
+                  >
+                    {isAntigravity ? 'Open Antigravity' : 'Open Link'}
+                  </Button>
+                )}
+                <Button
+                  variant="secondary"
+                  onClick={() => {
+                    navigator.clipboard.writeText(scannedValue);
+                    toast('Copied to clipboard', 'success');
+                  }}
+                  disabled={processing}
+                >
+                  Copy
+                </Button>
+                <Button variant={isUrl ? 'secondary' : 'primary'} onClick={startCamera} loading={processing}>
+                  Scan Again
+                </Button>
+              </div>
             </div>
-          </div>
-        )}
+          );
+        })()}
       </div>
 
       <input

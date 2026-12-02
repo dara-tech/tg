@@ -3,6 +3,7 @@ import { useState, useRef, useCallback, useEffect } from 'react';
 import { EmojiPanel }      from '@/components/ui/EmojiPanel';
 import { AttachmentSheet } from '@/components/ui/AttachmentSheet';
 import { toast }           from '@/components/ui/Toast';
+import { useUIStore }      from '@/store/ui.store';
 import { Spinner }         from '@/components/ui/Spinner';
 import { Check, ChevronUp, Copy, Keyboard, Mic, Paperclip, RefreshCw, Send, Smile, X } from 'lucide-react';
 import type { RealContactItem, StickerItem, TypingActionType } from '@/services/telegram.real';
@@ -173,22 +174,55 @@ export function MessageInput({
     setEnhancedResult(null);
 
     try {
-      const res = await fetch('/api/ai/enhance', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          text: text.trim(),
-          tone,
-          recentMessages: recentMessages.slice(-10),
-        }),
-      });
+      const apiKey =
+        useUIStore.getState().aiApiKey ||
+        (typeof process !== 'undefined' ? process.env.NEXT_PUBLIC_GEMINI_API_KEY : '') ||
+        '';
+      if (!apiKey) {
+        throw new Error('Please add your Gemini API key in Settings');
+      }
+
+      const toneGuide: Record<EnhanceTone, string> = {
+        standard: 'natural, clear, and friendly',
+        'pro-work': 'professional, polite, and workplace-appropriate',
+        flirt: 'playful, warm, and charming',
+        short: 'concise and brief',
+        directly: 'direct, straightforward, and to the point',
+        pitchy: 'persuasive, engaging, and compelling',
+      };
+
+      const contextLines = recentMessages
+        .slice(-10)
+        .map((m) => `${m.sender || (m.isOut ? 'Me' : 'Them')}: ${m.text}`)
+        .join('\n');
+
+      const draft = text.trim();
+      const prompt = draft
+        ? `Rewrite the following message in a ${toneGuide[tone]} tone. Keep the same language (e.g. Khmer or English) and return ONLY the rewritten message text without quotes or explanations.\n\nRecent chat context:\n${contextLines || '(none)'}\n\nDraft:\n${draft}`
+        : `Suggest a natural reply in a ${toneGuide[tone]} tone based on the recent chat. Match the language of the chat (e.g. Khmer or English) and return ONLY the reply text without quotes or explanations.\n\nRecent chat:\n${contextLines || 'Hello!'}`;
+
+      const res = await fetch(
+        `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(apiKey)}`,
+        {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            contents: [{ parts: [{ text: prompt }] }],
+          }),
+        }
+      );
 
       const data = await res.json().catch(() => ({}));
       if (!res.ok) {
-        throw new Error(data.error || `Enhance failed (${res.status})`);
+        throw new Error(data?.error?.message || `Enhance failed (${res.status})`);
       }
 
-      setEnhancedResult(data.enhanced);
+      const enhanced = data?.candidates?.[0]?.content?.parts?.[0]?.text?.trim();
+      if (!enhanced) {
+        throw new Error('Empty response from Gemini');
+      }
+
+      setEnhancedResult(enhanced);
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : 'Failed to connect to Gemini';
       toast(msg, 'error');

@@ -1,5 +1,36 @@
 import { create } from 'zustand';
-import { persist } from 'zustand/middleware';
+import { createJSONStorage, persist, type StateStorage } from 'zustand/middleware';
+import { openDB } from 'idb';
+
+const DB_NAME = 'tg-books-db';
+const STORE_NAME = 'books-store';
+
+const idbStorage: StateStorage = {
+  getItem: async (name) => {
+    const db = await openDB(DB_NAME, 1, {
+      upgrade(d) {
+        if (!d.objectStoreNames.contains(STORE_NAME)) d.createObjectStore(STORE_NAME);
+      },
+    });
+    return (await db.get(STORE_NAME, name)) ?? null;
+  },
+  setItem: async (name, value) => {
+    const db = await openDB(DB_NAME, 1, {
+      upgrade(d) {
+        if (!d.objectStoreNames.contains(STORE_NAME)) d.createObjectStore(STORE_NAME);
+      },
+    });
+    await db.put(STORE_NAME, value, name);
+  },
+  removeItem: async (name) => {
+    const db = await openDB(DB_NAME, 1, {
+      upgrade(d) {
+        if (!d.objectStoreNames.contains(STORE_NAME)) d.createObjectStore(STORE_NAME);
+      },
+    });
+    await db.delete(STORE_NAME, name);
+  },
+};
 
 export interface UploadedBook {
   id: string;
@@ -46,7 +77,8 @@ export const useBooksStore = create<BooksState>()(
     }),
     {
       name: 'tg-books-hub',
-      version: 2,
+      version: 3,
+      storage: createJSONStorage(() => idbStorage),
     }
   )
 );

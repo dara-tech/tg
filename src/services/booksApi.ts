@@ -113,6 +113,7 @@ const FALLBACK_BOOKS: FreeBookSummary[] = [
     coverUrl: 'https://covers.openlibrary.org/b/id/8231856-M.jpg',
     subjects: ['Fiction', 'Romance', 'Classic'],
     downloadCount: 52000,
+    textUrl: 'https://www.gutenberg.org/files/1342/1342-0.txt',
   },
   {
     id: 84,
@@ -121,6 +122,7 @@ const FALLBACK_BOOKS: FreeBookSummary[] = [
     coverUrl: 'https://covers.openlibrary.org/b/id/12752071-M.jpg',
     subjects: ['Science Fiction', 'Classic'],
     downloadCount: 41000,
+    textUrl: 'https://www.gutenberg.org/files/84/84-0.txt',
   },
   {
     id: 1661,
@@ -129,6 +131,7 @@ const FALLBACK_BOOKS: FreeBookSummary[] = [
     coverUrl: 'https://covers.openlibrary.org/b/id/10521270-M.jpg',
     subjects: ['Mystery', 'Fiction', 'Adventure'],
     downloadCount: 38000,
+    textUrl: 'https://www.gutenberg.org/files/1661/1661-0.txt',
   },
   {
     id: 2701,
@@ -137,6 +140,7 @@ const FALLBACK_BOOKS: FreeBookSummary[] = [
     coverUrl: 'https://covers.openlibrary.org/b/id/7222246-M.jpg',
     subjects: ['Adventure', 'Classic'],
     downloadCount: 29000,
+    textUrl: 'https://www.gutenberg.org/files/2701/2701-0.txt',
   },
   {
     id: 11,
@@ -145,14 +149,16 @@ const FALLBACK_BOOKS: FreeBookSummary[] = [
     coverUrl: 'https://covers.openlibrary.org/b/id/10527843-M.jpg',
     subjects: ['Fantasy', 'Fiction'],
     downloadCount: 35000,
+    textUrl: 'https://www.gutenberg.org/files/11/11-0.txt',
   },
   {
-    id: 1080,
+    id: 2680,
     title: 'Meditations',
     author: 'Marcus Aurelius',
     coverUrl: 'https://covers.openlibrary.org/b/id/8235116-M.jpg',
     subjects: ['Philosophy', 'History'],
     downloadCount: 27000,
+    textUrl: 'https://www.gutenberg.org/files/2680/2680-0.txt',
   },
 ];
 

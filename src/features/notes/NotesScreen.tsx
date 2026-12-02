@@ -462,25 +462,25 @@ export default function NotesScreen() {
                 />
               </div>
             </div>
-
-            {/* Color Picker */}
-            <div className="pt-2 flex items-center gap-2.5">
-              {(Object.keys(COLOR_STYLES) as NoteColor[]).map((c) => (
-                <button
-                  key={c}
-                  type="button"
-                  onClick={() => updateNote(activeNote.id, { color: c })}
-                  className={`w-6 h-6 rounded-full ${COLOR_STYLES[c].dot} ${
-                    activeNote.color === c
-                      ? 'ring-2 ring-offset-2 ring-tg-blue ring-offset-tg-bg'
-                      : ''
-                  }`}
-                  title={COLOR_STYLES[c].label}
-                />
-              ))}
-            </div>
           </div>
         </main>
+
+        {/* Bottom Color Picker Footer (stays above keyboard) */}
+        <div className="shrink-0 px-4 py-2.5 pb-[max(12px,env(safe-area-inset-bottom,0px))] border-t border-tg-border/20 bg-tg-bg/95 backdrop-blur-md flex items-center gap-3">
+          {(Object.keys(COLOR_STYLES) as NoteColor[]).map((c) => (
+            <button
+              key={c}
+              type="button"
+              onClick={() => updateNote(activeNote.id, { color: c })}
+              className={`w-6 h-6 rounded-full transition-transform ${COLOR_STYLES[c].dot} ${
+                activeNote.color === c
+                  ? 'ring-2 ring-offset-2 ring-tg-blue ring-offset-tg-bg scale-110'
+                  : 'opacity-80 hover:opacity-100'
+              }`}
+              title={COLOR_STYLES[c].label}
+            />
+          ))}
+        </div>
       </div>
     );
   }

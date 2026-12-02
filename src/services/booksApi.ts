@@ -55,13 +55,19 @@ export async function fetchFreeBooks(category: BookCategoryId, searchQuery: stri
 export async function loadFreeBookPages(book: FreeBookSummary): Promise<string[]> {
   try {
     const aiText = await enhanceNoteWithAI(
-      `Create a 4-page readable book guide for "${book.title}" by ${book.author}.
-${book.description ? `Book Description: ${book.description.slice(0, 600)}\n` : ''}
+      `You know the book "${book.title}" by ${book.author} well.
+${book.description ? `Context: ${book.description.slice(0, 600)}\n` : ''}
+Write an 8-page readable book edition covering the full arc of "${book.title}".
 Separate each page with "---PAGE---".
-Page 1: Engaging Introduction & What the Book Is About.
-Page 2: Core Themes & Main Ideas.
-Page 3: Top 3 Key Lessons & Takeaways.
-Page 4: Practical Reflection & How to Apply It.`,
+Each page should be 2-3 rich, engaging paragraphs (around 120-180 words per page):
+Page 1: Introduction & Hook
+Page 2: Background & Core Premise
+Page 3: Key Concept / Turning Point 1
+Page 4: Key Concept / Turning Point 2
+Page 5: Key Concept / Turning Point 3
+Page 6: Deepest Insight / Climax
+Page 7: Practical Lessons & Takeaways
+Page 8: Conclusion & Final Reflection`,
       'polish'
     );
     const split = aiText

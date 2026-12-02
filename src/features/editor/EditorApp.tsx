@@ -90,6 +90,10 @@ export function EditorApp({ onClose }: { onClose?: () => void }) {
   const [highlightColor, setHighlightColor] = useState<string>('#10B981');
   const [captions, setCaptions] = useState<CaptionLine[]>([]);
 
+
+  const [textLayers, setTextLayers] = useState<TextLayer[]>([]);
+  const [selectedLayerId, setSelectedLayerId] = useState<string | null>(null);
+
   // IndexedDB draft restore & auto-save
   useEffect(() => {
     try {
@@ -145,9 +149,6 @@ export function EditorApp({ onClose }: { onClose?: () => void }) {
       };
     } catch {}
   }, [textLayers, captions, duration, aspectRatio, filter, effect, speed]);
-
-  const [textLayers, setTextLayers] = useState<TextLayer[]>([]);
-  const [selectedLayerId, setSelectedLayerId] = useState<string | null>(null);
   const [editingLayerId, setEditingLayerId] = useState<string | null>(null);
 
   const [history, setHistory] = useState<TextLayer[][]>([]);

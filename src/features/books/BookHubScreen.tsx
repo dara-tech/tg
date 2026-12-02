@@ -163,7 +163,7 @@ function BookReader3D({
       </header>
 
       <div
-        className="flex-1 min-h-0 flex items-center justify-center p-3 sm:p-6 overflow-hidden perspective-book"
+        className="flex-1 min-h-0 flex items-center justify-center p-1.5 pb-[max(0.5rem,env(safe-area-inset-bottom))] sm:p-4 overflow-hidden perspective-book"
         onTouchStart={(e) => {
           touchStartX.current = e.touches[0].clientX;
         }}
@@ -175,7 +175,7 @@ function BookReader3D({
           else if (dx > 45) goPrev();
         }}
       >
-        <div className="relative w-full max-w-4xl h-full max-h-[620px] flex items-stretch preserve-3d">
+        <div className="relative w-full max-w-5xl h-full md:max-h-[780px] flex items-stretch preserve-3d">
           <div className="hidden md:flex flex-1 bg-[#f6efe2] text-stone-800 rounded-l-2xl shadow-2xl border-r border-stone-300/80 p-6 flex-col justify-between overflow-hidden relative">
             <div className="text-[11px] font-medium text-stone-500 flex justify-between">
               <span className="truncate">{book.title}</span>

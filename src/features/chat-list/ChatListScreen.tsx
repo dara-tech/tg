@@ -1426,26 +1426,18 @@ function DialogRow({
                 : 'line-clamp-2 leading-[1.45] max-h-[2.9em] overflow-hidden'
             )}
           >
-            {dialog.lastMessageMedia?.kind === 'document' ? (
-              <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-lg bg-white/[0.05] border border-white/10 text-tg-text text-[12px] font-medium align-middle max-w-full">
-                <DialogMediaBadge media={dialog.lastMessageMedia} lastMessage={dialog.lastMessage} />
-                <span className="truncate">{renderDialogLastMessage(dialog.lastMessage, dialog.unreadCount)}</span>
-              </span>
-            ) : dialog.lastMessageMedia?.kind === 'voice' ? (
-              <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-lg bg-emerald-500/10 border border-emerald-500/25 text-emerald-400 text-[12px] font-medium align-middle">
-                <DialogMediaBadge media={dialog.lastMessageMedia} lastMessage={dialog.lastMessage} />
-                <span>Voice</span>
+            <DialogMediaBadge media={dialog.lastMessageMedia} lastMessage={dialog.lastMessage} />
+            {dialog.lastMessageMedia?.kind === 'voice' ? (
+              <span className="inline-flex items-center gap-1.5 text-emerald-400 font-medium">
+                <span>Voice message</span>
                 <span className="inline-flex items-center gap-0.5 opacity-80">
                   {[3, 6, 4, 8, 5, 7, 3].map((h, i) => (
-                    <span key={i} className="w-0.5 bg-current rounded-full" style={{ height: `${h * 1.5}px` }} />
+                    <span key={i} className="w-0.5 bg-current rounded-full" style={{ height: `${h * 1.4}px` }} />
                   ))}
                 </span>
               </span>
             ) : (
-              <>
-                <DialogMediaBadge media={dialog.lastMessageMedia} lastMessage={dialog.lastMessage} />
-                {renderDialogLastMessage(dialog.lastMessage, dialog.unreadCount)}
-              </>
+              renderDialogLastMessage(dialog.lastMessage, dialog.unreadCount)
             )}
           </div>
 

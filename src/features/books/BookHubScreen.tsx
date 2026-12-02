@@ -13,7 +13,6 @@ import {
   Loader2,
   Plus,
   Search,
-  Sparkles,
   Trash2,
   X,
 } from 'lucide-react';
@@ -131,7 +130,7 @@ function BookReader3D({ book, onClose }: { book: FreeBookSummary; onClose: () =>
           disabled={loading || aiLoading}
           className="px-3 py-1.5 rounded-xl bg-amber-500 text-stone-950 text-xs font-semibold flex items-center gap-1 disabled:opacity-50"
         >
-          {aiLoading ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Sparkles className="w-3.5 h-3.5" />}
+          {aiLoading ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <BookOpen className="w-3.5 h-3.5" />}
           <span>Explain</span>
         </button>
       </header>
@@ -221,7 +220,7 @@ function BookReader3D({ book, onClose }: { book: FreeBookSummary; onClose: () =>
                     aiMode === 'explain' ? 'bg-amber-500 text-stone-950' : 'bg-stone-800 text-stone-300'
                   }`}
                 >
-                  <Sparkles className="w-3 h-3" />
+                  <BookOpen className="w-3 h-3" />
                   Explain
                 </button>
                 <button

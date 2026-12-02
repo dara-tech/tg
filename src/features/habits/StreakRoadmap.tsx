@@ -98,10 +98,8 @@ export function StreakRoadmap({
               key={m.hours}
               type="button"
               onClick={() => setSelectedHours(m.hours)}
-              className={`snap-start shrink-0 w-[74px] rounded-2xl py-2.5 px-2 flex flex-col items-center gap-1.5 border transition-all ${
-                isSelected
-                  ? 'bg-white/[0.08] border-white/25 scale-[1.03]'
-                  : 'bg-white/[0.02] border-white/5 hover:bg-white/[0.05]'
+              className={`snap-start shrink-0 w-[62px] py-1.5 flex flex-col items-center gap-1.5 transition-all focus:outline-none ${
+                isSelected ? 'scale-110' : 'opacity-85 hover:opacity-100'
               }`}
             >
               <div className="relative">

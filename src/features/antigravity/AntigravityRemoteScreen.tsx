@@ -128,16 +128,6 @@ export default function AntigravityRemoteScreen() {
             </button>
           </div>
         </div>
-        <div className="bg-amber-500/10 border-b border-amber-500/20 px-4 py-2 flex items-center justify-between gap-2 text-[11px] text-amber-300">
-          <span className="truncate">Google 403 in iframe? Open in system browser to use your login.</span>
-          <button
-            type="button"
-            onClick={() => window.open(activeUrl, '_blank', 'noopener,noreferrer')}
-            className="px-2.5 py-1 rounded-lg bg-amber-500 text-black font-bold shrink-0"
-          >
-            Open
-          </button>
-        </div>
         <iframe
           src={activeUrl}
           title="Antigravity Remote"

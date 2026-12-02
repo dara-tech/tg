@@ -410,7 +410,7 @@ export default function SettingsScreen() {
           </div>
         </button>
 
-        <StreakRoadmap bestStreak={retentionDays} />
+        <StreakRoadmap bestStreak={retentionDays} totalHours={Math.floor(diffSec / 3600)} />
 
         {/* Discipline / Retention Streak Core Card (Legend Live Counter) */}
         <div className="bg-tg-bg-secondary border border-tg-border/20 shadow-sm rounded-2xl p-4 space-y-3">

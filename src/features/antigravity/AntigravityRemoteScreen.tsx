@@ -106,7 +106,7 @@ export default function AntigravityRemoteScreen() {
   if (activeUrl) {
     return (
       <div className="h-screen flex flex-col bg-tg-bg text-tg-text">
-        <div className="bg-tg-bg/90 backdrop-blur-xl border-b border-tg-border/15">
+        <div className="bg-tg-bg/90 backdrop-blur-xl border-b border-tg-border/15 safe-top">
           <div className="max-w-md mx-auto px-4 py-3 flex items-center justify-between gap-2">
             <button
               type="button"
@@ -153,7 +153,7 @@ export default function AntigravityRemoteScreen() {
   return (
     <div className="min-h-screen bg-tg-bg text-tg-text pb-24">
       {/* Header */}
-      <div className="sticky top-0 z-20 bg-tg-bg/90 backdrop-blur-xl border-b border-tg-border/15">
+      <div className="sticky top-0 z-20 bg-tg-bg/90 backdrop-blur-xl border-b border-tg-border/15 safe-top">
         <div className="max-w-md mx-auto px-4 py-3 flex items-center justify-between">
           <button
             type="button"

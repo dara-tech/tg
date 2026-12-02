@@ -271,6 +271,14 @@ export default function ConversationScreen() {
   const [searchQuery, setSearchQuery] = useState('');
   const [menuOpen, setMenuOpen] = useState(false);
   const [muted, setMuted] = useState(chatMeta.isMuted);
+  const handleToggleMute = async () => {
+    const nextMuted = !muted;
+    setMuted(nextMuted);
+    useDialogsStore.getState().updateDialogMeta(chatMeta.id, { isMuted: nextMuted });
+    if (isMTProtoConfigured()) {
+      await toggleMuteRealChat(String(chatMeta.peerId || chatMeta.id), nextMuted, chatMeta.accessHash).catch(() => {});
+    }
+  };
   const [chatPermissions, setChatPermissions] = useState<ChatPermissions | null>(
     () => ('permissions' in chatMeta ? chatMeta.permissions ?? null : null)
   );
@@ -1496,7 +1504,7 @@ export default function ConversationScreen() {
                 onClick={handleToggleMute}
                 className="ml-2 px-3 py-1 rounded-xl bg-tg-blue/15 text-tg-blue text-xs font-semibold hover:bg-tg-blue/25 active:scale-95 transition-all"
               >
-                {chatMeta.muted ? 'Unmute' : 'Mute'}
+                {muted ? 'Unmute' : 'Mute'}
               </button>
             )}
           </div>

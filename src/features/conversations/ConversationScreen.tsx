@@ -5,6 +5,7 @@ import { ArrowDown, Bell, BellOff, Copy, Forward, Pin, Share2, Trash2, User, X, 
 import { Avatar }        from '@/components/ui/Avatar';
 import { BubbleGroup }   from '@/components/ui/bubble';
 import { BottomSheet }   from '@/components/ui/BottomSheet';
+import { useBooksStore } from '@/store/books.store';
 import { toast }         from '@/components/ui/Toast';
 import { MediaViewer }   from '@/features/media/MediaViewer';
 import { LocationPreviewModal, type LocationPreviewData } from '@/components/ui/LocationPreviewModal';
@@ -1642,6 +1643,55 @@ export default function ConversationScreen() {
 
       <BottomSheet open={Boolean(forwardMsgIds?.length)} onClose={() => setForwardMsgIds(null)} title="Forward to...">
         <div className="max-h-72 overflow-y-auto px-4 pb-6 space-y-1">
+          <button
+            type="button"
+            onClick={() => {
+              const ids = forwardMsgIds || [];
+              const selected = messages.filter((m) => ids.includes(m.id));
+              if (selected.length === 0) return;
+
+              const addBook = useBooksStore.getState().addBook;
+              selected.forEach((m) => {
+                const fileName = m.media?.fileName || `Telegram_${m.id}.txt`;
+                const cleanTitle = fileName.replace(/\.[^/.]+$/, '').replace(/[_-]+/g, ' ').trim() || 'Forwarded Book';
+                const rawText = m.text?.trim() || `${cleanTitle}\n\nForwarded from Telegram (${fileName}).\nTap Explain to get an AI breakdown of this book.`;
+                const words = rawText.split(/\s+/);
+                const pages: string[] = [];
+                let cur = '';
+                for (const w of words) {
+                  if ((cur + ' ' + w).length > 900) {
+                    pages.push(cur.trim());
+                    cur = w;
+                  } else {
+                    cur += (cur ? ' ' : '') + w;
+                  }
+                }
+                if (cur.trim()) pages.push(cur.trim());
+
+                addBook({
+                  title: cleanTitle,
+                  author: 'Telegram Saved',
+                  fileName,
+                  pages: pages.length > 0 ? pages : [rawText],
+                  currentPage: 0,
+                  uploadedToDrive: true,
+                });
+              });
+
+              setForwardMsgIds(null);
+              setSelectMode(false);
+              setSelectedIds(new Set());
+              toast(`Added ${selected.length} item${selected.length > 1 ? 's' : ''} to My Book`, 'success');
+              router.push('/books');
+            }}
+            className="w-full flex items-center gap-3 px-2 py-2.5 rounded-xl active:bg-tg-surface text-left"
+          >
+            <img src="/icons/books.jpg" alt="My Book" className="w-9 h-9 rounded-full object-cover shrink-0" />
+            <div className="flex-1 min-w-0">
+              <div className="text-tg-text text-sm font-medium truncate">My Book</div>
+              <div className="text-tg-text-hint text-[11px] truncate">Save &amp; read in 3D Book Hub</div>
+            </div>
+          </button>
           {dialogs.length === 0 && (
             <p className="text-tg-text-hint text-sm text-center py-6">No chats available</p>
           )}

@@ -1,3 +1,5 @@
+import { enhanceNoteWithAI } from './aiEnhance.service';
+
 export interface FreeBookSummary {
   id: number;
   title: string;
@@ -154,11 +156,36 @@ const FALLBACK_BOOKS: FreeBookSummary[] = [
   },
 ];
 
+async function buildFallbackPages(book: FreeBookSummary): Promise<string[]> {
+  try {
+    const aiText = await enhanceNoteWithAI(
+      `Create a 4-page readable book guide for "${book.title}" by ${book.author}.
+Separate each page with "---PAGE---".
+Page 1: Engaging Introduction & What the Book Is About.
+Page 2: Core Themes & Main Story/Arguments.
+Page 3: Top 3 Key Lessons & Takeaways.
+Page 4: Practical Reflection & How to Apply It.`,
+      'polish'
+    );
+    const split = aiText
+      .split(/---PAGE---/i)
+      .map((p) => p.trim())
+      .filter(Boolean);
+    if (split.length >= 2) return split;
+  } catch {
+    // Fallback if no API key or offline
+  }
+
+  return [
+    `${book.title}\nby ${book.author}\n\nSwipe left or tap Next to explore this book's themes and takeaways.`,
+    `Topics & Themes:\n\n${book.subjects.map((s) => `• ${s}`).join('\n') || '• Classic Literature & Ideas'}`,
+    `AI Companion Ready\n\nTap "Explain" at the top right on any page to get an instant AI breakdown or translation.`,
+  ];
+}
+
 export async function loadFreeBookPages(book: FreeBookSummary): Promise<string[]> {
   if (!book.textUrl) {
-    return [
-      `${book.title}\nby ${book.author}\n\nNo plain-text version is available for this title, but you can still use AI Explain on this page.`,
-    ];
+    return await buildFallbackPages(book);
   }
 
   try {
@@ -184,11 +211,8 @@ export async function loadFreeBookPages(book: FreeBookSummary): Promise<string[]
       }
     }
     if (current.trim()) pages.push(current.trim());
-    return pages.length > 0 ? pages : ['Empty book content.'];
+    return pages.length > 0 ? pages : await buildFallbackPages(book);
   } catch {
-    return [
-      `${book.title}\nby ${book.author}\n\nPreview mode: Direct text download was blocked by CORS in this browser. Tap "Explain Page" below to get an AI breakdown of "${book.title}"!`,
-      `Key Themes of ${book.title}:\n\n${book.subjects.join('\n• ') || 'Classic literature & ideas.'}`,
-    ];
+    return await buildFallbackPages(book);
   }
 }

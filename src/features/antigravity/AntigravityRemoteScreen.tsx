@@ -98,7 +98,7 @@ export default function AntigravityRemoteScreen() {
       setLabelInput('');
     }
     if (Capacitor.isNativePlatform()) {
-      await Browser.open({ url: clean, presentationStyle: 'popover' });
+      await Browser.open({ url: clean, presentationStyle: 'fullscreen' });
     } else {
       window.open(clean, '_blank', 'noopener,noreferrer');
     }
@@ -144,7 +144,7 @@ export default function AntigravityRemoteScreen() {
           onClick={async () => {
             const loginUrl = 'https://accounts.google.com/ServiceLogin?continue=https%3A%2F%2Fantigravity.google.com%2F';
             if (Capacitor.isNativePlatform()) {
-              await Browser.open({ url: loginUrl, presentationStyle: 'popover' });
+              await Browser.open({ url: loginUrl, presentationStyle: 'fullscreen' });
             } else {
               window.open(loginUrl, '_blank', 'noopener,noreferrer');
             }

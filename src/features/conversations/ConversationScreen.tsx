@@ -1654,7 +1654,7 @@ export default function ConversationScreen() {
 
               setForwardMsgIds(null);
               setSelectMode(false);
-              setSelectedIds(new Set());
+              setSelectedIds([]);
               toast('Downloading book from Telegram...', 'info');
 
               const addBook = useBooksStore.getState().addBook;

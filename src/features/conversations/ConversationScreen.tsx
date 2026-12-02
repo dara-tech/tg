@@ -1330,7 +1330,7 @@ export default function ConversationScreen() {
               active.blur();
             }
           }}
-          className="relative z-10 flex-1 overflow-y-auto overflow-x-hidden scrollbar-hide px-3 pt-2 pb-4 overscroll-contain [overflow-anchor:auto]"
+          className="relative z-10 flex-1 overflow-y-auto overflow-x-hidden scrollbar-hide px-3 pt-2 pb-4 overscroll-contain [overflow-anchor:none]"
         >
         {/* Inner flex-col with mt-auto so messages anchor to bottom when few messages exist, without flex-end scroll clipping */}
         <div className="min-h-full flex flex-col">

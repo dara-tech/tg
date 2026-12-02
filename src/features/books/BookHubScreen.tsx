@@ -334,7 +334,6 @@ export default function BookHubScreen() {
           <input
             ref={fileInputRef}
             type="file"
-            accept=".txt,.md,text/plain"
             onChange={handleUploadFile}
             className="hidden"
           />

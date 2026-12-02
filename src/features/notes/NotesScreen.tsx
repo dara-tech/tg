@@ -465,21 +465,100 @@ export default function NotesScreen() {
           </div>
         </main>
 
-        {/* Bottom Color Picker Footer (stays above keyboard) */}
-        <div className="shrink-0 px-4 py-2.5 pb-[max(12px,env(safe-area-inset-bottom,0px))] border-t border-tg-border/20 bg-tg-bg/95 backdrop-blur-md flex items-center gap-3">
-          {(Object.keys(COLOR_STYLES) as NoteColor[]).map((c) => (
+  const [showAiMenu, setShowAiMenu] = useState(false);
+  const [isAiLoading, setIsAiLoading] = useState(false);
+
+  const handleAiEnhance = async (mode: 'polish' | 'summarize' | 'todo' | 'translate') => {
+    if (!activeNote || !activeNote.content.trim()) {
+      toast('Write something in your note first', 'info');
+      return;
+    }
+    const prompts: Record<typeof mode, string> = {
+      polish: 'Fix grammar, spelling, and formatting cleanly. Return only the improved text:',
+      summarize: 'Summarize this note into 3-5 concise bullet points:',
+      todo: 'Extract actionable tasks from this note as a markdown checklist (- [ ] task):',
+      translate: 'Translate this note between Khmer and English naturally. Return only the translation:',
+    };
+    setIsAiLoading(true);
+    try {
+      const res = await fetch('/api/ai/chat', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          messages: [
+            { role: 'user', content: `${prompts[mode]}\n\n${activeNote.content}` },
+          ],
+        }),
+      });
+      if (!res.ok) throw new Error('AI request failed');
+      const data = await res.json();
+      const result = data.reply || data.text || data.content || '';
+      if (result) {
+        updateNote(activeNote.id, {
+          content: mode === 'summarize' ? `${result}\n\n---\n${activeNote.content}` : result,
+        });
+        toast('Note enhanced with AI', 'success');
+        setShowAiMenu(false);
+      }
+    } catch {
+      toast('AI unavailable right now', 'error');
+    } finally {
+      setIsAiLoading(false);
+    }
+  };
+
+        {/* Bottom Color Picker & AI Footer (stays above keyboard) */}
+        <div className="shrink-0 px-4 py-2.5 pb-[max(12px,env(safe-area-inset-bottom,0px))] border-t border-tg-border/20 bg-tg-bg/95 backdrop-blur-md space-y-2">
+          {showAiMenu && (
+            <div className="flex items-center gap-1.5 overflow-x-auto scrollbar-hide pb-1">
+              {(
+                [
+                  { id: 'polish', label: 'Polish' },
+                  { id: 'summarize', label: 'Summarize' },
+                  { id: 'todo', label: 'To-Do' },
+                  { id: 'translate', label: 'Translate' },
+                ] as const
+              ).map((item) => (
+                <button
+                  key={item.id}
+                  type="button"
+                  disabled={isAiLoading}
+                  onClick={() => handleAiEnhance(item.id)}
+                  className="px-3 py-1.5 rounded-xl bg-white/10 hover:bg-white/15 text-xs font-semibold text-white shrink-0 disabled:opacity-50"
+                >
+                  {item.label}
+                </button>
+              ))}
+            </div>
+          )}
+          <div className="flex items-center justify-between gap-3">
+            <div className="flex items-center gap-3">
+              {(Object.keys(COLOR_STYLES) as NoteColor[]).map((c) => (
+                <button
+                  key={c}
+                  type="button"
+                  onClick={() => updateNote(activeNote.id, { color: c })}
+                  className={`w-6 h-6 rounded-full transition-transform ${COLOR_STYLES[c].dot} ${
+                    activeNote.color === c
+                      ? 'ring-2 ring-offset-2 ring-tg-blue ring-offset-tg-bg scale-110'
+                      : 'opacity-80 hover:opacity-100'
+                  }`}
+                  title={COLOR_STYLES[c].label}
+                />
+              ))}
+            </div>
             <button
-              key={c}
               type="button"
-              onClick={() => updateNote(activeNote.id, { color: c })}
-              className={`w-6 h-6 rounded-full transition-transform ${COLOR_STYLES[c].dot} ${
-                activeNote.color === c
-                  ? 'ring-2 ring-offset-2 ring-tg-blue ring-offset-tg-bg scale-110'
-                  : 'opacity-80 hover:opacity-100'
+              onClick={() => setShowAiMenu((v) => !v)}
+              disabled={isAiLoading}
+              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold transition-colors ${
+                showAiMenu ? 'bg-tg-blue text-white' : 'bg-white/10 text-white/85 hover:bg-white/15'
               }`}
-              title={COLOR_STYLES[c].label}
-            />
-          ))}
+            >
+              {isAiLoading ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Sparkles className="w-3.5 h-3.5" />}
+              <span>AI</span>
+            </button>
+          </div>
         </div>
       </div>
     );

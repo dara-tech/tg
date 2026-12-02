@@ -1426,8 +1426,17 @@ function DialogRow({
                 : 'line-clamp-2 leading-[1.45] max-h-[2.9em] overflow-hidden'
             )}
           >
-            <DialogMediaBadge media={dialog.lastMessageMedia} lastMessage={dialog.lastMessage} />
-            {renderDialogLastMessage(dialog.lastMessage, dialog.unreadCount)}
+            {dialog.lastMessageMedia?.kind === 'document' ? (
+              <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-lg bg-white/[0.05] border border-white/10 text-tg-text text-[12px] font-medium align-middle max-w-full">
+                <DialogMediaBadge media={dialog.lastMessageMedia} lastMessage={dialog.lastMessage} />
+                <span className="truncate">{renderDialogLastMessage(dialog.lastMessage, dialog.unreadCount)}</span>
+              </span>
+            ) : (
+              <>
+                <DialogMediaBadge media={dialog.lastMessageMedia} lastMessage={dialog.lastMessage} />
+                {renderDialogLastMessage(dialog.lastMessage, dialog.unreadCount)}
+              </>
+            )}
           </div>
 
           <div className="flex items-center gap-1 shrink-0 pt-0.5 ml-1">
@@ -1438,7 +1447,7 @@ function DialogRow({
                   e.stopPropagation();
                   setIsExpanded((v) => !v);
                 }}
-                className="w-6 h-6 rounded-full flex items-center justify-center text-tg-text-hint hover:text-tg-text hover:bg-tg-surface active:scale-90 transition-all shrink-0"
+                className="w-6 h-6 rounded-full bg-white/[0.04] border border-white/5 flex items-center justify-center text-tg-text-hint hover:text-tg-text hover:bg-tg-surface active:scale-90 transition-all shrink-0"
                 title={isExpanded ? 'Collapse' : 'Expand preview'}
                 aria-label={isExpanded ? 'Collapse' : 'Expand preview'}
               >

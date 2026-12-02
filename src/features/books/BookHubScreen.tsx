@@ -149,9 +149,33 @@ function BookReader3D({ book, onClose }: { book: FreeBookSummary; onClose: () =>
         }}
       >
         {loading ? (
-          <div className="flex flex-col items-center gap-3 text-stone-400">
-            <Loader2 className="w-7 h-7 animate-spin text-amber-500" />
-            <span className="text-xs">Opening 3D book...</span>
+          <div className="w-full max-w-4xl h-full max-h-[620px] flex items-stretch gap-0">
+            <div className="hidden md:flex flex-1 bg-stone-900/80 rounded-l-2xl p-6 flex-col justify-between animate-pulse border-r border-stone-800">
+              <div className="h-3 w-1/3 bg-stone-800 rounded" />
+              <div className="space-y-3 my-4">
+                <div className="h-3 w-full bg-stone-800 rounded" />
+                <div className="h-3 w-11/12 bg-stone-800 rounded" />
+                <div className="h-3 w-5/6 bg-stone-800 rounded" />
+                <div className="h-3 w-full bg-stone-800 rounded" />
+                <div className="h-3 w-4/5 bg-stone-800 rounded" />
+              </div>
+              <div className="h-3 w-1/4 mx-auto bg-stone-800 rounded" />
+            </div>
+            <div className="flex-1 bg-stone-900 rounded-2xl md:rounded-l-none md:rounded-r-2xl p-5 flex flex-col justify-between animate-pulse">
+              <div className="h-3 w-1/3 bg-stone-800 rounded" />
+              <div className="space-y-3 my-4">
+                <div className="h-3 w-full bg-stone-800 rounded" />
+                <div className="h-3 w-11/12 bg-stone-800 rounded" />
+                <div className="h-3 w-5/6 bg-stone-800 rounded" />
+                <div className="h-3 w-full bg-stone-800 rounded" />
+                <div className="h-3 w-3/4 bg-stone-800 rounded" />
+              </div>
+              <div className="flex justify-between pt-2 border-t border-stone-800">
+                <div className="h-7 w-16 bg-stone-800 rounded-lg" />
+                <div className="h-4 w-12 bg-stone-800 rounded self-center" />
+                <div className="h-7 w-16 bg-stone-800 rounded-lg" />
+              </div>
+            </div>
           </div>
         ) : (
           <div className="relative w-full max-w-4xl h-full max-h-[620px] flex items-stretch preserve-3d">
@@ -630,9 +654,17 @@ export default function BookHubScreen() {
             </div>
           )
         ) : loadingBooks ? (
-          <div className="flex flex-col items-center justify-center py-20 gap-2 text-tg-text-hint">
-            <Loader2 className="w-6 h-6 animate-spin text-tg-blue" />
-            <span className="text-xs">Loading {submittedQuery ? `"${submittedQuery}"` : category} books...</span>
+          <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3">
+            {Array.from({ length: 8 }).map((_, i) => (
+              <div
+                key={i}
+                className="bg-tg-surface border border-tg-border/20 rounded-2xl p-2 flex flex-col animate-pulse"
+              >
+                <div className="aspect-[2/3] w-full rounded-xl bg-tg-bg mb-2" />
+                <div className="h-3 w-5/6 bg-tg-bg rounded mb-1.5" />
+                <div className="h-2.5 w-1/2 bg-tg-bg rounded" />
+              </div>
+            ))}
           </div>
         ) : (
           <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3">

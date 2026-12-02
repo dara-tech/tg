@@ -64,7 +64,7 @@ import { fetchRealProfile, isMTProtoConfigured, updateRealProfile } from '@/serv
 import { call } from '@/core/telegram/mtproto.client';
 import { logOut } from '@/services/auth.real';
 
-type PanelId = 'notifications' | 'apps' | 'privacy' | 'storage' | 'appearance' | 'wallpaper' | 'khmerFont' | 'language' | 'github' | 'aiCall' | 'api-hub' | 'cloudflare' | 'help' | null;
+type PanelId = 'notifications' | 'apps' | 'privacy' | 'storage' | 'appearance' | 'wallpaper' | 'khmerFont' | 'language' | 'github' | 'aiCall' | 'cloudflare' | 'help' | 'api-hub' | null;
 
 const LANGUAGES = ['English', 'ភាសាខ្មែរ', '日本語', '한국어', '中文'];
 

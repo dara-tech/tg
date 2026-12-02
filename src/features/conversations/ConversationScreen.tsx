@@ -990,7 +990,15 @@ export default function ConversationScreen() {
     setTimeout(() => scrollToBottom('smooth'), 50);
     try {
       await sendRealSticker(id, s, accessHash);
-      setMessages((m) => m.map((x) => (x.id === tempId ? { ...x, status: 'sent' } : x)));
+      setMessages((m) => {
+        const hasRealDuplicate = m.some(
+          (x) => x.id !== tempId && x.out && x.media?.id === s.id && Math.abs(x.date - tempId / 1000) < 15
+        );
+        if (hasRealDuplicate) {
+          return m.filter((x) => x.id !== tempId);
+        }
+        return m.map((x) => (x.id === tempId ? { ...x, status: 'sent' } : x));
+      });
     } catch {
       toast('Failed to send sticker', 'error');
     }

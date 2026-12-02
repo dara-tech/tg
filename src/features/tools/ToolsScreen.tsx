@@ -73,7 +73,7 @@ export const TOOLS_APPS: ToolAppItem[] = [
     id: 'antigravity',
     name: 'Antigravity',
     khmerName: 'Antigravity Remote',
-    iconSrc: '/icons/antigravity.svg',
+    iconSrc: '/icons/antigravity.png',
     hoverBorder: 'group-hover:border-purple-500/50',
     hoverColor: 'group-hover:text-purple-500',
     route: '/antigravity',

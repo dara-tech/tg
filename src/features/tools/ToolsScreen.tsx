@@ -70,6 +70,15 @@ export const TOOLS_APPS: ToolAppItem[] = [
     route: '/erp',
   },
   {
+    id: 'antigravity',
+    name: 'Antigravity',
+    khmerName: 'Antigravity Remote',
+    iconSrc: '/icons/antigravity.svg',
+    hoverBorder: 'group-hover:border-purple-500/50',
+    hoverColor: 'group-hover:text-purple-500',
+    route: '/antigravity',
+  },
+  {
     id: 'camera',
     name: 'AI Camera',
     khmerName: 'ស្ទូឌីយោថតរូប AI',

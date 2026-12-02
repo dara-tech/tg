@@ -26,6 +26,7 @@ const ProfileScreen = lazy(() => import('./features/profile/ProfileScreen'));
 const QrScannerScreen = lazy(() => import('./features/qr-scanner/QrScannerScreen'));
 const SearchScreen = lazy(() => import('./features/search/SearchScreen'));
 const ErpScreen = lazy(() => import('./features/erp/ErpScreen'));
+const AntigravityRemoteScreen = lazy(() => import('./features/antigravity/AntigravityRemoteScreen'));
 const YouTubeScreen = lazy(() => import('./features/youtube/YouTubeScreen'));
 const DailymotionScreen = lazy(() => import('./features/dailymotion/DailymotionScreen'));
 const VoiceTranscribeScreen = lazy(() => import('./features/transcribe/VoiceTranscribeScreen'));
@@ -270,6 +271,7 @@ export default function App() {
                 <Route path="/qr-scan" element={<QrScannerScreen />} />
                 <Route path="/search" element={<SearchScreen />} />
                 <Route path="/erp" element={<ErpScreen />} />
+                <Route path="/antigravity" element={<AntigravityRemoteScreen />} />
                 <Route path="/bank" element={<Navigate to="/erp" replace />} />
                 <Route path="/music" element={<MusicScreen />} />
                 <Route path="/drive" element={<DriveScreen />} />

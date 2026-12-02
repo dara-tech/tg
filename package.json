@@ -13,6 +13,7 @@
   },
   "dependencies": {
     "@capacitor-community/text-to-speech": "^8.0.2",
+    "@capacitor/browser": "^8.0.5",
     "@capacitor/camera": "^8.2.7",
     "@capacitor/cli": "^7.6.11",
     "@capacitor/core": "^8.6.3",

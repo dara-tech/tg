@@ -2,7 +2,9 @@
 
 import React, { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { ArrowLeft, ExternalLink, QrCode, Trash2, Link2, Sparkles, RotateCw } from 'lucide-react';
+import { ArrowLeft, ExternalLink, QrCode, Trash2, Link2 } from 'lucide-react';
+import { Capacitor } from '@capacitor/core';
+import { Browser } from '@capacitor/browser';
 import { toast } from '@/components/ui/Toast';
 
 interface SavedSession {
@@ -79,7 +81,7 @@ export default function AntigravityRemoteScreen() {
     toast('Session saved', 'success');
   };
 
-  const handleConnect = (targetUrl?: string) => {
+  const handleConnect = async (targetUrl?: string) => {
     const clean = (targetUrl ?? urlInput).trim();
     if (!clean) {
       toast('Please paste an Antigravity Remote link', 'error');
@@ -95,7 +97,11 @@ export default function AntigravityRemoteScreen() {
       setUrlInput('');
       setLabelInput('');
     }
-    window.open(clean, '_blank', 'noopener,noreferrer');
+    if (Capacitor.isNativePlatform()) {
+      await Browser.open({ url: clean, presentationStyle: 'popover' });
+    } else {
+      window.open(clean, '_blank', 'noopener,noreferrer');
+    }
   };
 
   const handleDelete = (id: string) => {
@@ -135,13 +141,14 @@ export default function AntigravityRemoteScreen() {
         {/* Google Sign-In First Card */}
         <button
           type="button"
-          onClick={() =>
-            window.open(
-              'https://accounts.google.com/ServiceLogin?continue=https%3A%2F%2Fantigravity.google.com%2F',
-              '_blank',
-              'noopener,noreferrer'
-            )
-          }
+          onClick={async () => {
+            const loginUrl = 'https://accounts.google.com/ServiceLogin?continue=https%3A%2F%2Fantigravity.google.com%2F';
+            if (Capacitor.isNativePlatform()) {
+              await Browser.open({ url: loginUrl, presentationStyle: 'popover' });
+            } else {
+              window.open(loginUrl, '_blank', 'noopener,noreferrer');
+            }
+          }}
           className="w-full p-4 rounded-2xl bg-tg-bg-secondary border border-tg-border/20 flex items-center justify-between active:scale-[0.99] transition-all"
         >
           <div className="flex items-center gap-3.5 text-left">

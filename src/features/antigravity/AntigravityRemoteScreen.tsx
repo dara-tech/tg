@@ -29,6 +29,7 @@ export default function AntigravityRemoteScreen() {
   const [labelInput, setLabelInput] = useState('');
   const [urlInput, setUrlInput] = useState('');
   const [sessions, setSessions] = useState<SavedSession[]>([]);
+  const [activeUrl, setActiveUrl] = useState<string | null>(null);
 
   useEffect(() => {
     try {
@@ -94,12 +95,48 @@ export default function AntigravityRemoteScreen() {
       setUrlInput('');
       setLabelInput('');
     }
-    window.open(clean, '_blank', 'noopener,noreferrer');
+    setActiveUrl(clean);
   };
 
   const handleDelete = (id: string) => {
     saveSessions(sessions.filter((s) => s.id !== id));
   };
+
+  if (activeUrl) {
+    return (
+      <div className="h-screen flex flex-col bg-tg-bg text-tg-text">
+        <div className="bg-tg-bg/90 backdrop-blur-xl border-b border-tg-border/15">
+          <div className="max-w-md mx-auto px-4 py-3 flex items-center justify-between gap-2">
+            <button
+              type="button"
+              onClick={() => setActiveUrl(null)}
+              className="w-9 h-9 rounded-full flex items-center justify-center bg-tg-surface border border-tg-border/20 text-tg-text active:scale-95 transition-all shrink-0"
+              aria-label="Close session"
+            >
+              <ArrowLeft className="w-4 h-4" />
+            </button>
+            <span className="text-xs font-bold truncate flex-1 text-center">
+              {extractSessionLabel(activeUrl)}
+            </span>
+            <button
+              type="button"
+              onClick={() => window.open(activeUrl, '_blank', 'noopener,noreferrer')}
+              className="w-9 h-9 rounded-full flex items-center justify-center bg-tg-surface border border-tg-border/20 text-tg-text active:scale-95 transition-all shrink-0"
+              aria-label="Open in browser"
+            >
+              <ExternalLink className="w-4 h-4" />
+            </button>
+          </div>
+        </div>
+        <iframe
+          src={activeUrl}
+          title="Antigravity Remote"
+          className="flex-1 w-full border-0 bg-white"
+          allow="clipboard-read; clipboard-write; microphone; camera"
+        />
+      </div>
+    );
+  }
 
   return (
     <div className="min-h-screen bg-tg-bg text-tg-text pb-24">

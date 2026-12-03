@@ -19,7 +19,7 @@ import {
 } from 'lucide-react';
 import { getPdfBytes, savePdfBytes, useBooksStore, type UploadedBook } from '@/store/books.store';
 import { useUIStore } from '@/store/ui.store';
-import { enhanceNoteWithAI } from '@/services/aiEnhance.service';
+import { enhanceNoteWithAI, scanBookPageWithAI } from '@/services/aiEnhance.service';
 import { speakText } from '@/services/tts.service';
 import { loadPdfDocument, parsePdfBook, renderPdfPage } from '@/services/pdfParser';
 import { getActiveDriveId, getConnectedDrives, uploadFileToDrive } from '@/features/drive/drive.service';
@@ -253,6 +253,16 @@ function BookReader3D({
           .replace(/\s+/g, ' ')
           .trim();
         if (extracted) return extracted;
+      } catch {}
+    }
+    if (book.hasPdfBlob && canvasRef.current) {
+      try {
+        const dataUrl = canvasRef.current.toDataURL('image/jpeg', 0.85);
+        const base64 = dataUrl.split(',')[1];
+        if (base64) {
+          const ocrText = await scanBookPageWithAI(base64, 'quote', 'image/jpeg');
+          if (ocrText.trim()) return ocrText.trim();
+        }
       } catch {}
     }
     return pages[pageIndex] || '';

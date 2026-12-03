@@ -612,7 +612,7 @@ export default function BookHubScreen() {
   return (
     <div className="flex-1 min-h-0 flex flex-col h-full bg-tg-bg text-tg-text overflow-hidden">
       <header className="sticky top-0 z-20 shrink-0 bg-tg-bg/95 backdrop-blur-2xl border-b border-tg-border/15 safe-top">
-        <div className="h-[52px] px-2 flex items-center justify-between">
+        <div className="relative h-[52px] px-2 flex items-center justify-between">
           <button
             type="button"
             onClick={() => router.back()}
@@ -620,7 +620,7 @@ export default function BookHubScreen() {
           >
             <ChevronLeft className="w-5 h-5" />
           </button>
-          <span className="text-[15px] font-semibold text-tg-text">My Book</span>
+          <span className="absolute left-1/2 -translate-x-1/2 text-[15px] font-semibold text-tg-text pointer-events-none">My Book</span>
           <input
             ref={fileInputRef}
             type="file"

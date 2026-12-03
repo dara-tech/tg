@@ -96,7 +96,7 @@ function BookReader3D({
       return;
     }
     try {
-      const apiKey = useUIStore.getState().geminiKeys?.find(Boolean) || '';
+      const apiKey = useUIStore.getState().geminiKeys?.find((k) => k.enabled && k.key)?.key || '';
       setCallActive(true);
       const call = createAiCall('translator', apiKey);
       await call.startCall('translator', apiKey);
@@ -253,7 +253,7 @@ function BookReader3D({
     }
 
     const apiKey =
-      useUIStore.getState().geminiKeys?.find(Boolean) ||
+      useUIStore.getState().geminiKeys?.find((k) => k.enabled && k.key)?.key ||
       (typeof process !== 'undefined' ? process.env.NEXT_PUBLIC_GEMINI_API_KEY : '') ||
       (typeof import.meta !== 'undefined' ? (import.meta as any).env?.VITE_GEMINI_API_KEY : '') ||
       '';

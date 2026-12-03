@@ -154,23 +154,25 @@ export function StreakRoadmap({
 
       {/* Full-Screen 90-Day Roadmap Modal */}
       {showFullMap && (
-        <div className="fixed inset-0 z-[100] bg-tg-bg text-tg-text flex flex-col safe-top">
-          <div className="relative flex items-center justify-between px-4 py-3 border-b border-tg-border/15 shrink-0">
-            <button
-              type="button"
-              onClick={() => setShowFullMap(false)}
-              className="w-8 h-8 rounded-full bg-tg-surface text-tg-text flex items-center justify-center"
-              aria-label="Close Roadmap"
-            >
-              <X className="w-4 h-4" />
-            </button>
-            <span className="absolute left-1/2 -translate-x-1/2 text-sm font-bold text-tg-text pointer-events-none">
-              90-Day Roadmap
-            </span>
-            <span className="text-xs font-mono font-bold text-emerald-500">
-              Day {Math.min(90, bestStreak)} / 90
-            </span>
-          </div>
+        <div className="fixed inset-0 z-[100] bg-tg-bg text-tg-text flex flex-col">
+          <header className="sticky top-0 z-20 shrink-0 bg-tg-bg/95 backdrop-blur-2xl border-b border-tg-border/15 safe-top">
+            <div className="relative h-[52px] px-2 flex items-center justify-between">
+              <button
+                type="button"
+                onClick={() => setShowFullMap(false)}
+                className="w-9 h-9 rounded-full flex items-center justify-center hover:bg-tg-surface shrink-0"
+                aria-label="Close Roadmap"
+              >
+                <X className="w-5 h-5" />
+              </button>
+              <span className="absolute left-1/2 -translate-x-1/2 text-[15px] font-semibold text-tg-text pointer-events-none">
+                90-Day Roadmap
+              </span>
+              <span className="px-2 text-xs font-mono font-semibold text-emerald-500">
+                Day {Math.min(90, bestStreak)} / 90
+              </span>
+            </div>
+          </header>
 
           <div className="flex-1 overflow-y-auto p-4 pb-[max(1.5rem,env(safe-area-inset-bottom))] space-y-4">
             <div className="grid grid-cols-5 gap-2.5">

@@ -210,7 +210,7 @@ function BookReader3D({
               readerTheme === 'night'
                 ? 'bg-[#111111] text-stone-200'
                 : readerTheme === 'sepia'
-                  ? 'bg-[#f6efe0] text-stone-800'
+                  ? 'bg-[#f4eee1] text-stone-800'
                   : 'bg-white text-stone-800'
             } ${book.hasPdfBlob ? 'p-0' : 'p-5'} rounded-t-2xl rounded-b-[38px] shadow-2xl flex flex-col justify-between overflow-hidden relative`}
           >
@@ -238,7 +238,7 @@ function BookReader3D({
                       readerTheme === 'night'
                         ? 'invert-[0.92] hue-rotate-180'
                         : readerTheme === 'sepia'
-                          ? 'mix-blend-multiply'
+                          ? 'sepia-[0.25] brightness-[0.97]'
                           : ''
                     }`}
                   />

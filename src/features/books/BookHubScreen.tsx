@@ -188,7 +188,8 @@ function BookReader3D({
       </header>
 
       <div
-        className="flex-1 min-h-0 flex items-center justify-center p-1.5 pb-[max(0.5rem,env(safe-area-inset-bottom))] sm:p-4 overflow-hidden perspective-book"
+        className="flex-1 min-h-0 flex items-center justify-center px-3 pt-1.5 sm:p-4 overflow-hidden perspective-book"
+        style={{ paddingBottom: 'max(0.5rem, calc(env(safe-area-inset-bottom, 0px) - 10px))' }}
         onTouchStart={(e) => {
           touchStart.current = { x: e.touches[0].clientX, y: e.touches[0].clientY };
         }}
@@ -211,7 +212,7 @@ function BookReader3D({
                 : readerTheme === 'sepia'
                   ? 'bg-[#f4ebd8] text-stone-800'
                   : 'bg-white text-stone-800'
-            } ${book.hasPdfBlob ? 'p-0' : 'p-5'} rounded-2xl shadow-2xl flex flex-col justify-between overflow-hidden relative`}
+            } ${book.hasPdfBlob ? 'p-0' : 'p-5'} rounded-t-2xl rounded-b-[38px] shadow-2xl flex flex-col justify-between overflow-hidden relative`}
           >
             {!book.hasPdfBlob && (
               <div className={`text-[11px] font-medium flex justify-between ${readerTheme === 'night' ? 'text-stone-400' : 'text-stone-500'}`}>
@@ -251,9 +252,9 @@ function BookReader3D({
               )}
             </div>
             <div
-              className={`flex items-center justify-between ${book.hasPdfBlob ? 'px-3 py-2' : 'pt-2'} border-t ${
+              className={`flex items-center justify-between ${book.hasPdfBlob ? 'px-5 py-2.5' : 'pt-2 px-2'} border-t rounded-b-[38px] ${
                 readerTheme === 'night'
-                  ? 'bg-stone-900/95 border-stone-800 text-stone-200'
+                  ? 'bg-tg-surface border-tg-border/20 text-tg-text'
                   : 'bg-stone-100/90 border-stone-300/60 text-stone-800'
               }`}
             >
@@ -261,8 +262,8 @@ function BookReader3D({
                 type="button"
                 onClick={goPrev}
                 disabled={pageIndex <= 0}
-                className={`px-3 py-1.5 rounded-lg text-xs font-medium flex items-center gap-1 disabled:opacity-40 ${
-                  readerTheme === 'night' ? 'bg-stone-800 text-stone-200' : 'bg-stone-200 text-stone-800'
+                className={`px-3.5 py-1.5 rounded-full text-xs font-medium flex items-center gap-1 disabled:opacity-40 ${
+                  readerTheme === 'night' ? 'bg-tg-bg text-tg-text' : 'bg-stone-200 text-stone-800'
                 }`}
               >
                 <ChevronLeft className="w-4 h-4" />
@@ -277,8 +278,8 @@ function BookReader3D({
                   setPageIndex(target);
                   onPageChange(target);
                 }}
-                className={`text-[11px] font-medium px-2 py-1 rounded-md ${
-                  readerTheme === 'night' ? 'text-stone-300 hover:bg-stone-800' : 'text-stone-600 hover:bg-stone-200/70'
+                className={`text-[11px] font-medium px-2.5 py-1 rounded-full ${
+                  readerTheme === 'night' ? 'text-tg-text-hint hover:bg-tg-bg' : 'text-stone-600 hover:bg-stone-200/70'
                 }`}
               >
                 {pageIndex + 1} / {pages.length}
@@ -287,8 +288,8 @@ function BookReader3D({
                 type="button"
                 onClick={goNext}
                 disabled={pageIndex >= pages.length - 1}
-                className={`px-3 py-1.5 rounded-lg text-xs font-medium flex items-center gap-1 disabled:opacity-40 ${
-                  readerTheme === 'night' ? 'bg-stone-800 text-stone-200' : 'bg-stone-200 text-stone-800'
+                className={`px-3.5 py-1.5 rounded-full text-xs font-medium flex items-center gap-1 disabled:opacity-40 ${
+                  readerTheme === 'night' ? 'bg-tg-bg text-tg-text' : 'bg-stone-200 text-stone-800'
                 }`}
               >
                 Next

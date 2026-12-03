@@ -212,7 +212,7 @@ function BookReader3D({
                 : readerTheme === 'sepia'
                   ? 'sepia-[0.28] brightness-[0.96]'
                   : ''
-            } ${book.hasPdfBlob ? 'p-0' : 'p-5'} rounded-t-2xl rounded-b-[38px] ${readerTheme === 'night' ? '' : 'shadow-2xl'} flex flex-col justify-between overflow-hidden relative`}
+            } ${book.hasPdfBlob ? 'p-0' : 'p-5'} rounded-t-2xl rounded-b-[44px] ${readerTheme === 'night' ? '' : 'shadow-2xl'} flex flex-col justify-between overflow-hidden relative`}
           >
             {!book.hasPdfBlob && (
               <div className={`text-[11px] font-medium flex justify-between ${readerTheme === 'night' ? 'text-stone-400' : 'text-stone-500'}`}>
@@ -246,7 +246,7 @@ function BookReader3D({
               )}
             </div>
             <div
-              className={`flex items-center justify-between ${book.hasPdfBlob ? 'px-5 py-2.5' : 'pt-2 px-2'} border-t rounded-b-[38px] bg-stone-100/90 border-stone-200 text-stone-800`}
+              className={`flex items-center justify-between ${book.hasPdfBlob ? 'px-5 py-2.5' : 'pt-2 px-2'} border-t rounded-b-[44px] bg-stone-100/90 border-stone-200 text-stone-800`}
             >
               <button
                 type="button"

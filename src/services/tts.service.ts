@@ -22,6 +22,7 @@ export async function speakVoiceAudio(
   try {
     // Cleanly tear down any active audio
     if (currentAudio) {
+      currentAudio.onpause = null;
       currentAudio.onended = null;
       currentAudio.onerror = null;
       currentAudio.pause();
@@ -66,6 +67,15 @@ export async function speakVoiceAudio(
 
     const audio = new Audio(blobUrl);
     currentAudio = audio;
+    audio.onpause = () => {
+      if (currentAudio === audio && !audio.ended) {
+        window.setTimeout(() => {
+          if (currentAudio === audio && audio.paused && !audio.ended) {
+            audio.play().catch(() => {});
+          }
+        }, 400);
+      }
+    };
     audio.playbackRate = 1.0;
 
     await new Promise<void>((resolve, reject) => {
@@ -125,6 +135,7 @@ export async function speakText(
     // 1. Cleanly stop any previous speech before starting
     const playId = ++currentPlayId;
     if (currentAudio) {
+      currentAudio.onpause = null;
       currentAudio.onended = null;
       currentAudio.onerror = null;
       currentAudio.pause();
@@ -216,6 +227,7 @@ export async function speakText(
 export async function stopSpeaking() {
   currentPlayId++;
   if (currentAudio) {
+    currentAudio.onpause = null;
     currentAudio.onended = null;
     currentAudio.onerror = null;
     currentAudio.pause();

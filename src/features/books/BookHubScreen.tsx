@@ -210,7 +210,7 @@ function BookReader3D({
               readerTheme === 'night'
                 ? 'bg-[#111111] text-stone-200'
                 : readerTheme === 'sepia'
-                  ? 'bg-[#f4ebd8] text-stone-800'
+                  ? 'bg-[#f6efe0] text-stone-800'
                   : 'bg-white text-stone-800'
             } ${book.hasPdfBlob ? 'p-0' : 'p-5'} rounded-t-2xl rounded-b-[38px] shadow-2xl flex flex-col justify-between overflow-hidden relative`}
           >
@@ -238,7 +238,7 @@ function BookReader3D({
                       readerTheme === 'night'
                         ? 'invert-[0.92] hue-rotate-180'
                         : readerTheme === 'sepia'
-                          ? 'sepia-[0.3] contrast-[0.96]'
+                          ? 'mix-blend-multiply'
                           : ''
                     }`}
                   />
@@ -255,7 +255,9 @@ function BookReader3D({
               className={`flex items-center justify-between ${book.hasPdfBlob ? 'px-5 py-2.5' : 'pt-2 px-2'} border-t rounded-b-[38px] ${
                 readerTheme === 'night'
                   ? 'bg-tg-surface border-tg-border/20 text-tg-text'
-                  : 'bg-stone-100/90 border-stone-300/60 text-stone-800'
+                  : readerTheme === 'sepia'
+                    ? 'bg-[#efe5cf] border-[#dfd2b5] text-stone-800'
+                    : 'bg-stone-100 border-stone-200 text-stone-800'
               }`}
             >
               <button
@@ -263,7 +265,11 @@ function BookReader3D({
                 onClick={goPrev}
                 disabled={pageIndex <= 0}
                 className={`px-3.5 py-1.5 rounded-full text-xs font-medium flex items-center gap-1 disabled:opacity-40 ${
-                  readerTheme === 'night' ? 'bg-tg-bg text-tg-text' : 'bg-stone-200 text-stone-800'
+                  readerTheme === 'night'
+                    ? 'bg-tg-bg text-tg-text'
+                    : readerTheme === 'sepia'
+                      ? 'bg-[#e3d5b8] text-stone-800'
+                      : 'bg-stone-200 text-stone-800'
                 }`}
               >
                 <ChevronLeft className="w-4 h-4" />
@@ -279,7 +285,7 @@ function BookReader3D({
                   onPageChange(target);
                 }}
                 className={`text-[11px] font-medium px-2.5 py-1 rounded-full ${
-                  readerTheme === 'night' ? 'text-tg-text-hint hover:bg-tg-bg' : 'text-stone-600 hover:bg-stone-200/70'
+                  readerTheme === 'night' ? 'text-tg-text-hint hover:bg-tg-bg' : 'text-stone-600 hover:bg-black/5'
                 }`}
               >
                 {pageIndex + 1} / {pages.length}
@@ -289,7 +295,11 @@ function BookReader3D({
                 onClick={goNext}
                 disabled={pageIndex >= pages.length - 1}
                 className={`px-3.5 py-1.5 rounded-full text-xs font-medium flex items-center gap-1 disabled:opacity-40 ${
-                  readerTheme === 'night' ? 'bg-tg-bg text-tg-text' : 'bg-stone-200 text-stone-800'
+                  readerTheme === 'night'
+                    ? 'bg-tg-bg text-tg-text'
+                    : readerTheme === 'sepia'
+                      ? 'bg-[#e3d5b8] text-stone-800'
+                      : 'bg-stone-200 text-stone-800'
                 }`}
               >
                 Next

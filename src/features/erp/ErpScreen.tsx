@@ -930,7 +930,7 @@ function parseAnyDateMs(d?: string): number {
               {selectedDateFilter !== 'all' && (() => {
                 const net = filteredList.reduce((sum, t) => {
                   const usd = t.currency === 'KHR' ? t.amount / 4000 : t.amount;
-                  return sum + (t.type === 'income' ? usd : -usd);
+                  return sum + (t.type === 'credit' ? usd : -usd);
                 }, 0);
                 return (
                   <span className={`mr-2 font-bold ${net >= 0 ? 'text-emerald-400' : 'text-rose-400'}`}>

@@ -53,11 +53,10 @@ export async function parsePdfBook(file: File | Blob): Promise<ParsedPdfBook> {
   }
 
   const pages: string[] = [];
-  const maxPages = Math.min(pdf.numPages, 300);
-  for (let i = 1; i <= maxPages; i++) {
+  for (let i = 1; i <= pdf.numPages; i++) {
     const page = await pdf.getPage(i);
     const content = await page.getTextContent();
-    let lines: string[] = [];
+    const lines: string[] = [];
     let currentLine = '';
     let lastY: number | null = null;
 
@@ -68,7 +67,6 @@ export async function parsePdfBook(file: File | Blob): Promise<ParsedPdfBook> {
 
       if (lastY !== null && y !== null && Math.abs(lastY - y) > 4) {
         if (currentLine.trim()) lines.push(currentLine.trim());
-        // Larger vertical gap indicates a new paragraph
         if (Math.abs(lastY - y) > 16) lines.push('');
         currentLine = '';
       }
@@ -83,9 +81,7 @@ export async function parsePdfBook(file: File | Blob): Promise<ParsedPdfBook> {
     if (currentLine.trim()) lines.push(currentLine.trim());
 
     const text = lines.join('\n').replace(/\n{3,}/g, '\n\n').trim();
-    if (text) {
-      pages.push(text);
-    }
+    pages.push(text);
   }
 
   return {

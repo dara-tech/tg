@@ -56,8 +56,7 @@ function BookReader3D({
   const touchStart = useRef<{ x: number; y: number } | null>(null);
 
   const [pdfDoc, setPdfDoc] = useState<any>(null);
-  const leftCanvasRef = useRef<HTMLCanvasElement | null>(null);
-  const rightCanvasRef = useRef<HTMLCanvasElement | null>(null);
+  const canvasRef = useRef<HTMLCanvasElement | null>(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -76,16 +75,8 @@ function BookReader3D({
   }, [book.id, book.hasPdfBlob]);
 
   useEffect(() => {
-    if (!pdfDoc) return;
-    const isDesktop = typeof window !== 'undefined' && window.innerWidth >= 768;
-    if (isDesktop) {
-      if (leftCanvasRef.current) renderPdfPage(pdfDoc, pageIndex + 1, leftCanvasRef.current);
-      if (rightCanvasRef.current && pageIndex + 2 <= pdfDoc.numPages) {
-        renderPdfPage(pdfDoc, pageIndex + 2, rightCanvasRef.current);
-      }
-    } else if (rightCanvasRef.current) {
-      renderPdfPage(pdfDoc, pageIndex + 1, rightCanvasRef.current);
-    }
+    if (!pdfDoc || !canvasRef.current) return;
+    renderPdfPage(pdfDoc, pageIndex + 1, canvasRef.current);
   }, [pdfDoc, pageIndex]);
 
   const pages = book.pages.length > 0 ? book.pages : ['Empty book.'];
@@ -169,40 +160,21 @@ function BookReader3D({
           }
         }}
       >
-        <div className="relative w-full max-w-5xl h-full md:max-h-[780px] flex items-stretch preserve-3d">
-          <div className="hidden md:flex flex-1 bg-[#f6efe2] text-stone-800 rounded-l-2xl shadow-2xl border-r border-stone-300/80 p-6 flex-col justify-between overflow-hidden relative">
-            <div className="text-[11px] font-medium text-stone-500 flex justify-between">
-              <span className="truncate">{book.title}</span>
-              <span>p. {pageIndex + 1}</span>
-            </div>
-            <div className="flex-1 overflow-y-auto py-3 text-sm leading-relaxed font-serif whitespace-pre-wrap">
-              {pdfDoc ? (
-                <canvas ref={leftCanvasRef} className="w-full h-auto rounded shadow-sm" />
-              ) : (
-                currentText
-              )}
-            </div>
-            <div className="text-[10px] text-stone-400 text-center">Swipe or tap Next to flip</div>
-          </div>
-
+        <div className="relative w-full max-w-2xl h-full md:max-h-[820px] flex items-stretch">
           <div
-            className={`flex-1 ${pdfDoc ? 'bg-white p-0' : 'bg-[#fbf6ec] p-5'} text-stone-800 rounded-2xl md:rounded-l-none md:rounded-r-2xl shadow-2xl flex flex-col justify-between overflow-hidden relative`}
+            className={`flex-1 ${pdfDoc ? 'bg-white p-0' : 'bg-[#fbf6ec] p-5'} text-stone-800 rounded-2xl shadow-2xl flex flex-col justify-between overflow-hidden relative`}
           >
             {!pdfDoc && (
               <div className="text-[11px] font-medium text-stone-500 flex justify-between">
-                <span className="md:hidden truncate">{book.title}</span>
-                <span className="hidden md:inline">Next Page</span>
-                <span>p. {Math.min(pages.length, pageIndex + (typeof window !== 'undefined' && window.innerWidth >= 768 ? 2 : 1))}</span>
+                <span className="truncate">{book.title}</span>
+                <span>p. {pageIndex + 1}</span>
               </div>
             )}
             <div className={`flex-1 overflow-y-auto overscroll-contain touch-pan-y ${pdfDoc ? 'p-0' : 'py-2'} text-sm leading-relaxed font-serif whitespace-pre-wrap flex items-start justify-center`}>
               {pdfDoc ? (
-                <canvas ref={rightCanvasRef} className="w-full h-auto" />
+                <canvas ref={canvasRef} className="w-full h-auto" />
               ) : (
-                <>
-                  <span className="md:hidden">{currentText}</span>
-                  <span className="hidden md:inline">{nextText || '— End of book —'}</span>
-                </>
+                currentText
               )}
             </div>
             <div className={`flex items-center justify-between ${pdfDoc ? 'px-3 py-2 bg-stone-100/90' : 'pt-2'} border-t border-stone-300/60`}>
@@ -215,9 +187,19 @@ function BookReader3D({
                 <ChevronLeft className="w-4 h-4" />
                 Prev
               </button>
-              <span className="text-[11px] text-stone-500">
+              <button
+                type="button"
+                onClick={() => {
+                  const val = window.prompt(`Jump to page (1 - ${pages.length}):`, String(pageIndex + 1));
+                  if (!val) return;
+                  const target = Math.max(1, Math.min(pages.length, Number(val) || 1)) - 1;
+                  setPageIndex(target);
+                  onPageChange(target);
+                }}
+                className="text-[11px] text-stone-600 font-medium px-2 py-1 rounded-md hover:bg-stone-200/70"
+              >
                 {pageIndex + 1} / {pages.length}
-              </span>
+              </button>
               <button
                 type="button"
                 onClick={goNext}

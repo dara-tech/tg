@@ -142,25 +142,25 @@ function BookReader3D({
   const nextText = pages[pageIndex + 1] || '';
 
   return (
-    <div className="fixed inset-0 z-50 bg-stone-950 flex flex-col">
-      <header className="px-3 pt-[max(0.75rem,env(safe-area-inset-top))] pb-2.5 border-b border-stone-800 flex items-center justify-between gap-2 shrink-0">
+    <div className="fixed inset-0 z-50 bg-tg-bg text-tg-text flex flex-col">
+      <header className="px-3 pt-[max(0.75rem,env(safe-area-inset-top))] pb-2.5 border-b border-tg-border/20 flex items-center justify-between gap-2 shrink-0">
         <button
           type="button"
           onClick={onClose}
-          className="w-9 h-9 rounded-full bg-stone-900 text-stone-200 flex items-center justify-center shrink-0"
+          className="w-9 h-9 rounded-full bg-tg-surface text-tg-text flex items-center justify-center shrink-0"
           aria-label="Close"
         >
           <X className="w-4 h-4" />
         </button>
         <div className="flex-1 min-w-0 text-center">
-          <div className="text-xs font-semibold text-stone-100 truncate">{book.title}</div>
+          <div className="text-xs font-semibold text-tg-text truncate">{book.title}</div>
         </div>
         <div className="flex items-center gap-1.5 shrink-0">
           {book.hasPdfBlob && (
             <button
               type="button"
               onClick={() => setZoom((z) => (z === 1 ? 1.2 : z === 1.2 ? 1.4 : 1))}
-              className="px-2 py-1.5 rounded-xl bg-stone-900 text-stone-200 text-[11px] font-semibold"
+              className="px-2 py-1.5 rounded-xl bg-tg-surface text-tg-text text-[11px] font-semibold"
               title="Toggle PDF Zoom"
             >
               {zoom}x
@@ -169,17 +169,17 @@ function BookReader3D({
           <button
             type="button"
             onClick={cycleTheme}
-            className="px-2.5 py-1.5 rounded-xl bg-stone-900 text-stone-200 text-xs font-medium flex items-center gap-1"
+            className="px-2.5 py-1.5 rounded-xl bg-tg-surface text-tg-text text-xs font-medium flex items-center gap-1"
             title="Switch reading theme (Night / Sepia / Day)"
           >
-            {readerTheme === 'night' ? <Moon className="w-3.5 h-3.5 text-amber-400" /> : <Sun className="w-3.5 h-3.5 text-amber-400" />}
+            {readerTheme === 'night' ? <Moon className="w-3.5 h-3.5 text-tg-blue" /> : <Sun className="w-3.5 h-3.5 text-tg-blue" />}
             <span className="capitalize">{readerTheme}</span>
           </button>
           <button
             type="button"
             onClick={() => runAi('explain')}
             disabled={aiLoading}
-            className="px-3 py-1.5 rounded-xl bg-amber-500 text-stone-950 text-xs font-semibold flex items-center gap-1 disabled:opacity-50"
+            className="px-3 py-1.5 rounded-xl bg-tg-blue text-white text-xs font-semibold flex items-center gap-1 disabled:opacity-50"
           >
             {aiLoading ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <BookOpen className="w-3.5 h-3.5" />}
             <span>Explain</span>
@@ -300,7 +300,7 @@ function BookReader3D({
       </div>
 
       {(aiLoading || aiResult) && (
-        <div className="shrink-0 bg-stone-900 border-t border-stone-800 p-4 max-h-56 overflow-y-auto">
+        <div className="shrink-0 bg-tg-surface border-t border-tg-border/20 p-4 max-h-56 overflow-y-auto">
           <div className="max-w-4xl mx-auto space-y-2">
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-1.5">
@@ -308,7 +308,7 @@ function BookReader3D({
                   type="button"
                   onClick={() => runAi('explain')}
                   className={`px-2.5 py-1 rounded-lg text-xs font-medium flex items-center gap-1 ${
-                    aiMode === 'explain' ? 'bg-amber-500 text-stone-950' : 'bg-stone-800 text-stone-300'
+                    aiMode === 'explain' ? 'bg-tg-blue text-white' : 'bg-tg-bg text-tg-text-hint'
                   }`}
                 >
                   <BookOpen className="w-3 h-3" />
@@ -318,7 +318,7 @@ function BookReader3D({
                   type="button"
                   onClick={() => runAi('translate')}
                   className={`px-2.5 py-1 rounded-lg text-xs font-medium flex items-center gap-1 ${
-                    aiMode === 'translate' ? 'bg-amber-500 text-stone-950' : 'bg-stone-800 text-stone-300'
+                    aiMode === 'translate' ? 'bg-tg-blue text-white' : 'bg-tg-bg text-tg-text-hint'
                   }`}
                 >
                   <Languages className="w-3 h-3" />
@@ -328,24 +328,24 @@ function BookReader3D({
                   type="button"
                   onClick={() => runAi('summarize')}
                   className={`px-2.5 py-1 rounded-lg text-xs font-medium flex items-center gap-1 ${
-                    aiMode === 'summarize' ? 'bg-amber-500 text-stone-950' : 'bg-stone-800 text-stone-300'
+                    aiMode === 'summarize' ? 'bg-tg-blue text-white' : 'bg-tg-bg text-tg-text-hint'
                   }`}
                 >
                   <ListChecks className="w-3 h-3" />
                   Summarize
                 </button>
               </div>
-              <button type="button" onClick={() => setAiResult(null)} className="text-stone-400 p-1">
+              <button type="button" onClick={() => setAiResult(null)} className="text-tg-text-hint p-1">
                 <X className="w-4 h-4" />
               </button>
             </div>
             {aiLoading ? (
-              <div className="flex items-center gap-2 text-xs text-stone-400 py-1">
-                <Loader2 className="w-4 h-4 animate-spin text-amber-500" />
+              <div className="flex items-center gap-2 text-xs text-tg-text-hint py-1">
+                <Loader2 className="w-4 h-4 animate-spin text-tg-blue" />
                 <span>AI is reading Page {pageIndex + 1}...</span>
               </div>
             ) : (
-              <p className="text-xs text-stone-200 whitespace-pre-wrap leading-relaxed">{aiResult}</p>
+              <p className="text-xs text-tg-text whitespace-pre-wrap leading-relaxed">{aiResult}</p>
             )}
           </div>
         </div>

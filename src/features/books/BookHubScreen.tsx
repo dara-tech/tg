@@ -138,7 +138,10 @@ function BookReader3D({
       '';
 
     if (!apiKey) {
-      const res = await enhanceNoteWithAI(pageText, 'translate');
+      const res = await enhanceNoteWithAI(
+        `Translate the following text naturally into Khmer (ភាសាខ្មែរ). Output ONLY the Khmer translation:\n\n${pageText}`,
+        'translate'
+      );
       translateCacheRef.current[pageNum] = res;
       setAiResult(res);
       void speakText(res, 'km');
@@ -277,7 +280,10 @@ function BookReader3D({
         try {
           await runLiveTranslate(pageText, pageIndex);
         } catch {
-          const res = await enhanceNoteWithAI(pageText, 'translate');
+          const res = await enhanceNoteWithAI(
+            `Translate the following text naturally into Khmer (ភាសាខ្មែរ). Output ONLY the Khmer translation:\n\n${pageText}`,
+            'translate'
+          );
           translateCacheRef.current[pageIndex] = res;
           setAiResult(res);
           void speakText(res, 'km');

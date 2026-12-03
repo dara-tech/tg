@@ -189,8 +189,8 @@ function BookReader3D({
       </header>
 
       <div
-        className="flex-1 min-h-0 flex items-center justify-center px-3 pt-1.5 sm:p-4 overflow-hidden perspective-book"
-        style={{ paddingBottom: 'max(0.5rem, calc(env(safe-area-inset-bottom, 0px) - 10px))' }}
+        className="flex-1 min-h-0 flex items-center justify-center px-3 pt-1 sm:p-4 overflow-hidden perspective-book"
+        style={{ paddingBottom: 'max(0px, calc(env(safe-area-inset-bottom, 0px) - 14px))' }}
         onTouchStart={(e) => {
           touchStart.current = { x: e.touches[0].clientX, y: e.touches[0].clientY };
         }}

@@ -20,6 +20,7 @@ import {
 import { getPdfBytes, savePdfBytes, useBooksStore, type UploadedBook } from '@/store/books.store';
 import { useUIStore } from '@/store/ui.store';
 import { enhanceNoteWithAI } from '@/services/aiEnhance.service';
+import { speakText } from '@/services/tts.service';
 import { loadPdfDocument, parsePdfBook, renderPdfPage } from '@/services/pdfParser';
 import { getActiveDriveId, getConnectedDrives, uploadFileToDrive } from '@/features/drive/drive.service';
 import { toast } from '@/components/ui/Toast';
@@ -126,11 +127,12 @@ function BookReader3D({
     const cached = translateCacheRef.current[pageNum];
     if (cached) {
       setAiResult(cached);
+      void speakText(cached, 'km');
       return;
     }
 
     const apiKey =
-      useUIStore.getState().geminiApiKey ||
+      useUIStore.getState().geminiKeys?.find(Boolean) ||
       (typeof process !== 'undefined' ? process.env.NEXT_PUBLIC_GEMINI_API_KEY : '') ||
       (typeof import.meta !== 'undefined' ? (import.meta as any).env?.VITE_GEMINI_API_KEY : '') ||
       '';
@@ -139,6 +141,7 @@ function BookReader3D({
       const res = await enhanceNoteWithAI(pageText, 'translate');
       translateCacheRef.current[pageNum] = res;
       setAiResult(res);
+      void speakText(res, 'km');
       return;
     }
 
@@ -214,7 +217,10 @@ function BookReader3D({
           }
 
           if (msg.serverContent?.turnComplete) {
-            if (accumulated) translateCacheRef.current[pageNum] = accumulated;
+            if (accumulated) {
+              translateCacheRef.current[pageNum] = accumulated;
+              void speakText(accumulated, 'km');
+            }
             finish();
           }
         } catch (e) {

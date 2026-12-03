@@ -124,8 +124,7 @@ function BookReader3D({
   const translateCacheRef = useRef<Record<number, string>>({});
   const speakSessionRef = useRef(0);
 
-  const speakLongKhmer = async (text: string) => {
-    const sessionId = ++speakSessionRef.current;
+  const speakKhmerChunks = async (text: string, sessionId: number) => {
     const rawChunks = text
       .split(/(?<=[។.!?\n])\s*/)
       .map((s) => s.trim())
@@ -156,7 +155,50 @@ function BookReader3D({
     }
   };
 
-  const runLiveTranslate = async (pageText: string, pageNum: number) => {
+  const speakLongKhmer = async (text: string) => {
+    const sessionId = ++speakSessionRef.current;
+    await speakKhmerChunks(text, sessionId);
+  };
+
+  const getPreviousPageContext = async (pageNum: number): Promise<string> => {
+    if (pageNum <= 0) return '';
+    let prevText = pages[pageNum - 1] || '';
+    if (!prevText && book.hasPdfBlob && pdfDoc) {
+      try {
+        const page = await pdfDoc.getPage(pageNum);
+        const content = await page.getTextContent();
+        prevText = content.items
+          .map((item: any) => ('str' in item ? item.str : ''))
+          .join(' ')
+          .replace(/\s+/g, ' ')
+          .trim();
+      } catch {}
+    }
+    if (!prevText.trim()) return '';
+    const sentences = prevText.trim().split(/(?<=[.!?។])\s+/).filter(Boolean);
+    if (sentences.length > 0) {
+      return sentences.slice(-3).join(' ').trim();
+    }
+    return prevText.trim().slice(-300);
+  };
+
+  const KHMER_SYSTEM_INSTRUCTION =
+    'You are a literary Khmer translator. Translate the provided book page into natural, native-sounding Khmer (ភាសាខ្មែរ). ' +
+    'Translate meaning and literary/narrative flow rather than literal word-for-word English syntax. ' +
+    'Distinguish natural spoken Khmer in dialogue (using appropriate conversational register and pronouns) from smooth literary Khmer in narration. ' +
+    'Keep proper nouns, character names, pronouns, and narrative tone consistent. ' +
+    'If read-only previous-page context is provided, use it only for continuity and do NOT translate or repeat it. ' +
+    'Preserve paragraph breaks. Output ONLY the Khmer translation of the current page.';
+
+  const buildKhmerUserPrompt = (pageText: string, prevContext: string): string =>
+    prevContext
+      ? `[Previous page context (read-only, do NOT translate or repeat; use only for pronoun, character name, and tone consistency): ${prevContext}]\n\n[Translate this page:]\n${pageText}`
+      : pageText;
+
+  const buildKhmerFallbackPrompt = (pageText: string, prevContext: string): string =>
+    `${KHMER_SYSTEM_INSTRUCTION}\n\n${buildKhmerUserPrompt(pageText, prevContext)}`;
+
+  const runLiveTranslate = async (pageText: string, pageNum: number, prevContext = '') => {
     const cached = translateCacheRef.current[pageNum];
     if (cached) {
       setAiResult(cached);
@@ -172,7 +214,7 @@ function BookReader3D({
 
     if (!apiKey) {
       const res = await enhanceNoteWithAI(
-        `Translate the following text naturally into Khmer (ភាសាខ្មែរ). Output ONLY the Khmer translation:\n\n${pageText}`,
+        buildKhmerFallbackPrompt(pageText, prevContext),
         'translate'
       );
       translateCacheRef.current[pageNum] = res;
@@ -182,6 +224,29 @@ function BookReader3D({
     }
 
     setAiResult('');
+    const sessionId = ++speakSessionRef.current;
+    let ttsQueue: Promise<void> = Promise.resolve();
+    let spokenLength = 0;
+
+    const enqueueParagraphs = (text: string, flushAll = false) => {
+      if (flushAll) {
+        const remaining = text.slice(spokenLength).trim();
+        spokenLength = text.length;
+        if (remaining) {
+          ttsQueue = ttsQueue.then(() => speakKhmerChunks(remaining, sessionId));
+        }
+        return;
+      }
+      const lastBreak = text.lastIndexOf('\n\n');
+      if (lastBreak > spokenLength) {
+        const readyText = text.slice(spokenLength, lastBreak).trim();
+        spokenLength = lastBreak + 2;
+        if (readyText) {
+          ttsQueue = ttsQueue.then(() => speakKhmerChunks(readyText, sessionId));
+        }
+      }
+    };
+
     await new Promise<void>((resolve, reject) => {
       const ws = new WebSocket(
         `wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContent?key=${apiKey}`
@@ -216,7 +281,7 @@ function BookReader3D({
               systemInstruction: {
                 parts: [
                   {
-                    text: 'Translate the provided book page naturally into Khmer. Preserve paragraph breaks. Output only the translation.',
+                    text: KHMER_SYSTEM_INSTRUCTION,
                   },
                 ],
               },
@@ -239,7 +304,7 @@ function BookReader3D({
             ws.send(
               JSON.stringify({
                 clientContent: {
-                  turns: [{ role: 'user', parts: [{ text: pageText }] }],
+                  turns: [{ role: 'user', parts: [{ text: buildKhmerUserPrompt(pageText, prevContext) }] }],
                   turnComplete: true,
                 },
               })
@@ -253,6 +318,7 @@ function BookReader3D({
               if (typeof part?.text === 'string' && part.text) {
                 accumulated += part.text;
                 setAiResult(accumulated);
+                enqueueParagraphs(accumulated, false);
               }
             }
           }
@@ -260,7 +326,7 @@ function BookReader3D({
           if (msg.serverContent?.turnComplete) {
             if (accumulated) {
               translateCacheRef.current[pageNum] = accumulated;
-              void speakLongKhmer(accumulated);
+              enqueueParagraphs(accumulated, true);
             }
             finish();
           }
@@ -310,11 +376,12 @@ function BookReader3D({
     try {
       const pageText = await getCurrentPageText();
       if (mode === 'translate') {
+        const prevContext = await getPreviousPageContext(pageIndex);
         try {
-          await runLiveTranslate(pageText, pageIndex);
+          await runLiveTranslate(pageText, pageIndex, prevContext);
         } catch {
           const res = await enhanceNoteWithAI(
-            `Translate the following text naturally into Khmer (ភាសាខ្មែរ). Output ONLY the Khmer translation:\n\n${pageText}`,
+            buildKhmerFallbackPrompt(pageText, prevContext),
             'translate'
           );
           translateCacheRef.current[pageIndex] = res;

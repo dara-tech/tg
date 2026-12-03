@@ -18,6 +18,7 @@ import {
   X,
 } from 'lucide-react';
 import { getPdfBytes, savePdfBytes, useBooksStore, type UploadedBook } from '@/store/books.store';
+import { useUIStore } from '@/store/ui.store';
 import { enhanceNoteWithAI } from '@/services/aiEnhance.service';
 import { loadPdfDocument, parsePdfBook, renderPdfPage } from '@/services/pdfParser';
 import { getActiveDriveId, getConnectedDrives, uploadFileToDrive } from '@/features/drive/drive.service';
@@ -119,12 +120,122 @@ function BookReader3D({
     onPageChange(prev);
   };
 
+  const translateCacheRef = useRef<Record<number, string>>({});
+
+  const runLiveTranslate = async (pageText: string, pageNum: number) => {
+    const cached = translateCacheRef.current[pageNum];
+    if (cached) {
+      setAiResult(cached);
+      return;
+    }
+
+    const apiKey =
+      useUIStore.getState().getActiveGeminiKey?.() ||
+      (typeof process !== 'undefined' ? process.env.NEXT_PUBLIC_GEMINI_API_KEY : '') ||
+      (typeof import.meta !== 'undefined' ? (import.meta as any).env?.VITE_GEMINI_API_KEY : '') ||
+      '';
+
+    if (!apiKey) {
+      const res = await enhanceNoteWithAI(pageText, 'translate');
+      translateCacheRef.current[pageNum] = res;
+      setAiResult(res);
+      return;
+    }
+
+    setAiResult('');
+    await new Promise<void>((resolve, reject) => {
+      const ws = new WebSocket(
+        `wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContent?key=${apiKey}`
+      );
+      let accumulated = '';
+      let settled = false;
+
+      const finish = (err?: Error) => {
+        if (settled) return;
+        settled = true;
+        try {
+          ws.close();
+        } catch {}
+        if (err) reject(err);
+        else resolve();
+      };
+
+      ws.onopen = () => {
+        ws.send(
+          JSON.stringify({
+            setup: {
+              model: 'models/gemini-3.8-live',
+              generationConfig: {
+                responseModalities: ['TEXT'],
+                temperature: 0.3,
+              },
+              systemInstruction: {
+                parts: [
+                  {
+                    text: 'Translate the provided book page naturally into Khmer. Preserve paragraph breaks. Output only the translation.',
+                  },
+                ],
+              },
+            },
+          })
+        );
+      };
+
+      ws.onmessage = async (event) => {
+        try {
+          const raw = event.data instanceof Blob ? await event.data.text() : String(event.data);
+          const msg = JSON.parse(raw);
+
+          if (msg.error) {
+            finish(new Error(msg.error.message || 'Gemini Live error'));
+            return;
+          }
+
+          if (msg.setupComplete) {
+            ws.send(
+              JSON.stringify({
+                clientContent: {
+                  turns: [{ role: 'user', parts: [{ text: pageText }] }],
+                  turnComplete: true,
+                },
+              })
+            );
+            return;
+          }
+
+          const parts = msg.serverContent?.modelTurn?.parts;
+          if (Array.isArray(parts)) {
+            for (const part of parts) {
+              if (typeof part?.text === 'string' && part.text) {
+                accumulated += part.text;
+                setAiResult(accumulated);
+              }
+            }
+          }
+
+          if (msg.serverContent?.turnComplete) {
+            if (accumulated) translateCacheRef.current[pageNum] = accumulated;
+            finish();
+          }
+        } catch (e) {
+          finish(e instanceof Error ? e : new Error('Failed to parse Gemini Live response'));
+        }
+      };
+
+      ws.onerror = () => finish(new Error('Gemini Live connection failed'));
+    });
+  };
+
   const runAi = async (mode: 'explain' | 'translate' | 'summarize') => {
     setAiMode(mode);
     setAiLoading(true);
     try {
       const pageText = pages[pageIndex] || '';
-      const noteMode = mode === 'translate' ? 'translate' : 'summarize';
+      if (mode === 'translate') {
+        await runLiveTranslate(pageText, pageIndex);
+        return;
+      }
+      const noteMode = 'summarize';
       const promptInput =
         mode === 'explain'
           ? `Explain Page ${pageIndex + 1} of "${book.title}" clearly in simple terms:\n\n${pageText}`
@@ -174,6 +285,16 @@ function BookReader3D({
             aria-label={`Theme: ${readerTheme}`}
           >
             {readerTheme === 'night' ? <Moon className="w-3.5 h-3.5 text-tg-blue" /> : <Sun className="w-3.5 h-3.5 text-tg-blue" />}
+          </button>
+          <button
+            type="button"
+            onClick={() => runAi('translate')}
+            disabled={aiLoading}
+            className="w-8 h-8 rounded-full bg-tg-surface text-tg-text flex items-center justify-center disabled:opacity-50"
+            title="Live Translate (Gemini 3.8 Live)"
+            aria-label="Live Translate"
+          >
+            <Languages className="w-3.5 h-3.5 text-tg-blue" />
           </button>
           <button
             type="button"

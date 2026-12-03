@@ -100,6 +100,8 @@ function BookReader3D({
       setCallActive(true);
       const call = createAiCall('translator', apiKey);
       await call.startCall('translator', apiKey);
+      call.resumeAudioContext();
+      toast('AI Translator connected', 'success');
       window.setTimeout(() => {
         void sendCurrentPageToCall();
       }, 1500);

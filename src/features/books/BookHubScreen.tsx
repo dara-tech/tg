@@ -54,7 +54,7 @@ function BookReader3D({
   const [aiMode, setAiMode] = useState<'explain' | 'translate' | 'summarize'>('explain');
   const [aiLoading, setAiLoading] = useState(false);
   const [aiResult, setAiResult] = useState<string | null>(null);
-  const touchStartX = useRef<number | null>(null);
+  const touchStart = useRef<{ x: number; y: number } | null>(null);
 
   const [pdfDoc, setPdfDoc] = useState<any>(null);
   const leftCanvasRef = useRef<HTMLCanvasElement | null>(null);
@@ -138,7 +138,7 @@ function BookReader3D({
   const nextText = pages[pageIndex + 1] || '';
 
   return (
-    <div className="fixed inset-0 z-50 bg-stone-950/95 backdrop-blur-xl flex flex-col">
+    <div className="fixed inset-0 z-50 bg-stone-950 flex flex-col">
       <header className="px-3 pt-[max(0.75rem,env(safe-area-inset-top))] pb-2.5 border-b border-stone-800 flex items-center justify-between gap-2 shrink-0">
         <button
           type="button"
@@ -165,14 +165,17 @@ function BookReader3D({
       <div
         className="flex-1 min-h-0 flex items-center justify-center p-1.5 pb-[max(0.5rem,env(safe-area-inset-bottom))] sm:p-4 overflow-hidden perspective-book"
         onTouchStart={(e) => {
-          touchStartX.current = e.touches[0].clientX;
+          touchStart.current = { x: e.touches[0].clientX, y: e.touches[0].clientY };
         }}
         onTouchEnd={(e) => {
-          if (touchStartX.current === null) return;
-          const dx = e.changedTouches[0].clientX - touchStartX.current;
-          touchStartX.current = null;
-          if (dx < -45) goNext();
-          else if (dx > 45) goPrev();
+          if (!touchStart.current) return;
+          const dx = e.changedTouches[0].clientX - touchStart.current.x;
+          const dy = e.changedTouches[0].clientY - touchStart.current.y;
+          touchStart.current = null;
+          if (Math.abs(dx) > Math.abs(dy) * 1.5) {
+            if (dx < -55) goNext();
+            else if (dx > 55) goPrev();
+          }
         }}
       >
         <div className="relative w-full max-w-5xl h-full md:max-h-[780px] flex items-stretch preserve-3d">
@@ -203,7 +206,7 @@ function BookReader3D({
                 <span>p. {Math.min(pages.length, pageIndex + (typeof window !== 'undefined' && window.innerWidth >= 768 ? 2 : 1))}</span>
               </div>
             )}
-            <div className={`flex-1 overflow-y-auto ${pdfDoc ? 'p-0' : 'py-2'} text-sm leading-relaxed font-serif whitespace-pre-wrap flex items-center justify-center`}>
+            <div className={`flex-1 overflow-y-auto overscroll-contain touch-pan-y ${pdfDoc ? 'p-0' : 'py-2'} text-sm leading-relaxed font-serif whitespace-pre-wrap flex items-start justify-center`}>
               {pdfDoc ? (
                 <canvas ref={rightCanvasRef} className="w-full h-auto" />
               ) : (

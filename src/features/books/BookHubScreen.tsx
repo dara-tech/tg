@@ -189,7 +189,7 @@ function BookReader3D({
       </header>
 
       <div
-        className="flex-1 min-h-0 flex items-center justify-center px-3 pt-1 sm:p-4 overflow-hidden perspective-book"
+        className="flex-1 min-h-0 flex items-center justify-center px-3 pt-3 sm:p-4 overflow-hidden perspective-book"
         style={{ paddingBottom: 'max(0px, calc(env(safe-area-inset-bottom, 0px) - 14px))' }}
         onTouchStart={(e) => {
           touchStart.current = { x: e.touches[0].clientX, y: e.touches[0].clientY };
@@ -213,7 +213,7 @@ function BookReader3D({
                 : readerTheme === 'sepia'
                   ? 'sepia-[0.28] brightness-[0.96]'
                   : ''
-            } ${book.hasPdfBlob ? 'p-0' : 'p-5'} rounded-t-2xl rounded-b-[38px] shadow-2xl flex flex-col justify-between overflow-hidden relative`}
+            } ${book.hasPdfBlob ? 'p-0' : 'p-5'} rounded-t-2xl rounded-b-[38px] ${readerTheme === 'night' ? '' : 'shadow-2xl'} flex flex-col justify-between overflow-hidden relative`}
           >
             {!book.hasPdfBlob && (
               <div className={`text-[11px] font-medium flex justify-between ${readerTheme === 'night' ? 'text-stone-400' : 'text-stone-500'}`}>

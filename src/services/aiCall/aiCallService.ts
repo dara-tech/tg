@@ -716,6 +716,20 @@ export class AICallService extends EventTarget {
     this.disconnect();
   }
 
+  public sendContext(text: string) {
+    if (!this.ws || this.ws.readyState !== WebSocket.OPEN) return;
+    try {
+      this.ws.send(
+        JSON.stringify({
+          clientContent: {
+            turns: [{ role: 'user', parts: [{ text }] }],
+            turnComplete: true,
+          },
+        })
+      );
+    } catch {}
+  }
+
   public interruptAudio() {
     this.interrupt(true);
   }

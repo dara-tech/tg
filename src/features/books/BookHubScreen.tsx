@@ -12,6 +12,8 @@ import {
   ListChecks,
   Loader2,
   Moon,
+  Phone,
+  PhoneOff,
   Search,
   Sun,
   Trash2,
@@ -20,6 +22,7 @@ import {
 import { getPdfBytes, savePdfBytes, useBooksStore, type UploadedBook } from '@/store/books.store';
 import { useUIStore } from '@/store/ui.store';
 import { enhanceNoteWithAI, scanBookPageWithAI } from '@/services/aiEnhance.service';
+import { createAiCall, getActiveAiCall, stopAiCall } from '@/services/aiCall/aiCallService';
 import { speakText } from '@/services/tts.service';
 import { loadPdfDocument, parsePdfBook, renderPdfPage } from '@/services/pdfParser';
 import { getActiveDriveId, getConnectedDrives, uploadFileToDrive } from '@/features/drive/drive.service';
@@ -76,6 +79,47 @@ function BookReader3D({
 
   const [aiMode, setAiMode] = useState<'explain' | 'translate' | 'summarize'>('explain');
   const [aiLoading, setAiLoading] = useState(false);
+  const [callActive, setCallActive] = useState(false);
+
+  const sendCurrentPageToCall = async () => {
+    const pageText = await getCurrentPageText();
+    if (!pageText) return;
+    getActiveAiCall()?.sendContext(
+      `[Book Context] Title: "${book.title}", Page ${pageIndex + 1} of ${pages.length}.\nPlease act as an expert Khmer/English translator and reading companion for this page:\n\n${pageText}`
+    );
+  };
+
+  const toggleAiCall = async () => {
+    if (callActive) {
+      stopAiCall();
+      setCallActive(false);
+      return;
+    }
+    try {
+      const apiKey = useUIStore.getState().geminiKeys?.find(Boolean) || '';
+      setCallActive(true);
+      const call = createAiCall('translator', apiKey);
+      await call.startCall('translator', apiKey);
+      window.setTimeout(() => {
+        void sendCurrentPageToCall();
+      }, 1500);
+    } catch (err) {
+      setCallActive(false);
+      toast(err instanceof Error ? err.message : 'Could not start AI call', 'error');
+    }
+  };
+
+  useEffect(() => {
+    if (callActive) {
+      void sendCurrentPageToCall();
+    }
+  }, [pageIndex, callActive]);
+
+  useEffect(() => {
+    return () => {
+      stopAiCall();
+    };
+  }, []);
   const [aiResult, setAiResult] = useState<string | null>(null);
   const touchStart = useRef<{ x: number; y: number } | null>(null);
 
@@ -449,6 +493,19 @@ function BookReader3D({
             aria-label={`Theme: ${readerTheme}`}
           >
             {readerTheme === 'night' ? <Moon className="w-3.5 h-3.5 text-tg-blue" /> : <Sun className="w-3.5 h-3.5 text-tg-blue" />}
+          </button>
+          <button
+            type="button"
+            onClick={toggleAiCall}
+            className={`w-8 h-8 rounded-full flex items-center justify-center transition-colors ${
+              callActive
+                ? 'bg-emerald-500 text-white animate-pulse'
+                : 'bg-tg-surface text-tg-text'
+            }`}
+            title={callActive ? 'End AI Call' : 'Call AI Expert Translator'}
+            aria-label={callActive ? 'End AI Call' : 'Call AI Expert Translator'}
+          >
+            {callActive ? <PhoneOff className="w-3.5 h-3.5" /> : <Phone className="w-3.5 h-3.5 text-emerald-500" />}
           </button>
           <button
             type="button"

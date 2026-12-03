@@ -246,13 +246,13 @@ function BookReader3D({
               )}
             </div>
             <div
-              className={`flex items-center justify-between ${book.hasPdfBlob ? 'px-3 py-2' : 'pt-2 px-2'} border-t rounded-b-[44px] bg-stone-100/90 border-stone-200 text-stone-800`}
+              className={`flex items-center justify-between ${book.hasPdfBlob ? 'px-4 py-3' : 'pt-2 px-2'} border-t rounded-b-[44px] bg-stone-100/90 border-stone-200 text-stone-800`}
             >
               <button
                 type="button"
                 onClick={goPrev}
                 disabled={pageIndex <= 0}
-                className="h-10 px-4 rounded-full text-xs font-medium flex items-center gap-1 disabled:opacity-40 bg-stone-200 text-stone-800"
+                className="h-11 px-4 rounded-full text-xs font-medium flex items-center gap-1 disabled:opacity-40 bg-stone-200 text-stone-800"
               >
                 <ChevronLeft className="w-4 h-4" />
                 Prev
@@ -266,7 +266,7 @@ function BookReader3D({
                   setPageIndex(target);
                   onPageChange(target);
                 }}
-                className="h-10 text-[11px] font-medium px-3 rounded-full text-stone-600 hover:bg-black/5"
+                className="h-11 text-[11px] font-medium px-3 rounded-full text-stone-600 hover:bg-black/5"
               >
                 {pageIndex + 1} / {pages.length}
               </button>
@@ -274,7 +274,7 @@ function BookReader3D({
                 type="button"
                 onClick={goNext}
                 disabled={pageIndex >= pages.length - 1}
-                className="h-10 px-4 rounded-full text-xs font-medium flex items-center gap-1 disabled:opacity-40 bg-stone-200 text-stone-800"
+                className="h-11 px-4 rounded-full text-xs font-medium flex items-center gap-1 disabled:opacity-40 bg-stone-200 text-stone-800"
               >
                 Next
                 <ChevronRight className="w-4 h-4" />

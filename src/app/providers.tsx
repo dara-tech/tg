@@ -280,11 +280,6 @@ export function Providers({ children }: { children: React.ReactNode }) {
 
   return (
     <MTProtoProvider>
-      {isOffline && (
-        <div className="fixed top-[max(env(safe-area-inset-top),8px)] left-1/2 -translate-x-1/2 z-[90] px-3 py-1 rounded-full bg-amber-500/90 text-white text-[11px] font-semibold shadow-md backdrop-blur-md pointer-events-none">
-          Offline Mode · Local Data Active
-        </div>
-      )}
       {children}
       <ActiveCallOverlay />
       <ToastContainer />

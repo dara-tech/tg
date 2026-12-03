@@ -80,6 +80,7 @@ function BookReader3D({
   const [aiMode, setAiMode] = useState<'explain' | 'translate' | 'summarize'>('explain');
   const [aiLoading, setAiLoading] = useState(false);
   const [callActive, setCallActive] = useState(false);
+  const lastSentPageRef = useRef<number | null>(null);
 
   const sendCurrentPageToCall = async () => {
     const pageText = await getCurrentPageText();
@@ -93,6 +94,7 @@ function BookReader3D({
     if (callActive) {
       stopAiCall();
       setCallActive(false);
+      lastSentPageRef.current = null;
       return;
     }
     try {
@@ -100,28 +102,36 @@ function BookReader3D({
         useUIStore.getState().geminiKeys?.find((k) => k.enabled && k.key)?.key ||
         (typeof import.meta !== 'undefined' ? (import.meta as any).env?.VITE_GEMINI_API_KEY : '') ||
         '';
+      lastSentPageRef.current = null;
       setCallActive(true);
       const call = createAiCall('translator', apiKey);
       call.addEventListener('error', (ev: any) => {
         setCallActive(false);
+        lastSentPageRef.current = null;
         toast(ev?.detail?.message || 'AI Call error', 'error');
       });
       await call.startCall('translator', apiKey);
       call.resumeAudioContext();
       toast('AI Translator connected', 'success');
-      window.setTimeout(() => {
-        void sendCurrentPageToCall();
-      }, 1500);
     } catch (err) {
       setCallActive(false);
+      lastSentPageRef.current = null;
       toast(err instanceof Error ? err.message : 'Could not start AI call', 'error');
     }
   };
 
   useEffect(() => {
-    if (callActive) {
-      void sendCurrentPageToCall();
-    }
+    if (!callActive) return;
+    if (lastSentPageRef.current === pageIndex) return;
+    const isInitial = lastSentPageRef.current === null;
+    lastSentPageRef.current = pageIndex;
+    const timer = window.setTimeout(
+      () => {
+        void sendCurrentPageToCall();
+      },
+      isInitial ? 1500 : 250
+    );
+    return () => window.clearTimeout(timer);
   }, [pageIndex, callActive]);
 
   useEffect(() => {

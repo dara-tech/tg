@@ -174,40 +174,136 @@ export function StreakRoadmap({
             </div>
           </header>
 
-          <div className="flex-1 min-h-0 overflow-y-auto p-4 pb-[max(1.5rem,env(safe-area-inset-bottom))] space-y-4">
-            <div className="grid grid-cols-5 gap-2.5">
-              {Array.from({ length: 90 }, (_, idx) => {
-                const day = idx + 1;
-                const done = day <= bestStreak;
-                const isCurrent = day === bestStreak + 1 || (bestStreak >= 90 && day === 90);
-                const milestone = MILESTONES.find((m) => m.day === day);
+          <div className="flex-1 min-h-0 overflow-y-auto p-4 pb-[max(2rem,env(safe-area-inset-bottom))] space-y-5">
+            {/* Hero Flame */}
+            <div className="flex flex-col items-center justify-center pt-2 pb-1">
+              <div className="relative flex items-center justify-center">
+                <div className="absolute w-24 h-24 rounded-full bg-tg-blue/15 blur-2xl" />
+                <img
+                  src="https://cdn.jsdelivr.net/gh/microsoft/fluentui-emoji@main/assets/Fire/3D/fire_3d.png"
+                  alt="Streak Flame"
+                  className="relative w-16 h-16 object-contain drop-shadow-md"
+                />
+              </div>
+            </div>
 
-                return (
+            {/* 7-Day Weekly Streak Card */}
+            <div className="rounded-3xl bg-tg-surface border border-tg-border/15 p-4 shadow-sm space-y-3">
+              <div className="grid grid-cols-7 gap-2">
+                {['Sun', 'Mon', 'Tu', 'We', 'Th', 'Fr', 'Sat'].map((dayLabel, idx) => {
+                  const activeDays = bestStreak >= 7 ? 7 : bestStreak;
+                  const isDone = idx < activeDays;
+                  return (
+                    <div key={dayLabel} className="flex flex-col items-center gap-1.5">
+                      <span
+                        className={`text-[11px] font-medium ${
+                          isDone ? 'text-tg-blue font-semibold' : 'text-tg-text-hint'
+                        }`}
+                      >
+                        {dayLabel}
+                      </span>
+                      <div
+                        className={`w-full h-12 rounded-2xl border flex items-center justify-center transition-all ${
+                          isDone
+                            ? 'bg-tg-blue/10 border-tg-blue/25'
+                            : 'bg-tg-bg/60 border-tg-border/15'
+                        }`}
+                      >
+                        {isDone && (
+                          <img
+                            src="https://cdn.jsdelivr.net/gh/microsoft/fluentui-emoji@main/assets/Fire/3D/fire_3d.png"
+                            alt="Done"
+                            className="w-6 h-6 object-contain"
+                          />
+                        )}
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+              <div className="pt-2 border-t border-tg-border/10 flex items-center justify-between">
+                <span className="text-xs font-semibold text-tg-text flex items-center gap-1.5">
+                  <span>🔥</span> Days Streak!
+                </span>
+                <span className="text-sm font-mono font-bold text-tg-text">
+                  {String(bestStreak).padStart(2, '0')}
+                </span>
+              </div>
+            </div>
+
+            {/* Streak Challenge */}
+            <div className="space-y-2">
+              <h3 className="text-sm font-bold text-tg-text px-1">Streak Challenge</h3>
+              <div className="rounded-2xl bg-tg-surface border border-tg-border/15 p-3.5 shadow-sm space-y-2.5">
+                <div className="h-3 w-full rounded-full bg-tg-bg-secondary overflow-hidden">
                   <div
-                    key={day}
-                    className={`rounded-2xl p-2 flex flex-col items-center justify-center gap-1 min-h-[64px] border transition-all ${
-                      done
-                        ? 'bg-emerald-500/15 border-emerald-500/40 text-emerald-500'
-                        : isCurrent
-                          ? 'bg-tg-surface border-tg-blue/50 text-tg-text shadow-sm'
-                          : 'bg-tg-surface/50 border-tg-border/15 text-tg-text-hint'
-                    }`}
-                  >
-                    {milestone ? (
-                      <img
-                        src={milestone.iconUrl}
-                        alt={milestone.title}
-                        className={`w-7 h-7 object-contain ${done ? 'opacity-100' : 'opacity-40 grayscale'}`}
-                      />
-                    ) : (
-                      <span className="text-xs font-mono font-bold">{day}</span>
-                    )}
-                    <span className="text-[9px] font-medium opacity-75">
-                      {milestone ? milestone.title : `Day ${day}`}
-                    </span>
+                    className="h-full rounded-full bg-tg-blue transition-all"
+                    style={{ width: `${Math.min(100, Math.round((Math.min(90, bestStreak) / 90) * 100))}%` }}
+                  />
+                </div>
+                <div className="flex items-center justify-between text-[11px] text-tg-text-secondary font-medium">
+                  <span>90 days challenge</span>
+                  <span>Day {Math.min(90, bestStreak)} of 90</span>
+                </div>
+              </div>
+            </div>
+
+            {/* Streak Stats 2-Column */}
+            <div className="grid grid-cols-2 gap-3">
+              <div className="rounded-2xl bg-tg-surface border border-tg-border/15 p-3.5 shadow-sm flex items-center gap-3">
+                <div className="w-9 h-9 rounded-full bg-tg-blue/10 flex items-center justify-center shrink-0 text-base">
+                  ⏰
+                </div>
+                <div className="min-w-0">
+                  <div className="text-xs font-bold text-tg-text truncate">
+                    {new Date(Date.now() - Math.max(0, bestStreak - 1) * 86400000).toLocaleDateString('en-US', {
+                      month: 'short',
+                      day: 'numeric',
+                      year: 'numeric',
+                    })}
                   </div>
-                );
-              })}
+                  <div className="text-[11px] text-tg-text-hint">Streak started</div>
+                </div>
+              </div>
+              <div className="rounded-2xl bg-tg-surface border border-tg-border/15 p-3.5 shadow-sm flex items-center gap-3">
+                <div className="w-9 h-9 rounded-full bg-emerald-500/10 flex items-center justify-center shrink-0 text-base">
+                  🏆
+                </div>
+                <div className="min-w-0">
+                  <div className="text-xs font-bold text-tg-text truncate">
+                    {bestStreak} {bestStreak === 1 ? 'day' : 'days'}
+                  </div>
+                  <div className="text-[11px] text-tg-text-hint">Streak record</div>
+                </div>
+              </div>
+            </div>
+
+            {/* Streak Milestones */}
+            <div className="space-y-2.5">
+              <h3 className="text-sm font-bold text-tg-text px-1">Streak milestones</h3>
+              <div className="grid grid-cols-4 gap-3">
+                {[1, 7, 14, 30].map((target) => {
+                  const reached = bestStreak >= target;
+                  const pct = Math.min(100, Math.round((bestStreak / target) * 100));
+                  return (
+                    <div key={target} className="flex flex-col items-center gap-1.5">
+                      <div
+                        className={`w-16 h-16 rounded-full flex items-center justify-center border-2 transition-all ${
+                          reached
+                            ? 'bg-tg-blue/10 border-tg-blue text-tg-blue'
+                            : 'bg-tg-surface border-tg-border/20 text-tg-text-hint'
+                        }`}
+                      >
+                        <span className="text-base font-bold">{target}</span>
+                      </div>
+                      <span className="text-[11px] font-medium text-tg-text-secondary">
+                        {target} {target === 1 ? 'day' : 'days'}
+                      </span>
+                      <span className="text-[9px] font-mono text-tg-text-hint">{pct}%</span>
+                    </div>
+                  );
+                })}
+              </div>
             </div>
           </div>
         </div>

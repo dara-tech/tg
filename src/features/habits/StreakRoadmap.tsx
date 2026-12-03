@@ -154,8 +154,8 @@ export function StreakRoadmap({
 
       {/* Full-Screen 90-Day Roadmap Modal */}
       {showFullMap && (
-        <div className="fixed inset-0 z-[100] bg-tg-bg-secondary text-tg-text flex flex-col">
-          <header className="relative z-20 shrink-0 bg-tg-bg/95 backdrop-blur-2xl border-b border-tg-border/15 pt-[env(safe-area-inset-top)]">
+        <div className="fixed inset-0 z-[100] bg-tg-bg text-tg-text flex flex-col">
+          <header className="relative z-20 shrink-0 bg-transparent pt-[env(safe-area-inset-top)]">
             <div className="relative h-[52px] px-3 flex items-center justify-between">
               <button
                 type="button"
@@ -188,7 +188,7 @@ export function StreakRoadmap({
             </div>
 
             {/* 7-Day Weekly Streak Card */}
-            <div className="rounded-3xl bg-tg-bg border border-tg-border/15 p-4 shadow-sm space-y-3">
+            <div className="rounded-3xl bg-tg-surface border border-tg-border/15 p-4 shadow-sm space-y-3">
               <div className="grid grid-cols-7 gap-2">
                 {['Sun', 'Mon', 'Tu', 'We', 'Th', 'Fr', 'Sat'].map((dayLabel, idx) => {
                   const activeDays = bestStreak >= 7 ? 7 : bestStreak;
@@ -239,7 +239,7 @@ export function StreakRoadmap({
             {/* Streak Challenge */}
             <div className="space-y-2">
               <h3 className="text-sm font-bold text-tg-text px-1">Streak Challenge</h3>
-              <div className="rounded-2xl bg-tg-bg border border-tg-border/15 p-3.5 shadow-sm space-y-2.5">
+              <div className="rounded-2xl bg-tg-surface border border-tg-border/15 p-3.5 shadow-sm space-y-2.5">
                 <div className="h-3 w-full rounded-full bg-tg-bg-secondary overflow-hidden">
                   <div
                     className="h-full rounded-full bg-tg-blue transition-all"
@@ -255,7 +255,7 @@ export function StreakRoadmap({
 
             {/* Streak Stats 2-Column */}
             <div className="grid grid-cols-2 gap-3">
-              <div className="rounded-2xl bg-tg-bg border border-tg-border/15 p-3.5 shadow-sm flex items-center gap-3">
+              <div className="rounded-2xl bg-tg-surface border border-tg-border/15 p-3.5 shadow-sm flex items-center gap-3">
                 <div className="w-9 h-9 rounded-full bg-tg-blue/10 flex items-center justify-center shrink-0">
                   <img
                     src="https://cdn.jsdelivr.net/gh/microsoft/fluentui-emoji@main/assets/Alarm%20clock/3D/alarm_clock_3d.png"
@@ -274,7 +274,7 @@ export function StreakRoadmap({
                   <div className="text-[11px] text-tg-text-hint">Streak started</div>
                 </div>
               </div>
-              <div className="rounded-2xl bg-tg-bg border border-tg-border/15 p-3.5 shadow-sm flex items-center gap-3">
+              <div className="rounded-2xl bg-tg-surface border border-tg-border/15 p-3.5 shadow-sm flex items-center gap-3">
                 <div className="w-9 h-9 rounded-full bg-emerald-500/10 flex items-center justify-center shrink-0">
                   <img
                     src="https://cdn.jsdelivr.net/gh/microsoft/fluentui-emoji@main/assets/Trophy/3D/trophy_3d.png"

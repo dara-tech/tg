@@ -223,7 +223,12 @@ export function StreakRoadmap({
               </div>
               <div className="pt-2 border-t border-tg-border/10 flex items-center justify-between">
                 <span className="text-xs font-semibold text-tg-text flex items-center gap-1.5">
-                  <span>🔥</span> Days Streak!
+                  <img
+                    src="https://cdn.jsdelivr.net/gh/microsoft/fluentui-emoji@main/assets/Fire/3D/fire_3d.png"
+                    alt="Fire"
+                    className="w-4 h-4 object-contain"
+                  />
+                  Days Streak!
                 </span>
                 <span className="text-sm font-mono font-bold text-tg-text">
                   {String(bestStreak).padStart(2, '0')}
@@ -251,8 +256,12 @@ export function StreakRoadmap({
             {/* Streak Stats 2-Column */}
             <div className="grid grid-cols-2 gap-3">
               <div className="rounded-2xl bg-tg-surface border border-tg-border/15 p-3.5 shadow-sm flex items-center gap-3">
-                <div className="w-9 h-9 rounded-full bg-tg-blue/10 flex items-center justify-center shrink-0 text-base">
-                  ⏰
+                <div className="w-9 h-9 rounded-full bg-tg-blue/10 flex items-center justify-center shrink-0">
+                  <img
+                    src="https://cdn.jsdelivr.net/gh/microsoft/fluentui-emoji@main/assets/Alarm%20clock/3D/alarm_clock_3d.png"
+                    alt="Started"
+                    className="w-6 h-6 object-contain"
+                  />
                 </div>
                 <div className="min-w-0">
                   <div className="text-xs font-bold text-tg-text truncate">
@@ -266,8 +275,12 @@ export function StreakRoadmap({
                 </div>
               </div>
               <div className="rounded-2xl bg-tg-surface border border-tg-border/15 p-3.5 shadow-sm flex items-center gap-3">
-                <div className="w-9 h-9 rounded-full bg-emerald-500/10 flex items-center justify-center shrink-0 text-base">
-                  🏆
+                <div className="w-9 h-9 rounded-full bg-emerald-500/10 flex items-center justify-center shrink-0">
+                  <img
+                    src="https://cdn.jsdelivr.net/gh/microsoft/fluentui-emoji@main/assets/Trophy/3D/trophy_3d.png"
+                    alt="Record"
+                    className="w-6 h-6 object-contain"
+                  />
                 </div>
                 <div className="min-w-0">
                   <div className="text-xs font-bold text-tg-text truncate">

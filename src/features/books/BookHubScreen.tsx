@@ -11,7 +11,9 @@ import {
   Languages,
   ListChecks,
   Loader2,
+  Moon,
   Search,
+  Sun,
   Trash2,
   X,
 } from 'lucide-react';
@@ -49,6 +51,25 @@ function BookReader3D({
   onClose: () => void;
 }) {
   const [pageIndex, setPageIndex] = useState(book.currentPage || 0);
+  const [readerTheme, setReaderTheme] = useState<'day' | 'sepia' | 'night'>(() => {
+    try {
+      const saved = localStorage.getItem('tg_book_theme');
+      if (saved === 'day' || saved === 'sepia' || saved === 'night') return saved;
+    } catch {
+      // ignore
+    }
+    return 'night';
+  });
+
+  const cycleTheme = () => {
+    const next = readerTheme === 'night' ? 'sepia' : readerTheme === 'sepia' ? 'day' : 'night';
+    setReaderTheme(next);
+    try {
+      localStorage.setItem('tg_book_theme', next);
+    } catch {
+      // ignore
+    }
+  };
 
   const [aiMode, setAiMode] = useState<'explain' | 'translate' | 'summarize'>('explain');
   const [aiLoading, setAiLoading] = useState(false);
@@ -133,15 +154,26 @@ function BookReader3D({
         <div className="flex-1 min-w-0 text-center">
           <div className="text-xs font-semibold text-stone-100 truncate">{book.title}</div>
         </div>
-        <button
-          type="button"
-          onClick={() => runAi('explain')}
-          disabled={aiLoading}
-          className="px-3 py-1.5 rounded-xl bg-amber-500 text-stone-950 text-xs font-semibold flex items-center gap-1 disabled:opacity-50 shrink-0"
-        >
-          {aiLoading ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <BookOpen className="w-3.5 h-3.5" />}
-          <span>Explain</span>
-        </button>
+        <div className="flex items-center gap-1.5 shrink-0">
+          <button
+            type="button"
+            onClick={cycleTheme}
+            className="px-2.5 py-1.5 rounded-xl bg-stone-900 text-stone-200 text-xs font-medium flex items-center gap-1"
+            title="Switch reading theme (Night / Sepia / Day)"
+          >
+            {readerTheme === 'night' ? <Moon className="w-3.5 h-3.5 text-amber-400" /> : <Sun className="w-3.5 h-3.5 text-amber-400" />}
+            <span className="capitalize">{readerTheme}</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => runAi('explain')}
+            disabled={aiLoading}
+            className="px-3 py-1.5 rounded-xl bg-amber-500 text-stone-950 text-xs font-semibold flex items-center gap-1 disabled:opacity-50"
+          >
+            {aiLoading ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <BookOpen className="w-3.5 h-3.5" />}
+            <span>Explain</span>
+          </button>
+        </div>
       </header>
 
       <div
@@ -162,10 +194,16 @@ function BookReader3D({
       >
         <div className="relative w-full max-w-2xl h-full md:max-h-[820px] flex items-stretch">
           <div
-            className={`flex-1 ${book.hasPdfBlob ? 'bg-white p-0' : 'bg-[#fbf6ec] p-5'} text-stone-800 rounded-2xl shadow-2xl flex flex-col justify-between overflow-hidden relative`}
+            className={`flex-1 ${
+              readerTheme === 'night'
+                ? 'bg-[#111111] text-stone-200'
+                : readerTheme === 'sepia'
+                  ? 'bg-[#f4ebd8] text-stone-800'
+                  : 'bg-white text-stone-800'
+            } ${book.hasPdfBlob ? 'p-0' : 'p-5'} rounded-2xl shadow-2xl flex flex-col justify-between overflow-hidden relative`}
           >
             {!book.hasPdfBlob && (
-              <div className="text-[11px] font-medium text-stone-500 flex justify-between">
+              <div className={`text-[11px] font-medium flex justify-between ${readerTheme === 'night' ? 'text-stone-400' : 'text-stone-500'}`}>
                 <span className="truncate">{book.title}</span>
                 <span>p. {pageIndex + 1}</span>
               </div>
@@ -173,7 +211,16 @@ function BookReader3D({
             <div className={`flex-1 overflow-y-auto overscroll-contain touch-pan-y ${book.hasPdfBlob ? 'p-0' : 'py-2'} text-sm leading-relaxed font-serif whitespace-pre-wrap flex items-start justify-center`}>
               {book.hasPdfBlob ? (
                 pdfDoc ? (
-                  <canvas ref={canvasRef} className="w-full h-auto" />
+                  <canvas
+                    ref={canvasRef}
+                    className={`w-full h-auto ${
+                      readerTheme === 'night'
+                        ? 'invert-[0.92] hue-rotate-180'
+                        : readerTheme === 'sepia'
+                          ? 'sepia-[0.3] contrast-[0.96]'
+                          : ''
+                    }`}
+                  />
                 ) : (
                   <div className="w-full h-full flex items-center justify-center">
                     <Loader2 className="w-6 h-6 animate-spin text-stone-400" />
@@ -183,12 +230,20 @@ function BookReader3D({
                 currentText
               )}
             </div>
-            <div className={`flex items-center justify-between ${book.hasPdfBlob ? 'px-3 py-2 bg-stone-100/90' : 'pt-2'} border-t border-stone-300/60`}>
+            <div
+              className={`flex items-center justify-between ${book.hasPdfBlob ? 'px-3 py-2' : 'pt-2'} border-t ${
+                readerTheme === 'night'
+                  ? 'bg-stone-900/95 border-stone-800 text-stone-200'
+                  : 'bg-stone-100/90 border-stone-300/60 text-stone-800'
+              }`}
+            >
               <button
                 type="button"
                 onClick={goPrev}
                 disabled={pageIndex <= 0}
-                className="px-3 py-1.5 rounded-lg bg-stone-200 text-stone-800 text-xs font-medium flex items-center gap-1 disabled:opacity-40"
+                className={`px-3 py-1.5 rounded-lg text-xs font-medium flex items-center gap-1 disabled:opacity-40 ${
+                  readerTheme === 'night' ? 'bg-stone-800 text-stone-200' : 'bg-stone-200 text-stone-800'
+                }`}
               >
                 <ChevronLeft className="w-4 h-4" />
                 Prev
@@ -202,7 +257,9 @@ function BookReader3D({
                   setPageIndex(target);
                   onPageChange(target);
                 }}
-                className="text-[11px] text-stone-600 font-medium px-2 py-1 rounded-md hover:bg-stone-200/70"
+                className={`text-[11px] font-medium px-2 py-1 rounded-md ${
+                  readerTheme === 'night' ? 'text-stone-300 hover:bg-stone-800' : 'text-stone-600 hover:bg-stone-200/70'
+                }`}
               >
                 {pageIndex + 1} / {pages.length}
               </button>
@@ -210,7 +267,9 @@ function BookReader3D({
                 type="button"
                 onClick={goNext}
                 disabled={pageIndex >= pages.length - 1}
-                className="px-3 py-1.5 rounded-lg bg-stone-200 text-stone-800 text-xs font-medium flex items-center gap-1 disabled:opacity-40"
+                className={`px-3 py-1.5 rounded-lg text-xs font-medium flex items-center gap-1 disabled:opacity-40 ${
+                  readerTheme === 'night' ? 'bg-stone-800 text-stone-200' : 'bg-stone-200 text-stone-800'
+                }`}
               >
                 Next
                 <ChevronRight className="w-4 h-4" />

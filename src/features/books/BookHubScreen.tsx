@@ -242,11 +242,27 @@ function BookReader3D({
     });
   };
 
+  const getCurrentPageText = async (): Promise<string> => {
+    if (book.hasPdfBlob && pdfDoc) {
+      try {
+        const page = await pdfDoc.getPage(pageIndex + 1);
+        const content = await page.getTextContent();
+        const extracted = content.items
+          .map((item: any) => ('str' in item ? item.str : ''))
+          .join(' ')
+          .replace(/\s+/g, ' ')
+          .trim();
+        if (extracted) return extracted;
+      } catch {}
+    }
+    return pages[pageIndex] || '';
+  };
+
   const runAi = async (mode: 'explain' | 'translate' | 'summarize') => {
     setAiMode(mode);
     setAiLoading(true);
     try {
-      const pageText = pages[pageIndex] || '';
+      const pageText = await getCurrentPageText();
       if (mode === 'translate') {
         try {
           await runLiveTranslate(pageText, pageIndex);

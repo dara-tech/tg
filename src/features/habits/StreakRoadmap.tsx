@@ -155,12 +155,12 @@ export function StreakRoadmap({
       {/* Full-Screen 90-Day Roadmap Modal */}
       {showFullMap && (
         <div className="fixed inset-0 z-[100] bg-tg-bg text-tg-text flex flex-col">
-          <header className="relative z-20 shrink-0 bg-tg-bg border-b border-tg-border/15 safe-top">
-            <div className="relative h-[52px] px-2 flex items-center justify-between">
+          <header className="relative z-20 shrink-0 bg-tg-bg/95 backdrop-blur-2xl border-b border-tg-border/15 pt-[env(safe-area-inset-top)]">
+            <div className="relative h-[52px] px-3 flex items-center justify-between">
               <button
                 type="button"
                 onClick={() => setShowFullMap(false)}
-                className="w-9 h-9 rounded-full flex items-center justify-center hover:bg-tg-surface shrink-0"
+                className="w-9 h-9 rounded-full bg-tg-surface border border-tg-border/20 flex items-center justify-center hover:bg-tg-bg-secondary shrink-0"
                 aria-label="Close Roadmap"
               >
                 <X className="w-5 h-5" />

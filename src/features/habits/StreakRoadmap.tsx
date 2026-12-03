@@ -154,23 +154,25 @@ export function StreakRoadmap({
 
       {/* Full-Screen 90-Day Roadmap Modal */}
       {showFullMap && (
-        <div className="fixed inset-0 z-[100] bg-[#0A0A0C] text-white flex flex-col safe-top">
-          <div className="flex items-center justify-between px-4 py-3 border-b border-white/10 shrink-0">
+        <div className="fixed inset-0 z-[100] bg-tg-bg text-tg-text flex flex-col safe-top">
+          <div className="relative flex items-center justify-between px-4 py-3 border-b border-tg-border/15 shrink-0">
             <button
               type="button"
               onClick={() => setShowFullMap(false)}
-              className="w-8 h-8 rounded-full bg-white/10 flex items-center justify-center"
+              className="w-8 h-8 rounded-full bg-tg-surface text-tg-text flex items-center justify-center"
               aria-label="Close Roadmap"
             >
               <X className="w-4 h-4" />
             </button>
-            <span className="text-sm font-bold">90-Day Roadmap</span>
-            <span className="text-xs font-mono font-bold text-emerald-400">
+            <span className="absolute left-1/2 -translate-x-1/2 text-sm font-bold text-tg-text pointer-events-none">
+              90-Day Roadmap
+            </span>
+            <span className="text-xs font-mono font-bold text-emerald-500">
               Day {Math.min(90, bestStreak)} / 90
             </span>
           </div>
 
-          <div className="flex-1 overflow-y-auto p-4 space-y-4">
+          <div className="flex-1 overflow-y-auto p-4 pb-[max(1.5rem,env(safe-area-inset-bottom))] space-y-4">
             <div className="grid grid-cols-5 gap-2.5">
               {Array.from({ length: 90 }, (_, idx) => {
                 const day = idx + 1;
@@ -183,10 +185,10 @@ export function StreakRoadmap({
                     key={day}
                     className={`rounded-2xl p-2 flex flex-col items-center justify-center gap-1 min-h-[64px] border transition-all ${
                       done
-                        ? 'bg-emerald-500/15 border-emerald-500/40 text-emerald-300'
+                        ? 'bg-emerald-500/15 border-emerald-500/40 text-emerald-500'
                         : isCurrent
-                          ? 'bg-white/10 border-white/40 text-white'
-                          : 'bg-white/[0.02] border-white/5 text-white/35'
+                          ? 'bg-tg-surface border-tg-blue/50 text-tg-text shadow-sm'
+                          : 'bg-tg-surface/50 border-tg-border/15 text-tg-text-hint'
                     }`}
                   >
                     {milestone ? (

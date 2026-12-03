@@ -96,9 +96,16 @@ function BookReader3D({
       return;
     }
     try {
-      const apiKey = useUIStore.getState().geminiKeys?.find((k) => k.enabled && k.key)?.key || '';
+      const apiKey =
+        useUIStore.getState().geminiKeys?.find((k) => k.enabled && k.key)?.key ||
+        (typeof import.meta !== 'undefined' ? (import.meta as any).env?.VITE_GEMINI_API_KEY : '') ||
+        '';
       setCallActive(true);
       const call = createAiCall('translator', apiKey);
+      call.addEventListener('error', (ev: any) => {
+        setCallActive(false);
+        toast(ev?.detail?.message || 'AI Call error', 'error');
+      });
       await call.startCall('translator', apiKey);
       call.resumeAudioContext();
       toast('AI Translator connected', 'success');

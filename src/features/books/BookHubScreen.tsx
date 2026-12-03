@@ -237,11 +237,14 @@ function BookReader3D({
         }
         return;
       }
-      const lastBreak = text.lastIndexOf('\n\n');
+      const lastNewline = text.lastIndexOf('\n');
+      const lastKhmerEnd = text.lastIndexOf('។');
+      const lastBreak = Math.max(lastNewline, lastKhmerEnd);
       if (lastBreak > spokenLength) {
-        const readyText = text.slice(spokenLength, lastBreak).trim();
-        spokenLength = lastBreak + 2;
-        if (readyText) {
+        const splitEnd = lastBreak === lastKhmerEnd ? lastBreak + 1 : lastBreak;
+        const readyText = text.slice(spokenLength, splitEnd).trim();
+        if (readyText.length >= 40) {
+          spokenLength = lastBreak + 1;
           ttsQueue = ttsQueue.then(() => speakKhmerChunks(readyText, sessionId));
         }
       }
@@ -253,15 +256,20 @@ function BookReader3D({
       );
       let accumulated = '';
       let settled = false;
+      let timer: number | undefined;
 
-      const timer = window.setTimeout(() => {
-        finish(new Error('Gemini Live timeout'));
-      }, 10000);
+      const resetTimer = () => {
+        if (timer !== undefined) window.clearTimeout(timer);
+        timer = window.setTimeout(() => {
+          finish(new Error('Gemini Live timeout'));
+        }, 12000);
+      };
+      resetTimer();
 
       const finish = (err?: Error) => {
         if (settled) return;
         settled = true;
-        window.clearTimeout(timer);
+        if (timer !== undefined) window.clearTimeout(timer);
         try {
           ws.close();
         } catch {}
@@ -291,6 +299,7 @@ function BookReader3D({
       };
 
       ws.onmessage = async (event) => {
+        resetTimer();
         try {
           const raw = event.data instanceof Blob ? await event.data.text() : String(event.data);
           const msg = JSON.parse(raw);

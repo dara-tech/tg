@@ -169,20 +169,21 @@ function BookReader3D({
           <button
             type="button"
             onClick={cycleTheme}
-            className="px-2.5 py-1.5 rounded-xl bg-tg-surface text-tg-text text-xs font-medium flex items-center gap-1"
-            title="Switch reading theme (Night / Sepia / Day)"
+            className="w-8 h-8 rounded-full bg-tg-surface text-tg-text flex items-center justify-center"
+            title={`Theme: ${readerTheme}`}
+            aria-label={`Theme: ${readerTheme}`}
           >
             {readerTheme === 'night' ? <Moon className="w-3.5 h-3.5 text-tg-blue" /> : <Sun className="w-3.5 h-3.5 text-tg-blue" />}
-            <span className="capitalize">{readerTheme}</span>
           </button>
           <button
             type="button"
             onClick={() => runAi('explain')}
             disabled={aiLoading}
-            className="px-3 py-1.5 rounded-xl bg-tg-blue text-white text-xs font-semibold flex items-center gap-1 disabled:opacity-50"
+            className="w-8 h-8 rounded-full bg-tg-blue text-white flex items-center justify-center disabled:opacity-50"
+            title="Explain Page"
+            aria-label="Explain Page"
           >
             {aiLoading ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <BookOpen className="w-3.5 h-3.5" />}
-            <span>Explain</span>
           </button>
         </div>
       </header>

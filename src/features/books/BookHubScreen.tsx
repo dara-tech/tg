@@ -122,12 +122,45 @@ function BookReader3D({
   };
 
   const translateCacheRef = useRef<Record<number, string>>({});
+  const speakSessionRef = useRef(0);
+
+  const speakLongKhmer = async (text: string) => {
+    const sessionId = ++speakSessionRef.current;
+    const rawChunks = text
+      .split(/(?<=[។.!?\n])\s*/)
+      .map((s) => s.trim())
+      .filter(Boolean);
+
+    const chunks: string[] = [];
+    let current = '';
+    for (const part of rawChunks) {
+      if ((current + ' ' + part).trim().length <= 220) {
+        current = (current + ' ' + part).trim();
+      } else {
+        if (current) chunks.push(current);
+        if (part.length <= 220) {
+          current = part;
+        } else {
+          for (let i = 0; i < part.length; i += 220) {
+            chunks.push(part.slice(i, i + 220));
+          }
+          current = '';
+        }
+      }
+    }
+    if (current) chunks.push(current);
+
+    for (const chunk of chunks) {
+      if (speakSessionRef.current !== sessionId) break;
+      await speakText(chunk);
+    }
+  };
 
   const runLiveTranslate = async (pageText: string, pageNum: number) => {
     const cached = translateCacheRef.current[pageNum];
     if (cached) {
       setAiResult(cached);
-      void speakText(cached, 'km');
+      void speakLongKhmer(cached);
       return;
     }
 
@@ -144,7 +177,7 @@ function BookReader3D({
       );
       translateCacheRef.current[pageNum] = res;
       setAiResult(res);
-      void speakText(res, 'km');
+      void speakLongKhmer(res);
       return;
     }
 
@@ -227,7 +260,7 @@ function BookReader3D({
           if (msg.serverContent?.turnComplete) {
             if (accumulated) {
               translateCacheRef.current[pageNum] = accumulated;
-              void speakText(accumulated, 'km');
+              void speakLongKhmer(accumulated);
             }
             finish();
           }
@@ -286,7 +319,7 @@ function BookReader3D({
           );
           translateCacheRef.current[pageIndex] = res;
           setAiResult(res);
-          void speakText(res, 'km');
+          void speakLongKhmer(res);
         }
         return;
       }

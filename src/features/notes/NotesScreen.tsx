@@ -7,6 +7,7 @@ import {
   CalendarDays,
   Check,
   CheckSquare,
+  ChevronDown,
   ChevronLeft,
   Copy,
   FileText,
@@ -94,6 +95,10 @@ export default function NotesScreen() {
   const [query, setQuery] = useState('');
   const [tab, setTab] = useState<FilterTab>('all');
   const [selectedTag, setSelectedTag] = useState<string | null>(null);
+  const [expandedNoteIds, setExpandedNoteIds] = useState<Record<string, boolean>>({});
+  const toggleNoteExpand = (id: string) => {
+    setExpandedNoteIds((prev) => ({ ...prev, [id]: !prev[id] }));
+  };
   const [viewMode, setViewMode] = useState<'grid' | 'list'>('grid');
   const [activeNoteId, setActiveNoteId] = useState<string | null>(null);
   const [newTagInput, setNewTagInput] = useState('');
@@ -801,9 +806,32 @@ export default function NotesScreen() {
                         )}
                       </div>
                     ) : (
-                      <p className="mt-1.5 text-xs text-tg-text-secondary whitespace-pre-line line-clamp-4">
-                        {note.content || 'Empty note'}
-                      </p>
+                      <div>
+                        <p
+                          className={`mt-1.5 text-xs text-tg-text-secondary whitespace-pre-line ${
+                            expandedNoteIds[note.id] ? '' : 'line-clamp-4'
+                          }`}
+                        >
+                          {note.content || 'Empty note'}
+                        </p>
+                        {(note.content.length > 140 || note.content.split('\n').length > 4) && (
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              toggleNoteExpand(note.id);
+                            }}
+                            className="mt-1 inline-flex items-center gap-1 text-[11px] font-medium text-tg-blue"
+                          >
+                            <span>{expandedNoteIds[note.id] ? 'Show less' : 'Expand'}</span>
+                            <ChevronDown
+                              className={`w-3.5 h-3.5 transition-transform ${
+                                expandedNoteIds[note.id] ? 'rotate-180' : ''
+                              }`}
+                            />
+                          </button>
+                        )}
+                      </div>
                     )}
 
                     <div className="mt-3 flex items-center justify-between gap-2">

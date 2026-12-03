@@ -155,7 +155,7 @@ export function StreakRoadmap({
       {/* Full-Screen 90-Day Roadmap Modal */}
       {showFullMap && (
         <div className="fixed inset-0 z-[100] bg-tg-bg text-tg-text flex flex-col">
-          <header className="sticky top-0 z-20 shrink-0 bg-tg-bg/95 backdrop-blur-2xl border-b border-tg-border/15">
+          <header className="relative z-20 shrink-0 bg-tg-bg border-b border-tg-border/15">
             <div className="relative h-[52px] px-2 flex items-center justify-between">
               <button
                 type="button"
@@ -174,7 +174,7 @@ export function StreakRoadmap({
             </div>
           </header>
 
-          <div className="flex-1 overflow-y-auto p-4 pb-[max(1.5rem,env(safe-area-inset-bottom))] space-y-4">
+          <div className="flex-1 min-h-0 overflow-y-auto p-4 pb-[max(1.5rem,env(safe-area-inset-bottom))] space-y-4">
             <div className="grid grid-cols-5 gap-2.5">
               {Array.from({ length: 90 }, (_, idx) => {
                 const day = idx + 1;

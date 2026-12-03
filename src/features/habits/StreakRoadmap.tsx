@@ -81,7 +81,18 @@ export function StreakRoadmap({
   const nextMilestone = MILESTONES.find((m) => m.hours > currentHours) || MILESTONES[MILESTONES.length - 1];
   const [selectedHours, setSelectedHours] = useState<number>(nextMilestone.hours);
   const [showFullMap, setShowFullMap] = useState<boolean>(false);
+  const [animateIn, setAnimateIn] = useState<boolean>(false);
+  const [selectedTarget, setSelectedTarget] = useState<number>(1);
   const selected = MILESTONES.find((m) => m.hours === selectedHours) || nextMilestone;
+
+  React.useEffect(() => {
+    if (!showFullMap) {
+      setAnimateIn(false);
+      return;
+    }
+    const id = requestAnimationFrame(() => setAnimateIn(true));
+    return () => cancelAnimationFrame(id);
+  }, [showFullMap]);
 
   const progressPct = Math.min(100, Math.round((currentHours / nextMilestone.hours) * 100));
 
@@ -180,7 +191,7 @@ export function StreakRoadmap({
               <img
                 src="https://cdn.jsdelivr.net/gh/microsoft/fluentui-emoji@main/assets/Fire/3D/fire_3d.png"
                 alt="Streak Flame"
-                className="w-16 h-16 object-contain mix-blend-multiply"
+                className="w-16 h-16 object-contain mix-blend-multiply animate-[bounce_3s_ease-in-out_infinite]"
               />
             </div>
 
@@ -200,7 +211,10 @@ export function StreakRoadmap({
                         {dayLabel}
                       </span>
                       <div
-                        className={`w-full h-12 rounded-2xl border flex items-center justify-center transition-all ${
+                        style={{ transitionDelay: `${idx * 60}ms` }}
+                        className={`w-full h-12 rounded-2xl border flex items-center justify-center transition-all duration-500 ${
+                          animateIn ? 'scale-100 opacity-100' : 'scale-90 opacity-0'
+                        } ${
                           isDone
                             ? 'bg-tg-blue/10 border-tg-blue/25'
                             : 'bg-tg-bg/60 border-tg-border/15'
@@ -239,8 +253,12 @@ export function StreakRoadmap({
               <div className="rounded-2xl bg-tg-surface border border-tg-border/15 p-3.5 shadow-sm space-y-2.5">
                 <div className="h-3 w-full rounded-full bg-tg-bg-secondary overflow-hidden">
                   <div
-                    className="h-full rounded-full bg-tg-blue transition-all"
-                    style={{ width: `${Math.min(100, Math.round((Math.min(90, bestStreak) / 90) * 100))}%` }}
+                    className="h-full rounded-full bg-tg-blue transition-all duration-700 ease-out"
+                    style={{
+                      width: animateIn
+                        ? `${Math.min(100, Math.round((Math.min(90, bestStreak) / 90) * 100))}%`
+                        : '0%',
+                    }}
                   />
                 </div>
                 <div className="flex items-center justify-between text-[11px] text-tg-text-secondary font-medium">
@@ -289,31 +307,82 @@ export function StreakRoadmap({
             </div>
 
             {/* Streak Milestones */}
-            <div className="space-y-2.5">
+            <div className="space-y-3">
               <h3 className="text-sm font-bold text-tg-text px-1">Streak milestones</h3>
               <div className="grid grid-cols-4 gap-3">
                 {[1, 7, 14, 30].map((target) => {
                   const reached = bestStreak >= target;
                   const pct = Math.min(100, Math.round((bestStreak / target) * 100));
+                  const radius = 28;
+                  const circumference = 2 * Math.PI * radius;
+                  const offset = circumference - ((animateIn ? pct : 0) / 100) * circumference;
+                  const isSelected = selectedTarget === target;
                   return (
-                    <div key={target} className="flex flex-col items-center gap-1.5">
-                      <div
-                        className={`w-16 h-16 rounded-full flex items-center justify-center border-2 transition-all ${
-                          reached
-                            ? 'bg-tg-blue/10 border-tg-blue text-tg-blue'
-                            : 'bg-tg-surface border-tg-border/20 text-tg-text-hint'
-                        }`}
-                      >
-                        <span className="text-base font-bold">{target}</span>
+                    <button
+                      key={target}
+                      type="button"
+                      onClick={() => setSelectedTarget(target)}
+                      className={`flex flex-col items-center gap-1.5 transition-transform active:scale-95 ${
+                        isSelected ? 'scale-105' : ''
+                      }`}
+                    >
+                      <div className="relative w-16 h-16 flex items-center justify-center">
+                        <svg className="w-16 h-16 -rotate-90" viewBox="0 0 64 64">
+                          <circle
+                            cx="32"
+                            cy="32"
+                            r={radius}
+                            fill="none"
+                            stroke="currentColor"
+                            strokeWidth="4"
+                            className="text-tg-border/20"
+                          />
+                          <circle
+                            cx="32"
+                            cy="32"
+                            r={radius}
+                            fill="none"
+                            stroke="currentColor"
+                            strokeWidth="4"
+                            strokeLinecap="round"
+                            strokeDasharray={circumference}
+                            strokeDashoffset={offset}
+                            className={`transition-all duration-700 ease-out ${
+                              reached ? 'text-tg-blue' : 'text-tg-blue/60'
+                            }`}
+                          />
+                        </svg>
+                        <span
+                          className={`absolute text-base font-bold ${
+                            reached ? 'text-tg-blue' : 'text-tg-text-secondary'
+                          }`}
+                        >
+                          {target}
+                        </span>
                       </div>
                       <span className="text-[11px] font-medium text-tg-text-secondary">
                         {target} {target === 1 ? 'day' : 'days'}
                       </span>
                       <span className="text-[9px] font-mono text-tg-text-hint">{pct}%</span>
-                    </div>
+                    </button>
                   );
                 })}
               </div>
+              {(() => {
+                const m = MILESTONES.find((item) => item.day === selectedTarget);
+                if (!m) return null;
+                return (
+                  <div className="rounded-2xl bg-tg-surface border border-tg-border/15 p-3 flex items-center gap-3 shadow-sm">
+                    <img src={m.iconUrl} alt={m.title} className="w-9 h-9 object-contain shrink-0" />
+                    <div className="min-w-0">
+                      <div className="text-xs font-bold text-tg-text">
+                        {m.title} ({m.label})
+                      </div>
+                      <p className="text-[11px] text-tg-text-secondary leading-snug">{m.insight}</p>
+                    </div>
+                  </div>
+                );
+              })()}
             </div>
           </div>
         </div>

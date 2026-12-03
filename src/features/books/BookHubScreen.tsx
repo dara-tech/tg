@@ -51,6 +51,7 @@ function BookReader3D({
   onClose: () => void;
 }) {
   const [pageIndex, setPageIndex] = useState(book.currentPage || 0);
+  const [zoom, setZoom] = useState<1 | 1.2 | 1.4>(1.2);
   const [readerTheme, setReaderTheme] = useState<'day' | 'sepia' | 'night'>(() => {
     try {
       const saved = localStorage.getItem('tg_book_theme');
@@ -155,6 +156,16 @@ function BookReader3D({
           <div className="text-xs font-semibold text-stone-100 truncate">{book.title}</div>
         </div>
         <div className="flex items-center gap-1.5 shrink-0">
+          {book.hasPdfBlob && (
+            <button
+              type="button"
+              onClick={() => setZoom((z) => (z === 1 ? 1.2 : z === 1.2 ? 1.4 : 1))}
+              className="px-2 py-1.5 rounded-xl bg-stone-900 text-stone-200 text-[11px] font-semibold"
+              title="Toggle PDF Zoom"
+            >
+              {zoom}x
+            </button>
+          )}
           <button
             type="button"
             onClick={cycleTheme}
@@ -208,12 +219,21 @@ function BookReader3D({
                 <span>p. {pageIndex + 1}</span>
               </div>
             )}
-            <div className={`flex-1 overflow-y-auto overscroll-contain touch-pan-y ${book.hasPdfBlob ? 'p-0' : 'py-2'} text-sm leading-relaxed font-serif whitespace-pre-wrap flex items-start justify-center`}>
+            <div
+              className={`flex-1 overflow-y-auto ${zoom > 1.2 ? 'overflow-x-auto' : 'overflow-x-hidden'} overscroll-contain touch-pan-y ${book.hasPdfBlob ? 'p-0' : 'py-2'} text-sm leading-relaxed font-serif whitespace-pre-wrap flex items-start ${zoom > 1.2 ? 'justify-start' : 'justify-center'}`}
+            >
               {book.hasPdfBlob ? (
                 pdfDoc ? (
                   <canvas
                     ref={canvasRef}
-                    className={`w-full h-auto ${
+                    style={
+                      zoom === 1.2
+                        ? { width: '122%', maxWidth: 'none' }
+                        : zoom === 1.4
+                          ? { width: '142%', maxWidth: 'none' }
+                          : undefined
+                    }
+                    className={`${zoom === 1 ? 'w-full' : ''} h-auto ${
                       readerTheme === 'night'
                         ? 'invert-[0.92] hue-rotate-180'
                         : readerTheme === 'sepia'

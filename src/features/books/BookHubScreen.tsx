@@ -162,22 +162,28 @@ function BookReader3D({
       >
         <div className="relative w-full max-w-2xl h-full md:max-h-[820px] flex items-stretch">
           <div
-            className={`flex-1 ${pdfDoc ? 'bg-white p-0' : 'bg-[#fbf6ec] p-5'} text-stone-800 rounded-2xl shadow-2xl flex flex-col justify-between overflow-hidden relative`}
+            className={`flex-1 ${book.hasPdfBlob ? 'bg-white p-0' : 'bg-[#fbf6ec] p-5'} text-stone-800 rounded-2xl shadow-2xl flex flex-col justify-between overflow-hidden relative`}
           >
-            {!pdfDoc && (
+            {!book.hasPdfBlob && (
               <div className="text-[11px] font-medium text-stone-500 flex justify-between">
                 <span className="truncate">{book.title}</span>
                 <span>p. {pageIndex + 1}</span>
               </div>
             )}
-            <div className={`flex-1 overflow-y-auto overscroll-contain touch-pan-y ${pdfDoc ? 'p-0' : 'py-2'} text-sm leading-relaxed font-serif whitespace-pre-wrap flex items-start justify-center`}>
-              {pdfDoc ? (
-                <canvas ref={canvasRef} className="w-full h-auto" />
+            <div className={`flex-1 overflow-y-auto overscroll-contain touch-pan-y ${book.hasPdfBlob ? 'p-0' : 'py-2'} text-sm leading-relaxed font-serif whitespace-pre-wrap flex items-start justify-center`}>
+              {book.hasPdfBlob ? (
+                pdfDoc ? (
+                  <canvas ref={canvasRef} className="w-full h-auto" />
+                ) : (
+                  <div className="w-full h-full flex items-center justify-center">
+                    <Loader2 className="w-6 h-6 animate-spin text-stone-400" />
+                  </div>
+                )
               ) : (
                 currentText
               )}
             </div>
-            <div className={`flex items-center justify-between ${pdfDoc ? 'px-3 py-2 bg-stone-100/90' : 'pt-2'} border-t border-stone-300/60`}>
+            <div className={`flex items-center justify-between ${book.hasPdfBlob ? 'px-3 py-2 bg-stone-100/90' : 'pt-2'} border-t border-stone-300/60`}>
               <button
                 type="button"
                 onClick={goPrev}

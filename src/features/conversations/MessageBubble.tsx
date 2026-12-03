@@ -1127,21 +1127,49 @@ function MediaContent({
   const sizeStr = formatShortSize(media.size);
   const { ext, Icon: FileExtIcon, badge } = getFileMeta(media.fileName, media.mimeType);
   const displayFileName = formatMiddleTruncate(media.fileName || 'File', 28);
+  const isBankStatement = Boolean(
+    media.fileName &&
+      /\.(xlsx|xls)$/i.test(media.fileName) &&
+      /statement|account|bank|acleda|aba|bakong/i.test(media.fileName)
+  );
+
+  const importStatementToBank = async (url: string, fileName: string) => {
+    try {
+      const resp = await fetch(url);
+      const buffer = await resp.arrayBuffer();
+      const { parseBankStatementExcel } = await import('@/features/erp/BankTransactionsModal');
+      const parsed = parseBankStatementExcel(buffer, fileName);
+      if (parsed.transactions.length > 0) {
+        localStorage.setItem('tg_bank_statement_meta_v1', JSON.stringify(parsed.metadata));
+        localStorage.setItem('tg_bank_pending_import_v1', JSON.stringify(parsed));
+        toast(`Imported ${parsed.transactions.length} transactions to Bank`, 'success');
+      } else {
+        toast('No transactions found in statement', 'error');
+      }
+    } catch {
+      toast('Failed to import statement to Bank', 'error');
+    }
+  };
+
   return (
-    <button
-      onClick={async () => {
-        setLoading(true);
-        const url = await downloadMediaUrl(media);
-        setLoading(false);
-        if (url) {
-          const a = document.createElement('a');
-          a.href = url;
-          a.download = media.fileName || 'file';
-          a.click();
-        } else toast('Download failed', 'error');
-      }}
-      className="flex items-center gap-2.5 text-left w-full min-w-0 max-w-full"
-    >
+    <div className="w-full min-w-0 max-w-full">
+      <button
+        onClick={async () => {
+          setLoading(true);
+          const url = await downloadMediaUrl(media);
+          setLoading(false);
+          if (url) {
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = media.fileName || 'file';
+            a.click();
+            if (isBankStatement && media.fileName) {
+              void importStatementToBank(url, media.fileName);
+            }
+          } else toast('Download failed', 'error');
+        }}
+        className="flex items-center gap-2.5 text-left w-full min-w-0 max-w-full"
+      >
       <div
         className={clsx(
           'w-10 h-10 rounded-full flex items-center justify-center shrink-0',
@@ -1162,6 +1190,29 @@ function MediaContent({
         </p>
       </div>
     </button>
+    {isBankStatement && (
+      <button
+        type="button"
+        onClick={async (e) => {
+          e.stopPropagation();
+          setLoading(true);
+          const url = await downloadMediaUrl(media);
+          setLoading(false);
+          if (url && media.fileName) {
+            await importStatementToBank(url, media.fileName);
+          } else {
+            toast('Download failed', 'error');
+          }
+        }}
+        className={clsx(
+          'mt-2 w-full py-1.5 px-3 rounded-xl text-[11.5px] font-semibold flex items-center justify-center gap-1.5 transition-colors',
+          isOut ? 'bg-white/20 hover:bg-white/30 text-white' : 'bg-tg-blue/10 hover:bg-tg-blue/20 text-tg-blue'
+        )}
+      >
+        Import to Bank
+      </button>
+    )}
+    </div>
   );
 }
 

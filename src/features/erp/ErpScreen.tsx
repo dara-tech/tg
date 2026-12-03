@@ -192,6 +192,20 @@ export default function ErpScreen() {
   const [parsedStatementResult, setParsedStatementResult] = useState<ParsedStatementResult | null>(null);
   const [uploadedFileMeta, setUploadedFileMeta] = useState<{ name: string; size: string } | null>(null);
 
+  useEffect(() => {
+    try {
+      const pending = localStorage.getItem('tg_bank_pending_import_v1');
+      if (!pending) return;
+      const parsed = JSON.parse(pending) as ParsedStatementResult;
+      if (parsed?.transactions?.length) {
+        setStatementMeta(parsed.metadata);
+        setParsedStatementResult(parsed);
+        localStorage.removeItem('tg_bank_pending_import_v1');
+        toast(`Loaded ${parsed.transactions.length} transactions from statement`, 'success');
+      }
+    } catch {}
+  }, []);
+
   // Manual Transaction Form
   const [amount, setAmount] = useState('');
   const [currency, setCurrency] = useState<'USD' | 'KHR'>('USD');

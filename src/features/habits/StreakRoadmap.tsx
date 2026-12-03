@@ -177,14 +177,11 @@ export function StreakRoadmap({
           <div className="flex-1 min-h-0 overflow-y-auto p-4 pb-[max(2rem,env(safe-area-inset-bottom))] space-y-5">
             {/* Hero Flame */}
             <div className="flex flex-col items-center justify-center pt-2 pb-1">
-              <div className="relative flex items-center justify-center">
-                <div className="absolute w-24 h-24 rounded-full bg-tg-blue/15 blur-2xl" />
-                <img
-                  src="https://cdn.jsdelivr.net/gh/microsoft/fluentui-emoji@main/assets/Fire/3D/fire_3d.png"
-                  alt="Streak Flame"
-                  className="relative w-16 h-16 object-contain drop-shadow-md"
-                />
-              </div>
+              <img
+                src="https://cdn.jsdelivr.net/gh/microsoft/fluentui-emoji@main/assets/Fire/3D/fire_3d.png"
+                alt="Streak Flame"
+                className="w-16 h-16 object-contain"
+              />
             </div>
 
             {/* 7-Day Weekly Streak Card */}

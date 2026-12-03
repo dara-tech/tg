@@ -180,7 +180,7 @@ export function StreakRoadmap({
               <img
                 src="https://cdn.jsdelivr.net/gh/microsoft/fluentui-emoji@main/assets/Fire/3D/fire_3d.png"
                 alt="Streak Flame"
-                className="w-16 h-16 object-contain"
+                className="w-16 h-16 object-contain mix-blend-multiply"
               />
             </div>
 

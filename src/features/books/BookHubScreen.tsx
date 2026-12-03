@@ -130,7 +130,7 @@ function BookReader3D({
     }
 
     const apiKey =
-      useUIStore.getState().getActiveGeminiKey?.() ||
+      useUIStore.getState().geminiApiKey ||
       (typeof process !== 'undefined' ? process.env.NEXT_PUBLIC_GEMINI_API_KEY : '') ||
       (typeof import.meta !== 'undefined' ? (import.meta as any).env?.VITE_GEMINI_API_KEY : '') ||
       '';

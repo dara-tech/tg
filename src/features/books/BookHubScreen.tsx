@@ -847,7 +847,7 @@ export default function BookHubScreen() {
             {filteredBooks.map((b) => {
               const pct = b.pages.length > 1 ? Math.round((b.currentPage / (b.pages.length - 1)) * 100) : 0;
               return (
-                <div
+                 <div
                   key={b.id}
                   className="bg-tg-surface rounded-2xl p-3 border border-tg-border/20 flex items-center gap-3"
                 >

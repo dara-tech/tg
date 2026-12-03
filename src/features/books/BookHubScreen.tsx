@@ -49,7 +49,6 @@ function BookReader3D({
   onClose: () => void;
 }) {
   const [pageIndex, setPageIndex] = useState(book.currentPage || 0);
-  const [flipDir, setFlipDir] = useState<'next' | 'prev' | null>(null);
 
   const [aiMode, setAiMode] = useState<'explain' | 'translate' | 'summarize'>('explain');
   const [aiLoading, setAiLoading] = useState(false);
@@ -92,27 +91,19 @@ function BookReader3D({
   const pages = book.pages.length > 0 ? book.pages : ['Empty book.'];
 
   const goNext = () => {
-    if (pageIndex >= pages.length - 1 || flipDir) return;
-    setFlipDir('next');
+    if (pageIndex >= pages.length - 1) return;
+    const next = Math.min(pages.length - 1, pageIndex + 1);
     setAiResult(null);
-    setTimeout(() => {
-      const next = Math.min(pages.length - 1, pageIndex + 1);
-      setPageIndex(next);
-      onPageChange(next);
-      setFlipDir(null);
-    }, 480);
+    setPageIndex(next);
+    onPageChange(next);
   };
 
   const goPrev = () => {
-    if (pageIndex <= 0 || flipDir) return;
-    setFlipDir('prev');
+    if (pageIndex <= 0) return;
+    const prev = Math.max(0, pageIndex - 1);
     setAiResult(null);
-    setTimeout(() => {
-      const prev = Math.max(0, pageIndex - 1);
-      setPageIndex(prev);
-      onPageChange(prev);
-      setFlipDir(null);
-    }, 480);
+    setPageIndex(prev);
+    onPageChange(prev);
   };
 
   const runAi = async (mode: 'explain' | 'translate' | 'summarize') => {
@@ -195,9 +186,7 @@ function BookReader3D({
           </div>
 
           <div
-            className={`flex-1 ${pdfDoc ? 'bg-white p-0' : 'bg-[#fbf6ec] p-5'} text-stone-800 rounded-2xl md:rounded-l-none md:rounded-r-2xl shadow-2xl flex flex-col justify-between overflow-hidden relative preserve-3d ${
-              flipDir === 'next' ? 'animate-book-flip-next' : flipDir === 'prev' ? 'animate-book-flip-prev' : ''
-            }`}
+            className={`flex-1 ${pdfDoc ? 'bg-white p-0' : 'bg-[#fbf6ec] p-5'} text-stone-800 rounded-2xl md:rounded-l-none md:rounded-r-2xl shadow-2xl flex flex-col justify-between overflow-hidden relative`}
           >
             {!pdfDoc && (
               <div className="text-[11px] font-medium text-stone-500 flex justify-between">
@@ -220,7 +209,7 @@ function BookReader3D({
               <button
                 type="button"
                 onClick={goPrev}
-                disabled={pageIndex <= 0 || Boolean(flipDir)}
+                disabled={pageIndex <= 0}
                 className="px-3 py-1.5 rounded-lg bg-stone-200 text-stone-800 text-xs font-medium flex items-center gap-1 disabled:opacity-40"
               >
                 <ChevronLeft className="w-4 h-4" />
@@ -232,7 +221,7 @@ function BookReader3D({
               <button
                 type="button"
                 onClick={goNext}
-                disabled={pageIndex >= pages.length - 1 || Boolean(flipDir)}
+                disabled={pageIndex >= pages.length - 1}
                 className="px-3 py-1.5 rounded-lg bg-stone-200 text-stone-800 text-xs font-medium flex items-center gap-1 disabled:opacity-40"
               >
                 Next

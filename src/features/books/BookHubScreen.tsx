@@ -153,9 +153,14 @@ function BookReader3D({
       let accumulated = '';
       let settled = false;
 
+      const timer = window.setTimeout(() => {
+        finish(new Error('Gemini Live timeout'));
+      }, 10000);
+
       const finish = (err?: Error) => {
         if (settled) return;
         settled = true;
+        window.clearTimeout(timer);
         try {
           ws.close();
         } catch {}
@@ -229,6 +234,11 @@ function BookReader3D({
       };
 
       ws.onerror = () => finish(new Error('Gemini Live connection failed'));
+      ws.onclose = (ev) => {
+        if (!settled) {
+          finish(new Error(accumulated ? '' : `Gemini Live closed (${ev.code})`));
+        }
+      };
     });
   };
 
@@ -238,7 +248,14 @@ function BookReader3D({
     try {
       const pageText = pages[pageIndex] || '';
       if (mode === 'translate') {
-        await runLiveTranslate(pageText, pageIndex);
+        try {
+          await runLiveTranslate(pageText, pageIndex);
+        } catch {
+          const res = await enhanceNoteWithAI(pageText, 'translate');
+          translateCacheRef.current[pageIndex] = res;
+          setAiResult(res);
+          void speakText(res, 'km');
+        }
         return;
       }
       const noteMode = 'summarize';

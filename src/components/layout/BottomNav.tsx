@@ -82,7 +82,8 @@ export function BottomNav() {
     pathname === '/auth' ||
     (pathname === '/' && !isAuthorized) ||
     pathname.startsWith('/camera') ||
-    pathname.startsWith('/photography');
+    pathname.startsWith('/photography') ||
+    pathname.startsWith('/ask-ai');
 
   const [keyboardOpen, setKeyboardOpen] = useState(false);
 

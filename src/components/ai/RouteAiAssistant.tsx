@@ -2,7 +2,7 @@
 
 import { useState, useRef, useEffect } from 'react';
 import { usePathname } from 'next/navigation';
-import { Sparkles, X, Send, Loader2 } from 'lucide-react';
+import { X, Send, Loader2 } from 'lucide-react';
 import { useBooksStore } from '@/store/books.store';
 import { useHabitSavingStore } from '@/store/habitSaving.store';
 import { useDialogsStore } from '@/store/dialogs.store';
@@ -154,11 +154,11 @@ export function RouteAiAssistant() {
         <button
           type="button"
           onClick={() => setOpen(true)}
-          className="fixed right-4 bottom-24 z-40 w-11 h-11 rounded-full bg-tg-blue text-white shadow-lg flex items-center justify-center active:scale-95 transition-transform"
+          className="fixed right-4 bottom-24 z-40 w-12 h-12 rounded-full bg-white shadow-lg border border-tg-border/20 overflow-hidden flex items-center justify-center active:scale-95 transition-transform"
           title={`Ask AI (${meta.label})`}
           aria-label="Ask AI"
         >
-          <Sparkles className="w-5 h-5" />
+          <img src="/icons/ask-ai-clay.jpg" alt="Ask AI" className="w-full h-full object-cover" />
         </button>
       )}
 
@@ -167,7 +167,7 @@ export function RouteAiAssistant() {
           <div className="w-full max-w-md bg-tg-bg text-tg-text rounded-t-3xl sm:rounded-3xl border border-tg-border/20 shadow-2xl flex flex-col max-h-[80vh] overflow-hidden">
             <div className="px-4 py-3 border-b border-tg-border/15 flex items-center justify-between">
               <div className="flex items-center gap-2">
-                <Sparkles className="w-4 h-4 text-tg-blue" />
+                <img src="/icons/ask-ai-clay.jpg" alt="Ask AI" className="w-5 h-5 rounded-full object-cover" />
                 <span className="text-sm font-semibold">Ask AI</span>
                 <span className="text-[10px] font-medium px-2 py-0.5 rounded-full bg-tg-blue/10 text-tg-blue">
                   {meta.label}

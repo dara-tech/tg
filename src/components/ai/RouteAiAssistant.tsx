@@ -2,7 +2,7 @@
 
 import { useState, useRef, useEffect, useMemo } from 'react';
 import { usePathname, useRouter } from 'next/navigation';
-import { ChevronLeft, Loader2, PanelRight, Plus, Trash2, X, Search, Pin } from 'lucide-react';
+import { ChevronLeft, Loader2, PanelRight, Plus, Trash2, X, Search, Pin, Copy, Volume2, StickyNote } from 'lucide-react';
 import { MessageInput } from '@/features/conversations/MessageInput';
 import { useBooksStore } from '@/store/books.store';
 import { useHabitSavingStore, getHabitStreak } from '@/store/habitSaving.store';
@@ -270,6 +270,46 @@ export function RouteAiAssistant() {
     });
   }, [messages, activeSessionId]);
 
+  const copyText = (text: string) => {
+    navigator.clipboard?.writeText(text).then(
+      () => toast('បានចម្លង!', 'success'),
+      () => toast('មិនអាចចម្លងបានទេ', 'error')
+    );
+  };
+
+  const speakText = (text: string) => {
+    if (typeof window === 'undefined' || !('speechSynthesis' in window)) {
+      toast('ឧបករណ៍នេះមិនគាំទ្រការអានសំឡេងទេ', 'error');
+      return;
+    }
+    window.speechSynthesis.cancel();
+    const utter = new SpeechSynthesisUtterance(text);
+    const voices = window.speechSynthesis.getVoices();
+    const khVoice = voices.find((v) => v.lang.toLowerCase().startsWith('km'));
+    if (khVoice) utter.voice = khVoice;
+    utter.lang = khVoice?.lang || 'km-KH';
+    window.speechSynthesis.speak(utter);
+  };
+
+  const saveToNotes = (text: string) => {
+    try {
+      const raw = localStorage.getItem('tg_notes_v1');
+      const notes = raw ? (JSON.parse(raw) as any[]) : [];
+      const firstLine = text.split('\n')[0].replace(/^[#*\-\s]+/, '').slice(0, 50) || 'កំណត់ត្រា AI';
+      const newNote = {
+        id: `note_${Date.now()}`,
+        title: firstLine,
+        content: text,
+        updatedAt: Date.now(),
+        createdAt: Date.now(),
+      };
+      localStorage.setItem('tg_notes_v1', JSON.stringify([newNote, ...notes]));
+      toast('បានរក្សាទុកក្នុង Notes!', 'success');
+    } catch {
+      toast('មិនអាចរក្សាទុកក្នុង Notes បានទេ', 'error');
+    }
+  };
+
   const startNewChat = () => {
     setActiveSessionId(`ai_${Date.now()}`);
     setMessages([]);
@@ -447,6 +487,37 @@ export function RouteAiAssistant() {
                     }`}
                   >
                     {m.role === 'assistant' ? renderFormattedMessage(m.text) : m.text}
+                    {m.role === 'assistant' && (
+                      <div className="flex items-center gap-1.5 mt-2 pt-1.5 border-t border-tg-border/10">
+                        <button
+                          type="button"
+                          onClick={() => copyText(m.text)}
+                          className="p-1 rounded-lg text-tg-text-secondary hover:text-tg-text hover:bg-tg-bg/60 transition-colors"
+                          title="ចម្លង"
+                          aria-label="ចម្លង"
+                        >
+                          <Copy className="w-3.5 h-3.5" />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => speakText(m.text)}
+                          className="p-1 rounded-lg text-tg-text-secondary hover:text-tg-text hover:bg-tg-bg/60 transition-colors"
+                          title="អានសំឡេង"
+                          aria-label="អានសំឡេង"
+                        >
+                          <Volume2 className="w-3.5 h-3.5" />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => saveToNotes(m.text)}
+                          className="p-1 rounded-lg text-tg-text-secondary hover:text-tg-blue hover:bg-tg-bg/60 transition-colors"
+                          title="រក្សាទុកក្នុង Notes"
+                          aria-label="រក្សាទុកក្នុង Notes"
+                        >
+                          <StickyNote className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
+                    )}
                   </div>
                 </div>
               ))}

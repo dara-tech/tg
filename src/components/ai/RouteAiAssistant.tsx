@@ -154,13 +154,15 @@ export function RouteAiAssistant() {
   const [loading, setLoading] = useState(false);
   const [messages, setMessages] = useState<ChatMsg[]>([]);
   const [viewport, setViewport] = useState<{ top: number; height: number } | null>(null);
+  const [inputFocused, setInputFocused] = useState(false);
   const scrollRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
 
   const meta = getRouteMeta(pathname);
-  const isKeyboardOpen = Boolean(
+  const vvShrank = Boolean(
     viewport && typeof window !== 'undefined' && window.innerHeight - viewport.height > 100
   );
+  const isKeyboardOpen = vvShrank || inputFocused;
 
   useEffect(() => {
     if (!open || typeof window === 'undefined' || !window.visualViewport) {
@@ -264,12 +266,12 @@ export function RouteAiAssistant() {
               ? {
                   top: `${viewport.top}px`,
                   height: `${viewport.height}px`,
-                  paddingBottom: 'var(--keyboard-height, 0px)',
+                  paddingBottom: vvShrank ? '0px' : 'var(--keyboard-height, 0px)',
                 }
               : {
                   top: 0,
                   bottom: 0,
-                  paddingBottom: 'var(--keyboard-height, 0px)',
+                  paddingBottom: vvShrank ? '0px' : 'var(--keyboard-height, 0px)',
                 }
           }
         >
@@ -356,6 +358,8 @@ export function RouteAiAssistant() {
                   type="text"
                   value={input}
                   onChange={(e) => setInput(e.target.value)}
+                  onFocus={() => setInputFocused(true)}
+                  onBlur={() => setInputFocused(false)}
                   placeholder={`Ask about ${meta.label}...`}
                   className="flex-1 min-w-0 bg-transparent text-xs text-tg-text placeholder:text-tg-text-hint focus:outline-none"
                 />

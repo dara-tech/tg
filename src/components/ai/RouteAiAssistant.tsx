@@ -158,6 +158,9 @@ export function RouteAiAssistant() {
   const inputRef = useRef<HTMLInputElement>(null);
 
   const meta = getRouteMeta(pathname);
+  const isKeyboardOpen = Boolean(
+    viewport && typeof window !== 'undefined' && window.innerHeight - viewport.height > 100
+  );
 
   useEffect(() => {
     if (!open || typeof window === 'undefined' || !window.visualViewport) {
@@ -340,7 +343,9 @@ export function RouteAiAssistant() {
                 e.preventDefault();
                 void sendMessage();
               }}
-              className="p-2.5 border-t border-tg-border/15"
+              className={`p-2.5 border-t border-tg-border/15 ${
+                isKeyboardOpen ? 'pb-2.5' : 'pb-[max(1rem,env(safe-area-inset-bottom))]'
+              }`}
             >
               <div className="bg-tg-surface border border-tg-border/20 rounded-full pl-4 pr-2 py-1.5 shadow-sm focus-within:border-tg-blue/60 transition-colors flex items-center gap-2">
                 <span className="inline-flex items-center text-[11px] font-medium px-2.5 py-0.5 rounded-full bg-tg-blue/12 text-tg-blue shrink-0">

@@ -343,8 +343,8 @@ export function RouteAiAssistant() {
                 e.preventDefault();
                 void sendMessage();
               }}
-              className={`p-2.5 border-t border-tg-border/15 ${
-                isKeyboardOpen ? 'pb-2.5' : 'pb-[max(1rem,env(safe-area-inset-bottom))]'
+              className={`border-t border-tg-border/15 ${
+                isKeyboardOpen ? 'px-2.5 pt-1.5 pb-1' : 'px-2.5 pt-2.5 pb-[max(1rem,env(safe-area-inset-bottom))]'
               }`}
             >
               <div className="bg-tg-surface border border-tg-border/20 rounded-full pl-4 pr-2 py-1.5 shadow-sm focus-within:border-tg-blue/60 transition-colors flex items-center gap-2">

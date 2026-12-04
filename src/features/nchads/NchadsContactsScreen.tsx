@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import * as XLSX from 'xlsx';
-import { ChevronLeft, Search, Phone, Copy, Mail, Upload, X, Users, Send, RefreshCw, Plus, UserPlus } from 'lucide-react';
+import { ChevronLeft, Search, Phone, Copy, Mail, Upload, X, Users, Send, RefreshCw, Plus, UserPlus, Loader2 } from 'lucide-react';
 import { toast } from '@/components/ui/Toast';
 import { useDialogsStore } from '@/store/dialogs.store';
 import { call as mtprotoCall } from '@/core/telegram/mtproto.client';
@@ -90,6 +90,19 @@ export default function NchadsContactsScreen() {
   const [linkTgInput, setLinkTgInput] = useState('');
   const [tgContacts, setTgContacts] = useState<RealContactItem[]>([]);
   const [loadingTgContacts, setLoadingTgContacts] = useState(false);
+  const [vvHeight, setVvHeight] = useState<number | null>(null);
+
+  useEffect(() => {
+    if ((!linkingContact && !addOpen) || typeof window === 'undefined' || !window.visualViewport) {
+      setVvHeight(null);
+      return;
+    }
+    const vv = window.visualViewport;
+    const sync = () => setVvHeight(vv.height);
+    sync();
+    vv.addEventListener('resize', sync);
+    return () => vv.removeEventListener('resize', sync);
+  }, [linkingContact, addOpen]);
 
   useEffect(() => {
     contacts.forEach((c) => {
@@ -619,8 +632,11 @@ export default function NchadsContactsScreen() {
       </button>
 
       {linkingContact && (
-        <div className="fixed inset-0 z-50 bg-black/40 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4">
-          <div className="w-full max-w-md bg-tg-bg text-tg-text rounded-t-3xl sm:rounded-3xl border border-tg-border/20 p-4 pb-[max(1rem,env(safe-area-inset-bottom))] space-y-3 shadow-2xl max-h-[80vh] flex flex-col">
+        <div
+          className="fixed inset-x-0 top-0 z-50 bg-black/40 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4"
+          style={vvHeight ? { height: `${vvHeight}px` } : { bottom: 0 }}
+        >
+          <div className="w-full max-w-md bg-tg-bg text-tg-text rounded-t-3xl sm:rounded-3xl border border-tg-border/20 p-4 pb-[max(0.75rem,env(safe-area-inset-bottom))] space-y-3 shadow-2xl max-h-[85%] flex flex-col">
             <div className="flex items-center justify-between shrink-0">
               <h3 className="text-sm font-bold truncate">Link Telegram · {linkingContact.name}</h3>
               <button
@@ -648,9 +664,12 @@ export default function NchadsContactsScreen() {
               </button>
             </form>
 
-            <div className="flex-1 min-h-[180px] overflow-y-auto space-y-1.5">
+            <div className="flex-1 min-h-[160px] overflow-y-auto space-y-1.5">
               {loadingTgContacts ? (
-                <p className="text-xs text-tg-text-hint text-center py-6">Loading Telegram contacts...</p>
+                <div className="flex flex-col items-center justify-center gap-2 py-8 text-xs text-tg-text-hint">
+                  <Loader2 className="w-5 h-5 animate-spin text-tg-blue" />
+                  <span>Loading Telegram contacts...</span>
+                </div>
               ) : (
                 tgContacts
                   .filter((u) => {
@@ -663,22 +682,36 @@ export default function NchadsContactsScreen() {
                     );
                   })
                   .slice(0, 60)
-                  .map((u) => (
-                    <button
-                      key={u.id}
-                      type="button"
-                      onClick={() => linkSelectedTgContact(u)}
-                      className="w-full text-left flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-tg-surface border border-tg-border/15 hover:border-tg-blue/40 transition-colors"
-                    >
-                      <div className="min-w-0">
-                        <p className="text-xs font-semibold truncate">{u.name}</p>
-                        <p className="text-[10px] text-tg-text-secondary truncate">
-                          {[u.username ? `@${u.username}` : '', u.phone].filter(Boolean).join(' · ') || `ID: ${u.id}`}
-                        </p>
-                      </div>
-                      <span className="text-[10px] font-medium text-tg-blue shrink-0">Link</span>
-                    </button>
-                  ))
+                  .map((u) => {
+                    const uAvatar = getPeerAvatarSync('user', u.id, u.photoId || '0');
+                    return (
+                      <button
+                        key={u.id}
+                        type="button"
+                        onClick={() => linkSelectedTgContact(u)}
+                        className="w-full text-left flex items-center gap-2.5 px-3 py-2 rounded-xl bg-tg-surface border border-tg-border/15 hover:border-tg-blue/40 transition-colors"
+                      >
+                        {uAvatar ? (
+                          <img src={uAvatar} alt={u.name} className="w-9 h-9 rounded-full object-cover shrink-0" />
+                        ) : (
+                          <div
+                            className={`w-9 h-9 rounded-full flex items-center justify-center text-[11px] font-bold shrink-0 ${getAvatarColor(
+                              u.name || ''
+                            )}`}
+                          >
+                            {getInitials(u.name || '')}
+                          </div>
+                        )}
+                        <div className="min-w-0 flex-1">
+                          <p className="text-xs font-semibold truncate">{u.name}</p>
+                          <p className="text-[10px] text-tg-text-secondary truncate">
+                            {[u.username ? `@${u.username}` : '', u.phone].filter(Boolean).join(' · ') || `ID: ${u.id}`}
+                          </p>
+                        </div>
+                        <span className="text-[10px] font-medium text-tg-blue shrink-0">Link</span>
+                      </button>
+                    );
+                  })
               )}
             </div>
           </div>

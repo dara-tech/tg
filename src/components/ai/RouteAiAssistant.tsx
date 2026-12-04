@@ -1,8 +1,8 @@
 'use client';
 
-import { useState, useRef, useEffect } from 'react';
+import { useState, useRef, useEffect, useMemo } from 'react';
 import { usePathname, useRouter } from 'next/navigation';
-import { ChevronLeft, Loader2 } from 'lucide-react';
+import { ChevronLeft, Loader2, PanelRight, Plus, Trash2, X } from 'lucide-react';
 import { MessageInput } from '@/features/conversations/MessageInput';
 import { useBooksStore } from '@/store/books.store';
 import { useHabitSavingStore, getHabitStreak } from '@/store/habitSaving.store';
@@ -14,6 +14,26 @@ interface ChatMsg {
   role: 'user' | 'assistant';
   text: string;
 }
+
+interface ChatSession {
+  id: string;
+  title: string;
+  updatedAt: number;
+  messages: ChatMsg[];
+}
+
+const HISTORY_STORAGE_KEY = 'tg_ask_ai_history_v1';
+
+const KHMER_PROMPTS = [
+  'សង្ខេបសារ Telegram ដែលមិនទាន់អាន',
+  'វិភាគរបាយការណ៍ធនាគារ និងការចំណាយ',
+  'តើទម្លាប់ និងការសន្សំរបស់ខ្ញុំយ៉ាងម៉េចដែរ?',
+  'សង្ខេបសៀវភៅដែលកំពុងអាន',
+  'រៀបចំផែនការថ្ងៃនេះសម្រាប់ខ្ញុំ',
+  'ស្វែងរកកិច្ចការសំខាន់ៗក្នុង Notes',
+  'តើមានសារសំខាន់អ្វីខ្លះថ្ងៃនេះ?',
+  'ជួយផ្តល់យោបល់សន្សំប្រាក់បន្ថែម',
+];
 
 function renderInlineMarkdown(text: string) {
   const parts = text.split(/(\*\*[^*]+\*\*|`[^`]+`)/g);
@@ -188,15 +208,77 @@ export function RouteAiAssistant() {
   const router = useRouter();
   const [input, setInput] = useState('');
   const [loading, setLoading] = useState(false);
+  const [historyOpen, setHistoryOpen] = useState(false);
+  const [sessions, setSessions] = useState<ChatSession[]>(() => {
+    try {
+      const raw = localStorage.getItem(HISTORY_STORAGE_KEY);
+      return raw ? (JSON.parse(raw) as ChatSession[]) : [];
+    } catch {
+      return [];
+    }
+  });
+  const [activeSessionId, setActiveSessionId] = useState<string>(() => `ai_${Date.now()}`);
   const [messages, setMessages] = useState<ChatMsg[]>([]);
   const scrollRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
 
-  const meta = getRouteMeta(pathname);
+  const randomPrompts = useMemo(() => {
+    const shuffled = [...KHMER_PROMPTS].sort(() => Math.random() - 0.5);
+    return shuffled.slice(0, 4);
+  }, [activeSessionId]);
 
   useEffect(() => {
     scrollRef.current?.scrollTo({ top: scrollRef.current.scrollHeight, behavior: 'smooth' });
   }, [messages]);
+
+  useEffect(() => {
+    if (messages.length === 0) return;
+    setSessions((prev) => {
+      const title = messages[0]?.text.slice(0, 36) || 'ការសន្ទនាថ្មី';
+      const existingIdx = prev.findIndex((s) => s.id === activeSessionId);
+      const updated: ChatSession = {
+        id: activeSessionId,
+        title,
+        updatedAt: Date.now(),
+        messages,
+      };
+      const next =
+        existingIdx >= 0
+          ? prev.map((s) => (s.id === activeSessionId ? updated : s))
+          : [updated, ...prev];
+      const trimmed = next.slice(0, 30);
+      try {
+        localStorage.setItem(HISTORY_STORAGE_KEY, JSON.stringify(trimmed));
+      } catch {}
+      return trimmed;
+    });
+  }, [messages, activeSessionId]);
+
+  const startNewChat = () => {
+    setActiveSessionId(`ai_${Date.now()}`);
+    setMessages([]);
+    setHistoryOpen(false);
+  };
+
+  const selectSession = (s: ChatSession) => {
+    setActiveSessionId(s.id);
+    setMessages(s.messages);
+    setHistoryOpen(false);
+  };
+
+  const deleteSession = (id: string) => {
+    setSessions((prev) => {
+      const next = prev.filter((s) => s.id !== id);
+      try {
+        localStorage.setItem(HISTORY_STORAGE_KEY, JSON.stringify(next));
+      } catch {}
+      return next;
+    });
+    if (activeSessionId === id) {
+      setActiveSessionId(`ai_${Date.now()}`);
+      setMessages([]);
+    }
+  };
 
   const sendMessage = async (textOverride?: string) => {
     const query = (textOverride ?? input).trim();
@@ -268,24 +350,38 @@ export function RouteAiAssistant() {
           <div className="w-7 h-7 rounded-full overflow-hidden border border-tg-border/20 shrink-0">
             <img src="/icons/ask-ai-clay.jpg" alt="Ask AI" className="w-full h-full object-cover scale-150" />
           </div>
-          <span className="text-[17px] font-bold tracking-tight">Ask AI</span>
+          <span className="text-[17px] font-bold tracking-tight">សួរ AI</span>
         </div>
-        <div className="w-9" />
+        <button
+          type="button"
+          onClick={() => setHistoryOpen(true)}
+          className="w-9 h-9 rounded-full bg-tg-surface border border-tg-border/15 flex items-center justify-center active:scale-95 transition-transform"
+          aria-label="ប្រវត្តិសន្ទនា"
+          title="ប្រវត្តិសន្ទនា"
+        >
+          <PanelRight className="w-4 h-4" />
+        </button>
       </div>
 
             <div ref={scrollRef} className="flex-1 min-h-0 overflow-y-auto p-4 space-y-3">
               {messages.length === 0 && (
-                <div className="space-y-2.5">
-                  <p className="text-xs text-tg-text-secondary">
-                    Aware of your current <strong>{meta.label}</strong> screen. Ask anything or tap a prompt:
-                  </p>
-                  <div className="flex flex-wrap gap-1.5">
-                    {meta.chips.map((chip) => (
+                <div className="h-full flex flex-col items-center justify-center text-center px-2 space-y-4">
+                  <div className="w-16 h-16 rounded-full overflow-hidden border border-tg-border/20 shadow-md">
+                    <img src="/icons/ask-ai-clay.jpg" alt="Ask AI" className="w-full h-full object-cover scale-150" />
+                  </div>
+                  <div className="space-y-1">
+                    <h2 className="text-base font-bold text-tg-text">សួស្តី! តើខ្ញុំអាចជួយអ្វីបានខ្លះ?</h2>
+                    <p className="text-xs text-tg-text-secondary">
+                      ជ្រើសរើសសំណួរខាងក្រោម ឬវាយសំណួររបស់អ្នក
+                    </p>
+                  </div>
+                  <div className="flex flex-wrap justify-center gap-2 max-w-sm">
+                    {randomPrompts.map((chip) => (
                       <button
                         key={chip}
                         type="button"
                         onClick={() => void sendMessage(chip)}
-                        className="text-[11px] font-medium px-3 py-1.5 rounded-full bg-tg-surface border border-tg-border/20 hover:border-tg-blue/40 text-tg-text transition-colors"
+                        className="text-xs font-medium px-3.5 py-2 rounded-2xl bg-tg-surface border border-tg-border/20 hover:border-tg-blue/40 text-tg-text transition-colors text-left"
                       >
                         {chip}
                       </button>
@@ -328,6 +424,71 @@ export function RouteAiAssistant() {
         canSendStickers={false}
         canSendPolls={false}
       />
+
+      {historyOpen && (
+        <div className="fixed inset-0 z-50 flex justify-end bg-black/40 backdrop-blur-xs">
+          <div className="flex-1" onClick={() => setHistoryOpen(false)} />
+          <div className="w-72 max-w-[82vw] h-full bg-tg-bg border-l border-tg-border/20 flex flex-col shadow-2xl">
+            <div className="px-4 pt-3 pb-2.5 safe-top border-b border-tg-border/15 flex items-center justify-between">
+              <span className="text-sm font-bold">ប្រវត្តិសន្ទនា</span>
+              <div className="flex items-center gap-1.5">
+                <button
+                  type="button"
+                  onClick={startNewChat}
+                  className="w-8 h-8 rounded-full bg-tg-blue text-white flex items-center justify-center active:scale-95 transition-transform"
+                  aria-label="ការសន្ទនាថ្មី"
+                  title="ការសន្ទនាថ្មី"
+                >
+                  <Plus className="w-4 h-4" />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setHistoryOpen(false)}
+                  className="w-8 h-8 rounded-full bg-tg-surface flex items-center justify-center"
+                  aria-label="បិទ"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+            </div>
+            <div className="flex-1 overflow-y-auto p-2.5 space-y-1.5">
+              {sessions.length === 0 ? (
+                <p className="text-xs text-tg-text-hint text-center py-8">មិនទាន់មានប្រវត្តិសន្ទនាទេ</p>
+              ) : (
+                sessions.map((s) => (
+                  <div
+                    key={s.id}
+                    className={`group flex items-center justify-between gap-2 px-3 py-2.5 rounded-xl border transition-colors cursor-pointer ${
+                      s.id === activeSessionId
+                        ? 'bg-tg-blue/10 border-tg-blue/30 text-tg-text'
+                        : 'bg-tg-surface border-tg-border/15 text-tg-text hover:border-tg-border/30'
+                    }`}
+                    onClick={() => selectSession(s)}
+                  >
+                    <div className="min-w-0 flex-1">
+                      <p className="text-xs font-medium truncate">{s.title}</p>
+                      <p className="text-[10px] text-tg-text-secondary mt-0.5">
+                        {s.messages.length} សារ
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        deleteSession(s.id);
+                      }}
+                      className="p-1 rounded-lg text-tg-text-hint hover:text-red-500"
+                      aria-label="លុប"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+                ))
+              )}
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

@@ -13,6 +13,7 @@ import {
   Users,
 } from 'lucide-react';
 import { useDialogsStore } from '@/store/dialogs.store';
+import { Avatar } from '@/components/ui/Avatar';
 
 function toLocalDateKey(d: Date): string {
   const y = d.getFullYear();
@@ -103,6 +104,7 @@ export default function ChatAnalyticsScreen() {
         title: d.title || 'Chat',
         count: d.unreadCount || 0,
         lastMessage: d.lastMessage || '',
+        photoId: d.photoId,
       }));
 
     const days = Array.from(dayMap.values());
@@ -332,9 +334,7 @@ export default function ChatAnalyticsScreen() {
                   className="w-full flex items-center justify-between py-2.5 px-1 hover:bg-tg-bg-secondary/40 rounded-xl text-left transition-colors"
                 >
                   <div className="flex items-center gap-2.5 min-w-0">
-                    <div className="w-8 h-8 rounded-full bg-tg-blue/10 text-tg-blue text-xs font-bold flex items-center justify-center shrink-0">
-                      {c.title.slice(0, 1).toUpperCase()}
-                    </div>
+                    <Avatar id={c.id} title={c.title} photoId={c.photoId} size="sm" />
                     <div className="min-w-0">
                       <div className="text-xs font-semibold text-tg-text truncate">{c.title}</div>
                       {c.lastMessage && (

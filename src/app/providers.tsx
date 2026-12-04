@@ -6,7 +6,7 @@ import { StatusBar, Style } from '@capacitor/status-bar';
 import { MTProtoProvider } from '@/providers/MTProtoProvider';
 import { ToastContainer }  from '@/components/ui/Toast';
 import { ActiveCallOverlay } from '@/components/call/ActiveCallOverlay';
-import { ACCENT_COLORS, BG_THEMES, BUBBLE_COLOR_PRESETS, KHMER_FONTS, useUIStore } from '@/store/ui.store';
+import { ACCENT_COLORS, BG_THEMES, BUBBLE_COLOR_PRESETS, ENGLISH_FONTS, KHMER_FONTS, useUIStore } from '@/store/ui.store';
 import { runAutoBackupIfDue } from '@/services/backup.service';
 
 function hexToRgb(hex: string): string {
@@ -20,6 +20,7 @@ export function Providers({ children }: { children: React.ReactNode }) {
   const accent = useUIStore((s) => s.accent);
   const bubbleColor = useUIStore((s) => s.bubbleColor);
   const khmerFont = useUIStore((s) => s.khmerFont);
+  const englishFont = useUIStore((s) => s.englishFont);
 
   useEffect(() => {
     const root = document.documentElement;
@@ -87,9 +88,24 @@ export function Providers({ children }: { children: React.ReactNode }) {
     let cancelled = false;
     const root = document.documentElement;
     const fontMeta = KHMER_FONTS[khmerFont] ?? KHMER_FONTS.hanuman;
-    const familyStack = `"ActiveKhmerFont", "Google Sans", "Google Sans Text", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Krasar", "Kantumruy Pro", sans-serif`;
+    const engMeta = ENGLISH_FONTS[englishFont] ?? ENGLISH_FONTS['google-sans'];
+    const familyStack = `"ActiveKhmerFont", ${engMeta.stack}, "Krasar", "Kantumruy Pro", sans-serif`;
     root.style.setProperty('--tg-khmer-font', '"ActiveKhmerFont"');
     document.body.style.fontFamily = familyStack;
+
+    const engLinkId = 'tg-english-font-link';
+    let engLink = document.getElementById(engLinkId) as HTMLLinkElement | null;
+    if (engMeta.googleQuery) {
+      if (!engLink) {
+        engLink = document.createElement('link');
+        engLink.id = engLinkId;
+        engLink.rel = 'stylesheet';
+        document.head.appendChild(engLink);
+      }
+      engLink.href = `https://fonts.googleapis.com/css2?family=${engMeta.googleQuery}&display=swap`;
+    } else if (engLink) {
+      engLink.remove();
+    }
 
     const styleId = 'tg-khmer-font-style';
     let styleEl = document.getElementById(styleId) as HTMLStyleElement | null;
@@ -155,7 +171,7 @@ export function Providers({ children }: { children: React.ReactNode }) {
     return () => {
       cancelled = true;
     };
-  }, [khmerFont]);
+  }, [khmerFont, englishFont]);
 
   useEffect(() => {
     const root = document.documentElement;

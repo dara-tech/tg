@@ -59,12 +59,12 @@ import { ChatWallpaperLayer } from '@/components/ui/ChatWallpaperLayer';
 import { Input }       from '@/components/ui/Input';
 import { toast }       from '@/components/ui/Toast';
 import { useAuthStore } from '@/store/auth.store';
-import { ALL_KHMER_GOOGLE_FONTS_URL, ACCENT_COLORS, BG_THEMES, BUBBLE_COLOR_PRESETS, BUBBLE_STYLES, CHAT_WALLPAPERS, KHMER_FONTS, NAV_STYLES, useUIStore, type AccentId, type BgThemeId, type BubbleStyleId, type ChatWallpaperId, type KhmerFontId, type NavStyleId, type VoiceAlertPersona, type VoiceModelId } from '@/store/ui.store';
+import { ALL_KHMER_GOOGLE_FONTS_URL, ACCENT_COLORS, BG_THEMES, BUBBLE_COLOR_PRESETS, BUBBLE_STYLES, CHAT_WALLPAPERS, ENGLISH_FONTS, KHMER_FONTS, NAV_STYLES, useUIStore, type AccentId, type BgThemeId, type BubbleStyleId, type ChatWallpaperId, type EnglishFontId, type KhmerFontId, type NavStyleId, type VoiceAlertPersona, type VoiceModelId } from '@/store/ui.store';
 import { fetchRealProfile, isMTProtoConfigured, updateRealProfile } from '@/services/telegram.real';
 import { call } from '@/core/telegram/mtproto.client';
 import { logOut } from '@/services/auth.real';
 
-type PanelId = 'notifications' | 'apps' | 'privacy' | 'storage' | 'appearance' | 'wallpaper' | 'khmerFont' | 'language' | 'github' | 'aiCall' | 'cloudflare' | 'help' | 'api-hub' | null;
+type PanelId = 'notifications' | 'apps' | 'privacy' | 'storage' | 'appearance' | 'wallpaper' | 'khmerFont' | 'englishFont' | 'language' | 'github' | 'aiCall' | 'cloudflare' | 'help' | 'api-hub' | null;
 
 const LANGUAGES = ['English', 'ភាសាខ្មែរ', '日本語', '한국어', '中文'];
 
@@ -142,6 +142,7 @@ export default function SettingsScreen() {
   const [savingProfile, setSavingProfile] = useState(false);
   const [fontSearch, setFontSearch] = useState('');
   const safeKhmerFont: KhmerFontId = KHMER_FONTS[ui.khmerFont] ? ui.khmerFont : 'hanuman';
+  const safeEnglishFont: EnglishFontId = ENGLISH_FONTS[ui.englishFont] ? ui.englishFont : 'google-sans';
 
   const [githubUsername, setGithubUsername] = useState('dara-tech');
   const [githubToken, setGithubToken] = useState('');
@@ -787,6 +788,7 @@ export default function SettingsScreen() {
               { id: 'storage'       as const, bg: 'bg-cyan-500',    icon: <Database className="w-4 h-4 text-white" />,   label: 'Data & Storage',         desc: ui.autoDownloadPhotos ? 'Auto' : 'Manual' },
               { id: 'wallpaper'     as const, bg: 'bg-pink-500',    icon: <ImageIcon className="w-4 h-4 text-white" />,  label: 'Chat Wallpaper',         desc: ui.chatWallpaper === 'custom' ? 'Custom Image' : (CHAT_WALLPAPERS[ui.chatWallpaper]?.name ?? 'Theme Default') },
               { id: 'khmerFont'     as const, bg: 'bg-violet-500',  icon: <Type className="w-4 h-4 text-white" />,       label: 'Khmer Font',             desc: KHMER_FONTS[safeKhmerFont].name },
+              { id: 'englishFont'   as const, bg: 'bg-sky-500',     icon: <Type className="w-4 h-4 text-white" />,       label: 'English Font',           desc: ENGLISH_FONTS[safeEnglishFont].name },
               { id: 'aiCall'        as const, bg: 'bg-transparent', icon: <img src="/icons/ai-brain.png" alt="AI" className="w-8 h-8 object-contain" />, label: 'AI Voice Calling', desc: AI_PERSONAS[ui.aiPersona as AIPersona]?.name || 'Telegram AI' },
               { id: 'api-hub'       as const, bg: 'bg-indigo-600',  icon: <Key className="w-4 h-4 text-white" />,        label: 'API Hub (Gemini Keys)',  desc: ui.geminiKeys.length > 0 ? `${ui.geminiKeys.filter((k) => k.enabled).length}/${ui.geminiKeys.length} active` : 'Not configured' },
               { id: 'cloudflare'    as const, bg: 'bg-sky-600',     icon: <Bot className="w-4 h-4 text-white" />,        label: 'Cloudflare AI',          desc: ui.cfAccountId ? 'Configured' : 'Not configured' },
@@ -1403,6 +1405,55 @@ export default function SettingsScreen() {
               </button>
             </div>
           )}
+        </div>
+      </BottomSheet>
+
+      {/* English Font Panel */}
+      <BottomSheet
+        open={panel === 'englishFont'}
+        onClose={() => setPanel(null)}
+        title="English Font"
+        description="Choose your preferred English UI font · Khmer stays on your selected Khmer Font"
+        maxWidth="sm:max-w-md"
+      >
+        <div className="p-4 space-y-2 max-h-[60vh] overflow-y-auto scrollbar-hide">
+          {(Object.keys(ENGLISH_FONTS) as EnglishFontId[]).map((fid) => {
+            const f = ENGLISH_FONTS[fid];
+            const active = safeEnglishFont === fid;
+            return (
+              <button
+                key={fid}
+                onClick={() => {
+                  ui.setEnglishFont(fid);
+                  toast(`English font: ${f.name}`, 'success');
+                  setPanel(null);
+                }}
+                className={`w-full flex items-center justify-between gap-3 px-3.5 py-2.5 rounded-xl border text-left transition-colors ${
+                  active
+                    ? 'border-tg-blue bg-tg-blue/10'
+                    : 'border-tg-border bg-tg-bg-secondary active:bg-tg-surface'
+                }`}
+              >
+                <div className="min-w-0 flex-1">
+                  <div className="flex items-center gap-2">
+                    <span
+                      className={`text-sm font-semibold ${active ? 'text-tg-blue' : 'text-tg-text'}`}
+                      style={{ fontFamily: f.stack }}
+                    >
+                      {f.name}
+                    </span>
+                    <span className="text-[10px] px-1.5 py-0.5 rounded bg-tg-surface text-tg-text-hint">
+                      {f.category}
+                    </span>
+                  </div>
+                  <p className="text-xs text-tg-text-secondary mt-0.5 truncate" style={{ fontFamily: f.stack }}>
+                    The quick brown fox jumps over 123
+                  </p>
+                </div>
+                {active && <Check className="w-4 h-4 text-tg-blue shrink-0" />}
+              </button>
+            );
+          })}
         </div>
       </BottomSheet>
 

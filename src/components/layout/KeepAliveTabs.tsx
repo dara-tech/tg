@@ -39,6 +39,16 @@ export function KeepAliveTabs({ children }: { children: React.ReactNode }) {
     }
   }, [activeTab]);
 
+  useEffect(() => {
+    const timer = window.setTimeout(() => {
+      void import('@/features/tools/ToolsScreen');
+      void import('@/features/calendar/CalendarScreen');
+      void import('@/features/settings/SettingsScreen');
+      void import('@/features/ai/AiScreen');
+    }, 800);
+    return () => window.clearTimeout(timer);
+  }, []);
+
   return (
     <>
       {mounted['/dialogs'] && (

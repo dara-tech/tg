@@ -384,7 +384,11 @@ export function RouteAiAssistant() {
         </div>
       )}
 
-      <AiGraphModal open={graphOpen} onClose={() => setGraphOpen(false)} />
+      <AiGraphModal
+        open={graphOpen}
+        onClose={() => setGraphOpen(false)}
+        onAskModule={(prompt) => void sendMessage(prompt)}
+      />
     </>
   );
 }

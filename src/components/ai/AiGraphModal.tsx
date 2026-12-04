@@ -1,29 +1,135 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
-import { X, RotateCcw } from 'lucide-react';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { useRouter } from 'next/navigation';
+import { X, RotateCcw, ArrowUpRight, MessageSquare } from 'lucide-react';
+import { useBooksStore } from '@/store/books.store';
+import { useHabitSavingStore } from '@/store/habitSaving.store';
+import { useDialogsStore } from '@/store/dialogs.store';
 
 interface ModuleNode {
   id: string;
   label: string;
   route: string;
   store: string;
-  desc: string;
+  stat: string;
+  prompt: string;
   color: string;
   x: number;
   y: number;
   z: number;
 }
 
-const MODULE_NODES: ModuleNode[] = [
-  { id: 'ai', label: 'Ask AI', route: 'Global Core', store: 'Gemini 2.5 Flash', desc: 'Central route-aware assistant', color: '#3b82f6', x: 0, y: 0, z: 0 },
-  { id: 'books', label: 'My Book', route: '/books', store: 'useBooksStore', desc: 'Reading progress & library', color: '#f59e0b', x: 145, y: -55, z: 65 },
-  { id: 'erp', label: 'Bank & Spending', route: '/erp', store: 'tg_bank_statement_meta_v1', desc: 'Balances, inflow & outflow', color: '#10b981', x: -145, y: -45, z: 75 },
-  { id: 'notes', label: 'Notes', route: '/notes', store: 'tg_notes_v1', desc: 'Personal notes & ideas', color: '#ec4899', x: 115, y: 90, z: -85 },
-  { id: 'habits', label: 'Habits', route: '/habits', store: 'useHabitSavingStore', desc: 'Streaks & saving goals', color: '#f97316', x: -115, y: 95, z: -75 },
-  { id: 'calendar', label: 'Calendar', route: '/calendar', store: 'Route Context', desc: 'Daily schedule & tasks', color: '#8b5cf6', x: 0, y: -135, z: -65 },
-  { id: 'telegram', label: 'Telegram', route: '/dialogs', store: 'useDialogsStore', desc: 'Live unread & recent chats', color: '#06b6d4', x: 0, y: 125, z: 95 },
-];
+function useLiveModuleNodes(): ModuleNode[] {
+  const books = useBooksStore((s) => s.books);
+  const habits = useHabitSavingStore((s) => s.habits);
+  const savingGoals = useHabitSavingStore((s) => s.savingGoals);
+  const dialogs = useDialogsStore((s) => s.dialogs);
+
+  return useMemo(() => {
+    let txCount = 0;
+    let notesCount = 0;
+    try {
+      const txRaw = localStorage.getItem('tg_bank_transactions_v1');
+      if (txRaw) txCount = (JSON.parse(txRaw) as any[]).length || 0;
+      const notesRaw = localStorage.getItem('tg_notes_v1') || localStorage.getItem('notes-storage');
+      if (notesRaw) {
+        const parsed = JSON.parse(notesRaw);
+        notesCount = Array.isArray(parsed) ? parsed.length : (parsed?.state?.notes?.length || 0);
+      }
+    } catch {}
+
+    const unreadCount = dialogs.filter((d) => d.unreadCount > 0).length;
+    const totalSaved = savingGoals.reduce((sum, g) => sum + (g.currentAmount || 0), 0);
+
+    return [
+      {
+        id: 'ai',
+        label: 'Ask AI',
+        route: '/',
+        store: 'Gemini 2.5 Flash',
+        stat: '6 modules linked',
+        prompt: 'What can you help me with across all my modules?',
+        color: '#3b82f6',
+        x: 0,
+        y: 0,
+        z: 0,
+      },
+      {
+        id: 'books',
+        label: 'My Book',
+        route: '/books',
+        store: 'useBooksStore',
+        stat: `${books.length} books`,
+        prompt: 'Summarize my current book and reading progress',
+        color: '#f59e0b',
+        x: 145,
+        y: -55,
+        z: 65,
+      },
+      {
+        id: 'erp',
+        label: 'Bank & Spending',
+        route: '/erp',
+        store: 'tg_bank_transactions_v1',
+        stat: `${txCount} transactions`,
+        prompt: 'Analyze my bank statement and spending',
+        color: '#10b981',
+        x: -145,
+        y: -45,
+        z: 75,
+      },
+      {
+        id: 'notes',
+        label: 'Notes',
+        route: '/notes',
+        store: 'tg_notes_v1',
+        stat: `${notesCount} notes`,
+        prompt: 'Summarize my notes and find action items',
+        color: '#ec4899',
+        x: 115,
+        y: 90,
+        z: -85,
+      },
+      {
+        id: 'habits',
+        label: 'Habits',
+        route: '/habits',
+        store: 'useHabitSavingStore',
+        stat: `${habits.length} habits • $${totalSaved}`,
+        prompt: 'How are my habit streaks and saving goals?',
+        color: '#f97316',
+        x: -115,
+        y: 95,
+        z: -75,
+      },
+      {
+        id: 'calendar',
+        label: 'Calendar',
+        route: '/calendar',
+        store: 'Schedule',
+        stat: 'Daily planner',
+        prompt: 'Help me plan my day and prioritize tasks',
+        color: '#8b5cf6',
+        x: 0,
+        y: -135,
+        z: -65,
+      },
+      {
+        id: 'telegram',
+        label: 'Telegram',
+        route: '/dialogs',
+        store: 'useDialogsStore',
+        stat: `${unreadCount} unread / ${dialogs.length} chats`,
+        prompt: 'Summarize my unread Telegram chats',
+        color: '#06b6d4',
+        x: 0,
+        y: 125,
+        z: 95,
+      },
+    ];
+  }, [books.length, habits.length, savingGoals, dialogs]);
+}
 
 const STARS = Array.from({ length: 65 }, (_, i) => ({
   x: ((i * 73) % 200) - 100,
@@ -32,11 +138,24 @@ const STARS = Array.from({ length: 65 }, (_, i) => ({
   s: (i % 3) * 0.5 + 0.6,
 }));
 
-export function AiGraphModal({ open, onClose }: { open: boolean; onClose: () => void }) {
+export function AiGraphModal({
+  open,
+  onClose,
+  onAskModule,
+}: {
+  open: boolean;
+  onClose: () => void;
+  onAskModule?: (prompt: string) => void;
+}) {
+  const router = useRouter();
+  const nodes = useLiveModuleNodes();
   const canvasRef = useRef<HTMLCanvasElement>(null);
-  const [selected, setSelected] = useState<ModuleNode>(MODULE_NODES[0]);
-  const selectedRef = useRef<string>(MODULE_NODES[0].id);
+  const [selectedId, setSelectedId] = useState<string>('ai');
+  const selected = nodes.find((n) => n.id === selectedId) || nodes[0];
+  const selectedRef = useRef<string>(selected.id);
   selectedRef.current = selected.id;
+  const nodesRef = useRef<ModuleNode[]>(nodes);
+  nodesRef.current = nodes;
 
   const rotRef = useRef({ x: 0.28, y: 0.4, vx: 0, vy: 0.0035 });
   const dragRef = useRef<{ active: boolean; moved: boolean; lx: number; ly: number }>({
@@ -99,7 +218,6 @@ export function AiGraphModal({ open, onClose }: { open: boolean; onClose: () => 
       const h = canvas.clientHeight;
       ctx.clearRect(0, 0, w, h);
 
-      // Subtle starfield
       STARS.forEach((st) => {
         const p = project(st.x * 2.8, st.y * 2.8, st.z * 2.8, w, h);
         if (p.scale > 0) {
@@ -110,14 +228,14 @@ export function AiGraphModal({ open, onClose }: { open: boolean; onClose: () => 
         }
       });
 
-      const projected = MODULE_NODES.map((n) => ({
+      const currentNodes = nodesRef.current;
+      const projected = currentNodes.map((n) => ({
         node: n,
         ...project(n.x, n.y, n.z, w, h),
       }));
 
       const center = projected[0];
 
-      // Orbiting ring around Ask AI core
       ctx.save();
       ctx.translate(center.sx, center.sy);
       ctx.rotate(t * 0.25);
@@ -129,7 +247,6 @@ export function AiGraphModal({ open, onClose }: { open: boolean; onClose: () => 
       ctx.stroke();
       ctx.restore();
 
-      // Edges + animated data packets
       projected.slice(1).forEach((p, i) => {
         const isSel = selectedRef.current === p.node.id;
         ctx.beginPath();
@@ -148,7 +265,6 @@ export function AiGraphModal({ open, onClose }: { open: boolean; onClose: () => 
         ctx.fill();
       });
 
-      // Sort back-to-front by z
       const sorted = [...projected].sort((a, b) => b.z - a.z);
       const hitList: Array<{ node: ModuleNode; sx: number; sy: number; r: number }> = [];
 
@@ -158,7 +274,6 @@ export function AiGraphModal({ open, onClose }: { open: boolean; onClose: () => 
         const r = (isCenter ? 26 : isSel ? 20 : 16) * item.scale;
         hitList.push({ node: item.node, sx: item.sx, sy: item.sy, r: Math.max(r + 8, 22) });
 
-        // Outer glow
         const glow = ctx.createRadialGradient(item.sx, item.sy, r * 0.2, item.sx, item.sy, r * 2.2);
         glow.addColorStop(0, `${item.node.color}${isSel ? 'cc' : '77'}`);
         glow.addColorStop(1, `${item.node.color}00`);
@@ -167,7 +282,6 @@ export function AiGraphModal({ open, onClose }: { open: boolean; onClose: () => 
         ctx.fillStyle = glow;
         ctx.fill();
 
-        // 3D shaded sphere
         const sphere = ctx.createRadialGradient(
           item.sx - r * 0.35,
           item.sy - r * 0.35,
@@ -192,7 +306,6 @@ export function AiGraphModal({ open, onClose }: { open: boolean; onClose: () => 
           ctx.stroke();
         }
 
-        // Label
         ctx.font = `${isCenter || isSel ? '600 12px' : '500 11px'} system-ui, -apple-system, sans-serif`;
         ctx.textAlign = 'center';
         ctx.fillStyle = isSel ? '#ffffff' : 'rgba(255,255,255,0.85)';
@@ -229,7 +342,7 @@ export function AiGraphModal({ open, onClose }: { open: boolean; onClose: () => 
             type="button"
             onClick={() => {
               rotRef.current = { x: 0.28, y: 0.4, vx: 0, vy: 0.0035 };
-              setSelected(MODULE_NODES[0]);
+              setSelectedId('ai');
             }}
             className="w-8 h-8 rounded-full bg-white/10 flex items-center justify-center active:scale-95 transition-transform"
             aria-label="Reset view"
@@ -272,7 +385,7 @@ export function AiGraphModal({ open, onClose }: { open: boolean; onClose: () => 
               for (let i = hitNodesRef.current.length - 1; i >= 0; i--) {
                 const h = hitNodesRef.current[i];
                 if (Math.hypot(cx - h.sx, cy - h.sy) <= h.r) {
-                  setSelected(h.node);
+                  setSelectedId(h.node.id);
                   break;
                 }
               }
@@ -287,11 +400,11 @@ export function AiGraphModal({ open, onClose }: { open: boolean; onClose: () => 
 
       <div className="p-3.5 pb-[max(0.75rem,env(safe-area-inset-bottom))] border-t border-white/10 bg-white/[0.04] backdrop-blur-md space-y-2.5">
         <div className="flex gap-1.5 overflow-x-auto no-scrollbar">
-          {MODULE_NODES.map((n) => (
+          {nodes.map((n) => (
             <button
               key={n.id}
               type="button"
-              onClick={() => setSelected(n)}
+              onClick={() => setSelectedId(n.id)}
               className={`text-[11px] font-medium px-2.5 py-1 rounded-full shrink-0 border flex items-center gap-1.5 transition-colors ${
                 selected.id === n.id
                   ? 'bg-white text-black border-white'
@@ -308,13 +421,38 @@ export function AiGraphModal({ open, onClose }: { open: boolean; onClose: () => 
             <div className="flex items-center gap-2">
               <span className="w-2.5 h-2.5 rounded-full shrink-0" style={{ backgroundColor: selected.color }} />
               <span className="text-xs font-semibold truncate">{selected.label}</span>
-              <span className="text-[10px] px-2 py-0.5 rounded-full bg-white/10 text-white/75">{selected.route}</span>
+              <span className="text-[10px] px-2 py-0.5 rounded-full bg-white/10 text-white/75">{selected.stat}</span>
             </div>
-            <p className="text-[11px] text-white/60 mt-0.5 truncate">{selected.desc}</p>
+            <p className="text-[11px] text-white/55 mt-0.5 truncate font-mono">{selected.store}</p>
           </div>
-          <span className="text-[10px] text-blue-300 font-mono bg-blue-500/15 px-2 py-1 rounded-lg shrink-0">
-            {selected.store}
-          </span>
+          <div className="flex items-center gap-1.5 shrink-0">
+            {onAskModule && (
+              <button
+                type="button"
+                onClick={() => {
+                  onClose();
+                  onAskModule(selected.prompt);
+                }}
+                className="text-[11px] font-medium px-2.5 py-1.5 rounded-xl bg-blue-500 text-white flex items-center gap-1 active:scale-95 transition-transform"
+              >
+                <MessageSquare className="w-3 h-3" />
+                Ask
+              </button>
+            )}
+            {selected.id !== 'ai' && (
+              <button
+                type="button"
+                onClick={() => {
+                  onClose();
+                  router.push(selected.route);
+                }}
+                className="text-[11px] font-medium px-2.5 py-1.5 rounded-xl bg-white/15 text-white flex items-center gap-1 active:scale-95 transition-transform"
+              >
+                Open
+                <ArrowUpRight className="w-3 h-3" />
+              </button>
+            )}
+          </div>
         </div>
       </div>
     </div>

@@ -2,7 +2,7 @@
 
 import { useState, useRef, useEffect, useMemo } from 'react';
 import { usePathname, useRouter } from 'next/navigation';
-import { ChevronLeft, Loader2, PanelRight, Plus, Trash2, X, Search, Pin, Copy, Volume2, StickyNote } from 'lucide-react';
+import { ChevronLeft, Loader2, PanelRight, Plus, Trash2, X, Search, Pin, Copy, Volume2, Square, StickyNote } from 'lucide-react';
 import { MessageInput } from '@/features/conversations/MessageInput';
 import { useBooksStore } from '@/store/books.store';
 import { useHabitSavingStore, getHabitStreak } from '@/store/habitSaving.store';
@@ -213,6 +213,8 @@ export function RouteAiAssistant() {
   const [historySearch, setHistorySearch] = useState('');
   const [historyFilter, setHistoryFilter] = useState<'all' | 'pinned'>('all');
   const [visibleCount, setVisibleCount] = useState(15);
+  const [speakingIdx, setSpeakingIdx] = useState<number | null>(null);
+  const audioRef = useRef<HTMLAudioElement | null>(null);
   const [sessions, setSessions] = useState<ChatSession[]>(() => {
     try {
       const raw = localStorage.getItem(HISTORY_STORAGE_KEY);
@@ -277,18 +279,77 @@ export function RouteAiAssistant() {
     );
   };
 
-  const speakText = (text: string) => {
-    if (typeof window === 'undefined' || !('speechSynthesis' in window)) {
-      toast('ឧបករណ៍នេះមិនគាំទ្រការអានសំឡេងទេ', 'error');
+  const stopSpeaking = () => {
+    if (audioRef.current) {
+      audioRef.current.pause();
+      audioRef.current = null;
+    }
+    if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
+      window.speechSynthesis.cancel();
+    }
+    setSpeakingIdx(null);
+  };
+
+  const speakText = async (text: string, idx: number) => {
+    if (speakingIdx === idx) {
+      stopSpeaking();
       return;
     }
-    window.speechSynthesis.cancel();
-    const utter = new SpeechSynthesisUtterance(text);
-    const voices = window.speechSynthesis.getVoices();
-    const khVoice = voices.find((v) => v.lang.toLowerCase().startsWith('km'));
-    if (khVoice) utter.voice = khVoice;
-    utter.lang = khVoice?.lang || 'km-KH';
-    window.speechSynthesis.speak(utter);
+    stopSpeaking();
+    setSpeakingIdx(idx);
+
+    const apiKey =
+      useUIStore.getState().geminiKeys?.find((k) => k.enabled && k.key)?.key ||
+      (typeof import.meta !== 'undefined' ? (import.meta as any).env?.VITE_GEMINI_API_KEY : '') ||
+      '';
+
+    if (apiKey) {
+      try {
+        const res = await fetch(
+          `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-tts:generateContent?key=${apiKey}`,
+          {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              contents: [{ parts: [{ text: text.slice(0, 1500) }] }],
+              generationConfig: {
+                responseModalities: ['AUDIO'],
+                speechConfig: {
+                  voiceConfig: { prebuiltVoiceConfig: { voiceName: 'Kore' } },
+                },
+              },
+            }),
+          }
+        );
+        if (res.ok) {
+          const data = await res.json();
+          const inline = data?.candidates?.[0]?.content?.parts?.[0]?.inlineData;
+          if (inline?.data) {
+            const mime = inline.mimeType || 'audio/wav';
+            const audio = new Audio(`data:${mime};base64,${inline.data}`);
+            audioRef.current = audio;
+            audio.onended = () => setSpeakingIdx(null);
+            audio.onerror = () => setSpeakingIdx(null);
+            await audio.play();
+            return;
+          }
+        }
+      } catch {}
+    }
+
+    if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
+      const utter = new SpeechSynthesisUtterance(text);
+      const voices = window.speechSynthesis.getVoices();
+      const khVoice = voices.find((v) => v.lang.toLowerCase().startsWith('km'));
+      if (khVoice) utter.voice = khVoice;
+      utter.lang = khVoice?.lang || 'km-KH';
+      utter.onend = () => setSpeakingIdx(null);
+      utter.onerror = () => setSpeakingIdx(null);
+      window.speechSynthesis.speak(utter);
+    } else {
+      setSpeakingIdx(null);
+      toast('ឧបករណ៍នេះមិនគាំទ្រការអានសំឡេងទេ', 'error');
+    }
   };
 
   const saveToNotes = (text: string) => {
@@ -500,12 +561,20 @@ export function RouteAiAssistant() {
                         </button>
                         <button
                           type="button"
-                          onClick={() => speakText(m.text)}
-                          className="p-1 rounded-lg text-tg-text-secondary hover:text-tg-text hover:bg-tg-bg/60 transition-colors"
-                          title="អានសំឡេង"
-                          aria-label="អានសំឡេង"
+                          onClick={() => void speakText(m.text, idx)}
+                          className={`p-1 rounded-lg transition-colors ${
+                            speakingIdx === idx
+                              ? 'text-red-500 bg-red-500/10'
+                              : 'text-tg-text-secondary hover:text-tg-text hover:bg-tg-bg/60'
+                          }`}
+                          title={speakingIdx === idx ? 'បញ្ឈប់' : 'អានសំឡេង'}
+                          aria-label={speakingIdx === idx ? 'បញ្ឈប់' : 'អានសំឡេង'}
                         >
-                          <Volume2 className="w-3.5 h-3.5" />
+                          {speakingIdx === idx ? (
+                            <Square className="w-3.5 h-3.5 fill-current" />
+                          ) : (
+                            <Volume2 className="w-3.5 h-3.5" />
+                          )}
                         </button>
                         <button
                           type="button"

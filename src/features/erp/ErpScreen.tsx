@@ -206,6 +206,19 @@ export default function ErpScreen() {
     } catch {}
   }, []);
 
+  useEffect(() => {
+    const onBankUpdated = () => {
+      try {
+        const saved = localStorage.getItem(STORAGE_KEY);
+        if (saved) setTransactions(JSON.parse(saved));
+        const meta = localStorage.getItem(STATEMENT_META_KEY);
+        if (meta) setStatementMeta(JSON.parse(meta));
+      } catch {}
+    };
+    window.addEventListener('tg-bank-transactions-updated', onBankUpdated);
+    return () => window.removeEventListener('tg-bank-transactions-updated', onBankUpdated);
+  }, []);
+
   // Manual Transaction Form
   const [amount, setAmount] = useState('');
   const [currency, setCurrency] = useState<'USD' | 'KHR'>('USD');

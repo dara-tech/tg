@@ -53,21 +53,34 @@ export const KHMER_MONTH_INDEX_MAP: Record<string, number> = {
 
 export function parseKhmerDate(str: string): string {
   if (!str) return format(new Date(), 'yyyy-MM-dd');
-  const clean = str.trim();
+  const clean = String(str).trim();
+
+  // Handle Excel serial date numbers (e.g. 46360)
+  if (/^\d{5}(\.\d+)?$/.test(clean)) {
+    const serial = parseFloat(clean);
+    const parsed = XLSX.SSF.parse_date_code(serial);
+    if (parsed && parsed.y && parsed.m && parsed.d) {
+      return `${parsed.y}-${String(parsed.m).padStart(2, '0')}-${String(parsed.d).padStart(2, '0')}`;
+    }
+  }
+
   const parts = clean.split(/\s+/);
-  if (parts.length === 3 && KHMER_MONTH_INDEX_MAP[parts[1]] !== undefined) {
+  if (parts.length >= 3 && KHMER_MONTH_INDEX_MAP[parts[1]] !== undefined) {
     const day = parts[0].padStart(2, '0');
     const month = String(KHMER_MONTH_INDEX_MAP[parts[1]] + 1).padStart(2, '0');
-    const year = parts[2];
+    const year = parts[2].slice(0, 4);
     return `${year}-${month}-${day}`;
   }
-  if (clean.includes('-')) {
-    const p = clean.split('-');
-    if (p.length === 3 && p[0].length === 4) return clean;
+
+  // Strip trailing time component if present (e.g. "04/12/2026 14:05:00")
+  const dateOnly = parts[0];
+  if (dateOnly.includes('-')) {
+    const p = dateOnly.split('-');
+    if (p.length === 3 && p[0].length === 4) return `${p[0]}-${p[1].padStart(2, '0')}-${p[2].padStart(2, '0')}`;
     if (p.length === 3 && p[2].length === 4) return `${p[2]}-${p[1].padStart(2, '0')}-${p[0].padStart(2, '0')}`;
   }
-  if (clean.includes('/')) {
-    const p = clean.split('/');
+  if (dateOnly.includes('/')) {
+    const p = dateOnly.split('/');
     if (p.length === 3 && p[2].length === 4) return `${p[2]}-${p[1].padStart(2, '0')}-${p[0].padStart(2, '0')}`;
     if (p.length === 3 && p[0].length === 4) return `${p[0]}-${p[1].padStart(2, '0')}-${p[2].padStart(2, '0')}`;
   }

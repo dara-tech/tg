@@ -1140,9 +1140,16 @@ function MediaContent({
       const { parseBankStatementExcel } = await import('@/features/erp/BankTransactionsModal');
       const parsed = parseBankStatementExcel(buffer, fileName);
       if (parsed.transactions.length > 0) {
+        const existingRaw = localStorage.getItem('tg_bank_transactions_v1');
+        const existing = existingRaw ? (JSON.parse(existingRaw) as any[]) : [];
+        const existingIds = new Set(existing.map((t) => t.id));
+        const newTxs = parsed.transactions.filter((t) => !existingIds.has(t.id));
+        const merged = [...newTxs, ...existing].sort((a, b) => (b.date || '').localeCompare(a.date || ''));
+        localStorage.setItem('tg_bank_transactions_v1', JSON.stringify(merged));
         localStorage.setItem('tg_bank_statement_meta_v1', JSON.stringify(parsed.metadata));
         localStorage.setItem('tg_bank_pending_import_v1', JSON.stringify(parsed));
-        toast(`Imported ${parsed.transactions.length} transactions to Bank`, 'success');
+        window.dispatchEvent(new CustomEvent('tg-bank-transactions-updated'));
+        toast(`Imported ${newTxs.length} new (${parsed.transactions.length} total) transactions to Bank`, 'success');
       } else {
         toast('No transactions found in statement', 'error');
       }

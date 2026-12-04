@@ -258,13 +258,13 @@ export function RouteAiAssistant() {
 
       {open && (
         <div
-          className="fixed inset-x-0 z-50 bg-black/40 backdrop-blur-xs flex items-end justify-center sm:items-center p-0 sm:p-4"
+          className="fixed inset-x-0 z-50 bg-tg-bg text-tg-text flex flex-col"
           style={
             viewport
               ? {
                   top: `${viewport.top}px`,
                   height: `${viewport.height}px`,
-                  paddingBottom: 'var(--keyboard-height, 0px)',
+                  paddingBottom: vvShrank ? '0px' : 'var(--keyboard-height, 0px)',
                 }
               : {
                   top: 0,
@@ -273,19 +273,19 @@ export function RouteAiAssistant() {
                 }
           }
         >
-          <div className="w-full max-w-md bg-tg-bg text-tg-text rounded-t-3xl sm:rounded-3xl border border-tg-border/20 shadow-2xl flex flex-col max-h-[85%] overflow-hidden">
-            <div className="px-4 py-3 border-b border-tg-border/15 flex items-center justify-between">
-              <div className="flex items-center gap-2">
-                <img src="/icons/ask-ai-clay.jpg" alt="Ask AI" className="w-5 h-5 rounded-full object-cover scale-125" />
-                <span className="text-sm font-semibold">Ask AI</span>
-                <span className="text-[10px] font-medium px-2 py-0.5 rounded-full bg-tg-blue/10 text-tg-blue">
+          <div className="w-full h-full flex flex-col overflow-hidden">
+            <div className="px-4 pt-[max(0.75rem,env(safe-area-inset-top))] pb-3 border-b border-tg-border/15 bg-tg-bg/95 backdrop-blur-md flex items-center justify-between shrink-0">
+              <div className="flex items-center gap-2.5">
+                <img src="/icons/ask-ai-clay.jpg" alt="Ask AI" className="w-6 h-6 rounded-full object-cover scale-125" />
+                <span className="text-base font-semibold">Ask AI</span>
+                <span className="text-[11px] font-medium px-2.5 py-0.5 rounded-full bg-tg-blue/10 text-tg-blue">
                   {meta.label}
                 </span>
               </div>
               <button
                 type="button"
                 onClick={() => setOpen(false)}
-                className="w-8 h-8 rounded-full bg-tg-surface flex items-center justify-center"
+                className="w-8 h-8 rounded-full bg-tg-surface flex items-center justify-center active:scale-95 transition-transform"
                 aria-label="Close"
               >
                 <X className="w-4 h-4" />
@@ -347,7 +347,7 @@ export function RouteAiAssistant() {
                 isKeyboardOpen ? 'pb-1.5' : 'pb-2.5'
               }`}
             >
-              <div className="bg-tg-surface border border-tg-border/20 rounded-full pl-4 pr-2 py-1.5 shadow-sm focus-within:border-tg-blue/60 transition-colors flex items-center gap-2">
+              <div className="bg-tg-surface border border-tg-border/20 rounded-full pl-2 pr-2 py-2 shadow-sm focus-within:border-tg-blue/60 transition-colors flex items-center gap-2">
                 <span className="inline-flex items-center text-[11px] font-medium px-2.5 py-0.5 rounded-full bg-tg-blue/12 text-tg-blue shrink-0">
                   @{meta.label}
                 </span>

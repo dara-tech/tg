@@ -384,7 +384,9 @@ export function RouteAiAssistant() {
     if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
       const utter = new SpeechSynthesisUtterance(text);
       const voices = window.speechSynthesis.getVoices();
-      const khVoice = voices.find((v) => v.lang.toLowerCase().startsWith('km'));
+      const khVoice =
+        voices.find((v) => v.name.toLowerCase().includes('piseth')) ||
+        voices.find((v) => v.lang.toLowerCase().startsWith('km'));
       if (khVoice) utter.voice = khVoice;
       utter.lang = khVoice?.lang || 'km-KH';
       utter.onend = () => {

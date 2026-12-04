@@ -2,6 +2,6 @@
 
 import { RouteAiAssistant } from '@/components/ai/RouteAiAssistant';
 
-export default function AiPage() {
+export default function AskAiPage() {
   return <RouteAiAssistant />;
 }

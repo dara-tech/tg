@@ -288,7 +288,7 @@ export default function App() {
                 <Route path="/transcribe" element={<VoiceTranscribeScreen />} />
                 <Route path="/camera" element={<PhotographyScreen />} />
                 <Route path="/photography" element={<PhotographyScreen />} />
-                <Route path="/ai" element={<RouteAiAssistant />} />
+                <Route path="/ask-ai" element={<RouteAiAssistant />} />
                 <Route path="*" element={<Navigate to="/dialogs" replace />} />
               </Routes>
             </Suspense>

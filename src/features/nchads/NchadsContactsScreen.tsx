@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import * as XLSX from 'xlsx';
-import { ChevronLeft, Search, Phone, Copy, Mail, Upload, X, Users, Send, RefreshCw, Plus, UserPlus } from 'lucide-react';
+import { ChevronLeft, Search, Phone, Copy, Mail, Upload, X, Users, Send, RefreshCw, Plus, UserPlus, Loader2 } from 'lucide-react';
 import { toast } from '@/components/ui/Toast';
 import { useDialogsStore } from '@/store/dialogs.store';
 import { call as mtprotoCall } from '@/core/telegram/mtproto.client';
@@ -90,6 +90,19 @@ export default function NchadsContactsScreen() {
   const [linkTgInput, setLinkTgInput] = useState('');
   const [tgContacts, setTgContacts] = useState<RealContactItem[]>([]);
   const [loadingTgContacts, setLoadingTgContacts] = useState(false);
+  const [vvHeight, setVvHeight] = useState<number | null>(null);
+
+  useEffect(() => {
+    if ((!linkingContact && !addOpen) || typeof window === 'undefined' || !window.visualViewport) {
+      setVvHeight(null);
+      return;
+    }
+    const vv = window.visualViewport;
+    const sync = () => setVvHeight(vv.height);
+    sync();
+    vv.addEventListener('resize', sync);
+    return () => vv.removeEventListener('resize', sync);
+  }, [linkingContact, addOpen]);
 
   useEffect(() => {
     contacts.forEach((c) => {

@@ -191,7 +191,7 @@ export function StreakRoadmap({
               <img
                 src="https://cdn.jsdelivr.net/gh/microsoft/fluentui-emoji@main/assets/Fire/3D/fire_3d.png"
                 alt="Streak Flame"
-                className="w-16 h-16 object-contain mix-blend-multiply animate-[bounce_3s_ease-in-out_infinite]"
+                className="w-16 h-16 object-contain mix-blend-multiply"
               />
               <h2 className="text-xl font-bold text-tg-text">
                 {bestStreak} {bestStreak === 1 ? 'Day' : 'Days'} Streak

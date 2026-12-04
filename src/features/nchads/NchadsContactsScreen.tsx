@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import * as XLSX from 'xlsx';
-import { ChevronLeft, Search, Phone, Copy, Mail, Upload, X, Users, Send, RefreshCw, Plus, UserPlus, Loader2, Pencil } from 'lucide-react';
+import { ChevronLeft, Search, Phone, Copy, Mail, Upload, X, Users, Send, RefreshCw, Plus, UserPlus, Loader2, Pencil, UserCheck } from 'lucide-react';
 import { toast } from '@/components/ui/Toast';
 import { useDialogsStore } from '@/store/dialogs.store';
 import { call as mtprotoCall } from '@/core/telegram/mtproto.client';
@@ -93,6 +93,7 @@ export default function NchadsContactsScreen() {
   const [loadingTgContacts, setLoadingTgContacts] = useState(false);
   const [vvHeight, setVvHeight] = useState<number | null>(null);
   const [editingContact, setEditingContact] = useState<NchadsContact | null>(null);
+  const [renamingAll, setRenamingAll] = useState(false);
 
   useEffect(() => {
     if ((!linkingContact && !addOpen && !editingContact) || typeof window === 'undefined' || !window.visualViewport) {
@@ -218,6 +219,42 @@ export default function NchadsContactsScreen() {
       () => toast(`Copied ${phone}`, 'success'),
       () => toast('Failed to copy', 'error')
     );
+  };
+
+  const renameInTelegram = async (c: NchadsContact): Promise<boolean> => {
+    if (!c.telegramUserId) return false;
+    try {
+      await mtprotoCall('contacts.addContact', {
+        id: {
+          _: 'inputUser',
+          user_id: c.telegramUserId,
+          access_hash: c.telegramAccessHash || '0',
+        },
+        first_name: c.name || 'NCHADS Staff',
+        last_name: [c.siteCode, c.position].filter(Boolean).join(' · ').slice(0, 64),
+        phone: (c.phone || '').replace(/\s+/g, ''),
+      });
+      return true;
+    } catch {
+      return false;
+    }
+  };
+
+  const handleRenameAllInTelegram = async () => {
+    if (renamingAll) return;
+    const mapped = contacts.filter((c) => c.telegramUserId && !c.inactive);
+    if (mapped.length === 0) {
+      toast('No mapped Telegram contacts yet. Tap Sync first.', 'error');
+      return;
+    }
+    setRenamingAll(true);
+    let ok = 0;
+    for (const c of mapped) {
+      if (await renameInTelegram(c)) ok += 1;
+      await new Promise((r) => setTimeout(r, 350));
+    }
+    setRenamingAll(false);
+    toast(`Renamed ${ok}/${mapped.length} contacts in Telegram`, 'success');
   };
 
   const handleSaveEdit = (e: React.FormEvent) => {
@@ -459,6 +496,16 @@ export default function NchadsContactsScreen() {
             <span className="text-[15px] font-bold tracking-tight whitespace-nowrap">NCHADS ({filtered.length})</span>
           </div>
           <div className="flex items-center gap-1 shrink-0">
+            <button
+              type="button"
+              onClick={() => void handleRenameAllInTelegram()}
+              disabled={renamingAll}
+              className="w-8 h-8 rounded-full bg-tg-surface border border-tg-border/15 flex items-center justify-center active:scale-95 transition-transform disabled:opacity-50"
+              title="Rename All in Telegram"
+              aria-label="Rename All in Telegram"
+            >
+              <UserCheck className={`w-3.5 h-3.5 text-emerald-500 ${renamingAll ? 'animate-pulse' : ''}`} />
+            </button>
             <button
               type="button"
               onClick={() => void handleSyncTelegram()}
@@ -879,6 +926,19 @@ export default function NchadsContactsScreen() {
                 {editingContact.telegramUserId || editingContact.telegramUsername ? 'Change Telegram' : 'Link Telegram'}
               </button>
             </div>
+            {editingContact.telegramUserId && (
+              <button
+                type="button"
+                onClick={async () => {
+                  const ok = await renameInTelegram(editingContact);
+                  toast(ok ? 'Renamed in Telegram!' : 'Failed to rename in Telegram', ok ? 'success' : 'error');
+                }}
+                className="w-full py-2 rounded-xl border border-emerald-500/30 bg-emerald-500/10 text-emerald-600 text-xs font-semibold flex items-center justify-center gap-1.5 active:scale-95 transition-transform"
+              >
+                <UserCheck className="w-3.5 h-3.5" />
+                Rename in Telegram
+              </button>
+            )}
             <button
               type="submit"
               className="w-full py-2.5 rounded-xl bg-tg-blue text-white text-xs font-semibold active:scale-95 transition-transform"

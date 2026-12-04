@@ -2,7 +2,7 @@
 
 import { useState, useRef, useEffect, useMemo } from 'react';
 import { usePathname, useRouter } from 'next/navigation';
-import { ChevronLeft, Loader2, PanelRight, Plus, Trash2, X } from 'lucide-react';
+import { ChevronLeft, Loader2, PanelRight, Plus, Trash2, X, Search, Pin } from 'lucide-react';
 import { MessageInput } from '@/features/conversations/MessageInput';
 import { useBooksStore } from '@/store/books.store';
 import { useHabitSavingStore, getHabitStreak } from '@/store/habitSaving.store';
@@ -19,6 +19,7 @@ interface ChatSession {
   id: string;
   title: string;
   updatedAt: number;
+  pinned?: boolean;
   messages: ChatMsg[];
 }
 
@@ -209,6 +210,9 @@ export function RouteAiAssistant() {
   const [input, setInput] = useState('');
   const [loading, setLoading] = useState(false);
   const [historyOpen, setHistoryOpen] = useState(false);
+  const [historySearch, setHistorySearch] = useState('');
+  const [historyFilter, setHistoryFilter] = useState<'all' | 'pinned'>('all');
+  const [visibleCount, setVisibleCount] = useState(15);
   const [sessions, setSessions] = useState<ChatSession[]>(() => {
     try {
       const raw = localStorage.getItem(HISTORY_STORAGE_KEY);
@@ -279,6 +283,33 @@ export function RouteAiAssistant() {
       setMessages([]);
     }
   };
+
+  const togglePinSession = (id: string) => {
+    setSessions((prev) => {
+      const next = prev.map((s) => (s.id === id ? { ...s, pinned: !s.pinned } : s));
+      try {
+        localStorage.setItem(HISTORY_STORAGE_KEY, JSON.stringify(next));
+      } catch {}
+      return next;
+    });
+  };
+
+  const filteredSessions = useMemo(() => {
+    const q = historySearch.trim().toLowerCase();
+    return [...sessions]
+      .filter((s) => {
+        if (historyFilter === 'pinned' && !s.pinned) return false;
+        if (!q) return true;
+        return (
+          s.title.toLowerCase().includes(q) ||
+          s.messages.some((m) => m.text.toLowerCase().includes(q))
+        );
+      })
+      .sort((a, b) => {
+        if (Boolean(a.pinned) !== Boolean(b.pinned)) return a.pinned ? -1 : 1;
+        return b.updatedAt - a.updatedAt;
+      });
+  }, [sessions, historySearch, historyFilter]);
 
   const sendMessage = async (textOverride?: string) => {
     const query = (textOverride ?? input).trim();
@@ -427,66 +458,146 @@ export function RouteAiAssistant() {
       />
 
       {historyOpen && (
-        <div className="absolute inset-0 z-30 flex justify-end bg-black/40 backdrop-blur-xs">
-          <div className="flex-1" onClick={() => setHistoryOpen(false)} />
-          <div className="w-72 max-w-[82vw] h-full bg-tg-bg border-l border-tg-border/20 flex flex-col shadow-2xl">
-            <div className="px-4 py-2.5 border-b border-tg-border/15 flex items-center justify-between">
-              <span className="text-sm font-bold">ប្រវត្តិសន្ទនា</span>
-              <div className="flex items-center gap-1.5">
-                <button
-                  type="button"
-                  onClick={startNewChat}
-                  className="w-8 h-8 rounded-full bg-tg-blue text-white flex items-center justify-center active:scale-95 transition-transform"
-                  aria-label="ការសន្ទនាថ្មី"
-                  title="ការសន្ទនាថ្មី"
-                >
-                  <Plus className="w-4 h-4" />
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setHistoryOpen(false)}
-                  className="w-8 h-8 rounded-full bg-tg-surface flex items-center justify-center"
-                  aria-label="បិទ"
-                >
-                  <X className="w-4 h-4" />
-                </button>
-              </div>
+        <div className="absolute inset-0 z-30 bg-tg-bg flex flex-col">
+          <div className="px-4 py-2.5 border-b border-tg-border/15 flex items-center justify-between gap-2">
+            <span className="text-sm font-bold">ប្រវត្តិសន្ទនា ({filteredSessions.length})</span>
+            <div className="flex items-center gap-1.5">
+              <button
+                type="button"
+                onClick={startNewChat}
+                className="w-8 h-8 rounded-full bg-tg-blue text-white flex items-center justify-center active:scale-95 transition-transform"
+                aria-label="ការសន្ទនាថ្មី"
+                title="ការសន្ទនាថ្មី"
+              >
+                <Plus className="w-4 h-4" />
+              </button>
+              <button
+                type="button"
+                onClick={() => setHistoryOpen(false)}
+                className="w-8 h-8 rounded-full bg-tg-surface flex items-center justify-center"
+                aria-label="បិទ"
+              >
+                <X className="w-4 h-4" />
+              </button>
             </div>
-            <div className="flex-1 overflow-y-auto p-2.5 space-y-1.5">
-              {sessions.length === 0 ? (
-                <p className="text-xs text-tg-text-hint text-center py-8">មិនទាន់មានប្រវត្តិសន្ទនាទេ</p>
-              ) : (
-                sessions.map((s) => (
-                  <div
-                    key={s.id}
-                    className={`group flex items-center justify-between gap-2 px-3 py-2.5 rounded-xl border transition-colors cursor-pointer ${
-                      s.id === activeSessionId
-                        ? 'bg-tg-blue/10 border-tg-blue/30 text-tg-text'
-                        : 'bg-tg-surface border-tg-border/15 text-tg-text hover:border-tg-border/30'
-                    }`}
-                    onClick={() => selectSession(s)}
-                  >
-                    <div className="min-w-0 flex-1">
+          </div>
+
+          <div className="px-4 pt-2.5 pb-2 space-y-2 border-b border-tg-border/10">
+            <div className="flex items-center gap-2 bg-tg-surface border border-tg-border/20 rounded-xl px-3 py-1.5">
+              <Search className="w-3.5 h-3.5 text-tg-text-hint shrink-0" />
+              <input
+                type="text"
+                value={historySearch}
+                onChange={(e) => {
+                  setHistorySearch(e.target.value);
+                  setVisibleCount(15);
+                }}
+                placeholder="ស្វែងរកប្រវត្តិសន្ទនា..."
+                className="flex-1 bg-transparent text-xs text-tg-text placeholder:text-tg-text-hint focus:outline-none"
+              />
+              {historySearch && (
+                <button
+                  type="button"
+                  onClick={() => setHistorySearch('')}
+                  className="text-tg-text-hint"
+                  aria-label="សម្អាត"
+                >
+                  <X className="w-3.5 h-3.5" />
+                </button>
+              )}
+            </div>
+            <div className="flex items-center gap-1.5">
+              <button
+                type="button"
+                onClick={() => {
+                  setHistoryFilter('all');
+                  setVisibleCount(15);
+                }}
+                className={`text-[11px] font-medium px-3 py-1 rounded-full border transition-colors ${
+                  historyFilter === 'all'
+                    ? 'bg-tg-blue text-white border-tg-blue'
+                    : 'bg-tg-surface text-tg-text-secondary border-tg-border/20'
+                }`}
+              >
+                ទាំងអស់
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setHistoryFilter('pinned');
+                  setVisibleCount(15);
+                }}
+                className={`text-[11px] font-medium px-3 py-1 rounded-full border transition-colors ${
+                  historyFilter === 'pinned'
+                    ? 'bg-tg-blue text-white border-tg-blue'
+                    : 'bg-tg-surface text-tg-text-secondary border-tg-border/20'
+                }`}
+              >
+                បានខ្ទាស់
+              </button>
+            </div>
+          </div>
+
+          <div
+            className="flex-1 overflow-y-auto p-3 space-y-2"
+            onScroll={(e) => {
+              const el = e.currentTarget;
+              if (el.scrollTop + el.clientHeight >= el.scrollHeight - 80 && visibleCount < filteredSessions.length) {
+                setVisibleCount((c) => c + 15);
+              }
+            }}
+          >
+            {filteredSessions.length === 0 ? (
+              <p className="text-xs text-tg-text-hint text-center py-10">មិនមានប្រវត្តិសន្ទនាទេ</p>
+            ) : (
+              filteredSessions.slice(0, visibleCount).map((s) => (
+                <div
+                  key={s.id}
+                  className={`flex items-center justify-between gap-2 px-3.5 py-2.5 rounded-2xl border transition-colors cursor-pointer ${
+                    s.id === activeSessionId
+                      ? 'bg-tg-blue/10 border-tg-blue/30 text-tg-text'
+                      : 'bg-tg-surface border-tg-border/15 text-tg-text hover:border-tg-border/30'
+                  }`}
+                  onClick={() => selectSession(s)}
+                >
+                  <div className="min-w-0 flex-1">
+                    <div className="flex items-center gap-1.5">
+                      {s.pinned && <Pin className="w-3 h-3 text-tg-blue shrink-0" />}
                       <p className="text-xs font-medium truncate">{s.title}</p>
-                      <p className="text-[10px] text-tg-text-secondary mt-0.5">
-                        {s.messages.length} សារ
-                      </p>
                     </div>
+                    <p className="text-[10px] text-tg-text-secondary mt-0.5">
+                      {s.messages.length} សារ
+                    </p>
+                  </div>
+                  <div className="flex items-center gap-1 shrink-0">
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        togglePinSession(s.id);
+                      }}
+                      className={`p-1.5 rounded-lg ${
+                        s.pinned ? 'text-tg-blue' : 'text-tg-text-hint hover:text-tg-text'
+                      }`}
+                      aria-label="ខ្ទាស់"
+                    >
+                      <Pin className="w-3.5 h-3.5" />
+                    </button>
                     <button
                       type="button"
                       onClick={(e) => {
                         e.stopPropagation();
                         deleteSession(s.id);
                       }}
-                      className="p-1 rounded-lg text-tg-text-hint hover:text-red-500"
+                      className="p-1.5 rounded-lg text-tg-text-hint hover:text-red-500"
                       aria-label="លុប"
                     >
                       <Trash2 className="w-3.5 h-3.5" />
                     </button>
                   </div>
-                ))
-              )}
-            </div>
+                </div>
+              ))
+            )}
           </div>
         </div>
       )}

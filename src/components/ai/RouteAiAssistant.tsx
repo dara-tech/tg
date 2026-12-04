@@ -2,8 +2,9 @@
 
 import { useState, useRef, useEffect } from 'react';
 import { usePathname } from 'next/navigation';
-import { X, Loader2 } from 'lucide-react';
+import { X, Loader2, Orbit } from 'lucide-react';
 import { MessageInput } from '@/features/conversations/MessageInput';
+import { AiGraphModal } from './AiGraphModal';
 import { useBooksStore } from '@/store/books.store';
 import { useHabitSavingStore, getHabitStreak } from '@/store/habitSaving.store';
 import { useDialogsStore } from '@/store/dialogs.store';
@@ -170,6 +171,7 @@ function getRouteContext(pathname: string): string {
 export function RouteAiAssistant() {
   const pathname = usePathname() || '/';
   const [open, setOpen] = useState(false);
+  const [graphOpen, setGraphOpen] = useState(false);
   const [input, setInput] = useState('');
   const [loading, setLoading] = useState(false);
   const [messages, setMessages] = useState<ChatMsg[]>([]);
@@ -302,14 +304,25 @@ export function RouteAiAssistant() {
               <span className="absolute left-1/2 -translate-x-1/2 text-[11px] font-medium px-2.5 py-0.5 rounded-full bg-tg-blue/10 text-tg-blue">
                 {meta.label}
               </span>
-              <button
-                type="button"
-                onClick={() => setOpen(false)}
-                className="w-8 h-8 rounded-full bg-tg-surface flex items-center justify-center active:scale-95 transition-transform"
-                aria-label="Close"
-              >
-                <X className="w-4 h-4" />
-              </button>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => setGraphOpen(true)}
+                  className="w-8 h-8 rounded-full bg-tg-surface flex items-center justify-center active:scale-95 transition-transform"
+                  title="3D AI Module Graph"
+                  aria-label="3D AI Module Graph"
+                >
+                  <Orbit className="w-4 h-4 text-tg-blue" />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setOpen(false)}
+                  className="w-8 h-8 rounded-full bg-tg-surface flex items-center justify-center active:scale-95 transition-transform"
+                  aria-label="Close"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
             </div>
 
             <div ref={scrollRef} className="flex-1 min-h-0 overflow-y-auto p-4 space-y-3">
@@ -370,6 +383,8 @@ export function RouteAiAssistant() {
           </div>
         </div>
       )}
+
+      <AiGraphModal open={graphOpen} onClose={() => setGraphOpen(false)} />
     </>
   );
 }

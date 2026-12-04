@@ -154,10 +154,10 @@ export default function ChatAnalyticsScreen() {
           <button
             type="button"
             onClick={() => router.back()}
-            className="w-9 h-9 rounded-full bg-tg-surface border border-tg-border/20 flex items-center justify-center hover:bg-tg-bg-secondary shrink-0"
+            className="w-9 h-9 rounded-full flex items-center justify-center hover:bg-tg-surface shrink-0"
             aria-label="Back"
           >
-            <ChevronLeft className="w-5 h-5" />
+            <ChevronLeft className="w-4 h-4 stroke-[2.5] -ml-0.5" />
           </button>
           <span className="absolute left-1/2 -translate-x-1/2 text-[15px] font-semibold text-tg-text pointer-events-none">
             Chat Analytics

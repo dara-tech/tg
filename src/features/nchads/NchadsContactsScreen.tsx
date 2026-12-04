@@ -3,8 +3,10 @@
 import { useMemo, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import * as XLSX from 'xlsx';
-import { ChevronLeft, Search, Phone, Copy, Mail, Upload, X, Users } from 'lucide-react';
+import { ChevronLeft, Search, Phone, Copy, Mail, Upload, X, Users, MessageCircle, RefreshCw } from 'lucide-react';
 import { toast } from '@/components/ui/Toast';
+import { useDialogsStore } from '@/store/dialogs.store';
+import { call as mtprotoCall } from '@/core/telegram/mtproto.client';
 import initialContacts from './nchadsContacts.json';
 
 export interface NchadsContact {
@@ -17,6 +19,8 @@ export interface NchadsContact {
   phone: string;
   otherPhone: string;
   email: string;
+  telegramUserId?: number;
+  telegramUsername?: string;
 }
 
 const STORAGE_KEY = 'tg_nchads_contacts_v1';
@@ -46,6 +50,7 @@ export default function NchadsContactsScreen() {
   const [filter, setFilter] = useState<'all' | 'data-entry' | 'pdmo' | 'dmo'>('all');
   const [selectedProvince, setSelectedProvince] = useState<string>('all');
   const [selectedSite, setSelectedSite] = useState<string>('all');
+  const [syncingTg, setSyncingTg] = useState(false);
 
   const provinces = useMemo(() => {
     const set = new Set<string>();
@@ -133,6 +138,76 @@ export default function NchadsContactsScreen() {
     );
   };
 
+  const handleSyncTelegram = async () => {
+    if (syncingTg) return;
+    setSyncingTg(true);
+    try {
+      const dialogs = useDialogsStore.getState().dialogs || [];
+      const target = dialogs.find((d) => d.title.toLowerCase().includes('nchads-si'));
+      if (!target) {
+        toast('Group "NCHADS-SI Group Provincial Staff" not found in your chats', 'error');
+        return;
+      }
+
+      let users: any[] = [];
+      if (target.peerType === 'channel') {
+        const res: any = await mtprotoCall('channels.getParticipants', {
+          channel: { _: 'inputChannel', channel_id: target.peerId, access_hash: target.accessHash || '0' },
+          filter: { _: 'channelParticipantsRecent' },
+          offset: 0,
+          limit: 200,
+          hash: 0,
+        });
+        users = res?.users || [];
+      } else {
+        const res: any = await mtprotoCall('messages.getFullChat', { chat_id: target.peerId });
+        users = res?.users || [];
+      }
+
+      const normPhone = (p: string) => p.replace(/\D/g, '').replace(/^855/, '0');
+      const normName = (n: string) =>
+        n
+          .toLowerCase()
+          .replace(/\b(dr|mr|ms|mrs|miss)\b\.?/g, '')
+          .replace(/[^a-z0-9\u1780-\u17ff\s]/g, ' ')
+          .replace(/\s+/g, ' ')
+          .trim();
+
+      let matchedCount = 0;
+      const updated = contacts.map((c) => {
+        const p1 = normPhone(c.phone);
+        const p2 = normPhone(c.otherPhone);
+        const cName = normName(c.name);
+
+        const match = users.find((u) => {
+          const uPhone = u.phone ? normPhone(String(u.phone)) : '';
+          if (uPhone && (uPhone === p1 || uPhone === p2)) return true;
+          const uName = normName(`${u.first_name || ''} ${u.last_name || ''}`);
+          if (cName && uName && (uName === cName || uName.includes(cName) || cName.includes(uName))) return true;
+          return false;
+        });
+
+        if (match) {
+          matchedCount += 1;
+          return {
+            ...c,
+            telegramUserId: Number(match.id),
+            telegramUsername: match.username || undefined,
+          };
+        }
+        return c;
+      });
+
+      setContacts(updated);
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(updated));
+      toast(`Mapped ${matchedCount} contacts to Telegram`, 'success');
+    } catch {
+      toast('Failed to sync from Telegram group', 'error');
+    } finally {
+      setSyncingTg(false);
+    }
+  };
+
   return (
     <div className="h-full w-full bg-tg-bg text-tg-text flex flex-col overflow-hidden">
       <div className="px-4 pt-3 pb-2.5 safe-top border-b border-tg-border/20 bg-tg-bg/95 backdrop-blur-xl shrink-0 z-20 space-y-2.5">
@@ -149,15 +224,27 @@ export default function NchadsContactsScreen() {
             <Users className="w-5 h-5 text-tg-blue" />
             <span className="text-[17px] font-bold tracking-tight">NCHADS Contacts ({filtered.length})</span>
           </div>
-          <button
-            type="button"
-            onClick={() => fileRef.current?.click()}
-            className="w-9 h-9 rounded-full bg-tg-surface border border-tg-border/15 flex items-center justify-center active:scale-95 transition-transform"
-            title="Import Excel"
-            aria-label="Import Excel"
-          >
-            <Upload className="w-4 h-4 text-tg-blue" />
-          </button>
+          <div className="flex items-center gap-1.5">
+            <button
+              type="button"
+              onClick={() => void handleSyncTelegram()}
+              disabled={syncingTg}
+              className="w-9 h-9 rounded-full bg-tg-surface border border-tg-border/15 flex items-center justify-center active:scale-95 transition-transform disabled:opacity-50"
+              title="Sync Telegram"
+              aria-label="Sync Telegram"
+            >
+              <RefreshCw className={`w-4 h-4 text-tg-blue ${syncingTg ? 'animate-spin' : ''}`} />
+            </button>
+            <button
+              type="button"
+              onClick={() => fileRef.current?.click()}
+              className="w-9 h-9 rounded-full bg-tg-surface border border-tg-border/15 flex items-center justify-center active:scale-95 transition-transform"
+              title="Import Excel"
+              aria-label="Import Excel"
+            >
+              <Upload className="w-4 h-4 text-tg-blue" />
+            </button>
+          </div>
           <input
             ref={fileRef}
             type="file"
@@ -316,6 +403,17 @@ export default function NchadsContactsScreen() {
                     <Mail className="w-3 h-3 text-tg-blue" />
                     {c.email}
                   </a>
+                )}
+
+                {c.telegramUserId && (
+                  <button
+                    type="button"
+                    onClick={() => router.push(`/dialogs/u_${c.telegramUserId}`)}
+                    className="text-[11px] font-medium text-white bg-tg-blue rounded-xl px-2.5 py-1 flex items-center gap-1 active:scale-95 transition-transform"
+                  >
+                    <MessageCircle className="w-3 h-3" />
+                    Telegram
+                  </button>
                 )}
               </div>
             </div>

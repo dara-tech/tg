@@ -4,10 +4,10 @@ import { usePathname } from 'next/navigation';
 import { useAuthStore } from '@/store/auth.store';
 import ChatListScreen from '@/features/chat-list/ChatListScreen';
 
-const ToolsScreen = lazy(() => import('@/features/tools/ToolsScreen'));
-const CalendarScreen = lazy(() => import('@/features/calendar/CalendarScreen'));
-const SettingsScreen = lazy(() => import('@/features/settings/SettingsScreen'));
-const AiScreen = lazy(() => import('@/features/ai/AiScreen'));
+import ToolsScreen from '@/features/tools/ToolsScreen';
+import CalendarScreen from '@/features/calendar/CalendarScreen';
+import SettingsScreen from '@/features/settings/SettingsScreen';
+import AiScreen from '@/features/ai/AiScreen';
 
 const TAB_PATHS = ['/dialogs', '/tools', '/contacts', '/ai', '/calendar', '/settings'] as const;
 type TabPath = (typeof TAB_PATHS)[number];

@@ -116,16 +116,20 @@ function getRouteMeta(pathname: string): { label: string; chips: string[] } {
 function getRouteContext(pathname: string): string {
   const parts: string[] = [`Current route: ${pathname}`];
   try {
-    if (pathname.includes('/books')) {
-      const books = useBooksStore.getState().books || [];
+    // 1. Books
+    const books = useBooksStore.getState().books || [];
+    if (books.length > 0) {
       parts.push(
         `Books (${books.length}): ${books
           .slice(0, 8)
           .map((b) => `"${b.title}" (p.${(b.currentPage || 0) + 1}/${b.pages?.length || 0})`)
           .join(', ')}`
       );
-    } else if (pathname.includes('/habits')) {
-      const h = useHabitSavingStore.getState();
+    }
+
+    // 2. Habits & Saving Goals
+    const h = useHabitSavingStore.getState();
+    if (h.habits.length > 0 || h.savingGoals.length > 0) {
       const habitsSummary = h.habits
         .slice(0, 6)
         .map((habit) => `"${habit.title}" (${getHabitStreak(habit.completedDates)}d streak)`)
@@ -134,35 +138,47 @@ function getRouteContext(pathname: string): string {
       parts.push(
         `Habits (${h.habits.length}): ${habitsSummary || 'none'}; Saving goals (${h.savingGoals.length}): $${totalSaved} saved`
       );
-    } else if (pathname.includes('/erp') || pathname.includes('/spending')) {
-      const meta = localStorage.getItem('tg_bank_statement_meta_v1');
-      if (meta) parts.push(`Bank Statement Meta: ${meta.slice(0, 600)}`);
-    } else if (pathname.includes('/notes')) {
-      const rawNotes = localStorage.getItem('tg_notes_v1') || localStorage.getItem('notes-storage');
-      if (rawNotes) parts.push(`Notes snapshot: ${rawNotes.slice(0, 1200)}`);
-    } else {
-      const dialogs = useDialogsStore.getState().dialogs || [];
+    }
+
+    // 3. Bank & Spending
+    const meta = localStorage.getItem('tg_bank_statement_meta_v1');
+    if (meta) parts.push(`Bank Statement Meta: ${meta.slice(0, 600)}`);
+    const txRaw = localStorage.getItem('tg_bank_transactions_v1');
+    if (txRaw) {
+      const txs = JSON.parse(txRaw) as Array<{ date?: string; type?: string; amount?: number; currency?: string; description?: string; category?: string }>;
+      if (txs.length > 0) {
+        parts.push(
+          `Bank Transactions (${txs.length} total, latest 8):\n${txs
+            .slice(0, 8)
+            .map((t) => `- ${t.date} ${t.type === 'credit' ? '+' : '-'}${t.amount} ${t.currency} [${t.category}] ${t.description}`)
+            .join('\n')}`
+        );
+      }
+    }
+
+    // 4. Notes
+    const rawNotes = localStorage.getItem('tg_notes_v1') || localStorage.getItem('notes-storage');
+    if (rawNotes) parts.push(`Notes snapshot: ${rawNotes.slice(0, 1200)}`);
+
+    // 5. Telegram Chats
+    const dialogs = useDialogsStore.getState().dialogs || [];
+    if (dialogs.length > 0) {
       const unreadDialogs = dialogs.filter((d) => d.unreadCount > 0);
-      parts.push(`Chats: ${dialogs.length} total, ${unreadDialogs.length} unread`);
+      parts.push(`Telegram Chats: ${dialogs.length} total, ${unreadDialogs.length} unread`);
       if (unreadDialogs.length > 0) {
         parts.push(
           `Unread chats:\n${unreadDialogs
             .slice(0, 15)
-            .map(
-              (d) =>
-                `- ${d.title} (${d.unreadCount} unread): "${(d.lastMessage || '').slice(0, 120)}"`
-            )
+            .map((d) => `- ${d.title} (${d.unreadCount} unread): "${(d.lastMessage || '').slice(0, 120)}"`)
             .join('\n')}`
         );
       }
-      if (dialogs.length > 0) {
-        parts.push(
-          `Recent chats:\n${dialogs
-            .slice(0, 12)
-            .map((d) => `- ${d.title}: "${(d.lastMessage || '').slice(0, 100)}"`)
-            .join('\n')}`
-        );
-      }
+      parts.push(
+        `Recent chats:\n${dialogs
+          .slice(0, 10)
+          .map((d) => `- ${d.title}: "${(d.lastMessage || '').slice(0, 100)}"`)
+          .join('\n')}`
+      );
     }
   } catch {}
   return parts.join('\n');

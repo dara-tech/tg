@@ -350,37 +350,6 @@ export function RouteAiAssistant() {
       (typeof import.meta !== 'undefined' ? (import.meta as any).env?.VITE_GEMINI_API_KEY : '') ||
       '';
 
-    if (apiKey) {
-      const chunks = splitTtsChunks(text);
-      let nextPromise: Promise<string | null> | null = fetchGeminiTtsUrl(chunks[0], apiKey);
-      let playedAny = false;
-
-      for (let i = 0; i < chunks.length; i++) {
-        if (speakSessionRef.current !== sessionId) return;
-        const url = await nextPromise;
-        if (speakSessionRef.current !== sessionId) return;
-
-        // Pre-fetch next chunk while current plays
-        nextPromise = i + 1 < chunks.length ? fetchGeminiTtsUrl(chunks[i + 1], apiKey) : null;
-
-        if (!url) break;
-        playedAny = true;
-        await new Promise<void>((resolve) => {
-          const audio = new Audio(url);
-          audioRef.current = audio;
-          audio.onended = () => resolve();
-          audio.onerror = () => resolve();
-          audio.play().catch(() => resolve());
-        });
-      }
-
-      if (playedAny) {
-        if (speakSessionRef.current === sessionId) setSpeakingIdx(null);
-        return;
-      }
-    }
-
-    if (speakSessionRef.current !== sessionId) return;
     if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
       const chunks = splitTtsChunks(text);
       const voices = window.speechSynthesis.getVoices();
@@ -388,18 +357,20 @@ export function RouteAiAssistant() {
         voices.find((v) => v.name.toLowerCase().includes('piseth')) ||
         voices.find((v) => v.lang.toLowerCase().startsWith('km'));
 
-      for (const chunk of chunks) {
-        if (speakSessionRef.current !== sessionId) return;
-        await new Promise<void>((resolve) => {
-          const utter = new SpeechSynthesisUtterance(chunk);
-          if (khVoice) utter.voice = khVoice;
-          utter.lang = khVoice?.lang || 'km-KH';
-          utter.onend = () => resolve();
-          utter.onerror = () => resolve();
-          window.speechSynthesis.speak(utter);
-        });
-      }
-      if (speakSessionRef.current === sessionId) setSpeakingIdx(null);
+      chunks.forEach((chunk, cIdx) => {
+        const utter = new SpeechSynthesisUtterance(chunk);
+        if (khVoice) utter.voice = khVoice;
+        utter.lang = khVoice?.lang || 'km-KH';
+        if (cIdx === chunks.length - 1) {
+          utter.onend = () => {
+            if (speakSessionRef.current === sessionId) setSpeakingIdx(null);
+          };
+          utter.onerror = () => {
+            if (speakSessionRef.current === sessionId) setSpeakingIdx(null);
+          };
+        }
+        window.speechSynthesis.speak(utter);
+      });
     } else {
       setSpeakingIdx(null);
       toast('ឧបករណ៍នេះមិនគាំទ្រការអានសំឡេងទេ', 'error');

@@ -2,7 +2,7 @@
 
 import { useState, useRef, useEffect } from 'react';
 import { usePathname } from 'next/navigation';
-import { X, ArrowUp, Loader2, Sparkles } from 'lucide-react';
+import { X, ArrowUp, Loader2 } from 'lucide-react';
 import { useBooksStore } from '@/store/books.store';
 import { useHabitSavingStore, getHabitStreak } from '@/store/habitSaving.store';
 import { useDialogsStore } from '@/store/dialogs.store';
@@ -278,35 +278,27 @@ export function RouteAiAssistant() {
                 e.preventDefault();
                 void sendMessage();
               }}
-              className="p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] border-t border-tg-border/15"
+              className="p-2.5 border-t border-tg-border/15"
             >
-              <div className="bg-tg-surface border border-tg-border/20 rounded-2xl p-2.5 shadow-sm focus-within:border-tg-blue/60 transition-colors">
-                <div className="flex items-center gap-1.5 mb-2">
-                  <span className="inline-flex items-center gap-1 text-[11px] font-medium px-2 py-0.5 rounded-md bg-tg-blue/12 text-tg-blue shrink-0">
-                    @{meta.label}
-                  </span>
-                  <input
-                    type="text"
-                    value={input}
-                    onChange={(e) => setInput(e.target.value)}
-                    placeholder={`Ask about ${meta.label}...`}
-                    className="flex-1 min-w-0 bg-transparent text-xs text-tg-text placeholder:text-tg-text-hint focus:outline-none"
-                  />
-                </div>
-                <div className="flex items-center justify-between pt-1">
-                  <div className="inline-flex items-center gap-1.5 text-[11px] font-medium px-2.5 py-1 rounded-full bg-tg-bg/80 border border-tg-border/15 text-tg-text-secondary">
-                    <Sparkles className="w-3 h-3 text-tg-blue" />
-                    <span>Gemini 2.5 Flash</span>
-                  </div>
-                  <button
-                    type="submit"
-                    disabled={loading || !input.trim()}
-                    className="w-8 h-8 rounded-full bg-tg-blue text-white flex items-center justify-center disabled:opacity-35 shrink-0 active:scale-95 transition-transform"
-                    aria-label="Send"
-                  >
-                    {loading ? <Loader2 className="w-4 h-4 animate-spin" /> : <ArrowUp className="w-4 h-4" />}
-                  </button>
-                </div>
+              <div className="bg-tg-surface border border-tg-border/20 rounded-2xl px-3 py-2 shadow-sm focus-within:border-tg-blue/60 transition-colors flex items-center gap-2">
+                <span className="inline-flex items-center text-[11px] font-medium px-2 py-0.5 rounded-md bg-tg-blue/12 text-tg-blue shrink-0">
+                  @{meta.label}
+                </span>
+                <input
+                  type="text"
+                  value={input}
+                  onChange={(e) => setInput(e.target.value)}
+                  placeholder={`Ask about ${meta.label}...`}
+                  className="flex-1 min-w-0 bg-transparent text-xs text-tg-text placeholder:text-tg-text-hint focus:outline-none"
+                />
+                <button
+                  type="submit"
+                  disabled={loading || !input.trim()}
+                  className="w-8 h-8 rounded-full bg-tg-blue text-white flex items-center justify-center disabled:opacity-35 shrink-0 active:scale-95 transition-transform"
+                  aria-label="Send"
+                >
+                  {loading ? <Loader2 className="w-4 h-4 animate-spin" /> : <ArrowUp className="w-4 h-4" />}
+                </button>
               </div>
             </form>
           </div>

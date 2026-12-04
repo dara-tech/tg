@@ -14,8 +14,6 @@ import { LocationPreviewModal, type LocationPreviewData } from '@/components/ui/
 import { MessageSkeletonList } from '@/components/ui/Skeleton';
 import { ChatWallpaperLayer } from '@/components/ui/ChatWallpaperLayer';
 import { MessageBubble } from './MessageBubble';
-import { ChatGraphModal } from './ChatGraphModal';
-import { BarChart2 } from 'lucide-react';
 import { MessageInput }  from './MessageInput';
 import { ForumTopicsSheet, type ForumTopicItem } from './ForumTopicsSheet';
 import { ForumTopicsView } from './ForumTopicsView';
@@ -273,7 +271,6 @@ export default function ConversationScreen() {
   const [searchOpen, setSearchOpen] = useState(() =>
     typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('search') === '1'
   );
-  const [graphOpen, setGraphOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   const [menuOpen, setMenuOpen] = useState(false);
   const [muted, setMuted] = useState(chatMeta.isMuted);
@@ -1253,13 +1250,6 @@ export default function ConversationScreen() {
 
         <div className="flex items-center gap-1.5 shrink-0">
           <button
-            onClick={() => setGraphOpen(true)}
-            className="w-[34px] h-[34px] rounded-full bg-tg-surface/70 border border-tg-border/20 flex items-center justify-center text-tg-text-secondary active:opacity-60 transition-opacity"
-            aria-label="Chat Graph"
-          >
-            <BarChart2 className="w-4 h-4" />
-          </button>
-          <button
             onClick={() => { setSearchOpen((v) => !v); setSearchQuery(''); }}
             className="w-8.5 h-8.5 w-[34px] h-[34px] rounded-full bg-tg-surface/70 border border-tg-border/20 flex items-center justify-center text-tg-text-secondary active:opacity-60 transition-opacity"
             aria-label="Search chat"
@@ -1768,12 +1758,6 @@ export default function ConversationScreen() {
           })}
         </div>
       </BottomSheet>
-      <ChatGraphModal
-        open={graphOpen}
-        onClose={() => setGraphOpen(false)}
-        title="Chat"
-        messages={messages}
-      />
     </div>
   );
 }

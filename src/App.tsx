@@ -17,6 +17,7 @@ import ChatListScreen from './features/chat-list/ChatListScreen';
 import AuthScreen from './features/authentication/AuthScreen';
 import ConversationScreen from './features/conversations/ConversationScreen';
 import { ErrorBoundary } from './components/ui/ErrorBoundary';
+import { RouteAiAssistant } from './components/ai/RouteAiAssistant';
 
 import ToolsScreen from './features/tools/ToolsScreen';
 import AiScreen from './features/ai/AiScreen';
@@ -37,7 +38,6 @@ import HabitSavingScreen from './features/habits/HabitSavingScreen';
 import NotesScreen from './features/notes/NotesScreen';
 import BookHubScreen from './features/books/BookHubScreen';
 import MonthlySpendingScreen from './features/spending/MonthlySpendingScreen';
-import ChatAnalyticsScreen from './features/analytics/ChatAnalyticsScreen';
 import { GlobalYouTubePlayer } from './components/youtube/GlobalYouTubePlayer';
 
 function RouteLoadingFallback() {
@@ -283,7 +283,6 @@ export default function App() {
                 <Route path="/notes" element={<NotesScreen />} />
                 <Route path="/books" element={<BookHubScreen />} />
                 <Route path="/spending" element={<MonthlySpendingScreen />} />
-        <Route path="/analytics" element={<ChatAnalyticsScreen />} />
                 <Route path="/youtube" element={<YouTubeScreen />} />
                 <Route path="/dailymotion" element={<DailymotionScreen />} />
                 <Route path="/transcribe" element={<VoiceTranscribeScreen />} />
@@ -297,6 +296,9 @@ export default function App() {
 
         {/* Global floating Picture-in-Picture & background YouTube player */}
         <GlobalYouTubePlayer />
+
+        {/* Global route-aware AI assistant */}
+        <RouteAiAssistant />
 
         {/* Global bottom navigation */}
         <BottomNav />

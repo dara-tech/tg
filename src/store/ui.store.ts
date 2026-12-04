@@ -89,65 +89,6 @@ export interface KhmerFontMeta {
 export type VoiceModelId = 'edge-piseth' | 'gemini-live' | 'google-translate' | 'native';
 export type VoiceAlertPersona = 'slang' | 'assistant' | 'cute' | 'minimal';
 
-export type EnglishFontId =
-  | 'google-sans'
-  | 'inter'
-  | 'system'
-  | 'roboto'
-  | 'jakarta'
-  | 'poppins'
-  | 'jetbrains-mono';
-
-export interface EnglishFontMeta {
-  name: string;
-  category: string;
-  stack: string;
-  googleQuery?: string;
-}
-
-export const ENGLISH_FONTS: Record<EnglishFontId, EnglishFontMeta> = {
-  'google-sans': {
-    name: 'Google Sans',
-    category: 'Default',
-    stack: '"Google Sans", "Google Sans Text", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto',
-  },
-  inter: {
-    name: 'Inter',
-    category: 'Modern UI',
-    stack: '"Inter", -apple-system, BlinkMacSystemFont, sans-serif',
-    googleQuery: 'Inter:wght@400;500;600;700',
-  },
-  system: {
-    name: 'SF Pro / System',
-    category: 'Native',
-    stack: '-apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto',
-  },
-  roboto: {
-    name: 'Roboto',
-    category: 'Clean',
-    stack: '"Roboto", -apple-system, BlinkMacSystemFont, sans-serif',
-    googleQuery: 'Roboto:wght@400;500;700',
-  },
-  jakarta: {
-    name: 'Plus Jakarta Sans',
-    category: 'Rounded',
-    stack: '"Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, sans-serif',
-    googleQuery: 'Plus+Jakarta+Sans:wght@400;500;600;700',
-  },
-  poppins: {
-    name: 'Poppins',
-    category: 'Geometric',
-    stack: '"Poppins", -apple-system, BlinkMacSystemFont, sans-serif',
-    googleQuery: 'Poppins:wght@400;500;600;700',
-  },
-  'jetbrains-mono': {
-    name: 'JetBrains Mono',
-    category: 'Monospace',
-    stack: '"JetBrains Mono", ui-monospace, SFMono-Regular, monospace',
-    googleQuery: 'JetBrains+Mono:wght@400;500;600;700',
-  },
-};
-
 export const KHMER_FONTS: Record<KhmerFontId, KhmerFontMeta> = {
   'krasar':              { name: 'Krasar (EPR Custom)', googleFamily: 'Krasar',              query: 'Kantumruy+Pro:wght@400;700',       category: 'Sans' },
   'kantumruy-pro':       { name: 'Kantumruy Pro',       googleFamily: 'Kantumruy Pro',       query: 'Kantumruy+Pro:wght@400;700',       category: 'Sans' },
@@ -218,7 +159,6 @@ interface UIState {
   bubbleStyle: BubbleStyleId;
   bubbleColor: string | null;
   khmerFont: KhmerFontId;
-  englishFont: EnglishFontId;
   chatWallpaper: ChatWallpaperId;
   chatWallpaperImage: string | null;
   chatWallpaperDim: number;
@@ -251,7 +191,6 @@ interface UIState {
   setBubbleStyle: (s: BubbleStyleId) => void;
   setBubbleColor: (c: string | null) => void;
   setKhmerFont: (f: KhmerFontId) => void;
-  setEnglishFont: (f: EnglishFontId) => void;
   setChatWallpaper: (w: ChatWallpaperId) => void;
   setChatWallpaperImage: (img: string | null) => void;
   setChatWallpaperDim: (dim: number) => void;
@@ -289,7 +228,6 @@ export const useUIStore = create<UIState>()(
       bubbleStyle: 'modern',
       bubbleColor: null,
       khmerFont: 'hanuman',
-      englishFont: 'google-sans',
       chatWallpaper: 'default',
       chatWallpaperImage: null,
       chatWallpaperDim: 20,
@@ -322,7 +260,6 @@ export const useUIStore = create<UIState>()(
       setBubbleStyle: (bubbleStyle) => set({ bubbleStyle }),
       setBubbleColor: (bubbleColor) => set({ bubbleColor }),
       setKhmerFont: (khmerFont) => set({ khmerFont }),
-      setEnglishFont: (englishFont) => set({ englishFont }),
       setChatWallpaper: (chatWallpaper) => set({ chatWallpaper }),
       setChatWallpaperImage: (chatWallpaperImage) => set({ chatWallpaperImage }),
       setChatWallpaperDim: (chatWallpaperDim) => set({ chatWallpaperDim }),
@@ -410,7 +347,6 @@ export const useUIStore = create<UIState>()(
         accent: s.accent,
         navStyle: s.navStyle,
         khmerFont: s.khmerFont,
-        englishFont: s.englishFont,
         chatWallpaper: s.chatWallpaper,
         chatWallpaperImage: s.chatWallpaperImage,
         chatWallpaperDim: s.chatWallpaperDim,

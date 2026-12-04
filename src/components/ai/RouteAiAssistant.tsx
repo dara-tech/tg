@@ -258,8 +258,20 @@ export function RouteAiAssistant() {
 
       {open && (
         <div
-          className="fixed inset-0 z-50 bg-black/40 backdrop-blur-xs flex items-end justify-center sm:items-center p-0 sm:p-4"
-          style={{ paddingBottom: 'var(--keyboard-height, 0px)' }}
+          className="fixed inset-x-0 z-50 bg-black/40 backdrop-blur-xs flex items-end justify-center sm:items-center p-0 sm:p-4"
+          style={
+            viewport
+              ? {
+                  top: `${viewport.top}px`,
+                  height: `${viewport.height}px`,
+                  paddingBottom: 'var(--keyboard-height, 0px)',
+                }
+              : {
+                  top: 0,
+                  bottom: 0,
+                  paddingBottom: 'var(--keyboard-height, 0px)',
+                }
+          }
         >
           <div className="w-full max-w-md bg-tg-bg text-tg-text rounded-t-3xl sm:rounded-3xl border border-tg-border/20 shadow-2xl flex flex-col max-h-[85%] overflow-hidden">
             <div className="px-4 py-3 border-b border-tg-border/15 flex items-center justify-between">
@@ -331,8 +343,8 @@ export function RouteAiAssistant() {
                 e.preventDefault();
                 void sendMessage();
               }}
-              className={`border-t border-tg-border/15 ${
-                isKeyboardOpen ? 'px-2 pt-1 pb-0.5' : 'px-2.5 pt-2.5 pb-[max(1rem,env(safe-area-inset-bottom))]'
+              className={`p-2.5 border-t border-tg-border/15 ${
+                isKeyboardOpen ? 'pb-2.5' : 'pb-[max(1rem,env(safe-area-inset-bottom))]'
               }`}
             >
               <div className="bg-tg-surface border border-tg-border/20 rounded-full pl-4 pr-2 py-1.5 shadow-sm focus-within:border-tg-blue/60 transition-colors flex items-center gap-2">

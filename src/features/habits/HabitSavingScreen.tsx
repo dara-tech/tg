@@ -1,5 +1,5 @@
 'use client';
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
   ChevronLeft,
@@ -45,6 +45,19 @@ export default function HabitSavingScreen() {
     targetDate: string;
     monthlyAmount: string;
   } | null>(null);
+  const [vvHeight, setVvHeight] = useState<number | null>(null);
+
+  useEffect(() => {
+    if (!editingGoal || typeof window === 'undefined' || !window.visualViewport) {
+      setVvHeight(null);
+      return;
+    }
+    const vv = window.visualViewport;
+    const sync = () => setVvHeight(vv.height);
+    sync();
+    vv.addEventListener('resize', sync);
+    return () => vv.removeEventListener('resize', sync);
+  }, [editingGoal]);
 
   const todayKey = toDateKey(new Date());
 
@@ -503,7 +516,10 @@ export default function HabitSavingScreen() {
       </div>
 
       {editingGoal && (
-        <div className="fixed inset-0 z-50 bg-black/40 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4">
+        <div
+          className="fixed inset-x-0 top-0 z-50 bg-black/40 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4"
+          style={vvHeight ? { height: `${vvHeight}px` } : { bottom: 0 }}
+        >
           <form
             onSubmit={(e) => {
               e.preventDefault();

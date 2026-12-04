@@ -163,7 +163,10 @@ export function RouteAiAssistant() {
       )}
 
       {open && (
-        <div className="fixed inset-0 z-50 bg-black/40 backdrop-blur-xs flex items-end justify-center sm:items-center p-0 sm:p-4">
+        <div
+          className="fixed inset-0 z-50 bg-black/40 backdrop-blur-xs flex items-end justify-center sm:items-center p-0 sm:p-4 transition-[padding] duration-150"
+          style={{ paddingBottom: 'var(--keyboard-height, 0px)' }}
+        >
           <div className="w-full max-w-md bg-tg-bg text-tg-text rounded-t-3xl sm:rounded-3xl border border-tg-border/20 shadow-2xl flex flex-col max-h-[80vh] overflow-hidden">
             <div className="px-4 py-3 border-b border-tg-border/15 flex items-center justify-between">
               <div className="flex items-center gap-2">

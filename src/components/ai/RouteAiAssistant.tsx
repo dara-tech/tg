@@ -155,6 +155,7 @@ export function RouteAiAssistant() {
   const [messages, setMessages] = useState<ChatMsg[]>([]);
   const [viewport, setViewport] = useState<{ top: number; height: number } | null>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
+  const inputRef = useRef<HTMLInputElement>(null);
 
   const meta = getRouteMeta(pathname);
 
@@ -200,6 +201,7 @@ export function RouteAiAssistant() {
     const nextMessages: ChatMsg[] = [...messages, { role: 'user', text: query }];
     setMessages(nextMessages);
     if (!textOverride) setInput('');
+    inputRef.current?.focus();
     setLoading(true);
 
     try {
@@ -345,6 +347,7 @@ export function RouteAiAssistant() {
                   @{meta.label}
                 </span>
                 <input
+                  ref={inputRef}
                   type="text"
                   value={input}
                   onChange={(e) => setInput(e.target.value)}
@@ -354,6 +357,8 @@ export function RouteAiAssistant() {
                 <button
                   type="submit"
                   disabled={loading || !input.trim()}
+                  onMouseDown={(e) => e.preventDefault()}
+                  onTouchStart={(e) => e.preventDefault()}
                   className="w-8 h-8 rounded-full bg-tg-blue text-white flex items-center justify-center disabled:opacity-35 shrink-0 active:scale-95 transition-transform"
                   aria-label="Send"
                 >

@@ -61,6 +61,15 @@ export const TOOLS_APPS: ToolAppItem[] = [
     route: '/books',
   },
   {
+    id: 'nchads-contacts',
+    name: 'NCHADS Contacts',
+    khmerName: 'លេខទំនាក់ទំនង NCHADS',
+    iconSrc: '/icons/tool-gear.png',
+    hoverBorder: 'group-hover:border-blue-400/50',
+    hoverColor: 'group-hover:text-blue-500',
+    route: '/nchads-contacts',
+  },
+  {
     id: 'ai',
     name: 'Ask AI',
     khmerName: 'សួរ AI',

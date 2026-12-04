@@ -18,6 +18,7 @@ import AuthScreen from './features/authentication/AuthScreen';
 import ConversationScreen from './features/conversations/ConversationScreen';
 import { ErrorBoundary } from './components/ui/ErrorBoundary';
 import { RouteAiAssistant } from './components/ai/RouteAiAssistant';
+import NchadsContactsScreen from './features/nchads/NchadsContactsScreen';
 
 import ToolsScreen from './features/tools/ToolsScreen';
 import AiScreen from './features/ai/AiScreen';
@@ -289,6 +290,7 @@ export default function App() {
                 <Route path="/camera" element={<PhotographyScreen />} />
                 <Route path="/photography" element={<PhotographyScreen />} />
                 <Route path="/ask-ai" element={<RouteAiAssistant />} />
+                <Route path="/nchads-contacts" element={<NchadsContactsScreen />} />
                 <Route path="*" element={<Navigate to="/dialogs" replace />} />
               </Routes>
             </Suspense>

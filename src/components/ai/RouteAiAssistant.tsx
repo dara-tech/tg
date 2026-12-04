@@ -4,7 +4,7 @@ import { useState, useRef, useEffect } from 'react';
 import { usePathname } from 'next/navigation';
 import { X, Send, Loader2 } from 'lucide-react';
 import { useBooksStore } from '@/store/books.store';
-import { useHabitSavingStore } from '@/store/habitSaving.store';
+import { useHabitSavingStore, getHabitStreak } from '@/store/habitSaving.store';
 import { useDialogsStore } from '@/store/dialogs.store';
 import { useUIStore } from '@/store/ui.store';
 import { toast } from '@/components/ui/Toast';
@@ -59,12 +59,19 @@ function getRouteContext(pathname: string): string {
       parts.push(
         `Books (${books.length}): ${books
           .slice(0, 8)
-          .map((b) => `"${b.title}" (p.${(b.currentPage || 0) + 1}/${b.totalPages})`)
+          .map((b) => `"${b.title}" (p.${(b.currentPage || 0) + 1}/${b.pages?.length || 0})`)
           .join(', ')}`
       );
     } else if (pathname.includes('/habits')) {
       const h = useHabitSavingStore.getState();
-      parts.push(`Habits: streak=${h.streakDays}, bestStreak=${h.bestStreak}, saved=$${h.totalSaved}`);
+      const habitsSummary = h.habits
+        .slice(0, 6)
+        .map((habit) => `"${habit.title}" (${getHabitStreak(habit.completedDates)}d streak)`)
+        .join(', ');
+      const totalSaved = h.savingGoals.reduce((sum, g) => sum + (g.currentAmount || 0), 0);
+      parts.push(
+        `Habits (${h.habits.length}): ${habitsSummary || 'none'}; Saving goals (${h.savingGoals.length}): $${totalSaved} saved`
+      );
     } else if (pathname.includes('/erp') || pathname.includes('/spending')) {
       const meta = localStorage.getItem('tg_bank_statement_meta_v1');
       if (meta) parts.push(`Bank Statement Meta: ${meta.slice(0, 600)}`);

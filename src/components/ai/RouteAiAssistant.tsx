@@ -382,20 +382,24 @@ export function RouteAiAssistant() {
 
     if (speakSessionRef.current !== sessionId) return;
     if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
-      const utter = new SpeechSynthesisUtterance(text);
+      const chunks = splitTtsChunks(text);
       const voices = window.speechSynthesis.getVoices();
       const khVoice =
         voices.find((v) => v.name.toLowerCase().includes('piseth')) ||
         voices.find((v) => v.lang.toLowerCase().startsWith('km'));
-      if (khVoice) utter.voice = khVoice;
-      utter.lang = khVoice?.lang || 'km-KH';
-      utter.onend = () => {
-        if (speakSessionRef.current === sessionId) setSpeakingIdx(null);
-      };
-      utter.onerror = () => {
-        if (speakSessionRef.current === sessionId) setSpeakingIdx(null);
-      };
-      window.speechSynthesis.speak(utter);
+
+      for (const chunk of chunks) {
+        if (speakSessionRef.current !== sessionId) return;
+        await new Promise<void>((resolve) => {
+          const utter = new SpeechSynthesisUtterance(chunk);
+          if (khVoice) utter.voice = khVoice;
+          utter.lang = khVoice?.lang || 'km-KH';
+          utter.onend = () => resolve();
+          utter.onerror = () => resolve();
+          window.speechSynthesis.speak(utter);
+        });
+      }
+      if (speakSessionRef.current === sessionId) setSpeakingIdx(null);
     } else {
       setSpeakingIdx(null);
       toast('ឧបករណ៍នេះមិនគាំទ្រការអានសំឡេងទេ', 'error');

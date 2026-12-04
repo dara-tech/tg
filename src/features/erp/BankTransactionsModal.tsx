@@ -39,7 +39,7 @@ export interface BankTransaction {
   description: string;
   counterparty?: string;
   reference?: string;
-  category: 'income' | 'expense' | 'payroll' | 'invoice' | 'transfer';
+  category: 'income' | 'expense' | 'payroll' | 'invoice' | 'transfer' | 'saving';
   source?: 'manual' | 'csv' | 'erp';
 }
 
@@ -159,6 +159,7 @@ export function detectBankBrand(note: string, desc = ''): BankTransaction['bank'
 export function detectCategory(desc: string, isDebit: boolean): BankTransaction['category'] {
   if (!isDebit) return 'income';
   const u = desc.toUpperCase();
+  if (['PRINCIPAL TRANSFERRED TO TERM', 'TERM DEPOSIT', 'FIXED DEPOSIT', 'SAVING', 'SAVINGS'].some((k) => u.includes(k))) return 'saving';
   if (['SALARY', 'PAYROLL', 'INCOME', 'DEPOSIT', 'TOPUP', 'INTEREST'].some((k) => u.includes(k))) return 'income';
   if (['BILL', 'ELECTRIC', 'WATER', 'INTERNET', 'WIFI', 'MOBILE', 'PHONE', 'CELLCARD', 'SMART'].some((k) => u.includes(k))) return 'invoice';
   if (['KHQR', 'TRANSFER', 'PAID TO', 'SEND TO', 'ABA', 'ACLEDA', 'WING', 'CANADIA', 'PAYMENT'].some((k) => u.includes(k))) return 'transfer';

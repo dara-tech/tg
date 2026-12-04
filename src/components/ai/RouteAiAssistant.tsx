@@ -139,10 +139,29 @@ function getRouteContext(pathname: string): string {
     } else if (pathname.includes('/notes')) {
       const rawNotes = localStorage.getItem('tg_notes_v1') || localStorage.getItem('notes-storage');
       if (rawNotes) parts.push(`Notes snapshot: ${rawNotes.slice(0, 1200)}`);
-    } else if (pathname.includes('/dialogs')) {
+    } else {
       const dialogs = useDialogsStore.getState().dialogs || [];
-      const unread = dialogs.filter((d) => d.unreadCount > 0).length;
-      parts.push(`Chats: ${dialogs.length} total, ${unread} unread`);
+      const unreadDialogs = dialogs.filter((d) => d.unreadCount > 0);
+      parts.push(`Chats: ${dialogs.length} total, ${unreadDialogs.length} unread`);
+      if (unreadDialogs.length > 0) {
+        parts.push(
+          `Unread chats:\n${unreadDialogs
+            .slice(0, 15)
+            .map(
+              (d) =>
+                `- ${d.title} (${d.unreadCount} unread): "${(d.lastMessage || '').slice(0, 120)}"`
+            )
+            .join('\n')}`
+        );
+      }
+      if (dialogs.length > 0) {
+        parts.push(
+          `Recent chats:\n${dialogs
+            .slice(0, 12)
+            .map((d) => `- ${d.title}: "${(d.lastMessage || '').slice(0, 100)}"`)
+            .join('\n')}`
+        );
+      }
     }
   } catch {}
   return parts.join('\n');

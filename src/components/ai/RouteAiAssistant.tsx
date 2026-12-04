@@ -14,6 +14,66 @@ interface ChatMsg {
   text: string;
 }
 
+function renderInlineMarkdown(text: string) {
+  const parts = text.split(/(\*\*[^*]+\*\*|`[^`]+`)/g);
+  return parts.map((part, i) => {
+    if (part.startsWith('**') && part.endsWith('**')) {
+      return (
+        <strong key={i} className="font-semibold">
+          {part.slice(2, -2)}
+        </strong>
+      );
+    }
+    if (part.startsWith('`') && part.endsWith('`')) {
+      return (
+        <code key={i} className="px-1 py-0.5 rounded bg-tg-bg/80 font-mono text-[11px]">
+          {part.slice(1, -1)}
+        </code>
+      );
+    }
+    return part;
+  });
+}
+
+function renderFormattedMessage(text: string) {
+  const lines = text.split('\n');
+  return (
+    <div className="space-y-1.5">
+      {lines.map((line, idx) => {
+        const trimmed = line.trim();
+        if (!trimmed) return <div key={idx} className="h-1" />;
+        if (/^#{1,3}\s+/.test(trimmed)) {
+          return (
+            <div key={idx} className="font-semibold text-[13px] pt-0.5">
+              {renderInlineMarkdown(trimmed.replace(/^#{1,3}\s+/, ''))}
+            </div>
+          );
+        }
+        if (/^[-*]\s+/.test(trimmed)) {
+          return (
+            <div key={idx} className="flex items-start gap-1.5 pl-1">
+              <span className="text-tg-blue mt-0.5">•</span>
+              <span className="flex-1">{renderInlineMarkdown(trimmed.replace(/^[-*]\s+/, ''))}</span>
+            </div>
+          );
+        }
+        if (/^\d+\.\s+/.test(trimmed)) {
+          const match = trimmed.match(/^(\d+\.)\s+(.*)$/);
+          if (match) {
+            return (
+              <div key={idx} className="flex items-start gap-1.5 pl-1">
+                <span className="text-tg-blue font-medium shrink-0">{match[1]}</span>
+                <span className="flex-1">{renderInlineMarkdown(match[2])}</span>
+              </div>
+            );
+          }
+        }
+        return <p key={idx}>{renderInlineMarkdown(line)}</p>;
+      })}
+    </div>
+  );
+}
+
 function getRouteMeta(pathname: string): { label: string; chips: string[] } {
   if (pathname.includes('/books')) {
     return {
@@ -254,13 +314,13 @@ export function RouteAiAssistant() {
                   className={`flex ${m.role === 'user' ? 'justify-end' : 'justify-start'}`}
                 >
                   <div
-                    className={`max-w-[85%] rounded-2xl px-3.5 py-2 text-xs whitespace-pre-wrap leading-relaxed ${
+                    className={`max-w-[85%] rounded-2xl px-3.5 py-2 text-xs leading-relaxed ${
                       m.role === 'user'
-                        ? 'bg-tg-blue text-white'
+                        ? 'bg-tg-blue text-white whitespace-pre-wrap'
                         : 'bg-tg-surface border border-tg-border/15 text-tg-text'
                     }`}
                   >
-                    {m.text}
+                    {m.role === 'assistant' ? renderFormattedMessage(m.text) : m.text}
                   </div>
                 </div>
               ))}

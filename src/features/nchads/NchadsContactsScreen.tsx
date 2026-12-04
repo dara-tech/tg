@@ -10,6 +10,8 @@ import initialContacts from './nchadsContacts.json';
 export interface NchadsContact {
   id: number;
   no: string;
+  province?: string;
+  siteCode?: string;
   name: string;
   position: string;
   phone: string;
@@ -42,24 +44,49 @@ export default function NchadsContactsScreen() {
 
   const [query, setQuery] = useState('');
   const [filter, setFilter] = useState<'all' | 'data-entry' | 'pdmo' | 'dmo'>('all');
+  const [selectedProvince, setSelectedProvince] = useState<string>('all');
+  const [selectedSite, setSelectedSite] = useState<string>('all');
+
+  const provinces = useMemo(() => {
+    const set = new Set<string>();
+    contacts.forEach((c) => {
+      if (c.province) set.add(c.province);
+    });
+    return Array.from(set);
+  }, [contacts]);
+
+  const sites = useMemo(() => {
+    const map = new Map<string, string>();
+    contacts.forEach((c) => {
+      if (selectedProvince !== 'all' && c.province !== selectedProvince) return;
+      if (c.siteCode) {
+        map.set(c.siteCode, `${c.siteCode}${c.position ? ` • ${c.position}` : ''}`);
+      }
+    });
+    return Array.from(map.entries()).map(([code, label]) => ({ code, label }));
+  }, [contacts, selectedProvince]);
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
     return contacts.filter((c) => {
+      if (selectedProvince !== 'all' && c.province !== selectedProvince) return false;
+      if (selectedSite !== 'all' && c.siteCode !== selectedSite) return false;
       const pos = c.position.toLowerCase();
-      if (filter === 'data-entry' && !pos.includes('data entry')) return false;
+      if (filter === 'data-entry' && !pos.includes('data entry') && !pos.includes('dec')) return false;
       if (filter === 'pdmo' && !pos.includes('pdmo')) return false;
       if (filter === 'dmo' && !pos.includes('dmo') && !pos.includes('data management')) return false;
       if (!q) return true;
       return (
         c.name.toLowerCase().includes(q) ||
         pos.includes(q) ||
+        (c.province || '').toLowerCase().includes(q) ||
+        (c.siteCode || '').toLowerCase().includes(q) ||
         c.phone.toLowerCase().includes(q) ||
         c.otherPhone.toLowerCase().includes(q) ||
         c.email.toLowerCase().includes(q)
       );
     });
-  }, [contacts, query, filter]);
+  }, [contacts, query, filter, selectedProvince, selectedSite]);
 
   const handleImportExcel = async (file: File) => {
     try {
@@ -160,6 +187,36 @@ export default function NchadsContactsScreen() {
           )}
         </div>
 
+        <div className="grid grid-cols-2 gap-2">
+          <select
+            value={selectedProvince}
+            onChange={(e) => {
+              setSelectedProvince(e.target.value);
+              setSelectedSite('all');
+            }}
+            className="bg-tg-surface border border-tg-border/20 rounded-xl px-2.5 py-1.5 text-[11px] text-tg-text focus:outline-none truncate"
+          >
+            <option value="all">All Provinces ({provinces.length})</option>
+            {provinces.map((p) => (
+              <option key={p} value={p}>
+                {p}
+              </option>
+            ))}
+          </select>
+          <select
+            value={selectedSite}
+            onChange={(e) => setSelectedSite(e.target.value)}
+            className="bg-tg-surface border border-tg-border/20 rounded-xl px-2.5 py-1.5 text-[11px] text-tg-text focus:outline-none truncate"
+          >
+            <option value="all">All Sites ({sites.length})</option>
+            {sites.map((s) => (
+              <option key={s.code} value={s.code}>
+                {s.label}
+              </option>
+            ))}
+          </select>
+        </div>
+
         <div className="flex gap-1.5 overflow-x-auto no-scrollbar">
           {[
             { id: 'all', label: 'All' },
@@ -196,7 +253,13 @@ export default function NchadsContactsScreen() {
                 <div className="min-w-0">
                   <p className="text-sm font-semibold truncate">{c.name || 'Unnamed'}</p>
                   {c.position && (
-                    <p className="text-[11px] text-tg-blue font-medium mt-0.5">{c.position}</p>
+                    <p className="text-[11px] text-tg-blue font-medium mt-0.5">
+                      {c.position}
+                      {c.siteCode ? ` • ${c.siteCode}` : ''}
+                    </p>
+                  )}
+                  {c.province && (
+                    <p className="text-[10px] text-tg-text-secondary mt-0.5">{c.province}</p>
                   )}
                 </div>
                 <span className="text-[10px] text-tg-text-hint px-2 py-0.5 rounded-full bg-tg-bg shrink-0">

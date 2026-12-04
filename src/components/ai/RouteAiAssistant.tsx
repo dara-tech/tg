@@ -342,8 +342,8 @@ export function RouteAiAssistant() {
               }}
               className="p-2.5 border-t border-tg-border/15"
             >
-              <div className="bg-tg-surface border border-tg-border/20 rounded-2xl px-3 py-2 shadow-sm focus-within:border-tg-blue/60 transition-colors flex items-center gap-2">
-                <span className="inline-flex items-center text-[11px] font-medium px-2 py-0.5 rounded-md bg-tg-blue/12 text-tg-blue shrink-0">
+              <div className="bg-tg-surface border border-tg-border/20 rounded-full px-3 py-1.5 shadow-sm focus-within:border-tg-blue/60 transition-colors flex items-center gap-2">
+                <span className="inline-flex items-center text-[11px] font-medium px-2.5 py-0.5 rounded-full bg-tg-blue/12 text-tg-blue shrink-0">
                   @{meta.label}
                 </span>
                 <input

@@ -185,191 +185,127 @@ export function StreakRoadmap({
             </div>
           </header>
 
-          <div className="flex-1 min-h-0 overflow-y-auto p-4 pb-[max(2rem,env(safe-area-inset-bottom))] space-y-5">
-            {/* Hero Flame */}
-            <div className="flex flex-col items-center justify-center pt-2 pb-1">
+          <div className="flex-1 min-h-0 overflow-y-auto px-4 pb-[max(2rem,env(safe-area-inset-bottom))] space-y-4">
+            {/* Hero Flame + Streak Title */}
+            <div className="flex flex-col items-center justify-center text-center pt-1 pb-2 space-y-1.5">
               <img
                 src="https://cdn.jsdelivr.net/gh/microsoft/fluentui-emoji@main/assets/Fire/3D/fire_3d.png"
                 alt="Streak Flame"
                 className="w-16 h-16 object-contain mix-blend-multiply animate-[bounce_3s_ease-in-out_infinite]"
               />
+              <h2 className="text-xl font-bold text-tg-text">
+                {bestStreak} {bestStreak === 1 ? 'Day' : 'Days'} Streak
+              </h2>
+              <p className="text-xs text-tg-text-secondary">Your energy is getting stronger.</p>
             </div>
 
-            {/* 7-Day Weekly Streak Card */}
-            <div className="rounded-3xl bg-tg-surface border border-tg-border/15 p-4 shadow-sm space-y-3">
-              <div className="grid grid-cols-7 gap-2">
-                {['Sun', 'Mon', 'Tu', 'We', 'Th', 'Fr', 'Sat'].map((dayLabel, idx) => {
-                  const activeDays = bestStreak >= 7 ? 7 : bestStreak;
-                  const isDone = idx < activeDays;
-                  return (
-                    <div key={dayLabel} className="flex flex-col items-center gap-1.5">
-                      <span
-                        className={`text-[11px] font-medium ${
-                          isDone ? 'text-tg-blue font-semibold' : 'text-tg-text-hint'
-                        }`}
-                      >
-                        {dayLabel}
-                      </span>
-                      <div
-                        style={{ transitionDelay: `${idx * 60}ms` }}
-                        className={`w-full h-12 rounded-2xl border flex items-center justify-center transition-all duration-500 ${
-                          animateIn ? 'scale-100 opacity-100' : 'scale-90 opacity-0'
-                        } ${
-                          isDone
-                            ? 'bg-tg-blue/10 border-tg-blue/25'
-                            : 'bg-tg-bg/60 border-tg-border/15'
-                        }`}
-                      >
-                        {isDone && (
-                          <img
-                            src="https://cdn.jsdelivr.net/gh/microsoft/fluentui-emoji@main/assets/Fire/3D/fire_3d.png"
-                            alt="Done"
-                            className="w-6 h-6 object-contain"
-                          />
-                        )}
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
-              <div className="pt-2 border-t border-tg-border/10 flex items-center justify-between">
-                <span className="text-xs font-semibold text-tg-text flex items-center gap-1.5">
-                  <img
-                    src="https://cdn.jsdelivr.net/gh/microsoft/fluentui-emoji@main/assets/Fire/3D/fire_3d.png"
-                    alt="Fire"
-                    className="w-4 h-4 object-contain"
-                  />
-                  Days Streak!
-                </span>
-                <span className="text-sm font-mono font-bold text-tg-text">
-                  {String(bestStreak).padStart(2, '0')}
-                </span>
-              </div>
+            {/* Highest Streak Banner */}
+            <div className="rounded-t-2xl bg-tg-text text-tg-bg px-4 py-2 text-center text-[11px] font-medium flex items-center justify-center gap-1.5">
+              <span>You have the highest streak of <strong className="font-bold">{bestStreak} Days</strong></span>
+              <img
+                src="https://cdn.jsdelivr.net/gh/microsoft/fluentui-emoji@main/assets/Fire/3D/fire_3d.png"
+                alt="Fire"
+                className="w-3.5 h-3.5 object-contain"
+              />
             </div>
 
-            {/* Streak Challenge */}
-            <div className="space-y-2">
-              <h3 className="text-sm font-bold text-tg-text px-1">Streak Challenge</h3>
-              <div className="rounded-2xl bg-tg-surface border border-tg-border/15 p-3.5 shadow-sm space-y-2.5">
-                <div className="h-3 w-full rounded-full bg-tg-bg-secondary overflow-hidden">
-                  <div
-                    className="h-full rounded-full bg-tg-blue transition-all duration-700 ease-out"
-                    style={{
-                      width: animateIn
-                        ? `${Math.min(100, Math.round((Math.min(90, bestStreak) / 90) * 100))}%`
-                        : '0%',
-                    }}
-                  />
-                </div>
-                <div className="flex items-center justify-between text-[11px] text-tg-text-secondary font-medium">
-                  <span>90 days challenge</span>
-                  <span>Day {Math.min(90, bestStreak)} of 90</span>
-                </div>
+            {/* Monthly Calendar Card */}
+            <div className="-mt-4 rounded-2xl bg-tg-surface border border-tg-border/15 p-4 shadow-sm space-y-3">
+              <div className="text-center text-xs font-bold text-tg-text">
+                {new Date().toLocaleDateString('en-US', { month: 'long', year: 'numeric' })}
               </div>
-            </div>
+              <div className="grid grid-cols-7 gap-1 text-center text-[10px] font-medium text-tg-text-hint">
+                {['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].map((d) => (
+                  <span key={d}>{d}</span>
+                ))}
+              </div>
+              <div className="grid grid-cols-7 gap-y-2 gap-x-1 text-center">
+                {(() => {
+                  const now = new Date();
+                  const year = now.getFullYear();
+                  const month = now.getMonth();
+                  const todayDate = now.getDate();
+                  const firstDay = new Date(year, month, 1).getDay();
+                  const daysInMonth = new Date(year, month + 1, 0).getDate();
+                  const cells: React.ReactNode[] = [];
 
-            {/* Streak Stats 2-Column */}
-            <div className="grid grid-cols-2 gap-3">
-              <div className="rounded-2xl bg-tg-surface border border-tg-border/15 p-3.5 shadow-sm flex items-center gap-3">
-                <div className="w-9 h-9 rounded-full bg-tg-blue/10 flex items-center justify-center shrink-0">
-                  <img
-                    src="https://cdn.jsdelivr.net/gh/microsoft/fluentui-emoji@main/assets/Alarm%20clock/3D/alarm_clock_3d.png"
-                    alt="Started"
-                    className="w-6 h-6 object-contain"
-                  />
-                </div>
-                <div className="min-w-0">
-                  <div className="text-xs font-bold text-tg-text truncate">
-                    {new Date(Date.now() - Math.max(0, bestStreak - 1) * 86400000).toLocaleDateString('en-US', {
-                      month: 'short',
-                      day: 'numeric',
-                      year: 'numeric',
-                    })}
-                  </div>
-                  <div className="text-[11px] text-tg-text-hint">Streak started</div>
-                </div>
-              </div>
-              <div className="rounded-2xl bg-tg-surface border border-tg-border/15 p-3.5 shadow-sm flex items-center gap-3">
-                <div className="w-9 h-9 rounded-full bg-emerald-500/10 flex items-center justify-center shrink-0">
-                  <img
-                    src="https://cdn.jsdelivr.net/gh/microsoft/fluentui-emoji@main/assets/Trophy/3D/trophy_3d.png"
-                    alt="Record"
-                    className="w-6 h-6 object-contain"
-                  />
-                </div>
-                <div className="min-w-0">
-                  <div className="text-xs font-bold text-tg-text truncate">
-                    {bestStreak} {bestStreak === 1 ? 'day' : 'days'}
-                  </div>
-                  <div className="text-[11px] text-tg-text-hint">Streak record</div>
-                </div>
-              </div>
-            </div>
-
-            {/* Streak Milestones */}
-            <div className="space-y-3">
-              <h3 className="text-sm font-bold text-tg-text px-1">Streak milestones</h3>
-              <div className="grid grid-cols-4 gap-3">
-                {[1, 7, 14, 30].map((target) => {
-                  const reached = bestStreak >= target;
-                  const pct = Math.min(100, Math.round((bestStreak / target) * 100));
-                  const radius = 28;
-                  const circumference = 2 * Math.PI * radius;
-                  const offset = circumference - ((animateIn ? pct : 0) / 100) * circumference;
-                  const isSelected = selectedTarget === target;
-                  return (
-                    <button
-                      key={target}
-                      type="button"
-                      onClick={() => setSelectedTarget(target)}
-                      className={`flex flex-col items-center gap-1.5 transition-transform active:scale-95 ${
-                        isSelected ? 'scale-105' : ''
-                      }`}
-                    >
-                      <div className="relative w-16 h-16 flex items-center justify-center">
-                        <svg className="w-16 h-16 -rotate-90" viewBox="0 0 64 64">
-                          <circle
-                            cx="32"
-                            cy="32"
-                            r={radius}
-                            fill="none"
-                            stroke="currentColor"
-                            strokeWidth="4"
-                            className="text-tg-border/20"
-                          />
-                          <circle
-                            cx="32"
-                            cy="32"
-                            r={radius}
-                            fill="none"
-                            stroke="currentColor"
-                            strokeWidth="4"
-                            strokeLinecap="round"
-                            strokeDasharray={circumference}
-                            strokeDashoffset={offset}
-                            className={`transition-all duration-700 ease-out ${
-                              reached ? 'text-tg-blue' : 'text-tg-blue/60'
-                            }`}
-                          />
-                        </svg>
+                  for (let i = 0; i < firstDay; i++) {
+                    cells.push(<div key={`empty-${i}`} />);
+                  }
+                  for (let d = 1; d <= daysInMonth; d++) {
+                    const isToday = d === todayDate;
+                    const isDone = d < todayDate && todayDate - d <= bestStreak;
+                    const isFuture = d > todayDate;
+                    cells.push(
+                      <div key={d} className="flex flex-col items-center gap-1">
                         <span
-                          className={`absolute text-base font-bold ${
-                            reached ? 'text-tg-blue' : 'text-tg-text-secondary'
+                          className={`text-[10px] font-medium ${
+                            isToday ? 'text-tg-blue font-bold' : 'text-tg-text-secondary'
                           }`}
                         >
-                          {target}
+                          {isToday ? 'Today' : d}
                         </span>
+                        <div
+                          className={`w-7 h-7 rounded-full flex items-center justify-center ${
+                            isToday
+                              ? 'border-2 border-dashed border-tg-blue bg-tg-blue/10'
+                              : ''
+                          }`}
+                        >
+                          {isDone ? (
+                            <img
+                              src="https://cdn.jsdelivr.net/gh/microsoft/fluentui-emoji@main/assets/Fire/3D/fire_3d.png"
+                              alt="Done"
+                              className="w-5 h-5 object-contain mix-blend-multiply"
+                            />
+                          ) : isFuture ? (
+                            <span className="text-[11px] opacity-35">🔒</span>
+                          ) : !isToday ? (
+                            <span className="w-4 h-4 rounded-full border border-tg-border/30 flex items-center justify-center text-[8px] text-tg-text-hint">
+                              ✕
+                            </span>
+                          ) : null}
+                        </div>
                       </div>
-                      <span className="text-[11px] font-medium text-tg-text-secondary">
-                        {target} {target === 1 ? 'day' : 'days'}
+                    );
+                  }
+                  return cells;
+                })()}
+              </div>
+            </div>
+
+            {/* ALL BADGES */}
+            <div className="space-y-2.5 pt-1">
+              <h3 className="text-[11px] font-bold uppercase tracking-wider text-tg-text-secondary px-1">
+                All Badges
+              </h3>
+              <div className="grid grid-cols-5 gap-2.5">
+                {MILESTONES.map((m) => {
+                  const unlocked = currentHours >= m.hours;
+                  const isSelected = selectedTarget === (m.day ?? 0);
+                  return (
+                    <button
+                      key={m.hours}
+                      type="button"
+                      onClick={() => setSelectedTarget(m.day ?? 0)}
+                      className={`rounded-2xl p-2 bg-tg-surface border flex flex-col items-center gap-1 transition-transform active:scale-95 ${
+                        isSelected ? 'border-tg-blue' : 'border-tg-border/15'
+                      }`}
+                    >
+                      <img
+                        src={m.iconUrl}
+                        alt={m.title}
+                        className={`w-9 h-9 object-contain ${unlocked ? 'opacity-100' : 'opacity-35 grayscale'}`}
+                      />
+                      <span className="text-[9px] font-semibold text-tg-text-secondary truncate w-full text-center">
+                        {m.label}
                       </span>
-                      <span className="text-[9px] font-mono text-tg-text-hint">{pct}%</span>
                     </button>
                   );
                 })}
               </div>
               {(() => {
-                const m = MILESTONES.find((item) => item.day === selectedTarget);
+                const m = MILESTONES.find((item) => (item.day ?? 0) === selectedTarget);
                 if (!m) return null;
                 return (
                   <div className="rounded-2xl bg-tg-surface border border-tg-border/15 p-3 flex items-center gap-3 shadow-sm">
@@ -384,6 +320,15 @@ export function StreakRoadmap({
                 );
               })()}
             </div>
+
+            {/* Bottom Action */}
+            <button
+              type="button"
+              onClick={() => setShowFullMap(false)}
+              className="w-full py-3.5 rounded-2xl bg-emerald-500 text-white font-semibold text-sm shadow-sm active:scale-[0.99] transition-transform"
+            >
+              Back to Habit Tracker
+            </button>
           </div>
         </div>
       )}

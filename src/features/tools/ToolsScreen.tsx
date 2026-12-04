@@ -61,6 +61,15 @@ export const TOOLS_APPS: ToolAppItem[] = [
     route: '/books',
   },
   {
+    id: 'ai',
+    name: 'Ask AI',
+    khmerName: 'សួរ AI',
+    iconSrc: '/icons/ask-ai-clay.jpg',
+    hoverBorder: 'group-hover:border-blue-400/50',
+    hoverColor: 'group-hover:text-blue-500',
+    route: '/ai',
+  },
+  {
     id: 'spending',
     name: 'Spending',
     khmerName: 'ចំណាយប្រចាំខែ',

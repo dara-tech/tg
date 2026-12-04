@@ -1,10 +1,9 @@
 'use client';
 
 import { useState, useRef, useEffect } from 'react';
-import { usePathname } from 'next/navigation';
-import { X, Loader2, Orbit } from 'lucide-react';
+import { usePathname, useRouter } from 'next/navigation';
+import { ChevronLeft, Loader2 } from 'lucide-react';
 import { MessageInput } from '@/features/conversations/MessageInput';
-import { AiGraphModal } from './AiGraphModal';
 import { useBooksStore } from '@/store/books.store';
 import { useHabitSavingStore, getHabitStreak } from '@/store/habitSaving.store';
 import { useDialogsStore } from '@/store/dialogs.store';
@@ -186,44 +185,18 @@ function getRouteContext(pathname: string): string {
 
 export function RouteAiAssistant() {
   const pathname = usePathname() || '/';
-  const [open, setOpen] = useState(false);
-  const [graphOpen, setGraphOpen] = useState(false);
+  const router = useRouter();
   const [input, setInput] = useState('');
   const [loading, setLoading] = useState(false);
   const [messages, setMessages] = useState<ChatMsg[]>([]);
-  const [viewport, setViewport] = useState<{ top: number; height: number } | null>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
 
   const meta = getRouteMeta(pathname);
-  const isKeyboardOpen = Boolean(
-    viewport && typeof window !== 'undefined' && window.innerHeight - viewport.height > 100
-  );
-
-  useEffect(() => {
-    if (!open || typeof window === 'undefined' || !window.visualViewport) {
-      setViewport(null);
-      return;
-    }
-    const vv = window.visualViewport;
-    const syncViewport = () => {
-      setViewport({
-        top: vv.offsetTop,
-        height: vv.height,
-      });
-    };
-    syncViewport();
-    vv.addEventListener('resize', syncViewport);
-    vv.addEventListener('scroll', syncViewport);
-    return () => {
-      vv.removeEventListener('resize', syncViewport);
-      vv.removeEventListener('scroll', syncViewport);
-    };
-  }, [open]);
 
   useEffect(() => {
     scrollRef.current?.scrollTo({ top: scrollRef.current.scrollHeight, behavior: 'smooth' });
-  }, [messages, open]);
+  }, [messages]);
 
   const sendMessage = async (textOverride?: string) => {
     const query = (textOverride ?? input).trim();
@@ -281,65 +254,22 @@ export function RouteAiAssistant() {
   };
 
   return (
-    <>
-      {!open && (
+    <div className="h-full w-full bg-tg-bg text-tg-text flex flex-col overflow-hidden">
+      <div className="relative px-4 pt-[max(0.75rem,env(safe-area-inset-top))] pb-3 border-b border-tg-border/15 bg-tg-bg/95 backdrop-blur-md flex items-center justify-between shrink-0">
         <button
           type="button"
-          onClick={() => setOpen(true)}
-          className="fixed right-4 bottom-24 z-40 w-12 h-12 rounded-full bg-tg-surface shadow-lg border border-tg-border/20 overflow-hidden flex items-center justify-center active:scale-95 transition-transform"
-          title={`Ask AI (${meta.label})`}
-          aria-label="Ask AI"
+          onClick={() => router.back()}
+          className="w-8 h-8 rounded-full bg-tg-surface flex items-center justify-center active:scale-95 transition-transform"
+          aria-label="Back"
         >
-          <img src="/icons/ask-ai-clay.jpg" alt="Ask AI" className="w-full h-full object-cover scale-150" />
+          <ChevronLeft className="w-4 h-4" />
         </button>
-      )}
-
-      {open && (
-        <div
-          className="fixed inset-x-0 z-50 bg-tg-bg text-tg-text flex flex-col"
-          style={
-            viewport
-              ? {
-                  top: `${viewport.top}px`,
-                  height: `${viewport.height}px`,
-                  paddingBottom: isKeyboardOpen ? '0px' : 'var(--keyboard-height, 0px)',
-                }
-              : {
-                  top: 0,
-                  bottom: 0,
-                  paddingBottom: 'var(--keyboard-height, 0px)',
-                }
-          }
-        >
-          <div className="w-full h-full flex flex-col overflow-hidden">
-            <div className="relative px-4 pt-[max(0.75rem,env(safe-area-inset-top))] pb-3 border-b border-tg-border/15 bg-tg-bg/95 backdrop-blur-md flex items-center justify-between shrink-0">
-              <div className="flex items-center gap-2.5">
-                <img src="/icons/ask-ai-clay.jpg" alt="Ask AI" className="w-6 h-6 rounded-full object-cover scale-125" />
-                <span className="text-base font-semibold">Ask AI</span>
-              </div>
-              <span className="absolute left-1/2 -translate-x-1/2 text-[11px] font-medium px-2.5 py-0.5 rounded-full bg-tg-blue/10 text-tg-blue">
-                {meta.label}
-              </span>
-              <div className="flex items-center gap-2">
-                <button
-                  type="button"
-                  onClick={() => setGraphOpen(true)}
-                  className="w-8 h-8 rounded-full bg-tg-surface flex items-center justify-center active:scale-95 transition-transform"
-                  title="3D AI Module Graph"
-                  aria-label="3D AI Module Graph"
-                >
-                  <Orbit className="w-4 h-4 text-tg-blue" />
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setOpen(false)}
-                  className="w-8 h-8 rounded-full bg-tg-surface flex items-center justify-center active:scale-95 transition-transform"
-                  aria-label="Close"
-                >
-                  <X className="w-4 h-4" />
-                </button>
-              </div>
-            </div>
+        <div className="flex items-center gap-2">
+          <img src="/icons/ask-ai-clay.jpg" alt="Ask AI" className="w-6 h-6 rounded-full object-cover scale-125" />
+          <span className="text-base font-semibold">Ask AI</span>
+        </div>
+        <div className="w-8" />
+      </div>
 
             <div ref={scrollRef} className="flex-1 min-h-0 overflow-y-auto p-4 space-y-3">
               {messages.length === 0 && (
@@ -387,24 +317,15 @@ export function RouteAiAssistant() {
               )}
             </div>
 
-            <MessageInput
-              onSend={(text) => void sendMessage(text)}
-              onSendFiles={() => {}}
-              onCancelReply={() => {}}
-              onCancelEdit={() => {}}
-              canSendMedia={false}
-              canSendStickers={false}
-              canSendPolls={false}
-            />
-          </div>
-        </div>
-      )}
-
-      <AiGraphModal
-        open={graphOpen}
-        onClose={() => setGraphOpen(false)}
-        onAskModule={(prompt) => void sendMessage(prompt)}
+      <MessageInput
+        onSend={(text) => void sendMessage(text)}
+        onSendFiles={() => {}}
+        onCancelReply={() => {}}
+        onCancelEdit={() => {}}
+        canSendMedia={false}
+        canSendStickers={false}
+        canSendPolls={false}
       />
-    </>
+    </div>
   );
 }

@@ -288,6 +288,7 @@ export default function App() {
                 <Route path="/transcribe" element={<VoiceTranscribeScreen />} />
                 <Route path="/camera" element={<PhotographyScreen />} />
                 <Route path="/photography" element={<PhotographyScreen />} />
+                <Route path="/ai" element={<RouteAiAssistant />} />
                 <Route path="*" element={<Navigate to="/dialogs" replace />} />
               </Routes>
             </Suspense>
@@ -296,9 +297,6 @@ export default function App() {
 
         {/* Global floating Picture-in-Picture & background YouTube player */}
         <GlobalYouTubePlayer />
-
-        {/* Global route-aware AI assistant */}
-        <RouteAiAssistant />
 
         {/* Global bottom navigation */}
         <BottomNav />

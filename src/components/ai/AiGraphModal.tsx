@@ -1,13 +1,14 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
-import { X, RotateCcw } from 'lucide-react';
+import { X, RotateCcw, Sparkles } from 'lucide-react';
 
 interface ModuleNode {
   id: string;
   label: string;
   route: string;
   store: string;
+  desc: string;
   color: string;
   x: number;
   y: number;
@@ -15,20 +16,36 @@ interface ModuleNode {
 }
 
 const MODULE_NODES: ModuleNode[] = [
-  { id: 'ai', label: 'Ask AI', route: 'Global', store: 'Gemini 2.5 Flash', color: '#3b82f6', x: 0, y: 0, z: 0 },
-  { id: 'books', label: 'My Book', route: '/books', store: 'useBooksStore', color: '#f59e0b', x: 140, y: -50, z: 60 },
-  { id: 'erp', label: 'Bank & Spending', route: '/erp', store: 'tg_bank_statement_meta_v1', color: '#10b981', x: -140, y: -40, z: 70 },
-  { id: 'notes', label: 'Notes', route: '/notes', store: 'tg_notes_v1', color: '#ec4899', x: 110, y: 90, z: -80 },
-  { id: 'habits', label: 'Habits', route: '/habits', store: 'useHabitSavingStore', color: '#f97316', x: -110, y: 95, z: -70 },
-  { id: 'calendar', label: 'Calendar', route: '/calendar', store: 'Route Context', color: '#8b5cf6', x: 0, y: -130, z: -60 },
-  { id: 'telegram', label: 'Telegram', route: '/dialogs', store: 'useDialogsStore', color: '#06b6d4', x: 0, y: 120, z: 90 },
+  { id: 'ai', label: 'Ask AI', route: 'Global Core', store: 'Gemini 2.5 Flash', desc: 'Central route-aware assistant', color: '#3b82f6', x: 0, y: 0, z: 0 },
+  { id: 'books', label: 'My Book', route: '/books', store: 'useBooksStore', desc: 'Reading progress & library', color: '#f59e0b', x: 145, y: -55, z: 65 },
+  { id: 'erp', label: 'Bank & Spending', route: '/erp', store: 'tg_bank_statement_meta_v1', desc: 'Balances, inflow & outflow', color: '#10b981', x: -145, y: -45, z: 75 },
+  { id: 'notes', label: 'Notes', route: '/notes', store: 'tg_notes_v1', desc: 'Personal notes & ideas', color: '#ec4899', x: 115, y: 90, z: -85 },
+  { id: 'habits', label: 'Habits', route: '/habits', store: 'useHabitSavingStore', desc: 'Streaks & saving goals', color: '#f97316', x: -115, y: 95, z: -75 },
+  { id: 'calendar', label: 'Calendar', route: '/calendar', store: 'Route Context', desc: 'Daily schedule & tasks', color: '#8b5cf6', x: 0, y: -135, z: -65 },
+  { id: 'telegram', label: 'Telegram', route: '/dialogs', store: 'useDialogsStore', desc: 'Live unread & recent chats', color: '#06b6d4', x: 0, y: 125, z: 95 },
 ];
+
+const STARS = Array.from({ length: 65 }, (_, i) => ({
+  x: ((i * 73) % 200) - 100,
+  y: ((i * 137) % 200) - 100,
+  z: ((i * 53) % 200) - 100,
+  s: (i % 3) * 0.5 + 0.6,
+}));
 
 export function AiGraphModal({ open, onClose }: { open: boolean; onClose: () => void }) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const [selected, setSelected] = useState<ModuleNode>(MODULE_NODES[0]);
-  const rotRef = useRef({ x: 0.25, y: 0.4, vx: 0, vy: 0.004 });
-  const dragRef = useRef<{ active: boolean; lx: number; ly: number }>({ active: false, lx: 0, ly: 0 });
+  const selectedRef = useRef<string>(MODULE_NODES[0].id);
+  selectedRef.current = selected.id;
+
+  const rotRef = useRef({ x: 0.28, y: 0.4, vx: 0, vy: 0.0035 });
+  const dragRef = useRef<{ active: boolean; moved: boolean; lx: number; ly: number }>({
+    active: false,
+    moved: false,
+    lx: 0,
+    ly: 0,
+  });
+  const hitNodesRef = useRef<Array<{ node: ModuleNode; sx: number; sy: number; r: number }>>([]);
 
   useEffect(() => {
     if (!open) return;
@@ -51,19 +68,17 @@ export function AiGraphModal({ open, onClose }: { open: boolean; onClose: () => 
 
     const project = (nx: number, ny: number, nz: number, w: number, h: number) => {
       const { x: rx, y: ry } = rotRef.current;
-      // Rotate Y
       const cosY = Math.cos(ry);
       const sinY = Math.sin(ry);
       const x1 = nx * cosY - nz * sinY;
       const z1 = nx * sinY + nz * cosY;
-      // Rotate X
       const cosX = Math.cos(rx);
       const sinX = Math.sin(rx);
       const y2 = ny * cosX - z1 * sinX;
       const z2 = ny * sinX + z1 * cosX;
 
-      const fov = 420;
-      const scale = fov / (fov + z2 + 160);
+      const fov = 440;
+      const scale = fov / (fov + z2 + 180);
       return {
         sx: w / 2 + x1 * scale,
         sy: h / 2 + y2 * scale,
@@ -77,12 +92,23 @@ export function AiGraphModal({ open, onClose }: { open: boolean; onClose: () => 
       if (!dragRef.current.active) {
         rotRef.current.y += rotRef.current.vy;
         rotRef.current.x += rotRef.current.vx;
-        rotRef.current.vx *= 0.95;
+        rotRef.current.vx *= 0.94;
       }
 
       const w = canvas.clientWidth;
       const h = canvas.clientHeight;
       ctx.clearRect(0, 0, w, h);
+
+      // Subtle starfield
+      STARS.forEach((st) => {
+        const p = project(st.x * 2.8, st.y * 2.8, st.z * 2.8, w, h);
+        if (p.scale > 0) {
+          ctx.beginPath();
+          ctx.arc(p.sx, p.sy, st.s * p.scale, 0, Math.PI * 2);
+          ctx.fillStyle = `rgba(255,255,255,${Math.min(0.45, 0.15 * p.scale)})`;
+          ctx.fill();
+        }
+      });
 
       const projected = MODULE_NODES.map((n) => ({
         node: n,
@@ -91,53 +117,89 @@ export function AiGraphModal({ open, onClose }: { open: boolean; onClose: () => 
 
       const center = projected[0];
 
-      // Draw edges + animated data packets
+      // Orbiting ring around Ask AI core
+      ctx.save();
+      ctx.translate(center.sx, center.sy);
+      ctx.rotate(t * 0.25);
+      ctx.scale(1, 0.36);
+      ctx.beginPath();
+      ctx.arc(0, 0, 44 * center.scale, 0, Math.PI * 2);
+      ctx.strokeStyle = 'rgba(96, 165, 250, 0.32)';
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
+      ctx.restore();
+
+      // Edges + animated data packets
       projected.slice(1).forEach((p, i) => {
+        const isSel = selectedRef.current === p.node.id;
         ctx.beginPath();
         ctx.moveTo(center.sx, center.sy);
         ctx.lineTo(p.sx, p.sy);
-        ctx.strokeStyle = `${p.node.color}55`;
-        ctx.lineWidth = 1.5 * p.scale;
+        ctx.strokeStyle = isSel ? `${p.node.color}cc` : `${p.node.color}44`;
+        ctx.lineWidth = (isSel ? 2.4 : 1.3) * p.scale;
         ctx.stroke();
 
-        // Moving packet
         const prog = (t * 0.45 + i * 0.17) % 1;
         const px = center.sx + (p.sx - center.sx) * prog;
         const py = center.sy + (p.sy - center.sy) * prog;
         ctx.beginPath();
-        ctx.arc(px, py, 3 * p.scale, 0, Math.PI * 2);
-        ctx.fillStyle = p.node.color;
+        ctx.arc(px, py, 3.2 * p.scale, 0, Math.PI * 2);
+        ctx.fillStyle = '#ffffff';
         ctx.fill();
       });
 
       // Sort back-to-front by z
       const sorted = [...projected].sort((a, b) => b.z - a.z);
+      const hitList: Array<{ node: ModuleNode; sx: number; sy: number; r: number }> = [];
+
       for (const item of sorted) {
         const isCenter = item.node.id === 'ai';
-        const r = (isCenter ? 24 : 16) * item.scale;
+        const isSel = selectedRef.current === item.node.id;
+        const r = (isCenter ? 26 : isSel ? 20 : 16) * item.scale;
+        hitList.push({ node: item.node, sx: item.sx, sy: item.sy, r: Math.max(r + 8, 22) });
 
-        // Glow
-        const grad = ctx.createRadialGradient(item.sx, item.sy, r * 0.2, item.sx, item.sy, r * 2);
-        grad.addColorStop(0, `${item.node.color}aa`);
-        grad.addColorStop(1, `${item.node.color}00`);
+        // Outer glow
+        const glow = ctx.createRadialGradient(item.sx, item.sy, r * 0.2, item.sx, item.sy, r * 2.2);
+        glow.addColorStop(0, `${item.node.color}${isSel ? 'cc' : '77'}`);
+        glow.addColorStop(1, `${item.node.color}00`);
         ctx.beginPath();
-        ctx.arc(item.sx, item.sy, r * 2, 0, Math.PI * 2);
-        ctx.fillStyle = grad;
+        ctx.arc(item.sx, item.sy, r * 2.2, 0, Math.PI * 2);
+        ctx.fillStyle = glow;
         ctx.fill();
 
-        // Sphere
+        // 3D shaded sphere
+        const sphere = ctx.createRadialGradient(
+          item.sx - r * 0.35,
+          item.sy - r * 0.35,
+          r * 0.1,
+          item.sx,
+          item.sy,
+          r
+        );
+        sphere.addColorStop(0, '#ffffff');
+        sphere.addColorStop(0.28, item.node.color);
+        sphere.addColorStop(1, '#090d16');
         ctx.beginPath();
         ctx.arc(item.sx, item.sy, r, 0, Math.PI * 2);
-        ctx.fillStyle = item.node.color;
+        ctx.fillStyle = sphere;
         ctx.fill();
 
+        if (isSel) {
+          ctx.beginPath();
+          ctx.arc(item.sx, item.sy, r + 3.5, 0, Math.PI * 2);
+          ctx.strokeStyle = '#ffffff';
+          ctx.lineWidth = 1.5;
+          ctx.stroke();
+        }
+
         // Label
-        ctx.font = `${isCenter ? '600 12px' : '500 11px'} system-ui, -apple-system, sans-serif`;
+        ctx.font = `${isCenter || isSel ? '600 12px' : '500 11px'} system-ui, -apple-system, sans-serif`;
         ctx.textAlign = 'center';
-        ctx.fillStyle = '#ffffff';
-        ctx.fillText(item.node.label, item.sx, item.sy + r + 14);
+        ctx.fillStyle = isSel ? '#ffffff' : 'rgba(255,255,255,0.85)';
+        ctx.fillText(item.node.label, item.sx, item.sy + r + 15);
       }
 
+      hitNodesRef.current = hitList;
       raf = requestAnimationFrame(draw);
     };
 
@@ -151,20 +213,25 @@ export function AiGraphModal({ open, onClose }: { open: boolean; onClose: () => 
   if (!open) return null;
 
   return (
-    <div className="fixed inset-0 z-[60] bg-[#070b14] text-white flex flex-col">
-      <div className="px-4 pt-[max(0.75rem,env(safe-area-inset-top))] pb-3 border-b border-white/10 flex items-center justify-between">
-        <div>
-          <h2 className="text-sm font-semibold">3D AI Module Graph</h2>
-          <p className="text-[11px] text-white/60">Drag to orbit • {MODULE_NODES.length - 1} linked modules</p>
+    <div className="fixed inset-0 z-[60] bg-[#060913] text-white flex flex-col">
+      <div className="px-4 pt-[max(0.75rem,env(safe-area-inset-top))] pb-3 border-b border-white/10 bg-white/[0.03] backdrop-blur-md flex items-center justify-between">
+        <div className="flex items-center gap-2.5">
+          <div className="w-8 h-8 rounded-full bg-blue-500/20 border border-blue-400/30 flex items-center justify-center">
+            <Sparkles className="w-4 h-4 text-blue-400" />
+          </div>
+          <div>
+            <h2 className="text-sm font-semibold">3D AI Link Universe</h2>
+            <p className="text-[11px] text-white/55">Drag to orbit • Tap any node</p>
+          </div>
         </div>
         <div className="flex items-center gap-2">
           <button
             type="button"
             onClick={() => {
-              rotRef.current = { x: 0.25, y: 0.4, vx: 0, vy: 0.004 };
+              rotRef.current = { x: 0.28, y: 0.4, vx: 0, vy: 0.0035 };
               setSelected(MODULE_NODES[0]);
             }}
-            className="w-8 h-8 rounded-full bg-white/10 flex items-center justify-center"
+            className="w-8 h-8 rounded-full bg-white/10 flex items-center justify-center active:scale-95 transition-transform"
             aria-label="Reset view"
           >
             <RotateCcw className="w-4 h-4" />
@@ -172,7 +239,7 @@ export function AiGraphModal({ open, onClose }: { open: boolean; onClose: () => 
           <button
             type="button"
             onClick={onClose}
-            className="w-8 h-8 rounded-full bg-white/10 flex items-center justify-center"
+            className="w-8 h-8 rounded-full bg-white/10 flex items-center justify-center active:scale-95 transition-transform"
             aria-label="Close"
           >
             <X className="w-4 h-4" />
@@ -185,18 +252,31 @@ export function AiGraphModal({ open, onClose }: { open: boolean; onClose: () => 
           ref={canvasRef}
           className="w-full h-full touch-none cursor-grab active:cursor-grabbing"
           onPointerDown={(e) => {
-            dragRef.current = { active: true, lx: e.clientX, ly: e.clientY };
+            dragRef.current = { active: true, moved: false, lx: e.clientX, ly: e.clientY };
           }}
           onPointerMove={(e) => {
             if (!dragRef.current.active) return;
             const dx = e.clientX - dragRef.current.lx;
             const dy = e.clientY - dragRef.current.ly;
+            if (Math.abs(dx) > 2 || Math.abs(dy) > 2) dragRef.current.moved = true;
             rotRef.current.y += dx * 0.008;
             rotRef.current.x += dy * 0.008;
             dragRef.current.lx = e.clientX;
             dragRef.current.ly = e.clientY;
           }}
-          onPointerUp={() => {
+          onPointerUp={(e) => {
+            if (!dragRef.current.moved && canvasRef.current) {
+              const rect = canvasRef.current.getBoundingClientRect();
+              const cx = e.clientX - rect.left;
+              const cy = e.clientY - rect.top;
+              for (let i = hitNodesRef.current.length - 1; i >= 0; i--) {
+                const h = hitNodesRef.current[i];
+                if (Math.hypot(cx - h.sx, cy - h.sy) <= h.r) {
+                  setSelected(h.node);
+                  break;
+                }
+              }
+            }
             dragRef.current.active = false;
           }}
           onPointerCancel={() => {
@@ -205,28 +285,36 @@ export function AiGraphModal({ open, onClose }: { open: boolean; onClose: () => 
         />
       </div>
 
-      <div className="p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] border-t border-white/10 bg-white/5">
-        <div className="flex gap-1.5 overflow-x-auto pb-2 no-scrollbar">
+      <div className="p-3.5 pb-[max(0.75rem,env(safe-area-inset-bottom))] border-t border-white/10 bg-white/[0.04] backdrop-blur-md space-y-2.5">
+        <div className="flex gap-1.5 overflow-x-auto no-scrollbar">
           {MODULE_NODES.map((n) => (
             <button
               key={n.id}
               type="button"
               onClick={() => setSelected(n)}
-              className={`text-[11px] font-medium px-2.5 py-1 rounded-full shrink-0 border transition-colors ${
+              className={`text-[11px] font-medium px-2.5 py-1 rounded-full shrink-0 border flex items-center gap-1.5 transition-colors ${
                 selected.id === n.id
                   ? 'bg-white text-black border-white'
                   : 'bg-white/10 text-white/80 border-white/10'
               }`}
             >
+              <span className="w-2 h-2 rounded-full" style={{ backgroundColor: n.color }} />
               {n.label}
             </button>
           ))}
         </div>
-        <div className="text-xs text-white/80 flex items-center justify-between pt-1">
-          <span>
-            <strong>{selected.label}</strong> ({selected.route})
+        <div className="rounded-2xl bg-white/[0.06] border border-white/10 px-3.5 py-2.5 flex items-center justify-between gap-2">
+          <div className="min-w-0">
+            <div className="flex items-center gap-2">
+              <span className="w-2.5 h-2.5 rounded-full shrink-0" style={{ backgroundColor: selected.color }} />
+              <span className="text-xs font-semibold truncate">{selected.label}</span>
+              <span className="text-[10px] px-2 py-0.5 rounded-full bg-white/10 text-white/75">{selected.route}</span>
+            </div>
+            <p className="text-[11px] text-white/60 mt-0.5 truncate">{selected.desc}</p>
+          </div>
+          <span className="text-[10px] text-blue-300 font-mono bg-blue-500/15 px-2 py-1 rounded-lg shrink-0">
+            {selected.store}
           </span>
-          <span className="text-[11px] text-white/60 font-mono">{selected.store}</span>
         </div>
       </div>
     </div>

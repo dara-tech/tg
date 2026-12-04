@@ -31,6 +31,29 @@ const cleanText = (s: unknown) =>
     .replace(/\s+/g, ' ')
     .trim();
 
+const AVATAR_COLORS = [
+  'bg-blue-500/15 text-blue-500',
+  'bg-emerald-500/15 text-emerald-500',
+  'bg-amber-500/15 text-amber-500',
+  'bg-rose-500/15 text-rose-500',
+  'bg-violet-500/15 text-violet-500',
+  'bg-cyan-500/15 text-cyan-500',
+];
+
+function getInitials(name: string): string {
+  const clean = name.replace(/\b(dr|mr|ms|mrs|miss)\b\.?/gi, '').trim();
+  const parts = clean.split(/\s+/).filter(Boolean);
+  if (parts.length === 0) return '?';
+  if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
+  return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
+}
+
+function getAvatarColor(name: string): string {
+  let hash = 0;
+  for (let i = 0; i < name.length; i++) hash = (hash * 31 + name.charCodeAt(i)) | 0;
+  return AVATAR_COLORS[Math.abs(hash) % AVATAR_COLORS.length];
+}
+
 export default function NchadsContactsScreen() {
   const router = useRouter();
   const fileRef = useRef<HTMLInputElement>(null);
@@ -338,85 +361,77 @@ export default function NchadsContactsScreen() {
           filtered.map((c) => (
             <div
               key={`${c.id}-${c.name}`}
-              className="rounded-2xl bg-tg-surface border border-tg-border/15 p-3.5 space-y-2"
+              className="rounded-2xl bg-tg-surface border border-tg-border/15 px-3.5 py-3 flex items-center gap-3"
             >
-              <div className="flex items-start justify-between gap-2">
-                <div className="min-w-0">
-                  <p className="text-sm font-semibold truncate">{c.name || 'Unnamed'}</p>
-                  {c.position && (
-                    <p className="text-[11px] text-tg-blue font-medium mt-0.5">
-                      {c.position}
-                      {c.siteCode ? ` • ${c.siteCode}` : ''}
-                    </p>
-                  )}
-                  {c.province && (
-                    <p className="text-[10px] text-tg-text-secondary mt-0.5">{c.province}</p>
-                  )}
-                </div>
-                <span className="text-[10px] text-tg-text-hint px-2 py-0.5 rounded-full bg-tg-bg shrink-0">
-                  #{c.no}
-                </span>
+              <div
+                className={`w-11 h-11 rounded-full flex items-center justify-center text-xs font-bold shrink-0 ${getAvatarColor(
+                  c.name || ''
+                )}`}
+              >
+                {getInitials(c.name || '')}
               </div>
 
-              <div className="flex flex-wrap items-center gap-2 pt-1">
+              <div className="min-w-0 flex-1">
+                <div className="flex items-center gap-1.5">
+                  <p className="text-[14px] font-semibold truncate">{c.name || 'Unnamed'}</p>
+                  {c.siteCode && (
+                    <span className="text-[10px] font-medium px-1.5 py-0.5 rounded-md bg-tg-bg text-tg-text-secondary shrink-0">
+                      {c.siteCode}
+                    </span>
+                  )}
+                </div>
+                <p className="text-[11px] text-tg-text-secondary truncate mt-0.5">
+                  {[c.position, c.province].filter(Boolean).join(' · ')}
+                </p>
                 {c.phone && (
-                  <div className="flex items-center gap-1 bg-tg-bg border border-tg-border/15 rounded-xl px-2.5 py-1">
-                    <a
-                      href={`tel:${c.phone.replace(/\s+/g, '')}`}
-                      className="text-xs font-medium text-tg-text flex items-center gap-1"
-                    >
-                      <Phone className="w-3 h-3 text-emerald-500" />
-                      {c.phone}
-                    </a>
-                    <button
-                      type="button"
-                      onClick={() => copyPhone(c.phone)}
-                      className="p-0.5 text-tg-text-hint hover:text-tg-text"
-                      aria-label="Copy phone"
-                    >
-                      <Copy className="w-3 h-3" />
-                    </button>
-                  </div>
+                  <p className="text-[11px] text-tg-blue font-medium mt-0.5">
+                    {c.phone}
+                    {c.otherPhone ? ` / ${c.otherPhone}` : ''}
+                  </p>
                 )}
+              </div>
 
-                {c.otherPhone && (
-                  <div className="flex items-center gap-1 bg-tg-bg border border-tg-border/15 rounded-xl px-2.5 py-1">
-                    <a
-                      href={`tel:${c.otherPhone.replace(/\s+/g, '')}`}
-                      className="text-xs font-medium text-tg-text flex items-center gap-1"
-                    >
-                      <Phone className="w-3 h-3 text-emerald-500" />
-                      {c.otherPhone}
-                    </a>
-                    <button
-                      type="button"
-                      onClick={() => copyPhone(c.otherPhone)}
-                      className="p-0.5 text-tg-text-hint hover:text-tg-text"
-                      aria-label="Copy other phone"
-                    >
-                      <Copy className="w-3 h-3" />
-                    </button>
-                  </div>
+              <div className="flex items-center gap-1 shrink-0">
+                {c.phone && (
+                  <a
+                    href={`tel:${c.phone.replace(/\s+/g, '')}`}
+                    className="w-8 h-8 rounded-full bg-emerald-500/12 text-emerald-500 flex items-center justify-center active:scale-95 transition-transform"
+                    title={`Call ${c.phone}`}
+                    aria-label="Call"
+                  >
+                    <Phone className="w-3.5 h-3.5" />
+                  </a>
                 )}
-
+                {c.phone && (
+                  <button
+                    type="button"
+                    onClick={() => copyPhone(c.phone)}
+                    className="w-8 h-8 rounded-full bg-tg-bg text-tg-text-secondary flex items-center justify-center active:scale-95 transition-transform"
+                    title="Copy phone"
+                    aria-label="Copy phone"
+                  >
+                    <Copy className="w-3.5 h-3.5" />
+                  </button>
+                )}
                 {c.email && (
                   <a
                     href={`mailto:${c.email}`}
-                    className="text-[11px] text-tg-text-secondary bg-tg-bg border border-tg-border/15 rounded-xl px-2.5 py-1 flex items-center gap-1"
+                    className="w-8 h-8 rounded-full bg-tg-bg text-tg-text-secondary flex items-center justify-center active:scale-95 transition-transform"
+                    title={c.email}
+                    aria-label="Email"
                   >
-                    <Mail className="w-3 h-3 text-tg-blue" />
-                    {c.email}
+                    <Mail className="w-3.5 h-3.5" />
                   </a>
                 )}
-
                 {c.telegramUserId && (
                   <button
                     type="button"
                     onClick={() => router.push(`/dialogs/u_${c.telegramUserId}`)}
-                    className="text-[11px] font-medium text-white bg-tg-blue rounded-xl px-2.5 py-1 flex items-center gap-1 active:scale-95 transition-transform"
+                    className="w-8 h-8 rounded-full bg-tg-blue text-white flex items-center justify-center active:scale-95 transition-transform"
+                    title="Message on Telegram"
+                    aria-label="Message on Telegram"
                   >
-                    <MessageCircle className="w-3 h-3" />
-                    Telegram
+                    <MessageCircle className="w-3.5 h-3.5" />
                   </button>
                 )}
               </div>

@@ -328,28 +328,6 @@ export const YouTubePlayerView = memo(function YouTubePlayerView({
           </button>
         </div>
 
-        {/* Sound Toggle Button */}
-        <button
-          onClick={isMuted ? handleUnmute : handleMute}
-          className={`absolute bottom-3 right-3 z-20 flex items-center gap-1.5 px-3 py-1.5 rounded-full text-white text-xs font-semibold backdrop-blur-md border shadow-2xl active:scale-95 transition-all ${
-            isMuted
-              ? 'bg-red-600/90 border-red-400/30 animate-pulse'
-              : 'bg-black/80 border-white/20'
-          }`}
-          title={isMuted ? 'បើកសំឡេង (Tap for Sound)' : 'បិទសំឡេង (Mute)'}
-        >
-          {isMuted ? (
-            <>
-              <VolumeX className="w-4 h-4 text-white" />
-              <span>បើកសំឡេង (Tap for Sound)</span>
-            </>
-          ) : (
-            <>
-              <Volume2 className="w-4 h-4 text-emerald-400" />
-              <span>Sound On</span>
-            </>
-          )}
-        </button>
       </div>
 
       {/* ── Video Title & Channel Info ── */}

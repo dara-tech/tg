@@ -128,29 +128,6 @@ export const DailymotionPlayerView = memo(function DailymotionPlayerView({
             referrerPolicy="strict-origin-when-cross-origin"
             onLoad={() => setIsVideoLoading(false)}
           />
-
-          {/* Sound Toggle Button (Matching YouTube style) */}
-          <button
-            onClick={handleToggleSound}
-            className={`absolute bottom-3 right-3 z-20 flex items-center gap-1.5 px-3 py-1.5 rounded-full text-white text-xs font-semibold backdrop-blur-md border shadow-2xl active:scale-95 transition-all ${
-              isMuted
-                ? 'bg-[#0066dc]/90 border-blue-400/30 animate-pulse'
-                : 'bg-black/80 border-white/20'
-            }`}
-            title={isMuted ? 'បើកសំឡេង (Tap for Sound)' : 'បិទសំឡេង (Mute)'}
-          >
-            {isMuted ? (
-              <>
-                <VolumeX className="w-4 h-4 text-white" />
-                <span>បើកសំឡេង (Sound)</span>
-              </>
-            ) : (
-              <>
-                <Volume2 className="w-4 h-4 text-sky-400" />
-                <span>Sound On</span>
-              </>
-            )}
-          </button>
         </div>
       </div>
 

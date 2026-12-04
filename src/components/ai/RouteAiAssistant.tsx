@@ -215,6 +215,7 @@ export function RouteAiAssistant() {
   const [visibleCount, setVisibleCount] = useState(15);
   const [speakingIdx, setSpeakingIdx] = useState<number | null>(null);
   const audioRef = useRef<HTMLAudioElement | null>(null);
+  const speakSessionRef = useRef(0);
   const [sessions, setSessions] = useState<ChatSession[]>(() => {
     try {
       const raw = localStorage.getItem(HISTORY_STORAGE_KEY);
@@ -280,6 +281,7 @@ export function RouteAiAssistant() {
   };
 
   const stopSpeaking = () => {
+    speakSessionRef.current += 1;
     if (audioRef.current) {
       audioRef.current.pause();
       audioRef.current = null;
@@ -290,12 +292,57 @@ export function RouteAiAssistant() {
     setSpeakingIdx(null);
   };
 
+  const splitTtsChunks = (text: string): string[] => {
+    const rawParts = text.split(/(?<=[។.!?\n])\s*/).map((s) => s.trim()).filter(Boolean);
+    const chunks: string[] = [];
+    let buf = '';
+    for (const part of rawParts) {
+      if ((buf + ' ' + part).trim().length <= 180) {
+        buf = (buf ? buf + ' ' : '') + part;
+      } else {
+        if (buf) chunks.push(buf);
+        buf = part.slice(0, 180);
+      }
+    }
+    if (buf) chunks.push(buf);
+    return chunks.length > 0 ? chunks : [text.slice(0, 180)];
+  };
+
+  const fetchGeminiTtsUrl = async (chunk: string, apiKey: string): Promise<string | null> => {
+    try {
+      const res = await fetch(
+        `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-tts:generateContent?key=${apiKey}`,
+        {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            contents: [{ parts: [{ text: chunk }] }],
+            generationConfig: {
+              responseModalities: ['AUDIO'],
+              speechConfig: {
+                voiceConfig: { prebuiltVoiceConfig: { voiceName: 'Kore' } },
+              },
+            },
+          }),
+        }
+      );
+      if (!res.ok) return null;
+      const data = await res.json();
+      const inline = data?.candidates?.[0]?.content?.parts?.[0]?.inlineData;
+      if (!inline?.data) return null;
+      return `data:${inline.mimeType || 'audio/wav'};base64,${inline.data}`;
+    } catch {
+      return null;
+    }
+  };
+
   const speakText = async (text: string, idx: number) => {
     if (speakingIdx === idx) {
       stopSpeaking();
       return;
     }
     stopSpeaking();
+    const sessionId = speakSessionRef.current;
     setSpeakingIdx(idx);
 
     const apiKey =
@@ -304,47 +351,48 @@ export function RouteAiAssistant() {
       '';
 
     if (apiKey) {
-      try {
-        const res = await fetch(
-          `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-tts:generateContent?key=${apiKey}`,
-          {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-              contents: [{ parts: [{ text: text.slice(0, 1500) }] }],
-              generationConfig: {
-                responseModalities: ['AUDIO'],
-                speechConfig: {
-                  voiceConfig: { prebuiltVoiceConfig: { voiceName: 'Kore' } },
-                },
-              },
-            }),
-          }
-        );
-        if (res.ok) {
-          const data = await res.json();
-          const inline = data?.candidates?.[0]?.content?.parts?.[0]?.inlineData;
-          if (inline?.data) {
-            const mime = inline.mimeType || 'audio/wav';
-            const audio = new Audio(`data:${mime};base64,${inline.data}`);
-            audioRef.current = audio;
-            audio.onended = () => setSpeakingIdx(null);
-            audio.onerror = () => setSpeakingIdx(null);
-            await audio.play();
-            return;
-          }
-        }
-      } catch {}
+      const chunks = splitTtsChunks(text);
+      let nextPromise: Promise<string | null> | null = fetchGeminiTtsUrl(chunks[0], apiKey);
+      let playedAny = false;
+
+      for (let i = 0; i < chunks.length; i++) {
+        if (speakSessionRef.current !== sessionId) return;
+        const url = await nextPromise;
+        if (speakSessionRef.current !== sessionId) return;
+
+        // Pre-fetch next chunk while current plays
+        nextPromise = i + 1 < chunks.length ? fetchGeminiTtsUrl(chunks[i + 1], apiKey) : null;
+
+        if (!url) break;
+        playedAny = true;
+        await new Promise<void>((resolve) => {
+          const audio = new Audio(url);
+          audioRef.current = audio;
+          audio.onended = () => resolve();
+          audio.onerror = () => resolve();
+          audio.play().catch(() => resolve());
+        });
+      }
+
+      if (playedAny) {
+        if (speakSessionRef.current === sessionId) setSpeakingIdx(null);
+        return;
+      }
     }
 
+    if (speakSessionRef.current !== sessionId) return;
     if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
       const utter = new SpeechSynthesisUtterance(text);
       const voices = window.speechSynthesis.getVoices();
       const khVoice = voices.find((v) => v.lang.toLowerCase().startsWith('km'));
       if (khVoice) utter.voice = khVoice;
       utter.lang = khVoice?.lang || 'km-KH';
-      utter.onend = () => setSpeakingIdx(null);
-      utter.onerror = () => setSpeakingIdx(null);
+      utter.onend = () => {
+        if (speakSessionRef.current === sessionId) setSpeakingIdx(null);
+      };
+      utter.onerror = () => {
+        if (speakSessionRef.current === sessionId) setSpeakingIdx(null);
+      };
       window.speechSynthesis.speak(utter);
     } else {
       setSpeakingIdx(null);

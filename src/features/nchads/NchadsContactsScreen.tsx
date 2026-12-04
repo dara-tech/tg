@@ -854,17 +854,31 @@ export default function NchadsContactsScreen() {
                 className="w-full bg-tg-surface border border-tg-border/20 rounded-xl px-3 py-2 text-xs focus:outline-none"
               />
             </div>
-            <button
-              type="button"
-              onClick={() => setEditingContact({ ...editingContact, inactive: !editingContact.inactive })}
-              className={`w-full py-2 rounded-xl text-xs font-semibold border transition-colors ${
-                editingContact.inactive
-                  ? 'bg-red-500/12 border-red-500/30 text-red-500'
-                  : 'bg-emerald-500/12 border-emerald-500/30 text-emerald-600'
-              }`}
-            >
-              Status: {editingContact.inactive ? 'Inactive (Tap to Activate)' : 'Active (Tap to Mark Inactive)'}
-            </button>
+            <div className="grid grid-cols-2 gap-2">
+              <button
+                type="button"
+                onClick={() => setEditingContact({ ...editingContact, inactive: !editingContact.inactive })}
+                className={`py-2 rounded-xl text-xs font-semibold border transition-colors ${
+                  editingContact.inactive
+                    ? 'bg-red-500/12 border-red-500/30 text-red-500'
+                    : 'bg-emerald-500/12 border-emerald-500/30 text-emerald-600'
+                }`}
+              >
+                {editingContact.inactive ? 'Inactive' : 'Active'}
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  const target = editingContact;
+                  setEditingContact(null);
+                  openLinkModal(target);
+                }}
+                className="py-2 rounded-xl text-xs font-semibold border border-tg-blue/30 bg-tg-blue/10 text-tg-blue flex items-center justify-center gap-1"
+              >
+                <UserPlus className="w-3.5 h-3.5" />
+                {editingContact.telegramUserId || editingContact.telegramUsername ? 'Change Telegram' : 'Link Telegram'}
+              </button>
+            </div>
             <button
               type="submit"
               className="w-full py-2.5 rounded-xl bg-tg-blue text-white text-xs font-semibold active:scale-95 transition-transform"

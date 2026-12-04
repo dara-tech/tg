@@ -1771,7 +1771,7 @@ export default function ConversationScreen() {
       <ChatGraphModal
         open={graphOpen}
         onClose={() => setGraphOpen(false)}
-        title={dialog?.title || 'Chat'}
+        title="Chat"
         messages={messages}
       />
     </div>

@@ -62,9 +62,14 @@ export default function ChatAnalyticsScreen() {
         else if (mt === 'document') docs++;
         else textOnly++;
 
-        const key = new Date(m.date * 1000).toISOString().slice(0, 10);
-        const bucket = dayMap.get(key);
-        if (bucket) bucket.count++;
+        if (m.date && Number.isFinite(m.date)) {
+          const dt = new Date(m.date * 1000);
+          if (!Number.isNaN(dt.getTime())) {
+            const key = dt.toISOString().slice(0, 10);
+            const bucket = dayMap.get(key);
+            if (bucket) bucket.count++;
+          }
+        }
       }
     }
 

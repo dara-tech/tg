@@ -82,7 +82,7 @@ export const TOOLS_APPS: ToolAppItem[] = [
     id: 'analytics',
     name: 'Analytics',
     khmerName: 'វិភាគការសន្ទនា',
-    iconSrc: 'https://cdn.jsdelivr.net/gh/microsoft/fluentui-emoji@main/assets/Bar%20chart/3D/bar_chart_3d.png',
+    iconSrc: '/icons/analytics.svg',
     hoverBorder: 'group-hover:border-sky-400/50',
     hoverColor: 'group-hover:text-sky-500',
     route: '/analytics',

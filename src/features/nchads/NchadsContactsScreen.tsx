@@ -332,15 +332,15 @@ export default function NchadsContactsScreen() {
           >
             <ChevronLeft className="w-5 h-5" />
           </button>
-          <div className="flex items-center gap-2">
-            <Users className="w-5 h-5 text-tg-blue" />
-            <span className="text-[17px] font-bold tracking-tight">NCHADS Contacts ({filtered.length})</span>
+          <div className="flex items-center gap-1.5 min-w-0">
+            <Users className="w-4 h-4 text-tg-blue shrink-0" />
+            <span className="text-[15px] font-bold tracking-tight truncate">NCHADS ({filtered.length})</span>
           </div>
-          <div className="flex items-center gap-1.5">
+          <div className="flex items-center gap-1 shrink-0">
             <button
               type="button"
               onClick={() => setAddOpen(true)}
-              className="w-9 h-9 rounded-full bg-tg-blue text-white flex items-center justify-center active:scale-95 transition-transform"
+              className="w-8 h-8 rounded-full bg-tg-blue text-white flex items-center justify-center active:scale-95 transition-transform"
               title="Add Contact"
               aria-label="Add Contact"
             >
@@ -350,20 +350,20 @@ export default function NchadsContactsScreen() {
               type="button"
               onClick={() => void handleSyncTelegram()}
               disabled={syncingTg}
-              className="w-9 h-9 rounded-full bg-tg-surface border border-tg-border/15 flex items-center justify-center active:scale-95 transition-transform disabled:opacity-50"
+              className="w-8 h-8 rounded-full bg-tg-surface border border-tg-border/15 flex items-center justify-center active:scale-95 transition-transform disabled:opacity-50"
               title="Sync Telegram"
               aria-label="Sync Telegram"
             >
-              <RefreshCw className={`w-4 h-4 text-tg-blue ${syncingTg ? 'animate-spin' : ''}`} />
+              <RefreshCw className={`w-3.5 h-3.5 text-tg-blue ${syncingTg ? 'animate-spin' : ''}`} />
             </button>
             <button
               type="button"
               onClick={() => fileRef.current?.click()}
-              className="w-9 h-9 rounded-full bg-tg-surface border border-tg-border/15 flex items-center justify-center active:scale-95 transition-transform"
+              className="w-8 h-8 rounded-full bg-tg-surface border border-tg-border/15 flex items-center justify-center active:scale-95 transition-transform"
               title="Import Excel"
               aria-label="Import Excel"
             >
-              <Upload className="w-4 h-4 text-tg-blue" />
+              <Upload className="w-3.5 h-3.5 text-tg-blue" />
             </button>
           </div>
           <input

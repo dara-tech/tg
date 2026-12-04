@@ -1,6 +1,6 @@
 'use client';
 
-import { useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import * as XLSX from 'xlsx';
 import { ChevronLeft, Search, Phone, Copy, Mail, Upload, X, Users, MessageCircle, RefreshCw } from 'lucide-react';
@@ -76,6 +76,16 @@ export default function NchadsContactsScreen() {
   const [selectedSite, setSelectedSite] = useState<string>('all');
   const [syncingTg, setSyncingTg] = useState(false);
   const [avatarTick, setAvatarTick] = useState(0);
+
+  useEffect(() => {
+    contacts.forEach((c) => {
+      if (c.telegramUserId && !getPeerAvatarSync('user', c.telegramUserId)) {
+        void downloadPeerAvatarUrl('user', c.telegramUserId).then((url) => {
+          if (url) setAvatarTick((t) => t + 1);
+        });
+      }
+    });
+  }, [contacts]);
 
   const provinces = useMemo(() => {
     const set = new Set<string>();
@@ -374,17 +384,17 @@ export default function NchadsContactsScreen() {
             return (
             <div
               key={`${c.id}-${c.name}-${avatarTick}`}
-              className="rounded-2xl bg-tg-surface border border-tg-border/15 px-3.5 py-3 flex items-center gap-3"
+              className="rounded-2xl bg-tg-surface border border-tg-border/15 px-3.5 py-3 flex items-start gap-3"
             >
               {avatarUrl ? (
                 <img
                   src={avatarUrl}
                   alt={c.name}
-                  className="w-11 h-11 rounded-full object-cover shrink-0 border border-tg-border/15"
+                  className="w-11 h-11 rounded-full object-cover shrink-0 border border-tg-border/15 mt-0.5"
                 />
               ) : (
                 <div
-                  className={`w-11 h-11 rounded-full flex items-center justify-center text-xs font-bold shrink-0 ${getAvatarColor(
+                  className={`w-11 h-11 rounded-full flex items-center justify-center text-xs font-bold shrink-0 mt-0.5 ${getAvatarColor(
                     c.name || ''
                   )}`}
                 >
@@ -393,68 +403,67 @@ export default function NchadsContactsScreen() {
               )}
 
               <div className="min-w-0 flex-1">
-                <div className="flex items-center gap-1.5">
-                  <p className="text-[14px] font-semibold truncate">{c.name || 'Unnamed'}</p>
+                <div className="flex items-center justify-between gap-2">
+                  <p className="text-[14px] font-semibold leading-snug">{c.name || 'Unnamed'}</p>
                   {c.siteCode && (
                     <span className="text-[10px] font-medium px-1.5 py-0.5 rounded-md bg-tg-bg text-tg-text-secondary shrink-0">
                       {c.siteCode}
                     </span>
                   )}
                 </div>
-                <p className="text-[11px] text-tg-text-secondary truncate mt-0.5">
+                <p className="text-[11px] text-tg-text-secondary mt-0.5">
                   {[c.position, c.province].filter(Boolean).join(' · ')}
                 </p>
-                {c.phone && (
-                  <p className="text-[11px] text-tg-blue font-medium mt-0.5">
-                    {c.phone}
-                    {c.otherPhone ? ` / ${c.otherPhone}` : ''}
-                  </p>
-                )}
-              </div>
 
-              <div className="flex items-center gap-1 shrink-0">
-                {c.phone && (
-                  <a
-                    href={`tel:${c.phone.replace(/\s+/g, '')}`}
-                    className="w-8 h-8 rounded-full bg-emerald-500/12 text-emerald-500 flex items-center justify-center active:scale-95 transition-transform"
-                    title={`Call ${c.phone}`}
-                    aria-label="Call"
-                  >
-                    <Phone className="w-3.5 h-3.5" />
-                  </a>
-                )}
-                {c.phone && (
-                  <button
-                    type="button"
-                    onClick={() => copyPhone(c.phone)}
-                    className="w-8 h-8 rounded-full bg-tg-bg text-tg-text-secondary flex items-center justify-center active:scale-95 transition-transform"
-                    title="Copy phone"
-                    aria-label="Copy phone"
-                  >
-                    <Copy className="w-3.5 h-3.5" />
-                  </button>
-                )}
-                {c.email && (
-                  <a
-                    href={`mailto:${c.email}`}
-                    className="w-8 h-8 rounded-full bg-tg-bg text-tg-text-secondary flex items-center justify-center active:scale-95 transition-transform"
-                    title={c.email}
-                    aria-label="Email"
-                  >
-                    <Mail className="w-3.5 h-3.5" />
-                  </a>
-                )}
-                {c.telegramUserId && (
-                  <button
-                    type="button"
-                    onClick={() => router.push(`/dialogs/u_${c.telegramUserId}`)}
-                    className="w-8 h-8 rounded-full bg-tg-blue text-white flex items-center justify-center active:scale-95 transition-transform"
-                    title="Message on Telegram"
-                    aria-label="Message on Telegram"
-                  >
-                    <MessageCircle className="w-3.5 h-3.5" />
-                  </button>
-                )}
+                <div className="flex items-center justify-between gap-2 mt-2">
+                  <div className="min-w-0">
+                    {c.phone && (
+                      <button
+                        type="button"
+                        onClick={() => copyPhone(c.phone)}
+                        className="text-xs text-tg-blue font-medium flex items-center gap-1 active:opacity-70"
+                        title="Tap to copy"
+                      >
+                        <span>{c.phone}{c.otherPhone ? ` / ${c.otherPhone}` : ''}</span>
+                        <Copy className="w-3 h-3 opacity-60 shrink-0" />
+                      </button>
+                    )}
+                  </div>
+
+                  <div className="flex items-center gap-1.5 shrink-0">
+                    {c.phone && (
+                      <a
+                        href={`tel:${c.phone.replace(/\s+/g, '')}`}
+                        className="w-7 h-7 rounded-full bg-emerald-500/12 text-emerald-500 flex items-center justify-center active:scale-95 transition-transform"
+                        title={`Call ${c.phone}`}
+                        aria-label="Call"
+                      >
+                        <Phone className="w-3.5 h-3.5" />
+                      </a>
+                    )}
+                    {c.email && (
+                      <a
+                        href={`mailto:${c.email}`}
+                        className="w-7 h-7 rounded-full bg-tg-bg text-tg-text-secondary flex items-center justify-center active:scale-95 transition-transform"
+                        title={c.email}
+                        aria-label="Email"
+                      >
+                        <Mail className="w-3.5 h-3.5" />
+                      </a>
+                    )}
+                    {c.telegramUserId && (
+                      <button
+                        type="button"
+                        onClick={() => router.push(`/dialogs/u_${c.telegramUserId}`)}
+                        className="w-7 h-7 rounded-full bg-tg-blue text-white flex items-center justify-center active:scale-95 transition-transform"
+                        title="Message on Telegram"
+                        aria-label="Message on Telegram"
+                      >
+                        <MessageCircle className="w-3.5 h-3.5" />
+                      </button>
+                    )}
+                  </div>
+                </div>
               </div>
             </div>
             );

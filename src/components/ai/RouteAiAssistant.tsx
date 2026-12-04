@@ -86,9 +86,31 @@ export function RouteAiAssistant() {
   const [input, setInput] = useState('');
   const [loading, setLoading] = useState(false);
   const [messages, setMessages] = useState<ChatMsg[]>([]);
+  const [viewport, setViewport] = useState<{ top: number; height: number } | null>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
 
   const meta = getRouteMeta(pathname);
+
+  useEffect(() => {
+    if (!open || typeof window === 'undefined' || !window.visualViewport) {
+      setViewport(null);
+      return;
+    }
+    const vv = window.visualViewport;
+    const syncViewport = () => {
+      setViewport({
+        top: vv.offsetTop,
+        height: vv.height,
+      });
+    };
+    syncViewport();
+    vv.addEventListener('resize', syncViewport);
+    vv.addEventListener('scroll', syncViewport);
+    return () => {
+      vv.removeEventListener('resize', syncViewport);
+      vv.removeEventListener('scroll', syncViewport);
+    };
+  }, [open]);
 
   useEffect(() => {
     scrollRef.current?.scrollTo({ top: scrollRef.current.scrollHeight, behavior: 'smooth' });
@@ -164,10 +186,14 @@ export function RouteAiAssistant() {
 
       {open && (
         <div
-          className="fixed inset-0 z-50 bg-black/40 backdrop-blur-xs flex items-end justify-center sm:items-center p-0 sm:p-4 transition-[padding] duration-150"
-          style={{ paddingBottom: 'var(--keyboard-height, 0px)' }}
+          className="fixed inset-x-0 z-50 bg-black/40 backdrop-blur-xs flex items-end justify-center sm:items-center p-0 sm:p-4"
+          style={
+            viewport
+              ? { top: `${viewport.top}px`, height: `${viewport.height}px` }
+              : { top: 0, bottom: 0 }
+          }
         >
-          <div className="w-full max-w-md bg-tg-bg text-tg-text rounded-t-3xl sm:rounded-3xl border border-tg-border/20 shadow-2xl flex flex-col max-h-[80vh] overflow-hidden">
+          <div className="w-full max-w-md bg-tg-bg text-tg-text rounded-t-3xl sm:rounded-3xl border border-tg-border/20 shadow-2xl flex flex-col max-h-[85%] overflow-hidden">
             <div className="px-4 py-3 border-b border-tg-border/15 flex items-center justify-between">
               <div className="flex items-center gap-2">
                 <img src="/icons/ask-ai-clay.jpg" alt="Ask AI" className="w-5 h-5 rounded-full object-cover" />

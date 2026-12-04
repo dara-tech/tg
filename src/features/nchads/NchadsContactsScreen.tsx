@@ -143,16 +143,20 @@ export default function NchadsContactsScreen() {
     setSyncingTg(true);
     try {
       const dialogs = useDialogsStore.getState().dialogs || [];
-      const target = dialogs.find((d) => d.title.toLowerCase().includes('nchads-si'));
-      if (!target) {
-        toast('Group "NCHADS-SI Group Provincial Staff" not found in your chats', 'error');
-        return;
-      }
+      const target = dialogs.find(
+        (d) =>
+          Number(d.peerId) === 574507554 ||
+          String(d.id).includes('574507554') ||
+          d.title.toLowerCase().includes('nchads-si')
+      );
+      const peerId = target ? target.peerId : 574507554;
+      const accessHash = target?.accessHash || '0';
+      const isBasicChat = target?.peerType === 'chat';
 
       let users: any[] = [];
-      if (target.peerType === 'channel') {
+      if (!isBasicChat) {
         const res: any = await mtprotoCall('channels.getParticipants', {
-          channel: { _: 'inputChannel', channel_id: target.peerId, access_hash: target.accessHash || '0' },
+          channel: { _: 'inputChannel', channel_id: peerId, access_hash: accessHash },
           filter: { _: 'channelParticipantsRecent' },
           offset: 0,
           limit: 200,
@@ -160,7 +164,7 @@ export default function NchadsContactsScreen() {
         });
         users = res?.users || [];
       } else {
-        const res: any = await mtprotoCall('messages.getFullChat', { chat_id: target.peerId });
+        const res: any = await mtprotoCall('messages.getFullChat', { chat_id: peerId });
         users = res?.users || [];
       }
 

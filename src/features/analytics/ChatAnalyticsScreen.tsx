@@ -17,7 +17,7 @@ export default function ChatAnalyticsScreen() {
     let channelCount = 0;
     let unreadTotal = 0;
 
-    for (const d of dialogs) {
+    for (const d of dialogs || []) {
       unreadTotal += d.unreadCount || 0;
       if (d.type === 'channel') channelCount++;
       else if (d.type === 'group' || d.type === 'supergroup') groupCount++;
@@ -43,7 +43,7 @@ export default function ChatAnalyticsScreen() {
 
     const chatCounts: { id: string; title: string; count: number }[] = [];
 
-    for (const [chatId, msgs] of Object.entries(messagesByChat)) {
+    for (const [chatId, msgs] of Object.entries(messagesByChat || {})) {
       if (!Array.isArray(msgs) || msgs.length === 0) continue;
       const dialog = dialogs.find((d) => String(d.id) === String(chatId));
       chatCounts.push({

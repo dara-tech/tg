@@ -154,7 +154,7 @@ export function RouteAiAssistant() {
         <button
           type="button"
           onClick={() => setOpen(true)}
-          className="fixed right-4 bottom-24 z-40 w-12 h-12 rounded-full bg-white shadow-lg border border-tg-border/20 overflow-hidden flex items-center justify-center active:scale-95 transition-transform"
+          className="fixed right-4 bottom-24 z-40 w-12 h-12 rounded-full bg-tg-surface shadow-lg border border-tg-border/20 overflow-hidden flex items-center justify-center active:scale-95 transition-transform"
           title={`Ask AI (${meta.label})`}
           aria-label="Ask AI"
         >

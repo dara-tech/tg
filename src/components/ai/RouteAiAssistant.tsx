@@ -229,7 +229,7 @@ export function RouteAiAssistant() {
             systemInstruction: {
               parts: [
                 {
-                  text: `You are a concise, helpful in-app AI assistant. Use the live app context below to answer accurately.\n\n${context}`,
+                  text: `You are a concise, helpful in-app AI assistant. Always reply in natural Khmer (ភាសាខ្មែរ), unless the user explicitly asks for another language. Use the live app context below to answer accurately.\n\n${context}`,
                 },
               ],
             },

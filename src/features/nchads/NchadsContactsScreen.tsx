@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import * as XLSX from 'xlsx';
-import { ChevronLeft, Search, Phone, Copy, Mail, Upload, X, Users, Send, RefreshCw, Plus, UserPlus, Loader2 } from 'lucide-react';
+import { ChevronLeft, Search, Phone, Copy, Mail, Upload, X, Users, Send, RefreshCw, Plus, UserPlus } from 'lucide-react';
 import { toast } from '@/components/ui/Toast';
 import { useDialogsStore } from '@/store/dialogs.store';
 import { call as mtprotoCall } from '@/core/telegram/mtproto.client';
@@ -90,19 +90,6 @@ export default function NchadsContactsScreen() {
   const [linkTgInput, setLinkTgInput] = useState('');
   const [tgContacts, setTgContacts] = useState<RealContactItem[]>([]);
   const [loadingTgContacts, setLoadingTgContacts] = useState(false);
-  const [vvHeight, setVvHeight] = useState<number | null>(null);
-
-  useEffect(() => {
-    if ((!linkingContact && !addOpen) || typeof window === 'undefined' || !window.visualViewport) {
-      setVvHeight(null);
-      return;
-    }
-    const vv = window.visualViewport;
-    const sync = () => setVvHeight(vv.height);
-    sync();
-    vv.addEventListener('resize', sync);
-    return () => vv.removeEventListener('resize', sync);
-  }, [linkingContact, addOpen]);
 
   useEffect(() => {
     contacts.forEach((c) => {
@@ -249,7 +236,26 @@ export default function NchadsContactsScreen() {
     if (tgContacts.length === 0 && !loadingTgContacts) {
       setLoadingTgContacts(true);
       void fetchRealContacts()
-        .then((list) => setTgContacts(list || []))
+        .then((list) => {
+          const items = list || [];
+          setTgContacts(items);
+          items.forEach((u) => {
+            const uid = Number(u.id);
+            if (u.photoId && !avatars[uid]) {
+              void downloadPeerAvatarUrl(
+                'user',
+                uid,
+                u.accessHash || '0',
+                u.photoId,
+                false,
+                undefined,
+                u.dcId
+              ).then((url) => {
+                if (url) setAvatars((prev) => ({ ...prev, [uid]: url }));
+              });
+            }
+          });
+        })
         .catch(() => {})
         .finally(() => setLoadingTgContacts(false));
     }
@@ -257,17 +263,33 @@ export default function NchadsContactsScreen() {
 
   const linkSelectedTgContact = (u: RealContactItem) => {
     if (!linkingContact) return;
+    const uid = Number(u.id);
     const updated = contacts.map((c) => {
       if (c.id !== linkingContact.id) return c;
       return {
         ...c,
-        telegramUserId: Number(u.id),
+        telegramUserId: uid,
         telegramUsername: u.username || c.telegramUsername,
         telegramAccessHash: u.accessHash || '0',
+        telegramPhotoId: u.photoId || c.telegramPhotoId,
+        telegramDcId: u.dcId || c.telegramDcId,
       };
     });
     setContacts(updated);
     localStorage.setItem(STORAGE_KEY, JSON.stringify(updated));
+    if (u.photoId && !avatars[uid]) {
+      void downloadPeerAvatarUrl(
+        'user',
+        uid,
+        u.accessHash || '0',
+        u.photoId,
+        false,
+        undefined,
+        u.dcId
+      ).then((url) => {
+        if (url) setAvatars((prev) => ({ ...prev, [uid]: url }));
+      });
+    }
     setLinkingContact(null);
     setLinkTgInput('');
     toast(`Linked ${u.name}`, 'success');
@@ -633,87 +655,88 @@ export default function NchadsContactsScreen() {
 
       {linkingContact && (
         <div
-          className="fixed inset-x-0 top-0 z-50 bg-black/40 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4"
+          className="fixed inset-x-0 top-0 z-50 bg-tg-bg text-tg-text flex flex-col"
           style={vvHeight ? { height: `${vvHeight}px` } : { bottom: 0 }}
         >
-          <div className="w-full max-w-md bg-tg-bg text-tg-text rounded-t-3xl sm:rounded-3xl border border-tg-border/20 p-4 pb-[max(0.75rem,env(safe-area-inset-bottom))] space-y-3 shadow-2xl max-h-[85%] flex flex-col">
-            <div className="flex items-center justify-between shrink-0">
-              <h3 className="text-sm font-bold truncate">Link Telegram · {linkingContact.name}</h3>
-              <button
-                type="button"
-                onClick={() => setLinkingContact(null)}
-                className="w-8 h-8 rounded-full bg-tg-surface flex items-center justify-center shrink-0"
-              >
-                <X className="w-4 h-4" />
-              </button>
-            </div>
+          <div className="px-4 pt-3 pb-2.5 safe-top border-b border-tg-border/20 flex items-center justify-between gap-2 shrink-0">
+            <button
+              type="button"
+              onClick={() => setLinkingContact(null)}
+              className="w-9 h-9 rounded-full bg-tg-surface border border-tg-border/15 flex items-center justify-center shrink-0"
+              aria-label="Back"
+            >
+              <ChevronLeft className="w-5 h-5" />
+            </button>
+            <h3 className="text-sm font-bold truncate">Link · {linkingContact.name}</h3>
+            <div className="w-9 shrink-0" />
+          </div>
 
-            <form onSubmit={handleSaveTelegramLink} className="flex items-center gap-2 shrink-0">
-              <input
-                type="text"
-                value={linkTgInput}
-                onChange={(e) => setLinkTgInput(e.target.value)}
-                placeholder="Search contacts or enter @username / ID..."
-                className="flex-1 bg-tg-surface border border-tg-border/20 rounded-xl px-3 py-2 text-xs focus:outline-none"
-              />
-              <button
-                type="submit"
-                className="px-3 py-2 rounded-xl bg-tg-blue text-white text-xs font-semibold shrink-0"
-              >
-                Save
-              </button>
-            </form>
+          <form onSubmit={handleSaveTelegramLink} className="px-4 py-2.5 border-b border-tg-border/15 flex items-center gap-2 shrink-0">
+            <input
+              type="text"
+              value={linkTgInput}
+              onChange={(e) => setLinkTgInput(e.target.value)}
+              placeholder="Search contacts or enter @username / ID..."
+              className="flex-1 bg-tg-surface border border-tg-border/20 rounded-xl px-3 py-2 text-xs focus:outline-none"
+            />
+            <button
+              type="submit"
+              className="px-3.5 py-2 rounded-xl bg-tg-blue text-white text-xs font-semibold shrink-0"
+            >
+              Save
+            </button>
+          </form>
 
-            <div className="flex-1 min-h-[160px] overflow-y-auto space-y-1.5">
-              {loadingTgContacts ? (
-                <div className="flex flex-col items-center justify-center gap-2 py-8 text-xs text-tg-text-hint">
-                  <Loader2 className="w-5 h-5 animate-spin text-tg-blue" />
-                  <span>Loading Telegram contacts...</span>
-                </div>
-              ) : (
-                tgContacts
-                  .filter((u) => {
-                    const q = linkTgInput.trim().toLowerCase();
-                    if (!q) return true;
-                    return (
-                      u.name.toLowerCase().includes(q) ||
-                      (u.username || '').toLowerCase().includes(q) ||
-                      (u.phone || '').toLowerCase().includes(q)
-                    );
-                  })
-                  .slice(0, 60)
-                  .map((u) => {
-                    const uAvatar = getPeerAvatarSync('user', u.id, u.photoId || '0');
-                    return (
-                      <button
-                        key={u.id}
-                        type="button"
-                        onClick={() => linkSelectedTgContact(u)}
-                        className="w-full text-left flex items-center gap-2.5 px-3 py-2 rounded-xl bg-tg-surface border border-tg-border/15 hover:border-tg-blue/40 transition-colors"
-                      >
-                        {uAvatar ? (
-                          <img src={uAvatar} alt={u.name} className="w-9 h-9 rounded-full object-cover shrink-0" />
-                        ) : (
-                          <div
-                            className={`w-9 h-9 rounded-full flex items-center justify-center text-[11px] font-bold shrink-0 ${getAvatarColor(
-                              u.name || ''
-                            )}`}
-                          >
-                            {getInitials(u.name || '')}
-                          </div>
-                        )}
-                        <div className="min-w-0 flex-1">
-                          <p className="text-xs font-semibold truncate">{u.name}</p>
-                          <p className="text-[10px] text-tg-text-secondary truncate">
-                            {[u.username ? `@${u.username}` : '', u.phone].filter(Boolean).join(' · ') || `ID: ${u.id}`}
-                          </p>
+          <div className="flex-1 min-h-0 overflow-y-auto p-3 space-y-1.5">
+            {loadingTgContacts ? (
+              <div className="flex flex-col items-center justify-center gap-2 py-12 text-xs text-tg-text-hint">
+                <Loader2 className="w-5 h-5 animate-spin text-tg-blue" />
+                <span>Loading Telegram contacts...</span>
+              </div>
+            ) : (
+              tgContacts
+                .filter((u) => {
+                  const q = linkTgInput.trim().toLowerCase();
+                  if (!q) return true;
+                  return (
+                    u.name.toLowerCase().includes(q) ||
+                    (u.username || '').toLowerCase().includes(q) ||
+                    (u.phone || '').toLowerCase().includes(q)
+                  );
+                })
+                .slice(0, 80)
+                .map((u) => {
+                  const uid = Number(u.id);
+                  const uAvatar = avatars[uid] || getPeerAvatarSync('user', uid, u.photoId || '0');
+                  return (
+                    <button
+                      key={u.id}
+                      type="button"
+                      onClick={() => linkSelectedTgContact(u)}
+                      className="w-full text-left flex items-center gap-2.5 px-3 py-2.5 rounded-2xl bg-tg-surface border border-tg-border/15 hover:border-tg-blue/40 transition-colors"
+                    >
+                      {uAvatar ? (
+                        <img src={uAvatar} alt={u.name} className="w-10 h-10 rounded-full object-cover shrink-0" />
+                      ) : (
+                        <div
+                          className={`w-10 h-10 rounded-full flex items-center justify-center text-xs font-bold shrink-0 ${getAvatarColor(
+                            u.name || ''
+                          )}`}
+                        >
+                          {getInitials(u.name || '')}
                         </div>
-                        <span className="text-[10px] font-medium text-tg-blue shrink-0">Link</span>
-                      </button>
-                    );
-                  })
-              )}
-            </div>
+                      )}
+                      <div className="min-w-0 flex-1">
+                        <p className="text-xs font-semibold truncate">{u.name}</p>
+                        <p className="text-[10px] text-tg-text-secondary truncate">
+                          {[u.username ? `@${u.username}` : '', u.phone].filter(Boolean).join(' · ') || `ID: ${u.id}`}
+                        </p>
+                      </div>
+                      <span className="text-[11px] font-medium text-tg-blue shrink-0">Link</span>
+                    </button>
+                  );
+                })
+            )}
           </div>
         </div>
       )}

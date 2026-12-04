@@ -423,14 +423,13 @@ export function AiGraphModal({
             </button>
           ))}
         </div>
-        <div className="rounded-2xl bg-tg-surface border border-tg-border/15 px-3.5 py-2.5 flex items-center justify-between gap-2">
-          <div className="min-w-0">
+        <div className="rounded-2xl bg-tg-surface border border-tg-border/15 p-3 flex items-center justify-between gap-3">
+          <div className="min-w-0 flex-1">
             <div className="flex items-center gap-2">
               <span className="w-2.5 h-2.5 rounded-full shrink-0" style={{ backgroundColor: selected.color }} />
-              <span className="text-xs font-semibold truncate">{selected.label}</span>
-              <span className="text-[10px] px-2 py-0.5 rounded-full bg-tg-bg text-tg-text-secondary">{selected.stat}</span>
+              <span className="text-xs font-semibold">{selected.label}</span>
             </div>
-            <p className="text-[11px] text-tg-text-secondary mt-0.5 truncate font-mono">{selected.store}</p>
+            <p className="text-[11px] text-tg-text-secondary mt-0.5">{selected.stat}</p>
           </div>
           <div className="flex items-center gap-1.5 shrink-0">
             {onAskModule && (
@@ -440,7 +439,7 @@ export function AiGraphModal({
                   onClose();
                   onAskModule(selected.prompt);
                 }}
-                className="text-[11px] font-medium px-2.5 py-1.5 rounded-xl bg-tg-blue text-white flex items-center gap-1 active:scale-95 transition-transform"
+                className="text-[11px] font-medium px-3 py-1.5 rounded-xl bg-tg-blue text-white flex items-center gap-1 active:scale-95 transition-transform"
               >
                 <MessageSquare className="w-3 h-3" />
                 Ask
@@ -453,7 +452,7 @@ export function AiGraphModal({
                   onClose();
                   router.push(selected.route);
                 }}
-                className="text-[11px] font-medium px-2.5 py-1.5 rounded-xl bg-tg-bg border border-tg-border/20 text-tg-text flex items-center gap-1 active:scale-95 transition-transform"
+                className="text-[11px] font-medium px-3 py-1.5 rounded-xl bg-tg-bg border border-tg-border/20 text-tg-text flex items-center gap-1 active:scale-95 transition-transform"
               >
                 Open
                 <ArrowUpRight className="w-3 h-3" />

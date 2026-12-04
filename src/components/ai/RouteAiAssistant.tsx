@@ -311,7 +311,7 @@ export function RouteAiAssistant() {
   const fetchGeminiTtsUrl = async (chunk: string, apiKey: string): Promise<string | null> => {
     try {
       const res = await fetch(
-        `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-tts:generateContent?key=${apiKey}`,
+        `https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash-tts:generateContent?key=${apiKey}`,
         {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },

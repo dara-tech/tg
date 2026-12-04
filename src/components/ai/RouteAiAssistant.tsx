@@ -215,6 +215,13 @@ export function RouteAiAssistant() {
   const [historyFilter, setHistoryFilter] = useState<'all' | 'pinned'>('all');
   const [visibleCount, setVisibleCount] = useState(15);
   const [speakingIdx, setSpeakingIdx] = useState<number | null>(null);
+  const [ttsEngine, setTtsEngine] = useState<'piseth' | 'google'>(() => {
+    try {
+      return (localStorage.getItem('tg_ask_ai_tts_engine_v1') as 'piseth' | 'google') || 'piseth';
+    } catch {
+      return 'piseth';
+    }
+  });
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const speakSessionRef = useRef(0);
   const [sessions, setSessions] = useState<ChatSession[]>(() => {
@@ -337,6 +344,17 @@ export function RouteAiAssistant() {
     }
   };
 
+  const toggleTtsEngine = () => {
+    stopSpeaking();
+    setTtsEngine((prev) => {
+      const next = prev === 'piseth' ? 'google' : 'piseth';
+      try {
+        localStorage.setItem('tg_ask_ai_tts_engine_v1', next);
+      } catch {}
+      return next;
+    });
+  };
+
   const speakText = async (text: string, idx: number) => {
     if (speakingIdx === idx) {
       stopSpeaking();
@@ -347,6 +365,58 @@ export function RouteAiAssistant() {
     setSpeakingIdx(idx);
 
     const chunks = splitTtsChunks(text);
+
+    if (ttsEngine === 'google') {
+      const apiKey =
+        useUIStore.getState().geminiKeys?.find((k) => k.enabled && k.key)?.key ||
+        (typeof import.meta !== 'undefined' ? (import.meta as any).env?.VITE_GEMINI_API_KEY : '') ||
+        '';
+
+      if (apiKey) {
+        let nextPromise: Promise<string | null> | null = fetchGeminiTtsUrl(chunks[0], apiKey);
+        let playedAny = false;
+        for (let i = 0; i < chunks.length; i++) {
+          if (speakSessionRef.current !== sessionId) return;
+          const url = await nextPromise;
+          if (speakSessionRef.current !== sessionId) return;
+          nextPromise = i + 1 < chunks.length ? fetchGeminiTtsUrl(chunks[i + 1], apiKey) : null;
+          if (!url) break;
+          playedAny = true;
+          await new Promise<void>((resolve) => {
+            const audio = new Audio(url);
+            audioRef.current = audio;
+            audio.onended = () => resolve();
+            audio.onerror = () => resolve();
+            audio.play().catch(() => resolve());
+          });
+        }
+        if (playedAny) {
+          if (speakSessionRef.current === sessionId) setSpeakingIdx(null);
+          return;
+        }
+      }
+
+      if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
+        const voices = window.speechSynthesis.getVoices();
+        const khVoice = voices.find((v) => v.lang.toLowerCase().startsWith('km'));
+        chunks.forEach((chunk, cIdx) => {
+          const utter = new SpeechSynthesisUtterance(chunk);
+          if (khVoice) utter.voice = khVoice;
+          utter.lang = khVoice?.lang || 'km-KH';
+          if (cIdx === chunks.length - 1) {
+            utter.onend = () => {
+              if (speakSessionRef.current === sessionId) setSpeakingIdx(null);
+            };
+            utter.onerror = () => {
+              if (speakSessionRef.current === sessionId) setSpeakingIdx(null);
+            };
+          }
+          window.speechSynthesis.speak(utter);
+        });
+        return;
+      }
+    }
+
     for (const chunk of chunks) {
       if (speakSessionRef.current !== sessionId) return;
       await speakWithAppTts(chunk, 'edge-piseth');
@@ -586,6 +656,14 @@ export function RouteAiAssistant() {
                           aria-label="រក្សាទុកក្នុង Notes"
                         >
                           <StickyNote className="w-3.5 h-3.5" />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={toggleTtsEngine}
+                          className="px-2 py-0.5 rounded-full text-[10px] font-medium bg-tg-bg/80 border border-tg-border/20 text-tg-text-secondary hover:text-tg-text transition-colors"
+                          title="ប្តូរសំឡេង (Piseth / Google)"
+                        >
+                          {ttsEngine === 'piseth' ? 'Piseth' : 'Google'}
                         </button>
                       </div>
                     )}

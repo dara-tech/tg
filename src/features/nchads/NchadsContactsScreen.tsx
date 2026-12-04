@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import * as XLSX from 'xlsx';
-import { ChevronLeft, Search, Phone, Copy, Mail, Upload, X, Users, Send, RefreshCw, Plus } from 'lucide-react';
+import { ChevronLeft, Search, Phone, Copy, Mail, Upload, X, Users, Send, RefreshCw, Plus, UserPlus } from 'lucide-react';
 import { toast } from '@/components/ui/Toast';
 import { useDialogsStore } from '@/store/dialogs.store';
 import { call as mtprotoCall } from '@/core/telegram/mtproto.client';
@@ -86,6 +86,8 @@ export default function NchadsContactsScreen() {
   const [newSiteCode, setNewSiteCode] = useState('');
   const [newPhone, setNewPhone] = useState('');
   const [newEmail, setNewEmail] = useState('');
+  const [linkingContact, setLinkingContact] = useState<NchadsContact | null>(null);
+  const [linkTgInput, setLinkTgInput] = useState('');
 
   useEffect(() => {
     contacts.forEach((c) => {
@@ -226,6 +228,30 @@ export default function NchadsContactsScreen() {
     toast('Contact added', 'success');
   };
 
+  const handleSaveTelegramLink = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!linkingContact) return;
+    const raw = linkTgInput.trim();
+    if (!raw) {
+      toast('Enter a Telegram @username or user ID', 'error');
+      return;
+    }
+    const isNumeric = /^\d+$/.test(raw);
+    const updated = contacts.map((c) => {
+      if (c.id !== linkingContact.id) return c;
+      return {
+        ...c,
+        telegramUserId: isNumeric ? Number(raw) : c.telegramUserId,
+        telegramUsername: isNumeric ? c.telegramUsername : raw.replace(/^@/, ''),
+      };
+    });
+    setContacts(updated);
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(updated));
+    setLinkingContact(null);
+    setLinkTgInput('');
+    toast('Telegram linked', 'success');
+  };
+
   const handleSyncTelegram = async () => {
     if (syncingTg) return;
     setSyncingTg(true);
@@ -337,15 +363,6 @@ export default function NchadsContactsScreen() {
             <span className="text-[15px] font-bold tracking-tight whitespace-nowrap">NCHADS ({filtered.length})</span>
           </div>
           <div className="flex items-center gap-1 shrink-0">
-            <button
-              type="button"
-              onClick={() => setAddOpen(true)}
-              className="w-8 h-8 rounded-full bg-tg-blue text-white flex items-center justify-center active:scale-95 transition-transform"
-              title="Add Contact"
-              aria-label="Add Contact"
-            >
-              <Plus className="w-4 h-4" />
-            </button>
             <button
               type="button"
               onClick={() => void handleSyncTelegram()}
@@ -526,15 +543,31 @@ export default function NchadsContactsScreen() {
                         <Mail className="w-3.5 h-3.5" />
                       </a>
                     )}
-                    {c.telegramUserId && (
+                    {c.telegramUserId || c.telegramUsername ? (
                       <button
                         type="button"
-                        onClick={() => router.push(`/dialogs/u_${c.telegramUserId}`)}
+                        onClick={() => {
+                          if (c.telegramUserId) router.push(`/dialogs/u_${c.telegramUserId}`);
+                          else if (c.telegramUsername) window.open(`https://t.me/${c.telegramUsername}`, '_blank');
+                        }}
                         className="w-7 h-7 rounded-full bg-tg-blue text-white flex items-center justify-center active:scale-95 transition-transform"
                         title="Message on Telegram"
                         aria-label="Message on Telegram"
                       >
                         <Send className="w-3.5 h-3.5" />
+                      </button>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setLinkingContact(c);
+                          setLinkTgInput('');
+                        }}
+                        className="w-7 h-7 rounded-full bg-tg-bg text-tg-blue border border-tg-blue/25 flex items-center justify-center active:scale-95 transition-transform"
+                        title="Add Telegram"
+                        aria-label="Add Telegram"
+                      >
+                        <UserPlus className="w-3.5 h-3.5" />
                       </button>
                     )}
                   </div>
@@ -545,6 +578,50 @@ export default function NchadsContactsScreen() {
           })
         )}
       </div>
+
+      <button
+        type="button"
+        onClick={() => setAddOpen(true)}
+        className="fixed right-4 bottom-6 z-40 w-12 h-12 rounded-full bg-tg-blue text-white shadow-lg flex items-center justify-center active:scale-95 transition-transform"
+        title="Add Contact"
+        aria-label="Add Contact"
+      >
+        <Plus className="w-5 h-5" />
+      </button>
+
+      {linkingContact && (
+        <div className="fixed inset-0 z-50 bg-black/40 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4">
+          <form
+            onSubmit={handleSaveTelegramLink}
+            className="w-full max-w-md bg-tg-bg text-tg-text rounded-t-3xl sm:rounded-3xl border border-tg-border/20 p-4 pb-[max(1rem,env(safe-area-inset-bottom))] space-y-3 shadow-2xl"
+          >
+            <div className="flex items-center justify-between">
+              <h3 className="text-sm font-bold truncate">Link Telegram · {linkingContact.name}</h3>
+              <button
+                type="button"
+                onClick={() => setLinkingContact(null)}
+                className="w-8 h-8 rounded-full bg-tg-surface flex items-center justify-center shrink-0"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            <input
+              type="text"
+              value={linkTgInput}
+              onChange={(e) => setLinkTgInput(e.target.value)}
+              placeholder="@username or Telegram User ID"
+              className="w-full bg-tg-surface border border-tg-border/20 rounded-xl px-3 py-2 text-xs focus:outline-none"
+              autoFocus
+            />
+            <button
+              type="submit"
+              className="w-full py-2.5 rounded-xl bg-tg-blue text-white text-xs font-semibold active:scale-95 transition-transform"
+            >
+              Save Telegram Link
+            </button>
+          </form>
+        </div>
+      )}
 
       {addOpen && (
         <div className="fixed inset-0 z-50 bg-black/40 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4">

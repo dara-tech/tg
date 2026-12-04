@@ -236,6 +236,18 @@ export function RouteAiAssistant() {
   }, [messages]);
 
   useEffect(() => {
+    if (typeof window === 'undefined' || !window.visualViewport) return;
+    const vv = window.visualViewport;
+    const onResize = () => {
+      setTimeout(() => {
+        scrollRef.current?.scrollTo({ top: scrollRef.current.scrollHeight, behavior: 'smooth' });
+      }, 60);
+    };
+    vv.addEventListener('resize', onResize);
+    return () => vv.removeEventListener('resize', onResize);
+  }, []);
+
+  useEffect(() => {
     if (messages.length === 0) return;
     setSessions((prev) => {
       const title = messages[0]?.text.slice(0, 36) || 'ការសន្ទនាថ្មី';

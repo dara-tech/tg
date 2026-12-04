@@ -187,7 +187,7 @@ export function RouteAiAssistant() {
           title={`Ask AI (${meta.label})`}
           aria-label="Ask AI"
         >
-          <img src="/icons/ask-ai-clay.jpg" alt="Ask AI" className="w-full h-full object-cover" />
+          <img src="/icons/ask-ai-clay.jpg" alt="Ask AI" className="w-full h-full object-cover scale-150" />
         </button>
       )}
 
@@ -203,7 +203,7 @@ export function RouteAiAssistant() {
           <div className="w-full max-w-md bg-tg-bg text-tg-text rounded-t-3xl sm:rounded-3xl border border-tg-border/20 shadow-2xl flex flex-col max-h-[85%] overflow-hidden">
             <div className="px-4 py-3 border-b border-tg-border/15 flex items-center justify-between">
               <div className="flex items-center gap-2">
-                <img src="/icons/ask-ai-clay.jpg" alt="Ask AI" className="w-5 h-5 rounded-full object-cover" />
+                <img src="/icons/ask-ai-clay.jpg" alt="Ask AI" className="w-5 h-5 rounded-full object-cover scale-125" />
                 <span className="text-sm font-semibold">Ask AI</span>
                 <span className="text-[10px] font-medium px-2 py-0.5 rounded-full bg-tg-blue/10 text-tg-blue">
                   {meta.label}

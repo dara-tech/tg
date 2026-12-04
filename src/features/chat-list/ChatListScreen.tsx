@@ -263,6 +263,26 @@ export default function ChatListScreen() {
   const [error, setError] = useState('');
   const [newChatOpen, setNewChatOpen] = useState(false);
   const [previewDialog, setPreviewDialog] = useState<RealDialogItem | null>(null);
+  const [chatHighlights, setChatHighlights] = useState<Record<string, string>>(() => {
+    try {
+      const raw = localStorage.getItem('tg_chat_highlights_v1');
+      return raw ? (JSON.parse(raw) as Record<string, string>) : {};
+    } catch {
+      return {};
+    }
+  });
+
+  const setDialogHighlight = (dialogId: string, color: string | null) => {
+    setChatHighlights((prev) => {
+      const next = { ...prev };
+      if (color) next[dialogId] = color;
+      else delete next[dialogId];
+      try {
+        localStorage.setItem('tg_chat_highlights_v1', JSON.stringify(next));
+      } catch {}
+      return next;
+    });
+  };
   const [previewMessages, setPreviewMessages] = useState<RealMessageItem[]>([]);
   const [previewLoading, setPreviewLoading] = useState(false);
   const [editMode, setEditMode] = useState(false);
@@ -823,6 +843,7 @@ export default function ChatListScreen() {
                     }
                   }}
                   onLongPress={() => { if (!editMode) setPreviewDialog(dialog); }}
+                  highlightColor={chatHighlights[dialog.id]}
                 />
                 {idx < filtered.length - 1 && (
                   <div className="ml-[84px] border-b border-tg-border/60" />
@@ -1105,6 +1126,39 @@ export default function ChatListScreen() {
                 <FolderPlus className="w-4 h-4 text-tg-blue" />
                 <span>Add to Folder</span>
               </button>
+              <div className="px-4 py-3 flex items-center justify-between gap-2">
+                <span className="text-sm text-tg-text">Highlight</span>
+                <div className="flex items-center gap-1.5">
+                  {['#f59e0b', '#10b981', '#0ea5e9', '#f43f5e', '#8b5cf6', '#f97316'].map((col) => (
+                    <button
+                      key={col}
+                      type="button"
+                      onClick={() => {
+                        setDialogHighlight(previewDialog.id, col);
+                        setPreviewDialog(null);
+                      }}
+                      className={`w-6 h-6 rounded-full border-2 transition-transform active:scale-90 ${
+                        chatHighlights[previewDialog.id] === col ? 'border-white scale-110' : 'border-transparent'
+                      }`}
+                      style={{ backgroundColor: col }}
+                      aria-label={`Highlight ${col}`}
+                    />
+                  ))}
+                  {chatHighlights[previewDialog.id] && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setDialogHighlight(previewDialog.id, null);
+                        setPreviewDialog(null);
+                      }}
+                      className="w-6 h-6 rounded-full bg-tg-surface text-tg-text-secondary text-[10px] font-bold flex items-center justify-center"
+                      aria-label="Clear highlight"
+                    >
+                      ✕
+                    </button>
+                  )}
+                </div>
+              </div>
               <button
                 onClick={() => {
                   setDialogs(dialogs.filter((d) => d.id !== previewDialog.id));
@@ -1295,6 +1349,7 @@ function DialogRow({
   onClick,
   onPrefetch,
   onLongPress,
+  highlightColor,
 }: {
   dialog: RealDialogItem;
   isSaved?: boolean;
@@ -1303,6 +1358,7 @@ function DialogRow({
   onClick: () => void;
   onPrefetch?: () => void;
   onLongPress: () => void;
+  highlightColor?: string;
 }) {
   const [isExpanded, setIsExpanded] = useState(false);
   const [forumTopics, setForumTopics] = useState<string[]>(
@@ -1341,6 +1397,11 @@ function DialogRow({
       role="button"
       tabIndex={0}
       data-dialog-row="true"
+      style={
+        highlightColor
+          ? { backgroundColor: `${highlightColor}1f`, borderLeft: `3px solid ${highlightColor}` }
+          : undefined
+      }
       onClick={onClick}
       onKeyDown={(e) => {
         if (e.key === 'Enter' || e.key === ' ') {

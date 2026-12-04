@@ -2,7 +2,7 @@
 
 import React, { useMemo } from 'react';
 import { useRouter } from 'next/navigation';
-import { BarChart2, ChevronLeft, ChevronRight, Users } from 'lucide-react';
+import { ChevronLeft, ChevronRight, MessageCircle, TrendingUp, Users } from 'lucide-react';
 import { useDialogsStore } from '@/store/dialogs.store';
 import { useMessagesStore } from '@/store/messages.store';
 
@@ -149,12 +149,8 @@ export default function ChatAnalyticsScreen() {
 
           <div className="grid grid-cols-2 gap-2.5">
             <div className="rounded-2xl bg-tg-bg/70 border border-tg-border/10 p-3 flex items-center gap-2.5">
-              <div className="w-9 h-9 rounded-xl bg-rose-500/10 flex items-center justify-center shrink-0">
-                <img
-                  src="https://cdn.jsdelivr.net/gh/microsoft/fluentui-emoji@main/assets/Speech%20balloon/3D/speech_balloon_3d.png"
-                  alt="Unread"
-                  className="w-6 h-6 object-contain"
-                />
+              <div className="w-9 h-9 rounded-xl bg-rose-500/10 text-rose-500 flex items-center justify-center shrink-0">
+                <MessageCircle className="w-4 h-4" />
               </div>
               <div>
                 <div className="text-sm font-bold text-tg-text tabular-nums">{stats.unreadTotal}</div>
@@ -162,12 +158,8 @@ export default function ChatAnalyticsScreen() {
               </div>
             </div>
             <div className="rounded-2xl bg-tg-bg/70 border border-tg-border/10 p-3 flex items-center gap-2.5">
-              <div className="w-9 h-9 rounded-xl bg-tg-blue/10 flex items-center justify-center shrink-0">
-                <img
-                  src="https://cdn.jsdelivr.net/gh/microsoft/fluentui-emoji@main/assets/Bar%20chart/3D/bar_chart_3d.png"
-                  alt="Tracked"
-                  className="w-6 h-6 object-contain"
-                />
+              <div className="w-9 h-9 rounded-xl bg-tg-blue/10 text-tg-blue flex items-center justify-center shrink-0">
+                <TrendingUp className="w-4 h-4" />
               </div>
               <div>
                 <div className="text-sm font-bold text-tg-text tabular-nums">

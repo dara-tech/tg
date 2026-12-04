@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import * as XLSX from 'xlsx';
-import { ChevronLeft, Search, Phone, Copy, Mail, Upload, X, Users, Send, RefreshCw, Plus, UserPlus, Loader2 } from 'lucide-react';
+import { ChevronLeft, Search, Phone, Copy, Mail, Upload, X, Users, Send, RefreshCw, Plus, UserPlus, Loader2, Pencil } from 'lucide-react';
 import { toast } from '@/components/ui/Toast';
 import { useDialogsStore } from '@/store/dialogs.store';
 import { call as mtprotoCall } from '@/core/telegram/mtproto.client';
@@ -25,6 +25,7 @@ export interface NchadsContact {
   telegramAccessHash?: string;
   telegramPhotoId?: string;
   telegramDcId?: number;
+  inactive?: boolean;
 }
 
 const STORAGE_KEY = 'tg_nchads_contacts_v1';
@@ -74,7 +75,7 @@ export default function NchadsContactsScreen() {
   });
 
   const [query, setQuery] = useState('');
-  const [filter, setFilter] = useState<'all' | 'data-entry' | 'pdmo' | 'dmo'>('all');
+  const [filter, setFilter] = useState<'all' | 'data-entry' | 'pdmo' | 'dmo' | 'inactive'>('all');
   const [selectedProvince, setSelectedProvince] = useState<string>('all');
   const [selectedSite, setSelectedSite] = useState<string>('all');
   const [syncingTg, setSyncingTg] = useState(false);
@@ -91,9 +92,10 @@ export default function NchadsContactsScreen() {
   const [tgContacts, setTgContacts] = useState<RealContactItem[]>([]);
   const [loadingTgContacts, setLoadingTgContacts] = useState(false);
   const [vvHeight, setVvHeight] = useState<number | null>(null);
+  const [editingContact, setEditingContact] = useState<NchadsContact | null>(null);
 
   useEffect(() => {
-    if ((!linkingContact && !addOpen) || typeof window === 'undefined' || !window.visualViewport) {
+    if ((!linkingContact && !addOpen && !editingContact) || typeof window === 'undefined' || !window.visualViewport) {
       setVvHeight(null);
       return;
     }
@@ -102,7 +104,7 @@ export default function NchadsContactsScreen() {
     sync();
     vv.addEventListener('resize', sync);
     return () => vv.removeEventListener('resize', sync);
-  }, [linkingContact, addOpen]);
+  }, [linkingContact, addOpen, editingContact]);
 
   useEffect(() => {
     contacts.forEach((c) => {
@@ -153,9 +155,13 @@ export default function NchadsContactsScreen() {
       if (selectedProvince !== 'all' && c.province !== selectedProvince) return false;
       if (selectedSite !== 'all' && c.siteCode !== selectedSite) return false;
       const pos = c.position.toLowerCase();
-      if (filter === 'data-entry' && !pos.includes('data entry') && !pos.includes('dec')) return false;
-      if (filter === 'pdmo' && !pos.includes('pdmo')) return false;
-      if (filter === 'dmo' && !pos.includes('dmo') && !pos.includes('data management')) return false;
+      if (filter === 'inactive') {
+        if (!c.inactive) return false;
+      } else {
+        if (filter === 'data-entry' && !pos.includes('data entry') && !pos.includes('dec')) return false;
+        if (filter === 'pdmo' && !pos.includes('pdmo')) return false;
+        if (filter === 'dmo' && !pos.includes('dmo') && !pos.includes('data management')) return false;
+      }
       if (!q) return true;
       return (
         c.name.toLowerCase().includes(q) ||
@@ -212,6 +218,16 @@ export default function NchadsContactsScreen() {
       () => toast(`Copied ${phone}`, 'success'),
       () => toast('Failed to copy', 'error')
     );
+  };
+
+  const handleSaveEdit = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!editingContact) return;
+    const updated = contacts.map((c) => (c.id === editingContact.id ? editingContact : c));
+    setContacts(updated);
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(updated));
+    setEditingContact(null);
+    toast('Contact updated', 'success');
   };
 
   const handleAddContact = (e: React.FormEvent) => {
@@ -528,6 +544,7 @@ export default function NchadsContactsScreen() {
             { id: 'data-entry', label: 'Data Entry' },
             { id: 'pdmo', label: 'PDMO' },
             { id: 'dmo', label: 'DMO' },
+            { id: 'inactive', label: 'Inactive' },
           ].map((tab) => (
             <button
               key={tab.id}
@@ -556,7 +573,9 @@ export default function NchadsContactsScreen() {
             return (
             <div
               key={`${c.id}-${c.name}`}
-              className="rounded-2xl bg-tg-surface border border-tg-border/15 px-3.5 py-3 flex items-start gap-3"
+              className={`rounded-2xl bg-tg-surface border border-tg-border/15 px-3.5 py-3 flex items-start gap-3 ${
+                c.inactive ? 'opacity-60' : ''
+              }`}
             >
               {avatarUrl ? (
                 <img
@@ -577,11 +596,18 @@ export default function NchadsContactsScreen() {
               <div className="min-w-0 flex-1">
                 <div className="flex items-center justify-between gap-2">
                   <p className="text-[14px] font-semibold leading-snug">{c.name || 'Unnamed'}</p>
-                  {c.siteCode && (
-                    <span className="text-[10px] font-medium px-1.5 py-0.5 rounded-md bg-tg-bg text-tg-text-secondary shrink-0">
-                      {c.siteCode}
-                    </span>
-                  )}
+                  <div className="flex items-center gap-1 shrink-0">
+                    {c.siteCode && (
+                      <span className="text-[10px] font-medium px-1.5 py-0.5 rounded-md bg-tg-bg text-tg-text-secondary">
+                        {c.siteCode}
+                      </span>
+                    )}
+                    {c.inactive && (
+                      <span className="text-[10px] font-medium px-1.5 py-0.5 rounded-md bg-red-500/12 text-red-500">
+                        Inactive
+                      </span>
+                    )}
+                  </div>
                 </div>
                 <p className="text-[11px] text-tg-text-secondary mt-0.5">
                   {[c.position, c.province].filter(Boolean).join(' · ')}
@@ -603,6 +629,15 @@ export default function NchadsContactsScreen() {
                   </div>
 
                   <div className="flex items-center gap-1.5 shrink-0">
+                    <button
+                      type="button"
+                      onClick={() => setEditingContact({ ...c })}
+                      className="w-7 h-7 rounded-full bg-tg-bg text-tg-text-secondary flex items-center justify-center active:scale-95 transition-transform"
+                      title="Edit Contact"
+                      aria-label="Edit Contact"
+                    >
+                      <Pencil className="w-3.5 h-3.5" />
+                    </button>
                     {c.phone && (
                       <a
                         href={`tel:${c.phone.replace(/\s+/g, '')}`}
@@ -751,6 +786,92 @@ export default function NchadsContactsScreen() {
                 })
             )}
           </div>
+        </div>
+      )}
+
+      {editingContact && (
+        <div
+          className="fixed inset-x-0 top-0 z-50 bg-black/40 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4"
+          style={vvHeight ? { height: `${vvHeight}px` } : { bottom: 0 }}
+        >
+          <form
+            onSubmit={handleSaveEdit}
+            className="w-full max-w-md bg-tg-bg text-tg-text rounded-t-3xl sm:rounded-3xl border border-tg-border/20 p-4 pb-[max(1rem,env(safe-area-inset-bottom))] space-y-3 shadow-2xl"
+          >
+            <div className="flex items-center justify-between">
+              <h3 className="text-sm font-bold">Edit Contact</h3>
+              <button
+                type="button"
+                onClick={() => setEditingContact(null)}
+                className="w-8 h-8 rounded-full bg-tg-surface flex items-center justify-center"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            <input
+              type="text"
+              value={editingContact.name}
+              onChange={(e) => setEditingContact({ ...editingContact, name: e.target.value })}
+              placeholder="Full Name"
+              className="w-full bg-tg-surface border border-tg-border/20 rounded-xl px-3 py-2 text-xs focus:outline-none"
+            />
+            <div className="grid grid-cols-2 gap-2">
+              <input
+                type="text"
+                value={editingContact.position}
+                onChange={(e) => setEditingContact({ ...editingContact, position: e.target.value })}
+                placeholder="Position"
+                className="w-full bg-tg-surface border border-tg-border/20 rounded-xl px-3 py-2 text-xs focus:outline-none"
+              />
+              <input
+                type="text"
+                value={editingContact.siteCode || ''}
+                onChange={(e) => setEditingContact({ ...editingContact, siteCode: e.target.value })}
+                placeholder="Site Code"
+                className="w-full bg-tg-surface border border-tg-border/20 rounded-xl px-3 py-2 text-xs focus:outline-none"
+              />
+            </div>
+            <input
+              type="text"
+              value={editingContact.province || ''}
+              onChange={(e) => setEditingContact({ ...editingContact, province: e.target.value })}
+              placeholder="Province"
+              className="w-full bg-tg-surface border border-tg-border/20 rounded-xl px-3 py-2 text-xs focus:outline-none"
+            />
+            <div className="grid grid-cols-2 gap-2">
+              <input
+                type="tel"
+                value={editingContact.phone}
+                onChange={(e) => setEditingContact({ ...editingContact, phone: e.target.value })}
+                placeholder="Phone Number"
+                className="w-full bg-tg-surface border border-tg-border/20 rounded-xl px-3 py-2 text-xs focus:outline-none"
+              />
+              <input
+                type="email"
+                value={editingContact.email}
+                onChange={(e) => setEditingContact({ ...editingContact, email: e.target.value })}
+                placeholder="Email"
+                className="w-full bg-tg-surface border border-tg-border/20 rounded-xl px-3 py-2 text-xs focus:outline-none"
+              />
+            </div>
+            <button
+              type="button"
+              onClick={() => setEditingContact({ ...editingContact, inactive: !editingContact.inactive })}
+              className={`w-full py-2 rounded-xl text-xs font-semibold border transition-colors ${
+                editingContact.inactive
+                  ? 'bg-red-500/12 border-red-500/30 text-red-500'
+                  : 'bg-emerald-500/12 border-emerald-500/30 text-emerald-600'
+              }`}
+            >
+              Status: {editingContact.inactive ? 'Inactive (Tap to Activate)' : 'Active (Tap to Mark Inactive)'}
+            </button>
+            <button
+              type="submit"
+              className="w-full py-2.5 rounded-xl bg-tg-blue text-white text-xs font-semibold active:scale-95 transition-transform"
+            >
+              Save Changes
+            </button>
+          </form>
         </div>
       )}
 

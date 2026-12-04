@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
-import { X, RotateCcw, Sparkles } from 'lucide-react';
+import { X, RotateCcw } from 'lucide-react';
 
 interface ModuleNode {
   id: string;
@@ -216,8 +216,8 @@ export function AiGraphModal({ open, onClose }: { open: boolean; onClose: () => 
     <div className="fixed inset-0 z-[60] bg-[#060913] text-white flex flex-col">
       <div className="px-4 pt-[max(0.75rem,env(safe-area-inset-top))] pb-3 border-b border-white/10 bg-white/[0.03] backdrop-blur-md flex items-center justify-between">
         <div className="flex items-center gap-2.5">
-          <div className="w-8 h-8 rounded-full bg-blue-500/20 border border-blue-400/30 flex items-center justify-center">
-            <Sparkles className="w-4 h-4 text-blue-400" />
+          <div className="w-8 h-8 rounded-full overflow-hidden border border-white/15 shrink-0">
+            <img src="/icons/ask-ai-clay.jpg" alt="Ask AI" className="w-full h-full object-cover scale-150" />
           </div>
           <div>
             <h2 className="text-sm font-semibold">3D AI Link Universe</h2>

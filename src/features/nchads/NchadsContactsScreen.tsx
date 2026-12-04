@@ -22,6 +22,9 @@ export interface NchadsContact {
   email: string;
   telegramUserId?: number;
   telegramUsername?: string;
+  telegramAccessHash?: string;
+  telegramPhotoId?: string;
+  telegramDcId?: number;
 }
 
 const STORAGE_KEY = 'tg_nchads_contacts_v1';
@@ -79,8 +82,16 @@ export default function NchadsContactsScreen() {
 
   useEffect(() => {
     contacts.forEach((c) => {
-      if (c.telegramUserId && !getPeerAvatarSync('user', c.telegramUserId)) {
-        void downloadPeerAvatarUrl('user', c.telegramUserId).then((url) => {
+      if (c.telegramUserId && c.telegramPhotoId && !getPeerAvatarSync('user', c.telegramUserId, c.telegramPhotoId)) {
+        void downloadPeerAvatarUrl(
+          'user',
+          c.telegramUserId,
+          c.telegramAccessHash || '0',
+          c.telegramPhotoId,
+          false,
+          undefined,
+          c.telegramDcId
+        ).then((url) => {
           if (url) setAvatarTick((t) => t + 1);
         });
       }
@@ -232,6 +243,9 @@ export default function NchadsContactsScreen() {
             ...c,
             telegramUserId: Number(match.id),
             telegramUsername: match.username || undefined,
+            telegramAccessHash: match.access_hash ? String(match.access_hash) : '0',
+            telegramPhotoId: match.photo?.photo_id ? String(match.photo.photo_id) : undefined,
+            telegramDcId: match.photo?.dc_id ? Number(match.photo.dc_id) : undefined,
           };
         }
         return c;
@@ -243,8 +257,16 @@ export default function NchadsContactsScreen() {
 
       // Download profile photos for mapped Telegram users in background
       updated.forEach((c) => {
-        if (c.telegramUserId) {
-          void downloadPeerAvatarUrl('user', c.telegramUserId).then((url) => {
+        if (c.telegramUserId && c.telegramPhotoId) {
+          void downloadPeerAvatarUrl(
+            'user',
+            c.telegramUserId,
+            c.telegramAccessHash || '0',
+            c.telegramPhotoId,
+            false,
+            undefined,
+            c.telegramDcId
+          ).then((url) => {
             if (url) setAvatarTick((t) => t + 1);
           });
         }
@@ -380,7 +402,9 @@ export default function NchadsContactsScreen() {
           <p className="text-xs text-tg-text-hint text-center py-12">No matching contacts</p>
         ) : (
           filtered.map((c) => {
-            const avatarUrl = c.telegramUserId ? getPeerAvatarSync('user', c.telegramUserId) : null;
+            const avatarUrl = c.telegramUserId
+              ? getPeerAvatarSync('user', c.telegramUserId, c.telegramPhotoId || '0')
+              : null;
             return (
             <div
               key={`${c.id}-${c.name}-${avatarTick}`}

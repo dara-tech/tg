@@ -4,6 +4,7 @@ import { useState, useRef, useEffect, useMemo } from 'react';
 import { usePathname, useRouter } from 'next/navigation';
 import { ChevronLeft, Loader2, PanelRight, Plus, Trash2, X, Search, Pin, Copy, Volume2, Square, StickyNote } from 'lucide-react';
 import { MessageInput } from '@/features/conversations/MessageInput';
+import { speakText as speakWithAppTts } from '@/services/tts.service';
 import { useBooksStore } from '@/store/books.store';
 import { useHabitSavingStore, getHabitStreak } from '@/store/habitSaving.store';
 import { useDialogsStore } from '@/store/dialogs.store';
@@ -345,36 +346,12 @@ export function RouteAiAssistant() {
     const sessionId = speakSessionRef.current;
     setSpeakingIdx(idx);
 
-    const apiKey =
-      useUIStore.getState().geminiKeys?.find((k) => k.enabled && k.key)?.key ||
-      (typeof import.meta !== 'undefined' ? (import.meta as any).env?.VITE_GEMINI_API_KEY : '') ||
-      '';
-
-    if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
-      const chunks = splitTtsChunks(text);
-      const voices = window.speechSynthesis.getVoices();
-      const khVoice =
-        voices.find((v) => v.name.toLowerCase().includes('piseth')) ||
-        voices.find((v) => v.lang.toLowerCase().startsWith('km'));
-
-      chunks.forEach((chunk, cIdx) => {
-        const utter = new SpeechSynthesisUtterance(chunk);
-        if (khVoice) utter.voice = khVoice;
-        utter.lang = khVoice?.lang || 'km-KH';
-        if (cIdx === chunks.length - 1) {
-          utter.onend = () => {
-            if (speakSessionRef.current === sessionId) setSpeakingIdx(null);
-          };
-          utter.onerror = () => {
-            if (speakSessionRef.current === sessionId) setSpeakingIdx(null);
-          };
-        }
-        window.speechSynthesis.speak(utter);
-      });
-    } else {
-      setSpeakingIdx(null);
-      toast('ឧបករណ៍នេះមិនគាំទ្រការអានសំឡេងទេ', 'error');
+    const chunks = splitTtsChunks(text);
+    for (const chunk of chunks) {
+      if (speakSessionRef.current !== sessionId) return;
+      await speakWithAppTts(chunk, 'edge-piseth');
     }
+    if (speakSessionRef.current === sessionId) setSpeakingIdx(null);
   };
 
   const saveToNotes = (text: string) => {

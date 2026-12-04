@@ -15,7 +15,7 @@ import { generateDynamicVoiceAlert } from './services/voiceAlert.service';
 import HomePage from './app/page';
 import ChatListScreen from './features/chat-list/ChatListScreen';
 import AuthScreen from './features/authentication/AuthScreen';
-import ConversationScreen from './features/conversations/ConversationScreen';
+const ConversationScreen = lazy(() => import('./features/conversations/ConversationScreen'));
 import { ErrorBoundary } from './components/ui/ErrorBoundary';
 
 const ToolsScreen = lazy(() => import('./features/tools/ToolsScreen'));
@@ -55,7 +55,9 @@ function ChatRoute() {
   const { id } = useParams<{ id: string }>();
   return (
     <ErrorBoundary fallbackTitle="Chat temporarily unavailable">
-      <ConversationScreen key={id} />
+      <Suspense fallback={<RouteLoadingFallback />}>
+        <ConversationScreen key={id} />
+      </Suspense>
     </ErrorBoundary>
   );
 }

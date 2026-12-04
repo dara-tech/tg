@@ -3,8 +3,25 @@ import { TextToSpeech } from '@capacitor-community/text-to-speech';
 import { useUIStore, type VoiceModelId } from '@/store/ui.store';
 
 let currentAudio: HTMLAudioElement | null = null;
+let currentAudioCleanup: (() => void) | null = null;
 let currentPlayId = 0;
 let speechQueue: Promise<boolean> = Promise.resolve(true);
+
+function teardownCurrentAudio() {
+  if (currentAudioCleanup) {
+    const cleanup = currentAudioCleanup;
+    currentAudioCleanup = null;
+    cleanup();
+  }
+  if (currentAudio) {
+    currentAudio.onpause = null;
+    currentAudio.onended = null;
+    currentAudio.onerror = null;
+    currentAudio.pause();
+    currentAudio.currentTime = 0;
+    currentAudio = null;
+  }
+}
 
 /**
  * Fast Online Speech: Google / Edge Neural Khmer Voice
@@ -21,14 +38,7 @@ export async function speakVoiceAudio(
 
   try {
     // Cleanly tear down any active audio
-    if (currentAudio) {
-      currentAudio.onpause = null;
-      currentAudio.onended = null;
-      currentAudio.onerror = null;
-      currentAudio.pause();
-      currentAudio.currentTime = 0;
-      currentAudio = null;
-    }
+    teardownCurrentAudio();
 
     const clean = text.trim();
     // Resolve origin for web, localhost dev, or Capacitor app
@@ -79,17 +89,24 @@ export async function speakVoiceAudio(
     audio.playbackRate = 1.0;
 
     await new Promise<void>((resolve, reject) => {
+      currentAudioCleanup = () => {
+        URL.revokeObjectURL(blobUrl);
+        resolve();
+      };
       audio.onended = () => {
+        currentAudioCleanup = null;
         URL.revokeObjectURL(blobUrl);
         if (currentAudio === audio) currentAudio = null;
         resolve();
       };
       audio.onerror = (e) => {
+        currentAudioCleanup = null;
         URL.revokeObjectURL(blobUrl);
         if (currentAudio === audio) currentAudio = null;
         reject(e);
       };
       audio.play().catch((err) => {
+        currentAudioCleanup = null;
         URL.revokeObjectURL(blobUrl);
         if (currentAudio === audio) currentAudio = null;
         reject(err);
@@ -226,14 +243,7 @@ export async function speakText(
  */
 export async function stopSpeaking() {
   currentPlayId++;
-  if (currentAudio) {
-    currentAudio.onpause = null;
-    currentAudio.onended = null;
-    currentAudio.onerror = null;
-    currentAudio.pause();
-    currentAudio.currentTime = 0;
-    currentAudio = null;
-  }
+  teardownCurrentAudio();
   if (Capacitor.isNativePlatform()) {
     try {
       await TextToSpeech.stop();

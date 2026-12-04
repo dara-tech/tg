@@ -19,6 +19,7 @@ import {
   Pin,
   Plus,
   Search,
+  Sparkles,
   Tag,
   Trash2,
   Wand2,
@@ -26,6 +27,7 @@ import {
 } from 'lucide-react';
 import { NoteColor, NoteItem, useNotesStore } from '@/store/notes.store';
 import { enhanceNoteWithAI } from '@/services/aiEnhance.service';
+import { toast } from '@/components/ui/Toast';
 
 type FilterTab = 'all' | 'pinned' | 'checklists' | 'archived';
 

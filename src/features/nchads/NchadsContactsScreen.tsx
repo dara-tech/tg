@@ -139,6 +139,14 @@ export default function NchadsContactsScreen() {
     return Array.from(set);
   }, [contacts]);
 
+  const positions = useMemo(() => {
+    const set = new Set<string>(['PDMO', 'Data Entry', 'Data Management Officer']);
+    contacts.forEach((c) => {
+      if (c.position) set.add(c.position);
+    });
+    return Array.from(set);
+  }, [contacts]);
+
   const sites = useMemo(() => {
     const map = new Map<string, string>();
     contacts.forEach((c) => {
@@ -977,29 +985,50 @@ export default function NchadsContactsScreen() {
               placeholder="Full Name (e.g. Mr. Sok Dara)"
               className="w-full bg-tg-surface border border-tg-border/20 rounded-xl px-3 py-2 text-xs focus:outline-none"
             />
+            <select
+              value={newProvince}
+              onChange={(e) => {
+                setNewProvince(e.target.value);
+                setNewSiteCode('');
+              }}
+              className="w-full bg-tg-surface border border-tg-border/20 rounded-xl px-3 py-2 text-xs focus:outline-none"
+            >
+              {provinces.map((p) => (
+                <option key={p} value={p}>
+                  {p}
+                </option>
+              ))}
+            </select>
             <div className="grid grid-cols-2 gap-2">
-              <input
-                type="text"
+              <select
                 value={newPosition}
                 onChange={(e) => setNewPosition(e.target.value)}
-                placeholder="Position (e.g. PDMO)"
-                className="w-full bg-tg-surface border border-tg-border/20 rounded-xl px-3 py-2 text-xs focus:outline-none"
-              />
-              <input
-                type="text"
+                className="w-full bg-tg-surface border border-tg-border/20 rounded-xl px-3 py-2 text-xs focus:outline-none truncate"
+              >
+                <option value="">Select Position</option>
+                {positions.map((pos) => (
+                  <option key={pos} value={pos}>
+                    {pos}
+                  </option>
+                ))}
+              </select>
+              <select
                 value={newSiteCode}
                 onChange={(e) => setNewSiteCode(e.target.value)}
-                placeholder="Site Code (e.g. 01-01)"
-                className="w-full bg-tg-surface border border-tg-border/20 rounded-xl px-3 py-2 text-xs focus:outline-none"
-              />
+                className="w-full bg-tg-surface border border-tg-border/20 rounded-xl px-3 py-2 text-xs focus:outline-none truncate"
+              >
+                <option value="">Select Site Code</option>
+                {contacts
+                  .filter((c) => c.province === newProvince && c.siteCode)
+                  .map((c) => c.siteCode!)
+                  .filter((code, i, arr) => arr.indexOf(code) === i)
+                  .map((code) => (
+                    <option key={code} value={code}>
+                      {code}
+                    </option>
+                  ))}
+              </select>
             </div>
-            <input
-              type="text"
-              value={newProvince}
-              onChange={(e) => setNewProvince(e.target.value)}
-              placeholder="Province"
-              className="w-full bg-tg-surface border border-tg-border/20 rounded-xl px-3 py-2 text-xs focus:outline-none"
-            />
             <div className="grid grid-cols-2 gap-2">
               <input
                 type="tel"

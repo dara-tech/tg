@@ -255,20 +255,22 @@ export function RouteAiAssistant() {
 
   return (
     <div className="h-full w-full bg-tg-bg text-tg-text flex flex-col overflow-hidden">
-      <div className="relative px-4 pt-[max(0.75rem,env(safe-area-inset-top))] pb-3 border-b border-tg-border/15 bg-tg-bg/95 backdrop-blur-md flex items-center justify-between shrink-0">
+      <div className="px-4 pt-3 pb-2.5 safe-top border-b border-tg-border/20 bg-tg-bg/95 backdrop-blur-xl flex items-center justify-between shrink-0 z-20">
         <button
           type="button"
           onClick={() => router.back()}
-          className="w-8 h-8 rounded-full bg-tg-surface flex items-center justify-center active:scale-95 transition-transform"
+          className="w-9 h-9 rounded-full bg-tg-surface border border-tg-border/15 flex items-center justify-center active:scale-95 transition-transform"
           aria-label="Back"
         >
-          <ChevronLeft className="w-4 h-4" />
+          <ChevronLeft className="w-5 h-5" />
         </button>
         <div className="flex items-center gap-2">
-          <img src="/icons/ask-ai-clay.jpg" alt="Ask AI" className="w-6 h-6 rounded-full object-cover scale-125" />
-          <span className="text-base font-semibold">Ask AI</span>
+          <div className="w-7 h-7 rounded-full overflow-hidden border border-tg-border/20 shrink-0">
+            <img src="/icons/ask-ai-clay.jpg" alt="Ask AI" className="w-full h-full object-cover scale-150" />
+          </div>
+          <span className="text-[17px] font-bold tracking-tight">Ask AI</span>
         </div>
-        <div className="w-8" />
+        <div className="w-9" />
       </div>
 
             <div ref={scrollRef} className="flex-1 min-h-0 overflow-y-auto p-4 space-y-3">

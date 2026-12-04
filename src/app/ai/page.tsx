@@ -1,2 +1,7 @@
 'use client';
-export { default } from '@/features/ai/AiScreen';
+
+import { RouteAiAssistant } from '@/components/ai/RouteAiAssistant';
+
+export default function AiPage() {
+  return <RouteAiAssistant />;
+}

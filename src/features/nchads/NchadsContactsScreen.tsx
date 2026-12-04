@@ -7,7 +7,7 @@ import { ChevronLeft, Search, Phone, Copy, Mail, Upload, X, Users, Send, Refresh
 import { toast } from '@/components/ui/Toast';
 import { useDialogsStore } from '@/store/dialogs.store';
 import { call as mtprotoCall } from '@/core/telegram/mtproto.client';
-import { getPeerAvatarSync, downloadPeerAvatarUrl } from '@/services/telegram.real';
+import { getPeerAvatarSync, downloadPeerAvatarUrl, fetchRealContacts, type RealContactItem } from '@/services/telegram.real';
 import initialContacts from './nchadsContacts.json';
 
 export interface NchadsContact {
@@ -88,6 +88,8 @@ export default function NchadsContactsScreen() {
   const [newEmail, setNewEmail] = useState('');
   const [linkingContact, setLinkingContact] = useState<NchadsContact | null>(null);
   const [linkTgInput, setLinkTgInput] = useState('');
+  const [tgContacts, setTgContacts] = useState<RealContactItem[]>([]);
+  const [loadingTgContacts, setLoadingTgContacts] = useState(false);
 
   useEffect(() => {
     contacts.forEach((c) => {
@@ -226,6 +228,36 @@ export default function NchadsContactsScreen() {
     setNewEmail('');
     setAddOpen(false);
     toast('Contact added', 'success');
+  };
+
+  const openLinkModal = (c: NchadsContact) => {
+    setLinkingContact(c);
+    setLinkTgInput('');
+    if (tgContacts.length === 0 && !loadingTgContacts) {
+      setLoadingTgContacts(true);
+      void fetchRealContacts()
+        .then((list) => setTgContacts(list || []))
+        .catch(() => {})
+        .finally(() => setLoadingTgContacts(false));
+    }
+  };
+
+  const linkSelectedTgContact = (u: RealContactItem) => {
+    if (!linkingContact) return;
+    const updated = contacts.map((c) => {
+      if (c.id !== linkingContact.id) return c;
+      return {
+        ...c,
+        telegramUserId: Number(u.id),
+        telegramUsername: u.username || c.telegramUsername,
+        telegramAccessHash: u.accessHash || '0',
+      };
+    });
+    setContacts(updated);
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(updated));
+    setLinkingContact(null);
+    setLinkTgInput('');
+    toast(`Linked ${u.name}`, 'success');
   };
 
   const handleSaveTelegramLink = (e: React.FormEvent) => {
@@ -559,10 +591,7 @@ export default function NchadsContactsScreen() {
                     ) : (
                       <button
                         type="button"
-                        onClick={() => {
-                          setLinkingContact(c);
-                          setLinkTgInput('');
-                        }}
+                        onClick={() => openLinkModal(c)}
                         className="w-7 h-7 rounded-full bg-tg-bg text-tg-blue border border-tg-blue/25 flex items-center justify-center active:scale-95 transition-transform"
                         title="Add Telegram"
                         aria-label="Add Telegram"
@@ -591,11 +620,8 @@ export default function NchadsContactsScreen() {
 
       {linkingContact && (
         <div className="fixed inset-0 z-50 bg-black/40 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4">
-          <form
-            onSubmit={handleSaveTelegramLink}
-            className="w-full max-w-md bg-tg-bg text-tg-text rounded-t-3xl sm:rounded-3xl border border-tg-border/20 p-4 pb-[max(1rem,env(safe-area-inset-bottom))] space-y-3 shadow-2xl"
-          >
-            <div className="flex items-center justify-between">
+          <div className="w-full max-w-md bg-tg-bg text-tg-text rounded-t-3xl sm:rounded-3xl border border-tg-border/20 p-4 pb-[max(1rem,env(safe-area-inset-bottom))] space-y-3 shadow-2xl max-h-[80vh] flex flex-col">
+            <div className="flex items-center justify-between shrink-0">
               <h3 className="text-sm font-bold truncate">Link Telegram · {linkingContact.name}</h3>
               <button
                 type="button"
@@ -605,21 +631,57 @@ export default function NchadsContactsScreen() {
                 <X className="w-4 h-4" />
               </button>
             </div>
-            <input
-              type="text"
-              value={linkTgInput}
-              onChange={(e) => setLinkTgInput(e.target.value)}
-              placeholder="@username or Telegram User ID"
-              className="w-full bg-tg-surface border border-tg-border/20 rounded-xl px-3 py-2 text-xs focus:outline-none"
-              autoFocus
-            />
-            <button
-              type="submit"
-              className="w-full py-2.5 rounded-xl bg-tg-blue text-white text-xs font-semibold active:scale-95 transition-transform"
-            >
-              Save Telegram Link
-            </button>
-          </form>
+
+            <form onSubmit={handleSaveTelegramLink} className="flex items-center gap-2 shrink-0">
+              <input
+                type="text"
+                value={linkTgInput}
+                onChange={(e) => setLinkTgInput(e.target.value)}
+                placeholder="Search contacts or enter @username / ID..."
+                className="flex-1 bg-tg-surface border border-tg-border/20 rounded-xl px-3 py-2 text-xs focus:outline-none"
+              />
+              <button
+                type="submit"
+                className="px-3 py-2 rounded-xl bg-tg-blue text-white text-xs font-semibold shrink-0"
+              >
+                Save
+              </button>
+            </form>
+
+            <div className="flex-1 min-h-[180px] overflow-y-auto space-y-1.5">
+              {loadingTgContacts ? (
+                <p className="text-xs text-tg-text-hint text-center py-6">Loading Telegram contacts...</p>
+              ) : (
+                tgContacts
+                  .filter((u) => {
+                    const q = linkTgInput.trim().toLowerCase();
+                    if (!q) return true;
+                    return (
+                      u.name.toLowerCase().includes(q) ||
+                      (u.username || '').toLowerCase().includes(q) ||
+                      (u.phone || '').toLowerCase().includes(q)
+                    );
+                  })
+                  .slice(0, 60)
+                  .map((u) => (
+                    <button
+                      key={u.id}
+                      type="button"
+                      onClick={() => linkSelectedTgContact(u)}
+                      className="w-full text-left flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-tg-surface border border-tg-border/15 hover:border-tg-blue/40 transition-colors"
+                    >
+                      <div className="min-w-0">
+                        <p className="text-xs font-semibold truncate">{u.name}</p>
+                        <p className="text-[10px] text-tg-text-secondary truncate">
+                          {[u.username ? `@${u.username}` : '', u.phone].filter(Boolean).join(' · ') || `ID: ${u.id}`}
+                        </p>
+                      </div>
+                      <span className="text-[10px] font-medium text-tg-blue shrink-0">Link</span>
+                    </button>
+                  ))
+              )}
+            </div>
+          </div>
         </div>
       )}
 

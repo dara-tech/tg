@@ -218,13 +218,18 @@ export function AiGraphModal({
       const h = canvas.clientHeight;
       ctx.clearRect(0, 0, w, h);
 
+      const cs = getComputedStyle(canvas);
+      const labelColor = cs.color || '#ffffff';
+
       STARS.forEach((st) => {
         const p = project(st.x * 2.8, st.y * 2.8, st.z * 2.8, w, h);
         if (p.scale > 0) {
           ctx.beginPath();
           ctx.arc(p.sx, p.sy, st.s * p.scale, 0, Math.PI * 2);
-          ctx.fillStyle = `rgba(255,255,255,${Math.min(0.45, 0.15 * p.scale)})`;
+          ctx.fillStyle = labelColor;
+          ctx.globalAlpha = Math.min(0.3, 0.1 * p.scale);
           ctx.fill();
+          ctx.globalAlpha = 1;
         }
       });
 
@@ -308,8 +313,10 @@ export function AiGraphModal({
 
         ctx.font = `${isCenter || isSel ? '600 12px' : '500 11px'} system-ui, -apple-system, sans-serif`;
         ctx.textAlign = 'center';
-        ctx.fillStyle = isSel ? '#ffffff' : 'rgba(255,255,255,0.85)';
+        ctx.fillStyle = labelColor;
+        ctx.globalAlpha = isSel || isCenter ? 1 : 0.8;
         ctx.fillText(item.node.label, item.sx, item.sy + r + 15);
+        ctx.globalAlpha = 1;
       }
 
       hitNodesRef.current = hitList;
@@ -326,15 +333,15 @@ export function AiGraphModal({
   if (!open) return null;
 
   return (
-    <div className="fixed inset-0 z-[60] bg-[#060913] text-white flex flex-col">
-      <div className="px-4 pt-[max(0.75rem,env(safe-area-inset-top))] pb-3 border-b border-white/10 bg-white/[0.03] backdrop-blur-md flex items-center justify-between">
+    <div className="fixed inset-0 z-[60] bg-tg-bg text-tg-text flex flex-col">
+      <div className="px-4 pt-[max(0.75rem,env(safe-area-inset-top))] pb-3 border-b border-tg-border/15 bg-tg-bg/95 backdrop-blur-md flex items-center justify-between">
         <div className="flex items-center gap-2.5">
-          <div className="w-8 h-8 rounded-full overflow-hidden border border-white/15 shrink-0">
+          <div className="w-8 h-8 rounded-full overflow-hidden border border-tg-border/20 shrink-0">
             <img src="/icons/ask-ai-clay.jpg" alt="Ask AI" className="w-full h-full object-cover scale-150" />
           </div>
           <div>
-            <h2 className="text-sm font-semibold">3D AI Link Universe</h2>
-            <p className="text-[11px] text-white/55">Drag to orbit • Tap any node</p>
+            <h2 className="text-sm font-semibold">3D AI Link Graph</h2>
+            <p className="text-[11px] text-tg-text-secondary">Drag to orbit • Tap any node</p>
           </div>
         </div>
         <div className="flex items-center gap-2">
@@ -344,7 +351,7 @@ export function AiGraphModal({
               rotRef.current = { x: 0.28, y: 0.4, vx: 0, vy: 0.0035 };
               setSelectedId('ai');
             }}
-            className="w-8 h-8 rounded-full bg-white/10 flex items-center justify-center active:scale-95 transition-transform"
+            className="w-8 h-8 rounded-full bg-tg-surface flex items-center justify-center active:scale-95 transition-transform"
             aria-label="Reset view"
           >
             <RotateCcw className="w-4 h-4" />
@@ -352,7 +359,7 @@ export function AiGraphModal({
           <button
             type="button"
             onClick={onClose}
-            className="w-8 h-8 rounded-full bg-white/10 flex items-center justify-center active:scale-95 transition-transform"
+            className="w-8 h-8 rounded-full bg-tg-surface flex items-center justify-center active:scale-95 transition-transform"
             aria-label="Close"
           >
             <X className="w-4 h-4" />
@@ -398,7 +405,7 @@ export function AiGraphModal({
         />
       </div>
 
-      <div className="p-3.5 pb-[max(0.75rem,env(safe-area-inset-bottom))] border-t border-white/10 bg-white/[0.04] backdrop-blur-md space-y-2.5">
+      <div className="p-3.5 pb-[max(0.75rem,env(safe-area-inset-bottom))] border-t border-tg-border/15 bg-tg-bg/95 backdrop-blur-md space-y-2.5">
         <div className="flex gap-1.5 overflow-x-auto no-scrollbar">
           {nodes.map((n) => (
             <button
@@ -407,23 +414,23 @@ export function AiGraphModal({
               onClick={() => setSelectedId(n.id)}
               className={`text-[11px] font-medium px-2.5 py-1 rounded-full shrink-0 border flex items-center gap-1.5 transition-colors ${
                 selected.id === n.id
-                  ? 'bg-white text-black border-white'
-                  : 'bg-white/10 text-white/80 border-white/10'
+                  ? 'bg-tg-blue text-white border-tg-blue'
+                  : 'bg-tg-surface text-tg-text border-tg-border/20'
               }`}
             >
-              <span className="w-2 h-2 rounded-full" style={{ backgroundColor: n.color }} />
+              <span className="w-2 h-2 rounded-full" style={{ backgroundColor: selected.id === n.id ? '#ffffff' : n.color }} />
               {n.label}
             </button>
           ))}
         </div>
-        <div className="rounded-2xl bg-white/[0.06] border border-white/10 px-3.5 py-2.5 flex items-center justify-between gap-2">
+        <div className="rounded-2xl bg-tg-surface border border-tg-border/15 px-3.5 py-2.5 flex items-center justify-between gap-2">
           <div className="min-w-0">
             <div className="flex items-center gap-2">
               <span className="w-2.5 h-2.5 rounded-full shrink-0" style={{ backgroundColor: selected.color }} />
               <span className="text-xs font-semibold truncate">{selected.label}</span>
-              <span className="text-[10px] px-2 py-0.5 rounded-full bg-white/10 text-white/75">{selected.stat}</span>
+              <span className="text-[10px] px-2 py-0.5 rounded-full bg-tg-bg text-tg-text-secondary">{selected.stat}</span>
             </div>
-            <p className="text-[11px] text-white/55 mt-0.5 truncate font-mono">{selected.store}</p>
+            <p className="text-[11px] text-tg-text-secondary mt-0.5 truncate font-mono">{selected.store}</p>
           </div>
           <div className="flex items-center gap-1.5 shrink-0">
             {onAskModule && (
@@ -433,7 +440,7 @@ export function AiGraphModal({
                   onClose();
                   onAskModule(selected.prompt);
                 }}
-                className="text-[11px] font-medium px-2.5 py-1.5 rounded-xl bg-blue-500 text-white flex items-center gap-1 active:scale-95 transition-transform"
+                className="text-[11px] font-medium px-2.5 py-1.5 rounded-xl bg-tg-blue text-white flex items-center gap-1 active:scale-95 transition-transform"
               >
                 <MessageSquare className="w-3 h-3" />
                 Ask
@@ -446,7 +453,7 @@ export function AiGraphModal({
                   onClose();
                   router.push(selected.route);
                 }}
-                className="text-[11px] font-medium px-2.5 py-1.5 rounded-xl bg-white/15 text-white flex items-center gap-1 active:scale-95 transition-transform"
+                className="text-[11px] font-medium px-2.5 py-1.5 rounded-xl bg-tg-bg border border-tg-border/20 text-tg-text flex items-center gap-1 active:scale-95 transition-transform"
               >
                 Open
                 <ArrowUpRight className="w-3 h-3" />

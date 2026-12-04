@@ -166,7 +166,7 @@ export function StreakRoadmap({
       {/* Full-Screen 90-Day Roadmap Modal */}
       {showFullMap && (
         <div className="fixed inset-0 z-[100] bg-tg-bg text-tg-text flex flex-col">
-          <header className="relative z-20 shrink-0 bg-transparent pt-[max(0px,calc(env(safe-area-inset-top)-8px))]">
+          <header className="relative z-20 shrink-0 bg-transparent pt-[env(safe-area-inset-top)]">
             <div className="relative h-[52px] px-3 flex items-center justify-between">
               <button
                 type="button"

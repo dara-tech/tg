@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import * as XLSX from 'xlsx';
-import { ChevronLeft, Search, Phone, Copy, Mail, Upload, X, Users, MessageCircle, RefreshCw } from 'lucide-react';
+import { ChevronLeft, Search, Phone, Copy, Mail, Upload, X, Users, Send, RefreshCw, Plus } from 'lucide-react';
 import { toast } from '@/components/ui/Toast';
 import { useDialogsStore } from '@/store/dialogs.store';
 import { call as mtprotoCall } from '@/core/telegram/mtproto.client';
@@ -79,6 +79,13 @@ export default function NchadsContactsScreen() {
   const [selectedSite, setSelectedSite] = useState<string>('all');
   const [syncingTg, setSyncingTg] = useState(false);
   const [avatars, setAvatars] = useState<Record<number, string>>({});
+  const [addOpen, setAddOpen] = useState(false);
+  const [newName, setNewName] = useState('');
+  const [newPosition, setNewPosition] = useState('');
+  const [newProvince, setNewProvince] = useState('NCHADS HQ');
+  const [newSiteCode, setNewSiteCode] = useState('');
+  const [newPhone, setNewPhone] = useState('');
+  const [newEmail, setNewEmail] = useState('');
 
   useEffect(() => {
     contacts.forEach((c) => {
@@ -188,6 +195,35 @@ export default function NchadsContactsScreen() {
       () => toast(`Copied ${phone}`, 'success'),
       () => toast('Failed to copy', 'error')
     );
+  };
+
+  const handleAddContact = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!newName.trim() && !newPhone.trim()) {
+      toast('Enter a name or phone number', 'error');
+      return;
+    }
+    const item: NchadsContact = {
+      id: Date.now(),
+      no: String(contacts.length + 1),
+      name: newName.trim(),
+      position: newPosition.trim(),
+      province: newProvince.trim() || 'NCHADS HQ',
+      siteCode: newSiteCode.trim(),
+      phone: newPhone.trim(),
+      otherPhone: '',
+      email: newEmail.trim(),
+    };
+    const next = [item, ...contacts];
+    setContacts(next);
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
+    setNewName('');
+    setNewPosition('');
+    setNewSiteCode('');
+    setNewPhone('');
+    setNewEmail('');
+    setAddOpen(false);
+    toast('Contact added', 'success');
   };
 
   const handleSyncTelegram = async () => {
@@ -301,6 +337,15 @@ export default function NchadsContactsScreen() {
             <span className="text-[17px] font-bold tracking-tight">NCHADS Contacts ({filtered.length})</span>
           </div>
           <div className="flex items-center gap-1.5">
+            <button
+              type="button"
+              onClick={() => setAddOpen(true)}
+              className="w-9 h-9 rounded-full bg-tg-blue text-white flex items-center justify-center active:scale-95 transition-transform"
+              title="Add Contact"
+              aria-label="Add Contact"
+            >
+              <Plus className="w-4 h-4" />
+            </button>
             <button
               type="button"
               onClick={() => void handleSyncTelegram()}
@@ -489,7 +534,7 @@ export default function NchadsContactsScreen() {
                         title="Message on Telegram"
                         aria-label="Message on Telegram"
                       >
-                        <MessageCircle className="w-3.5 h-3.5" />
+                        <Send className="w-3.5 h-3.5" />
                       </button>
                     )}
                   </div>
@@ -500,6 +545,78 @@ export default function NchadsContactsScreen() {
           })
         )}
       </div>
+
+      {addOpen && (
+        <div className="fixed inset-0 z-50 bg-black/40 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4">
+          <form
+            onSubmit={handleAddContact}
+            className="w-full max-w-md bg-tg-bg text-tg-text rounded-t-3xl sm:rounded-3xl border border-tg-border/20 p-4 pb-[max(1rem,env(safe-area-inset-bottom))] space-y-3 shadow-2xl"
+          >
+            <div className="flex items-center justify-between">
+              <h3 className="text-sm font-bold">Add Contact</h3>
+              <button
+                type="button"
+                onClick={() => setAddOpen(false)}
+                className="w-8 h-8 rounded-full bg-tg-surface flex items-center justify-center"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            <input
+              type="text"
+              value={newName}
+              onChange={(e) => setNewName(e.target.value)}
+              placeholder="Full Name (e.g. Mr. Sok Dara)"
+              className="w-full bg-tg-surface border border-tg-border/20 rounded-xl px-3 py-2 text-xs focus:outline-none"
+            />
+            <div className="grid grid-cols-2 gap-2">
+              <input
+                type="text"
+                value={newPosition}
+                onChange={(e) => setNewPosition(e.target.value)}
+                placeholder="Position (e.g. PDMO)"
+                className="w-full bg-tg-surface border border-tg-border/20 rounded-xl px-3 py-2 text-xs focus:outline-none"
+              />
+              <input
+                type="text"
+                value={newSiteCode}
+                onChange={(e) => setNewSiteCode(e.target.value)}
+                placeholder="Site Code (e.g. 01-01)"
+                className="w-full bg-tg-surface border border-tg-border/20 rounded-xl px-3 py-2 text-xs focus:outline-none"
+              />
+            </div>
+            <input
+              type="text"
+              value={newProvince}
+              onChange={(e) => setNewProvince(e.target.value)}
+              placeholder="Province"
+              className="w-full bg-tg-surface border border-tg-border/20 rounded-xl px-3 py-2 text-xs focus:outline-none"
+            />
+            <div className="grid grid-cols-2 gap-2">
+              <input
+                type="tel"
+                value={newPhone}
+                onChange={(e) => setNewPhone(e.target.value)}
+                placeholder="Phone Number"
+                className="w-full bg-tg-surface border border-tg-border/20 rounded-xl px-3 py-2 text-xs focus:outline-none"
+              />
+              <input
+                type="email"
+                value={newEmail}
+                onChange={(e) => setNewEmail(e.target.value)}
+                placeholder="Email (optional)"
+                className="w-full bg-tg-surface border border-tg-border/20 rounded-xl px-3 py-2 text-xs focus:outline-none"
+              />
+            </div>
+            <button
+              type="submit"
+              className="w-full py-2.5 rounded-xl bg-tg-blue text-white text-xs font-semibold active:scale-95 transition-transform"
+            >
+              Save Contact
+            </button>
+          </form>
+        </div>
+      )}
     </div>
   );
 }

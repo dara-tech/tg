@@ -78,11 +78,17 @@ export default function NchadsContactsScreen() {
   const [selectedProvince, setSelectedProvince] = useState<string>('all');
   const [selectedSite, setSelectedSite] = useState<string>('all');
   const [syncingTg, setSyncingTg] = useState(false);
-  const [avatarTick, setAvatarTick] = useState(0);
+  const [avatars, setAvatars] = useState<Record<number, string>>({});
 
   useEffect(() => {
     contacts.forEach((c) => {
-      if (c.telegramUserId && c.telegramPhotoId && !getPeerAvatarSync('user', c.telegramUserId, c.telegramPhotoId)) {
+      if (!c.telegramUserId || avatars[c.telegramUserId]) return;
+      const cached = getPeerAvatarSync('user', c.telegramUserId, c.telegramPhotoId || '0');
+      if (cached) {
+        setAvatars((prev) => ({ ...prev, [c.telegramUserId!]: cached }));
+        return;
+      }
+      if (c.telegramPhotoId) {
         void downloadPeerAvatarUrl(
           'user',
           c.telegramUserId,
@@ -92,7 +98,7 @@ export default function NchadsContactsScreen() {
           undefined,
           c.telegramDcId
         ).then((url) => {
-          if (url) setAvatarTick((t) => t + 1);
+          if (url) setAvatars((prev) => ({ ...prev, [c.telegramUserId!]: url }));
         });
       }
     });
@@ -267,7 +273,7 @@ export default function NchadsContactsScreen() {
             undefined,
             c.telegramDcId
           ).then((url) => {
-            if (url) setAvatarTick((t) => t + 1);
+            if (url) setAvatars((prev) => ({ ...prev, [c.telegramUserId!]: url }));
           });
         }
       });
@@ -403,11 +409,11 @@ export default function NchadsContactsScreen() {
         ) : (
           filtered.map((c) => {
             const avatarUrl = c.telegramUserId
-              ? getPeerAvatarSync('user', c.telegramUserId, c.telegramPhotoId || '0')
+              ? avatars[c.telegramUserId] || getPeerAvatarSync('user', c.telegramUserId, c.telegramPhotoId || '0')
               : null;
             return (
             <div
-              key={`${c.id}-${c.name}-${avatarTick}`}
+              key={`${c.id}-${c.name}`}
               className="rounded-2xl bg-tg-surface border border-tg-border/15 px-3.5 py-3 flex items-start gap-3"
             >
               {avatarUrl ? (

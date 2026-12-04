@@ -37,6 +37,7 @@ import HabitSavingScreen from './features/habits/HabitSavingScreen';
 import NotesScreen from './features/notes/NotesScreen';
 import BookHubScreen from './features/books/BookHubScreen';
 import MonthlySpendingScreen from './features/spending/MonthlySpendingScreen';
+import ChatAnalyticsScreen from './features/analytics/ChatAnalyticsScreen';
 import { GlobalYouTubePlayer } from './components/youtube/GlobalYouTubePlayer';
 
 function RouteLoadingFallback() {
@@ -282,6 +283,7 @@ export default function App() {
                 <Route path="/notes" element={<NotesScreen />} />
                 <Route path="/books" element={<BookHubScreen />} />
                 <Route path="/spending" element={<MonthlySpendingScreen />} />
+        <Route path="/analytics" element={<ChatAnalyticsScreen />} />
                 <Route path="/youtube" element={<YouTubeScreen />} />
                 <Route path="/dailymotion" element={<DailymotionScreen />} />
                 <Route path="/transcribe" element={<VoiceTranscribeScreen />} />

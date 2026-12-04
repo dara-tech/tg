@@ -79,6 +79,15 @@ export const TOOLS_APPS: ToolAppItem[] = [
     route: '/erp',
   },
   {
+    id: 'analytics',
+    name: 'Analytics',
+    khmerName: 'វិភាគការសន្ទនា',
+    iconSrc: '/icons/spending.svg',
+    hoverBorder: 'group-hover:border-sky-400/50',
+    hoverColor: 'group-hover:text-sky-500',
+    route: '/analytics',
+  },
+  {
     id: 'antigravity',
     name: 'Antigravity',
     khmerName: 'Antigravity Remote',

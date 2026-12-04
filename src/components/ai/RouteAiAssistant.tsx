@@ -344,7 +344,7 @@ export function RouteAiAssistant() {
                 void sendMessage();
               }}
               className={`px-4 pt-2 border-t border-tg-border/15 ${
-                isKeyboardOpen ? 'pb-1.5' : 'pb-[max(0.5rem,env(safe-area-inset-bottom))]'
+                isKeyboardOpen ? 'pb-1.5' : 'pb-2.5'
               }`}
             >
               <div className="bg-tg-surface border border-tg-border/20 rounded-full pl-4 pr-2 py-1.5 shadow-sm focus-within:border-tg-blue/60 transition-colors flex items-center gap-2">

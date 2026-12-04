@@ -10,6 +10,8 @@ import {
   Plus,
   Target,
   Trash2,
+  Pencil,
+  X,
 } from 'lucide-react';
 import { StreakRoadmap } from './StreakRoadmap';
 import {
@@ -31,10 +33,18 @@ export default function HabitSavingScreen() {
   const toggleHabitDate = useHabitSavingStore((s) => s.toggleHabitDate);
   const deleteHabit = useHabitSavingStore((s) => s.deleteHabit);
   const addSavingGoal = useHabitSavingStore((s) => s.addSavingGoal);
+  const updateSavingGoal = useHabitSavingStore((s) => s.updateSavingGoal);
   const addDeposit = useHabitSavingStore((s) => s.addDeposit);
   const withdrawFromGoal = useHabitSavingStore((s) => s.withdrawFromGoal);
   const deleteSavingGoal = useHabitSavingStore((s) => s.deleteSavingGoal);
   const [goalActionMode, setGoalActionMode] = useState<'add' | 'minus'>('add');
+  const [editingGoal, setEditingGoal] = useState<{
+    id: string;
+    title: string;
+    targetAmount: string;
+    targetDate: string;
+    monthlyAmount: string;
+  } | null>(null);
 
   const todayKey = toDateKey(new Date());
 
@@ -393,7 +403,8 @@ export default function HabitSavingScreen() {
                             <h3 className="text-sm font-bold text-tg-text truncate">{g.title}</h3>
                           </div>
                           <p className="text-[11px] text-tg-text-hint mt-0.5">
-                            Target: {g.targetDate} ·{' '}
+                            Target: {g.targetDate}
+                            {g.monthlyAmount ? ` · $${g.monthlyAmount}/mo` : ''} ·{' '}
                             {dailyTarget > 0 ? (
                               <span className="text-tg-blue font-semibold">${dailyTarget}/day needed</span>
                             ) : (
@@ -401,14 +412,32 @@ export default function HabitSavingScreen() {
                             )}
                           </p>
                         </div>
-                        <button
-                          type="button"
-                          onClick={() => deleteSavingGoal(g.id)}
-                          className="w-7 h-7 rounded-full flex items-center justify-center text-tg-text-hint hover:text-rose-500 hover:bg-rose-500/10 transition-colors shrink-0"
-                          aria-label="Delete goal"
-                        >
-                          <Trash2 className="w-3.5 h-3.5" />
-                        </button>
+                        <div className="flex items-center gap-1 shrink-0">
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setEditingGoal({
+                                id: g.id,
+                                title: g.title,
+                                targetAmount: String(g.targetAmount),
+                                targetDate: g.targetDate,
+                                monthlyAmount: g.monthlyAmount ? String(g.monthlyAmount) : '',
+                              })
+                            }
+                            className="w-7 h-7 rounded-full flex items-center justify-center text-tg-text-hint hover:text-tg-blue hover:bg-tg-blue/10 transition-colors"
+                            aria-label="Edit goal"
+                          >
+                            <Pencil className="w-3.5 h-3.5" />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => deleteSavingGoal(g.id)}
+                            className="w-7 h-7 rounded-full flex items-center justify-center text-tg-text-hint hover:text-rose-500 hover:bg-rose-500/10 transition-colors"
+                            aria-label="Delete goal"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </button>
+                        </div>
                       </div>
 
                       <div className="space-y-1">
@@ -472,6 +501,87 @@ export default function HabitSavingScreen() {
         )}
         </div>
       </div>
+
+      {editingGoal && (
+        <div className="fixed inset-0 z-50 bg-black/40 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4">
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              const tAmt = parseFloat(editingGoal.targetAmount);
+              const mAmt = parseFloat(editingGoal.monthlyAmount);
+              if (!editingGoal.title.trim() || !Number.isFinite(tAmt) || tAmt <= 0) return;
+              updateSavingGoal(editingGoal.id, {
+                title: editingGoal.title.trim(),
+                targetAmount: tAmt,
+                targetDate: editingGoal.targetDate || `${new Date().getFullYear()}-12-31`,
+                monthlyAmount: Number.isFinite(mAmt) && mAmt > 0 ? mAmt : undefined,
+              });
+              setEditingGoal(null);
+            }}
+            className="w-full max-w-md bg-tg-bg text-tg-text rounded-t-3xl sm:rounded-3xl border border-tg-border/20 p-4 pb-[max(1rem,env(safe-area-inset-bottom))] space-y-3 shadow-2xl"
+          >
+            <div className="flex items-center justify-between">
+              <h3 className="text-sm font-bold">Update Saving Goal</h3>
+              <button
+                type="button"
+                onClick={() => setEditingGoal(null)}
+                className="w-8 h-8 rounded-full bg-tg-surface flex items-center justify-center"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            <input
+              type="text"
+              value={editingGoal.title}
+              onChange={(e) => setEditingGoal({ ...editingGoal, title: e.target.value })}
+              placeholder="Goal title"
+              className="w-full bg-tg-surface border border-tg-border/20 rounded-xl px-3 py-2 text-xs focus:outline-none"
+            />
+            <div className="grid grid-cols-2 gap-2">
+              <input
+                type="number"
+                value={editingGoal.targetAmount}
+                onChange={(e) => setEditingGoal({ ...editingGoal, targetAmount: e.target.value })}
+                placeholder="Target Amount ($)"
+                className="w-full bg-tg-surface border border-tg-border/20 rounded-xl px-3 py-2 text-xs focus:outline-none"
+              />
+              <input
+                type="number"
+                value={editingGoal.monthlyAmount}
+                onChange={(e) => setEditingGoal({ ...editingGoal, monthlyAmount: e.target.value })}
+                placeholder="Monthly Save ($/mo)"
+                className="w-full bg-tg-surface border border-tg-border/20 rounded-xl px-3 py-2 text-xs focus:outline-none"
+              />
+            </div>
+            <div className="flex items-center gap-2">
+              <input
+                type="date"
+                value={editingGoal.targetDate}
+                onChange={(e) => setEditingGoal({ ...editingGoal, targetDate: e.target.value })}
+                className="flex-1 bg-tg-surface border border-tg-border/20 rounded-xl px-3 py-2 text-xs focus:outline-none"
+              />
+              <button
+                type="button"
+                onClick={() =>
+                  setEditingGoal({
+                    ...editingGoal,
+                    targetDate: `${new Date().getFullYear()}-12-31`,
+                  })
+                }
+                className="px-3 py-2 rounded-xl bg-tg-blue/10 text-tg-blue text-xs font-semibold shrink-0"
+              >
+                End of Year
+              </button>
+            </div>
+            <button
+              type="submit"
+              className="w-full py-2.5 rounded-xl bg-tg-blue text-white text-xs font-semibold active:scale-95 transition-transform"
+            >
+              Save Goal
+            </button>
+          </form>
+        </div>
+      )}
     </div>
   );
 }

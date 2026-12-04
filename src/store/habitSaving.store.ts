@@ -24,6 +24,7 @@ export interface SavingGoal {
   targetAmount: number;
   currentAmount: number;
   targetDate: string; // YYYY-MM-DD
+  monthlyAmount?: number;
   deposits: SavingDeposit[];
   createdAt: number;
 }
@@ -34,7 +35,11 @@ interface HabitSavingState {
   addHabit: (title: string, frequency?: HabitFrequency) => void;
   toggleHabitDate: (habitId: string, dateKey: string) => void;
   deleteHabit: (habitId: string) => void;
-  addSavingGoal: (title: string, targetAmount: number, targetDate: string) => void;
+  addSavingGoal: (title: string, targetAmount: number, targetDate: string, monthlyAmount?: number) => void;
+  updateSavingGoal: (
+    id: string,
+    updates: Partial<Pick<SavingGoal, 'title' | 'targetAmount' | 'targetDate' | 'monthlyAmount'>>
+  ) => void;
   addDeposit: (goalId: string, amount: number, dateKey: string, note?: string) => void;
   withdrawFromGoal: (goalId: string, amount: number, dateKey: string, note?: string) => void;
   deleteSavingGoal: (goalId: string) => void;
@@ -112,7 +117,7 @@ export const useHabitSavingStore = create<HabitSavingState>()(
         set((s) => ({
           habits: s.habits.filter((h) => h.id !== habitId),
         })),
-      addSavingGoal: (title, targetAmount, targetDate) =>
+      addSavingGoal: (title, targetAmount, targetDate, monthlyAmount) =>
         set((s) => ({
           savingGoals: [
             {
@@ -121,11 +126,16 @@ export const useHabitSavingStore = create<HabitSavingState>()(
               targetAmount: Math.max(1, targetAmount),
               currentAmount: 0,
               targetDate,
+              monthlyAmount: monthlyAmount && monthlyAmount > 0 ? monthlyAmount : undefined,
               deposits: [],
               createdAt: Date.now(),
             },
             ...s.savingGoals,
           ],
+        })),
+      updateSavingGoal: (id, updates) =>
+        set((s) => ({
+          savingGoals: s.savingGoals.map((g) => (g.id === id ? { ...g, ...updates } : g)),
         })),
       addDeposit: (goalId, amount, dateKey, note) =>
         set((s) => ({

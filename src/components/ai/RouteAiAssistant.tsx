@@ -275,14 +275,14 @@ export function RouteAiAssistant() {
           }
         >
           <div className="w-full h-full flex flex-col overflow-hidden">
-            <div className="px-4 pt-[max(0.75rem,env(safe-area-inset-top))] pb-3 border-b border-tg-border/15 bg-tg-bg/95 backdrop-blur-md flex items-center justify-between shrink-0">
+            <div className="relative px-4 pt-[max(0.75rem,env(safe-area-inset-top))] pb-3 border-b border-tg-border/15 bg-tg-bg/95 backdrop-blur-md flex items-center justify-between shrink-0">
               <div className="flex items-center gap-2.5">
                 <img src="/icons/ask-ai-clay.jpg" alt="Ask AI" className="w-6 h-6 rounded-full object-cover scale-125" />
                 <span className="text-base font-semibold">Ask AI</span>
-                <span className="text-[11px] font-medium px-2.5 py-0.5 rounded-full bg-tg-blue/10 text-tg-blue">
-                  {meta.label}
-                </span>
               </div>
+              <span className="absolute left-1/2 -translate-x-1/2 text-[11px] font-medium px-2.5 py-0.5 rounded-full bg-tg-blue/10 text-tg-blue">
+                {meta.label}
+              </span>
               <button
                 type="button"
                 onClick={() => setOpen(false)}

@@ -586,7 +586,7 @@ export default function HabitSavingScreen() {
                     targetDate: `${new Date().getFullYear()}-12-31`,
                   })
                 }
-                className="px-3 py-2 rounded-xl bg-tg-blue/10 text-tg-blue text-xs font-semibold shrink-0"
+                className="px-3 py-2 rounded-xl bg-tg-blue/10 text-tg-blue text-xs font-semibold shrink-0 active:scale-95 transition-transform"
               >
                 End of Year
               </button>

@@ -2,7 +2,7 @@
 
 import React, { useMemo } from 'react';
 import { useRouter } from 'next/navigation';
-import { BarChart2, ChevronLeft, ChevronRight, Flame, MessageSquare, Sparkles, Users } from 'lucide-react';
+import { BarChart2, ChevronLeft, ChevronRight, Users } from 'lucide-react';
 import { useDialogsStore } from '@/store/dialogs.store';
 import { useMessagesStore } from '@/store/messages.store';
 
@@ -113,7 +113,7 @@ export default function ChatAnalyticsScreen() {
           <button
             type="button"
             onClick={() => router.back()}
-            className="w-9 h-9 rounded-full flex items-center justify-center hover:bg-tg-surface shrink-0"
+            className="w-9 h-9 rounded-full bg-tg-surface border border-tg-border/20 flex items-center justify-center hover:bg-tg-bg-secondary shrink-0"
             aria-label="Back"
           >
             <ChevronLeft className="w-5 h-5" />
@@ -121,9 +121,7 @@ export default function ChatAnalyticsScreen() {
           <span className="absolute left-1/2 -translate-x-1/2 text-[15px] font-semibold text-tg-text pointer-events-none">
             Chat Analytics
           </span>
-          <div className="w-9 h-9 rounded-full bg-tg-blue/10 text-tg-blue flex items-center justify-center shrink-0">
-            <BarChart2 className="w-4 h-4" />
-          </div>
+          <div className="w-9 h-9 shrink-0" />
         </div>
       </header>
 
@@ -140,15 +138,23 @@ export default function ChatAnalyticsScreen() {
               </div>
             </div>
             <div className="px-3 py-1.5 rounded-full bg-emerald-500/10 text-emerald-500 text-xs font-semibold flex items-center gap-1.5">
-              <Flame className="w-3.5 h-3.5" />
+              <img
+                src="https://cdn.jsdelivr.net/gh/microsoft/fluentui-emoji@main/assets/Fire/3D/fire_3d.png"
+                alt="Active"
+                className="w-4 h-4 object-contain"
+              />
               {stats.activeToday} active today
             </div>
           </div>
 
           <div className="grid grid-cols-2 gap-2.5">
             <div className="rounded-2xl bg-tg-bg/70 border border-tg-border/10 p-3 flex items-center gap-2.5">
-              <div className="w-8 h-8 rounded-xl bg-rose-500/10 text-rose-500 flex items-center justify-center shrink-0">
-                <MessageSquare className="w-4 h-4" />
+              <div className="w-9 h-9 rounded-xl bg-rose-500/10 flex items-center justify-center shrink-0">
+                <img
+                  src="https://cdn.jsdelivr.net/gh/microsoft/fluentui-emoji@main/assets/Speech%20balloon/3D/speech_balloon_3d.png"
+                  alt="Unread"
+                  className="w-6 h-6 object-contain"
+                />
               </div>
               <div>
                 <div className="text-sm font-bold text-tg-text tabular-nums">{stats.unreadTotal}</div>
@@ -156,8 +162,12 @@ export default function ChatAnalyticsScreen() {
               </div>
             </div>
             <div className="rounded-2xl bg-tg-bg/70 border border-tg-border/10 p-3 flex items-center gap-2.5">
-              <div className="w-8 h-8 rounded-xl bg-tg-blue/10 text-tg-blue flex items-center justify-center shrink-0">
-                <Sparkles className="w-4 h-4" />
+              <div className="w-9 h-9 rounded-xl bg-tg-blue/10 flex items-center justify-center shrink-0">
+                <img
+                  src="https://cdn.jsdelivr.net/gh/microsoft/fluentui-emoji@main/assets/Bar%20chart/3D/bar_chart_3d.png"
+                  alt="Tracked"
+                  className="w-6 h-6 object-contain"
+                />
               </div>
               <div>
                 <div className="text-sm font-bold text-tg-text tabular-nums">

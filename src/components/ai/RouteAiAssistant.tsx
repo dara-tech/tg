@@ -264,7 +264,7 @@ export function RouteAiAssistant() {
               ? {
                   top: `${viewport.top}px`,
                   height: `${viewport.height}px`,
-                  paddingBottom: vvShrank ? '0px' : 'var(--keyboard-height, 0px)',
+                  paddingBottom: isKeyboardOpen ? '0px' : 'var(--keyboard-height, 0px)',
                 }
               : {
                   top: 0,

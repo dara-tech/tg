@@ -7,6 +7,7 @@ import { ChevronLeft, Search, Phone, Copy, Mail, Upload, X, Users, MessageCircle
 import { toast } from '@/components/ui/Toast';
 import { useDialogsStore } from '@/store/dialogs.store';
 import { call as mtprotoCall } from '@/core/telegram/mtproto.client';
+import { getPeerAvatarSync, downloadPeerAvatarUrl } from '@/services/telegram.real';
 import initialContacts from './nchadsContacts.json';
 
 export interface NchadsContact {
@@ -74,6 +75,7 @@ export default function NchadsContactsScreen() {
   const [selectedProvince, setSelectedProvince] = useState<string>('all');
   const [selectedSite, setSelectedSite] = useState<string>('all');
   const [syncingTg, setSyncingTg] = useState(false);
+  const [avatarTick, setAvatarTick] = useState(0);
 
   const provinces = useMemo(() => {
     const set = new Set<string>();
@@ -228,6 +230,15 @@ export default function NchadsContactsScreen() {
       setContacts(updated);
       localStorage.setItem(STORAGE_KEY, JSON.stringify(updated));
       toast(`Mapped ${matchedCount} contacts to Telegram`, 'success');
+
+      // Download profile photos for mapped Telegram users in background
+      updated.forEach((c) => {
+        if (c.telegramUserId) {
+          void downloadPeerAvatarUrl('user', c.telegramUserId).then((url) => {
+            if (url) setAvatarTick((t) => t + 1);
+          });
+        }
+      });
     } catch {
       toast('Failed to sync from Telegram group', 'error');
     } finally {
@@ -358,18 +369,28 @@ export default function NchadsContactsScreen() {
         {filtered.length === 0 ? (
           <p className="text-xs text-tg-text-hint text-center py-12">No matching contacts</p>
         ) : (
-          filtered.map((c) => (
+          filtered.map((c) => {
+            const avatarUrl = c.telegramUserId ? getPeerAvatarSync('user', c.telegramUserId) : null;
+            return (
             <div
-              key={`${c.id}-${c.name}`}
+              key={`${c.id}-${c.name}-${avatarTick}`}
               className="rounded-2xl bg-tg-surface border border-tg-border/15 px-3.5 py-3 flex items-center gap-3"
             >
-              <div
-                className={`w-11 h-11 rounded-full flex items-center justify-center text-xs font-bold shrink-0 ${getAvatarColor(
-                  c.name || ''
-                )}`}
-              >
-                {getInitials(c.name || '')}
-              </div>
+              {avatarUrl ? (
+                <img
+                  src={avatarUrl}
+                  alt={c.name}
+                  className="w-11 h-11 rounded-full object-cover shrink-0 border border-tg-border/15"
+                />
+              ) : (
+                <div
+                  className={`w-11 h-11 rounded-full flex items-center justify-center text-xs font-bold shrink-0 ${getAvatarColor(
+                    c.name || ''
+                  )}`}
+                >
+                  {getInitials(c.name || '')}
+                </div>
+              )}
 
               <div className="min-w-0 flex-1">
                 <div className="flex items-center gap-1.5">
@@ -436,7 +457,8 @@ export default function NchadsContactsScreen() {
                 )}
               </div>
             </div>
-          ))
+            );
+          })
         )}
       </div>
     </div>

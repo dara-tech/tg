@@ -151,10 +151,10 @@ export default function NchadsContactsScreen() {
       );
       const peerId = target ? target.peerId : 574507554;
       const accessHash = target?.accessHash || '0';
-      const isBasicChat = target?.peerType === 'chat';
+      const isChannel = target?.peerType === 'channel';
 
       let users: any[] = [];
-      if (!isBasicChat) {
+      if (isChannel) {
         const res: any = await mtprotoCall('channels.getParticipants', {
           channel: { _: 'inputChannel', channel_id: peerId, access_hash: accessHash },
           filter: { _: 'channelParticipantsRecent' },

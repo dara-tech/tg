@@ -950,21 +950,26 @@ export default function NchadsContactsScreen() {
       )}
 
       {addOpen && (
-        <div className="fixed inset-0 z-50 bg-black/40 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4">
+        <div
+          className="fixed inset-x-0 top-0 z-50 bg-tg-bg text-tg-text flex flex-col"
+          style={vvHeight ? { height: `${vvHeight}px` } : { bottom: 0 }}
+        >
+          <div className="px-4 pt-3 pb-2.5 safe-top border-b border-tg-border/20 flex items-center justify-between shrink-0">
+            <button
+              type="button"
+              onClick={() => setAddOpen(false)}
+              className="w-9 h-9 rounded-full bg-tg-surface border border-tg-border/15 flex items-center justify-center"
+              aria-label="Back"
+            >
+              <ChevronLeft className="w-5 h-5" />
+            </button>
+            <h3 className="text-sm font-bold">Add Contact</h3>
+            <div className="w-9" />
+          </div>
           <form
             onSubmit={handleAddContact}
-            className="w-full max-w-md bg-tg-bg text-tg-text rounded-t-3xl sm:rounded-3xl border border-tg-border/20 p-4 pb-[max(1rem,env(safe-area-inset-bottom))] space-y-3 shadow-2xl"
+            className="flex-1 overflow-y-auto p-4 space-y-3"
           >
-            <div className="flex items-center justify-between">
-              <h3 className="text-sm font-bold">Add Contact</h3>
-              <button
-                type="button"
-                onClick={() => setAddOpen(false)}
-                className="w-8 h-8 rounded-full bg-tg-surface flex items-center justify-center"
-              >
-                <X className="w-4 h-4" />
-              </button>
-            </div>
             <input
               type="text"
               value={newName}

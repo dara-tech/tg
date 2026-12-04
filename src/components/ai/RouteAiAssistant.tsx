@@ -196,8 +196,16 @@ export function RouteAiAssistant() {
           className="fixed inset-x-0 z-50 bg-black/40 backdrop-blur-xs flex items-end justify-center sm:items-center p-0 sm:p-4"
           style={
             viewport
-              ? { top: `${viewport.top}px`, height: `${viewport.height}px` }
-              : { top: 0, bottom: 0 }
+              ? {
+                  top: `${viewport.top}px`,
+                  height: `${viewport.height}px`,
+                  paddingBottom: 'var(--keyboard-height, 0px)',
+                }
+              : {
+                  top: 0,
+                  bottom: 0,
+                  paddingBottom: 'var(--keyboard-height, 0px)',
+                }
           }
         >
           <div className="w-full max-w-md bg-tg-bg text-tg-text rounded-t-3xl sm:rounded-3xl border border-tg-border/20 shadow-2xl flex flex-col max-h-[85%] overflow-hidden">

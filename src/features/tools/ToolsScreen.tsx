@@ -64,7 +64,7 @@ export const TOOLS_APPS: ToolAppItem[] = [
     id: 'nchads-contacts',
     name: 'NCHADS Contacts',
     khmerName: 'លេខទំនាក់ទំនង NCHADS',
-    iconSrc: '/icons/tool-gear.png',
+    iconSrc: '/icons/nchads-contacts.jpg',
     hoverBorder: 'group-hover:border-blue-400/50',
     hoverColor: 'group-hover:text-blue-500',
     route: '/nchads-contacts',

@@ -33,13 +33,40 @@ export default function ChatAnalyticsScreen() {
     let textOnly = 0;
     const dayMap = new Map<string, { label: string; count: number }>();
 
+    const now = Date.now();
     for (let i = 6; i >= 0; i--) {
-      const d = new Date(Date.now() - i * 86400000);
+      const d = new Date(now - i * 86400000);
       dayMap.set(d.toISOString().slice(0, 10), {
         label: d.toLocaleDateString('en-US', { weekday: 'short' }),
         count: 0,
       });
     }
+
+    for (const d of dialogs || []) {
+      unreadTotal += d.unreadCount || 0;
+      if (d.type === 'channel' || (d as any).isChannel) channelCount++;
+      else if (d.type === 'group' || d.type === 'supergroup' || (d as any).isGroup) groupCount++;
+      else privateCount++;
+
+      const ts = (d as any).lastMessageDate || (d as any).date;
+      if (ts && Number.isFinite(ts)) {
+        const dt = new Date(ts > 1e12 ? ts : ts * 1000);
+        if (!Number.isNaN(dt.getTime())) {
+          const bucket = dayMap.get(dt.toISOString().slice(0, 10));
+          if (bucket) bucket.count++;
+        }
+      }
+    }
+
+    const topUnread = [...(dialogs || [])]
+      .filter((d) => (d.unreadCount || 0) > 0)
+      .sort((a, b) => (b.unreadCount || 0) - (a.unreadCount || 0))
+      .slice(0, 6)
+      .map((d) => ({
+        id: String(d.id),
+        title: d.title || 'Chat',
+        count: d.unreadCount || 0,
+      }));
 
     const chatCounts: { id: string; title: string; count: number }[] = [];
 
@@ -92,7 +119,8 @@ export default function ChatAnalyticsScreen() {
       textOnly,
       days,
       maxDay,
-      topChats: chatCounts.slice(0, 5),
+      topChats: chatCounts.length > 0 ? chatCounts.slice(0, 6) : topUnread,
+      usingUnreadFallback: chatCounts.length === 0,
     };
   }, [dialogs, messagesByChat]);
 
@@ -184,7 +212,8 @@ export default function ChatAnalyticsScreen() {
         {stats.topChats.length > 0 && (
           <div className="rounded-2xl bg-tg-surface border border-tg-border/15 p-4 shadow-sm space-y-2.5">
             <h3 className="text-xs font-bold text-tg-text flex items-center gap-1.5">
-              <Users className="w-3.5 h-3.5 text-tg-blue" /> Top Active Chats
+              <Users className="w-3.5 h-3.5 text-tg-blue" />{' '}
+              {stats.usingUnreadFallback ? 'Top Unread Chats' : 'Top Active Chats'}
             </h3>
             <div className="space-y-2">
               {stats.topChats.map((c, idx) => (
@@ -197,7 +226,9 @@ export default function ChatAnalyticsScreen() {
                   <span className="text-xs font-medium text-tg-text truncate">
                     {idx + 1}. {c.title}
                   </span>
-                  <span className="text-[11px] font-mono text-tg-blue shrink-0">{c.count} msgs</span>
+                  <span className="text-[11px] font-mono text-tg-blue shrink-0">
+                    {c.count} {stats.usingUnreadFallback ? 'unread' : 'msgs'}
+                  </span>
                 </button>
               ))}
             </div>
@@ -205,7 +236,8 @@ export default function ChatAnalyticsScreen() {
         )}
 
         {/* Content Breakdown */}
-        <div className="rounded-2xl bg-tg-surface border border-tg-border/15 p-4 shadow-sm space-y-3">
+        {stats.totalMsgs > 0 && (
+          <div className="rounded-2xl bg-tg-surface border border-tg-border/15 p-4 shadow-sm space-y-3">
           <h3 className="text-xs font-bold text-tg-text">Content Breakdown</h3>
           <div className="space-y-2.5">
             {mediaRows.map(({ label, count, Icon, color }) => {
@@ -228,7 +260,8 @@ export default function ChatAnalyticsScreen() {
               );
             })}
           </div>
-        </div>
+          </div>
+        )}
       </main>
     </div>
   );

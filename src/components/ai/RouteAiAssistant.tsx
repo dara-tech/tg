@@ -2,7 +2,8 @@
 
 import { useState, useRef, useEffect } from 'react';
 import { usePathname } from 'next/navigation';
-import { X, ArrowUp, Loader2 } from 'lucide-react';
+import { X, Loader2 } from 'lucide-react';
+import { MessageInput } from '@/features/conversations/MessageInput';
 import { useBooksStore } from '@/store/books.store';
 import { useHabitSavingStore, getHabitStreak } from '@/store/habitSaving.store';
 import { useDialogsStore } from '@/store/dialogs.store';
@@ -338,39 +339,15 @@ export function RouteAiAssistant() {
               )}
             </div>
 
-            <form
-              onSubmit={(e) => {
-                e.preventDefault();
-                void sendMessage();
-              }}
-              className={`px-4 pt-2 border-t border-tg-border/15 ${
-                isKeyboardOpen ? 'pb-1.5' : 'pb-2.5'
-              }`}
-            >
-              <div className="bg-tg-surface border border-tg-border/20 rounded-full pl-2 pr-2 py-2 shadow-sm focus-within:border-tg-blue/60 transition-colors flex items-center gap-2">
-                <span className="inline-flex items-center text-[11px] font-medium px-2.5 py-0.5 rounded-full bg-tg-blue/12 text-tg-blue shrink-0">
-                  @{meta.label}
-                </span>
-                <input
-                  ref={inputRef}
-                  type="text"
-                  value={input}
-                  onChange={(e) => setInput(e.target.value)}
-                  placeholder={`Ask about ${meta.label}...`}
-                  className="flex-1 min-w-0 bg-transparent text-xs text-tg-text placeholder:text-tg-text-hint focus:outline-none"
-                />
-                <button
-                  type="submit"
-                  disabled={loading || !input.trim()}
-                  onMouseDown={(e) => e.preventDefault()}
-                  onTouchStart={(e) => e.preventDefault()}
-                  className="w-8 h-8 rounded-full bg-tg-blue text-white flex items-center justify-center disabled:opacity-35 shrink-0 active:scale-95 transition-transform"
-                  aria-label="Send"
-                >
-                  {loading ? <Loader2 className="w-4 h-4 animate-spin" /> : <ArrowUp className="w-4 h-4" />}
-                </button>
-              </div>
-            </form>
+            <MessageInput
+              onSend={(text) => void sendMessage(text)}
+              onSendFiles={() => {}}
+              onCancelReply={() => {}}
+              onCancelEdit={() => {}}
+              canSendMedia={false}
+              canSendStickers={false}
+              canSendPolls={false}
+            />
           </div>
         </div>
       )}

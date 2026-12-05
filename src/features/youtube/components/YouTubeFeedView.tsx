@@ -65,7 +65,7 @@ export const YouTubeFeedView = memo(function YouTubeFeedView({
   }, [onLoadMore, hasMore, isLoadingMore, isLoadingFeed]);
 
   return (
-    <div className="px-3.5 py-2.5 max-w-2xl mx-auto w-full">
+    <div className="px-3.5 py-2.5 w-full">
       {/* Live Search Indicator */}
       {liveResults !== null && (
         <div className="flex items-center justify-between pb-3 px-0.5">

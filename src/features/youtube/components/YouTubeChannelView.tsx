@@ -92,7 +92,7 @@ export const YouTubeChannelView = memo(function YouTubeChannelView({
   }, [channel.avatar, videos]);
 
   return (
-    <div className="flex-1 flex flex-col max-w-2xl mx-auto w-full pb-10">
+    <div className="flex-1 flex flex-col w-full pb-10">
       {/* ── Channel Banner / Cover (Cinematic YouTube Panoramic Ratio) ── */}
       <div className="relative aspect-[16/6] sm:aspect-[16/5] w-full bg-zinc-950 overflow-hidden border-b border-tg-border/20">
         {coverImage ? (

@@ -236,7 +236,7 @@ export const YouTubePlayerView = memo(function YouTubePlayerView({
   return (
     <div
       ref={playerContainerRef}
-      className="flex-1 flex flex-col max-w-2xl mx-auto w-full"
+      className="flex-1 flex flex-col w-full"
     >
       {/* ── Top 16:9 Video Player ── */}
       <div className="relative aspect-video w-full bg-black overflow-hidden shadow-lg border-b border-tg-border/20">

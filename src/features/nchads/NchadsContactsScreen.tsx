@@ -75,7 +75,7 @@ export default function NchadsContactsScreen() {
   });
 
   const [query, setQuery] = useState('');
-  const [filter, setFilter] = useState<'all' | 'data-entry' | 'pdmo' | 'dmo' | 'inactive'>('all');
+  const [filter, setFilter] = useState<'all' | 'data-entry' | 'pdmo' | 'no-telegram' | 'inactive'>('all');
   const [selectedProvince, setSelectedProvince] = useState<string>('all');
   const [selectedSite, setSelectedSite] = useState<string>('all');
   const [syncingTg, setSyncingTg] = useState(false);
@@ -166,10 +166,11 @@ export default function NchadsContactsScreen() {
       const pos = c.position.toLowerCase();
       if (filter === 'inactive') {
         if (!c.inactive) return false;
+      } else if (filter === 'no-telegram') {
+        if (c.telegramUserId || c.telegramUsername) return false;
       } else {
         if (filter === 'data-entry' && !pos.includes('data entry') && !pos.includes('dec')) return false;
         if (filter === 'pdmo' && !pos.includes('pdmo')) return false;
-        if (filter === 'dmo' && !pos.includes('dmo') && !pos.includes('data management')) return false;
       }
       if (!q) return true;
       return (
@@ -598,7 +599,7 @@ export default function NchadsContactsScreen() {
             { id: 'all', label: 'All' },
             { id: 'data-entry', label: 'Data Entry' },
             { id: 'pdmo', label: 'PDMO' },
-            { id: 'dmo', label: 'DMO' },
+            { id: 'no-telegram', label: 'No Telegram' },
             { id: 'inactive', label: 'Inactive' },
           ].map((tab) => (
             <button

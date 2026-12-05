@@ -147,7 +147,7 @@ When the answer benefits from structured visual presentation (comparisons, numer
     { "type": "alert", "variant": "info" | "success" | "warning" | "error", "title": "...", "content": "..." },
     { "type": "card", "title": "...", "subtitle": "...", "content": "..." },
     { "type": "table", "headers": ["..."], "rows": [["..."]] },
-    { "type": "chart", "kind": "bar" | "line", "title": "...", "data": [{ "label": "...", "value": 10 }] },
+    { "type": "chart", "chartType": "bar" | "line" | "pie", "title": "...", "data": [{ "name": "...", "value": 10 }] },
     { "type": "timeline", "items": [{ "title": "...", "date": "...", "description": "..." }] },
     { "type": "progress", "label": "...", "value": 75, "max": 100 },
     { "type": "code", "language": "ts", "code": "..." }

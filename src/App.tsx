@@ -20,6 +20,7 @@ import { ErrorBoundary } from './components/ui/ErrorBoundary';
 import { RouteAiAssistant } from './components/ai/RouteAiAssistant';
 import { DesktopChatSplit } from './components/layout/DesktopChatSplit';
 import { DesktopSidebarRail } from './components/layout/DesktopSidebarRail';
+import { pullFromCloud, pushToCloud } from './services/cloudSync.service';
 import NchadsContactsScreen from './features/nchads/NchadsContactsScreen';
 
 import ToolsScreen from './features/tools/ToolsScreen';
@@ -251,6 +252,27 @@ export default function App() {
 
     return () => unsub();
   }, [navigate]);
+
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      void pullFromCloud().then((res) => {
+        if (res.restored) {
+          window.location.reload();
+        }
+      });
+    }, 3000);
+
+    const onVisibility = () => {
+      if (document.visibilityState === 'hidden') {
+        void pushToCloud();
+      }
+    };
+    document.addEventListener('visibilitychange', onVisibility);
+    return () => {
+      clearTimeout(timer);
+      document.removeEventListener('visibilitychange', onVisibility);
+    };
+  }, []);
 
   return (
     <Providers>

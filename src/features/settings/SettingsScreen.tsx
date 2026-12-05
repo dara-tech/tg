@@ -1249,6 +1249,38 @@ export default function SettingsScreen() {
                 }}
               />
             </label>
+
+            <div className="grid grid-cols-2 gap-2 pt-1">
+              <button
+                type="button"
+                onClick={async () => {
+                  const { pushToCloud } = await import('@/services/cloudSync.service');
+                  const ok = await pushToCloud(true);
+                  toast(ok ? 'Synced to Saved Messages!' : 'Sync skipped or too large', ok ? 'success' : 'info');
+                }}
+                className="py-2 px-3 rounded-xl bg-tg-blue/10 hover:bg-tg-blue/20 text-tg-blue text-xs font-semibold flex items-center justify-center gap-1.5 active:scale-[0.98] transition-all cursor-pointer"
+              >
+                <Upload className="w-3.5 h-3.5" />
+                <span>Sync to Cloud</span>
+              </button>
+              <button
+                type="button"
+                onClick={async () => {
+                  const { pullFromCloud } = await import('@/services/cloudSync.service');
+                  const res = await pullFromCloud();
+                  if (res.restored) {
+                    toast('Synced from Saved Messages! Reloading...', 'success');
+                    setTimeout(() => window.location.reload(), 800);
+                  } else {
+                    toast('Already up to date', 'info');
+                  }
+                }}
+                className="py-2 px-3 rounded-xl bg-tg-bg-secondary border border-tg-border/40 hover:bg-tg-surface text-tg-text text-xs font-semibold flex items-center justify-center gap-1.5 active:scale-[0.98] transition-all cursor-pointer"
+              >
+                <Download className="w-3.5 h-3.5 text-tg-blue" />
+                <span>Pull from Cloud</span>
+              </button>
+            </div>
           </div>
 
           <Button variant="danger" onClick={handleClearCache}>

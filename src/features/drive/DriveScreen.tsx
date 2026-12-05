@@ -710,11 +710,25 @@ export default function DriveScreen() {
                 onClick={async () => {
                   try {
                     const { call: mtprotoCall } = await import('@/core/telegram/mtproto.client');
-                    await mtprotoCall('messages.sendMessage', {
-                      peer: { _: 'inputPeerSelf' },
-                      message: `📁 ${selectedFile.name}${selectedFile.sizeLabel ? ` (${selectedFile.sizeLabel})` : ''}`,
-                      random_id: Math.floor(Math.random() * 1e15),
-                    });
+                    const msgId = Number((selectedFile as { messageId?: number }).messageId || selectedFile.id);
+                    if (activeDrive?.channelId && activeDrive?.accessHash && Number.isFinite(msgId)) {
+                      await mtprotoCall('messages.forwardMessages', {
+                        from_peer: {
+                          _: 'inputPeerChannel',
+                          channel_id: Number(activeDrive.channelId),
+                          access_hash: activeDrive.accessHash,
+                        },
+                        id: [msgId],
+                        random_id: [Math.floor(Math.random() * 1e15)],
+                        to_peer: { _: 'inputPeerSelf' },
+                      });
+                    } else {
+                      await mtprotoCall('messages.sendMessage', {
+                        peer: { _: 'inputPeerSelf' },
+                        message: `📁 ${selectedFile.name}`,
+                        random_id: Math.floor(Math.random() * 1e15),
+                      });
+                    }
                     toast(`Sent "${selectedFile.name}" to Saved Messages`, 'success');
                     setSelectedFile(null);
                   } catch {

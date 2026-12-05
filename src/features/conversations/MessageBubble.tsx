@@ -1127,6 +1127,35 @@ function MediaContent({
   const sizeStr = formatShortSize(media.size);
   const { ext, Icon: FileExtIcon, badge } = getFileMeta(media.fileName, media.mimeType);
   const displayFileName = formatMiddleTruncate(media.fileName || 'File', 28);
+  const isBackupJson = Boolean(
+    media.fileName && /^tg-backup-.*\.json$/i.test(media.fileName)
+  );
+
+  const importBackupFromUrl = async (url: string) => {
+    try {
+      const resp = await fetch(url);
+      const parsed = (await resp.json()) as Record<string, unknown>;
+      const entries =
+        parsed && typeof parsed === 'object' && 'data' in parsed && parsed.data && typeof parsed.data === 'object'
+          ? Object.entries(parsed.data as Record<string, unknown>)
+          : Object.entries(parsed || {});
+      let count = 0;
+      for (const [k, v] of entries) {
+        if (typeof v === 'string') {
+          localStorage.setItem(k, v);
+          count++;
+        } else if (v !== null && v !== undefined) {
+          localStorage.setItem(k, JSON.stringify(v));
+          count++;
+        }
+      }
+      toast(`Restored ${count} backup items! Reloading...`, 'success');
+      setTimeout(() => window.location.reload(), 800);
+    } catch {
+      toast('Failed to import backup file', 'error');
+    }
+  };
+
   const isBankStatement = Boolean(
     media.fileName &&
       /\.(xlsx|xls)$/i.test(media.fileName) &&
@@ -1166,6 +1195,10 @@ function MediaContent({
           const url = await downloadMediaUrl(media);
           setLoading(false);
           if (url) {
+            if (isBackupJson) {
+              void importBackupFromUrl(url);
+              return;
+            }
             const a = document.createElement('a');
             a.href = url;
             a.download = media.fileName || 'file';

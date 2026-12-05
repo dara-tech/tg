@@ -61,9 +61,7 @@ function ChatRoute() {
   return (
     <ErrorBoundary fallbackTitle="Chat temporarily unavailable">
       <Suspense fallback={<RouteLoadingFallback />}>
-        <DesktopChatSplit mode="chat">
-          <ConversationScreen key={id} />
-        </DesktopChatSplit>
+        <ConversationScreen key={id} />
       </Suspense>
     </ErrorBoundary>
   );
@@ -288,6 +286,16 @@ export default function App() {
         {/* Main application content */}
         <div className="flex-1 min-h-0 flex flex-row overflow-hidden">
           <DesktopSidebarRail />
+          {location.pathname !== '/auth' &&
+            location.pathname !== '/qr-scan' &&
+            location.pathname !== '/dialogs' &&
+            location.pathname !== '/' && (
+              <div className="hidden md:flex md:w-80 lg:w-[360px] shrink-0 border-r border-tg-border/15 flex-col min-h-0 overflow-hidden">
+                <Suspense fallback={<RouteLoadingFallback />}>
+                  <ChatListScreen />
+                </Suspense>
+              </div>
+            )}
           <main className="flex-1 min-w-0 min-h-0 flex flex-col overflow-hidden">
           <KeepAliveTabs>
             <Suspense fallback={<RouteLoadingFallback />}>

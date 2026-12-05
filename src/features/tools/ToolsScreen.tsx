@@ -156,7 +156,7 @@ export default function ToolsScreen() {
   }, [searchQuery, disabledApps]);
 
   return (
-    <div className="flex-1 flex flex-col h-full bg-tg-bg overflow-y-auto scrollbar-hide pb-24 select-none">
+    <div className="flex-1 flex flex-col h-full bg-tg-bg overflow-y-auto scrollbar-hide pb-24 md:pb-6 select-none">
       {/* ── Top Header (Exact Match to AI Screen Top Bar) ── */}
       <div className="px-4 pt-3 pb-2.5 safe-top border-b border-tg-border/20 sticky top-0 bg-tg-bg/95 backdrop-blur-xl z-20">
         <div className="flex items-center justify-between mb-2.5">

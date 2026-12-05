@@ -1,14 +1,14 @@
 'use client';
 
 import { useLocation, useNavigate } from 'react-router-dom';
-import { MessageCircle, LayoutGrid, Sparkles, Settings, Calendar } from 'lucide-react';
+import { MessagesSquare, LayoutGrid, Calendar, CircleUserRound } from 'lucide-react';
 
 const NAV_ITEMS = [
-  { path: '/dialogs', label: 'Chats', icon: MessageCircle },
-  { path: '/tools', label: 'Apps', icon: LayoutGrid },
-  { path: '/ask-ai', label: 'Ask AI', icon: Sparkles },
-  { path: '/calendar', label: 'Calendar', icon: Calendar },
-  { path: '/settings', label: 'Settings', icon: Settings },
+  { path: '/dialogs', label: 'Chats', Icon: MessagesSquare },
+  { path: '/tools', label: 'Tools', Icon: LayoutGrid },
+  { path: '/ai', label: 'AI Apps', customIconSrc: '/icons/ai-brain.png' },
+  { path: '/calendar', label: 'Calendar', Icon: Calendar },
+  { path: '/settings', label: 'Profile', Icon: CircleUserRound },
 ];
 
 export function DesktopSidebarRail() {
@@ -22,10 +22,10 @@ export function DesktopSidebarRail() {
   return (
     <aside className="hidden md:flex flex-col items-center w-16 shrink-0 border-r border-tg-border/15 bg-tg-bg-secondary/60 py-4 gap-2 z-30">
       {NAV_ITEMS.map((item) => {
-        const Icon = item.icon;
         const active =
           location.pathname === item.path ||
-          (item.path === '/dialogs' && location.pathname.startsWith('/chat/'));
+          (item.path === '/dialogs' &&
+            (location.pathname === '/' || location.pathname.startsWith('/chat/')));
         return (
           <button
             key={item.path}
@@ -39,7 +39,15 @@ export function DesktopSidebarRail() {
                 : 'text-tg-text-secondary hover:bg-tg-surface hover:text-tg-text'
             }`}
           >
-            <Icon className="w-5 h-5" />
+            {item.customIconSrc ? (
+              <img
+                src={item.customIconSrc}
+                alt={item.label}
+                className="w-5 h-5 rounded-md object-cover"
+              />
+            ) : (
+              item.Icon && <item.Icon className="w-5 h-5" />
+            )}
             <span className="text-[9px] font-medium leading-none">{item.label}</span>
           </button>
         );

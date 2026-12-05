@@ -289,7 +289,7 @@ export default function App() {
         <div className="flex-1 min-h-0 flex flex-row overflow-hidden">
           <DesktopSidebarRail />
           {location.pathname !== '/auth' && location.pathname !== '/qr-scan' && (
-            <div className="hidden md:flex md:w-80 lg:w-[360px] shrink-0 border-r border-tg-border/15 flex-col min-h-0 overflow-hidden">
+            <div className="hidden md:flex md:w-[360px] lg:w-[400px] shrink-0 border-r border-tg-border/15 flex-col min-h-0 overflow-hidden">
               <ChatListScreen />
             </div>
           )}

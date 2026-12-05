@@ -1399,7 +1399,12 @@ function DialogRow({
       data-dialog-row="true"
       style={
         highlightColor
-          ? { backgroundColor: `${highlightColor}1f`, borderLeft: `3px solid ${highlightColor}` }
+          ? {
+              background: `linear-gradient(135deg, ${highlightColor}2b 0%, ${highlightColor}10 60%, transparent 100%)`,
+              boxShadow: `inset 0 0 0 1px ${highlightColor}44, 0 2px 10px -2px ${highlightColor}22`,
+              borderRadius: '16px',
+              margin: '2px 8px',
+            }
           : undefined
       }
       onClick={onClick}

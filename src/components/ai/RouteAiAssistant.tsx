@@ -7,6 +7,11 @@ import { MessageInput } from '@/features/conversations/MessageInput';
 import { speakText as speakWithAppTts } from '@/services/tts.service';
 import { parseVisualResponse } from './visual/schema';
 import { VisualRenderer } from './visual/VisualRenderer';
+import {
+  runIntelligencePipeline,
+  type IntentAnalysis,
+  type IntelligenceStep,
+} from './intelligence/orchestrator';
 import { useBooksStore } from '@/store/books.store';
 import { useHabitSavingStore, getHabitStreak } from '@/store/habitSaving.store';
 import { useDialogsStore } from '@/store/dialogs.store';
@@ -16,6 +21,8 @@ import { toast } from '@/components/ui/Toast';
 interface ChatMsg {
   role: 'user' | 'assistant';
   text: string;
+  intent?: IntentAnalysis;
+  steps?: IntelligenceStep[];
 }
 
 interface ChatSession {
@@ -212,6 +219,7 @@ export function RouteAiAssistant() {
   const router = useRouter();
   const [input, setInput] = useState('');
   const [loading, setLoading] = useState(false);
+  const [liveSteps, setLiveSteps] = useState<IntelligenceStep[]>([]);
   const [historyOpen, setHistoryOpen] = useState(false);
   const [historySearch, setHistorySearch] = useState('');
   const [historyFilter, setHistoryFilter] = useState<'all' | 'pinned'>('all');
@@ -517,39 +525,34 @@ export function RouteAiAssistant() {
     if (!textOverride) setInput('');
     inputRef.current?.focus();
     setLoading(true);
+    setLiveSteps([{ id: 'intent', label: 'Understanding question', status: 'running' }]);
 
     try {
       const context = getRouteContext(pathname);
-      const res = await fetch(
-        `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${apiKey}`,
+      const result = await runIntelligencePipeline({
+        query,
+        context,
+        history: nextMessages.slice(-8).map((m) => ({
+          role: m.role,
+          content: m.text,
+        })),
+        apiKey,
+        onProgress: (steps) => setLiveSteps(steps),
+      });
+      setMessages((prev) => [
+        ...prev,
         {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            systemInstruction: {
-              parts: [
-                {
-                  text: `You are a concise, helpful Cambodian AI assistant.\nCRITICAL LANGUAGE RULE: You MUST reply ONLY in natural Cambodian Khmer (ភាសាខ្មែរ, Khmer script អក្សរខ្មែរ). NEVER output Thai (ภาษาไทย), Lao, Hindi, or any other language unless the user explicitly requests a translation.\nVISUAL RESPONSE PROTOCOL: When the user asks for comparisons, analytics, schedules, progress, or structured data, you may respond with a JSON object matching:\n{"version":"1.0","blocks":[{"type":"heading","level":2,"text":"..."},{"type":"grid","columns":2,"items":[{"title":"...","value":"..."}]},{"type":"table","headers":["..."],"rows":[["..."]]},{"type":"chart","title":"...","kind":"bar","data":[{"label":"...","value":10}]},{"type":"timeline","items":[{"time":"...","title":"..."}]},{"type":"progress","label":"...","value":60,"max":100},{"type":"alert","variant":"info","text":"..."},{"type":"markdown","text":"..."}]}\nOtherwise respond with normal Khmer Markdown.\nUse the live app context below to answer accurately.\n\n${context}`,
-                },
-              ],
-            },
-            contents: nextMessages.slice(-8).map((m) => ({
-              role: m.role === 'user' ? 'user' : 'model',
-              parts: [{ text: m.text }],
-            })),
-          }),
-        }
-      );
-      if (!res.ok) throw new Error(`Gemini error (${res.status})`);
-      const data = await res.json();
-      const reply =
-        data?.candidates?.[0]?.content?.parts?.map((p: any) => p.text).join('') ||
-        'No response.';
-      setMessages((prev) => [...prev, { role: 'assistant', text: reply }]);
+          role: 'assistant',
+          text: result.reply,
+          intent: result.intent,
+          steps: result.steps,
+        },
+      ]);
     } catch (err) {
       toast(err instanceof Error ? err.message : 'AI request failed', 'error');
     } finally {
       setLoading(false);
+      setLiveSteps([]);
     }
   };
 
@@ -621,6 +624,26 @@ export function RouteAiAssistant() {
                         : 'bg-tg-surface border border-tg-border/15 text-tg-text'
                     }`}
                   >
+                    {m.role === 'assistant' && m.steps && m.steps.length > 0 && (
+                      <details className="mb-2 rounded-xl bg-tg-bg/60 border border-tg-border/15 px-2.5 py-1.5 text-[11px] text-tg-text-secondary">
+                        <summary className="cursor-pointer select-none font-medium flex items-center justify-between gap-2">
+                          <span>Intelligence Activity</span>
+                          {m.intent && (
+                            <span className="px-1.5 py-0.5 rounded-md bg-tg-blue/10 text-tg-blue text-[10px]">
+                              L{m.intent.complexity} · {m.intent.category}
+                            </span>
+                          )}
+                        </summary>
+                        <ul className="mt-1.5 space-y-1 border-t border-tg-border/10 pt-1.5">
+                          {m.steps.map((s) => (
+                            <li key={s.id} className="flex items-center justify-between gap-2">
+                              <span>✓ {s.label}</span>
+                              {s.detail && <span className="opacity-70">{s.detail}</span>}
+                            </li>
+                          ))}
+                        </ul>
+                      </details>
+                    )}
                     {m.role === 'assistant'
                       ? (() => {
                           const visual = parseVisualResponse(m.text);
@@ -631,6 +654,26 @@ export function RouteAiAssistant() {
                           );
                         })()
                       : m.text}
+                    {m.role === 'assistant' && m.steps && m.steps.length > 0 && (
+                      <details className="mb-2 rounded-xl bg-tg-bg/60 border border-tg-border/15 px-2.5 py-1.5 text-[11px] text-tg-text-secondary">
+                        <summary className="cursor-pointer select-none font-medium flex items-center justify-between gap-2">
+                          <span>Intelligence Activity</span>
+                          {m.intent && (
+                            <span className="px-1.5 py-0.5 rounded-md bg-tg-blue/10 text-tg-blue text-[10px]">
+                              L{m.intent.complexity} · {m.intent.category}
+                            </span>
+                          )}
+                        </summary>
+                        <ul className="mt-1.5 space-y-1 border-t border-tg-border/10 pt-1.5">
+                          {m.steps.map((s) => (
+                            <li key={s.id} className="flex items-center justify-between gap-2">
+                              <span>✓ {s.label}</span>
+                              {s.detail && <span className="opacity-70">{s.detail}</span>}
+                            </li>
+                          ))}
+                        </ul>
+                      </details>
+                    )}
                     {m.role === 'assistant' && (
                       <div className="flex items-center gap-1.5 mt-2 pt-1.5 border-t border-tg-border/10">
                         <button

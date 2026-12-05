@@ -1128,7 +1128,7 @@ export default function ChatListScreen() {
               </button>
               <div className="px-4 py-3 flex items-center justify-between gap-2">
                 <span className="text-sm text-tg-text">Highlight</span>
-                <div className="flex items-center gap-1.5">
+                <div className="flex items-center gap-1.5 flex-wrap justify-end">
                   {['#f59e0b', '#10b981', '#0ea5e9', '#f43f5e', '#8b5cf6', '#f97316'].map((col) => (
                     <button
                       key={col}
@@ -1144,6 +1144,48 @@ export default function ChatListScreen() {
                       aria-label={`Highlight ${col}`}
                     />
                   ))}
+                  <label
+                    className="w-6 h-6 rounded-full border border-tg-border/40 cursor-pointer overflow-hidden flex items-center justify-center bg-gradient-to-tr from-rose-500 via-amber-400 to-sky-500 active:scale-90 transition-transform"
+                    title="Custom color"
+                    aria-label="Custom color"
+                  >
+                    <input
+                      type="color"
+                      className="opacity-0 w-0 h-0 absolute"
+                      value={
+                        chatHighlights[previewDialog.id]?.startsWith('#')
+                          ? chatHighlights[previewDialog.id]
+                          : '#0ea5e9'
+                      }
+                      onChange={(e) => {
+                        setDialogHighlight(previewDialog.id, e.target.value);
+                      }}
+                    />
+                  </label>
+                  <label
+                    className="w-6 h-6 rounded-full bg-tg-surface border border-tg-border/30 cursor-pointer flex items-center justify-center text-[11px] active:scale-90 transition-transform"
+                    title="Custom image"
+                    aria-label="Custom image"
+                  >
+                    🖼️
+                    <input
+                      type="file"
+                      accept="image/*"
+                      className="hidden"
+                      onChange={(e) => {
+                        const file = e.target.files?.[0];
+                        if (!file || !previewDialog) return;
+                        const reader = new FileReader();
+                        reader.onload = () => {
+                          if (typeof reader.result === 'string') {
+                            setDialogHighlight(previewDialog.id, reader.result);
+                            setPreviewDialog(null);
+                          }
+                        };
+                        reader.readAsDataURL(file);
+                      }}
+                    />
+                  </label>
                   {chatHighlights[previewDialog.id] && (
                     <button
                       type="button"
@@ -1399,10 +1441,16 @@ function DialogRow({
       data-dialog-row="true"
       style={
         highlightColor
-          ? {
-              background: `linear-gradient(135deg, ${highlightColor}2b 0%, ${highlightColor}10 60%, transparent 100%)`,
-              boxShadow: `inset 3px 0 0 0 ${highlightColor}, inset 0 0 0 1px ${highlightColor}33`,
-            }
+          ? highlightColor.startsWith('data:image') || highlightColor.startsWith('http')
+            ? {
+                backgroundImage: `linear-gradient(90deg, rgba(0,0,0,0.32), rgba(0,0,0,0.48)), url(${highlightColor})`,
+                backgroundSize: 'cover',
+                backgroundPosition: 'center',
+              }
+            : {
+                background: `linear-gradient(135deg, ${highlightColor}2b 0%, ${highlightColor}10 60%, transparent 100%)`,
+                boxShadow: `inset 3px 0 0 0 ${highlightColor}, inset 0 0 0 1px ${highlightColor}33`,
+              }
           : undefined
       }
       onClick={onClick}

@@ -45,6 +45,7 @@ import { StreakRoadmap } from '@/features/habits/StreakRoadmap';
 import { toDateKey } from '@/store/habitSaving.store';
 import { TOOLS_APPS } from '@/features/tools/ToolsScreen';
 import { useAppManagerStore } from '@/store/appManager.store';
+import { AppSidebarLayout } from '@/components/layout/AppSidebarLayout';
 import { backupToCloudStorage, restoreFromBackupFile } from '@/services/backup.service';
 import { generateDynamicVoiceAlert } from '@/services/voiceAlert.service';
 import { AI_PERSONAS, getPersonaConfig } from '@/services/aiCall/personas';
@@ -384,6 +385,40 @@ export default function SettingsScreen() {
         </div>
       </div>
 
+      <AppSidebarLayout
+        sidebar={
+          <div className="p-4 space-y-2">
+            <p className="px-2 text-xs font-bold uppercase tracking-wider text-tg-text-secondary">
+              Settings
+            </p>
+            {(
+              [
+                { id: 'appearance', label: 'Theme & Appearance' },
+                { id: 'notifications', label: 'Notifications & Sounds' },
+                { id: 'privacy', label: 'Privacy & Security' },
+                { id: 'storage', label: 'Data & Storage' },
+                { id: 'language', label: 'Language' },
+                { id: 'api-hub', label: 'API Hub (Gemini Keys)' },
+                { id: 'cloudflare', label: 'Cloudflare AI' },
+                { id: 'help', label: 'Help & FAQ' },
+              ] as const
+            ).map((item) => (
+              <button
+                key={item.id}
+                type="button"
+                onClick={() => setPanel(item.id)}
+                className={`w-full text-left px-3 py-2.5 rounded-xl text-sm font-medium transition-colors ${
+                  panel === item.id
+                    ? 'bg-tg-blue/15 text-tg-blue'
+                    : 'text-tg-text hover:bg-tg-surface'
+                }`}
+              >
+                {item.label}
+              </button>
+            ))}
+          </div>
+        }
+      >
       <div className="flex-1 overflow-y-auto scrollbar-hide px-4 space-y-4 pb-4 max-w-4xl mx-auto w-full">
         {/* Profile Hero Card */}
         <button
@@ -2154,6 +2189,7 @@ export default function SettingsScreen() {
           </a>
         </div>
       </BottomSheet>
+      </AppSidebarLayout>
     </div>
   );
 }

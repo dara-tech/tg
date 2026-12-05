@@ -215,7 +215,7 @@ export default function ToolsScreen() {
       </div>
 
       {/* ── App Launcher Grid ── */}
-      <div className="p-4 max-w-xl mx-auto w-full">
+      <div className="p-4 w-full">
         <div className="grid grid-cols-4 gap-y-4 gap-x-2">
           {filteredApps.map((app) => (
             <button

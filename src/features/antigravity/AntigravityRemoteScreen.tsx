@@ -112,7 +112,7 @@ export default function AntigravityRemoteScreen() {
     <div className="min-h-screen bg-tg-bg text-tg-text pb-24">
       {/* Header */}
       <div className="sticky top-0 z-20 bg-tg-bg/90 backdrop-blur-xl border-b border-tg-border/15 safe-top">
-        <div className="max-w-md mx-auto px-4 py-3 flex items-center justify-between">
+        <div className="w-full px-4 py-3 flex items-center justify-between">
           <button
             type="button"
             onClick={() => router.back()}
@@ -137,7 +137,7 @@ export default function AntigravityRemoteScreen() {
       </div>
 
       {/* Body */}
-      <div className="max-w-md mx-auto px-4 pt-4 space-y-4">
+      <div className="w-full px-4 pt-4 space-y-4">
         {/* Google Sign-In First Card */}
         <button
           type="button"

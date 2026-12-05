@@ -135,7 +135,7 @@ export default function HabitSavingScreen() {
       </header>
 
       {/* Segmented Tab Switcher */}
-      <div className="shrink-0 max-w-2xl w-full mx-auto px-3.5 pt-3 pb-2">
+      <div className="shrink-0 w-full px-3.5 pt-3 pb-2">
         <div className="grid grid-cols-2 p-1 rounded-xl bg-tg-surface border border-tg-border/30">
           <button
             type="button"
@@ -166,7 +166,7 @@ export default function HabitSavingScreen() {
 
       {/* Content */}
       <div className="flex-1 min-h-0 overflow-y-auto">
-        <div className="max-w-2xl w-full mx-auto px-3.5 pb-8 space-y-3">
+        <div className="w-full px-3.5 pb-8 space-y-3">
         {tab === 'habits' ? (
           <>
             {/* Today's Progress Card */}

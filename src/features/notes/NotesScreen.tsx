@@ -348,7 +348,7 @@ export default function NotesScreen() {
 
         {/* Full-Page Editor Body */}
         <main className="flex-1 min-h-0 overflow-y-auto px-4 py-4 select-text">
-          <div className="max-w-2xl w-full mx-auto space-y-4">
+          <div className="w-full space-y-4">
             <input
               type="text"
               value={activeNote.title}
@@ -663,7 +663,7 @@ export default function NotesScreen() {
       </header>
 
       {/* Search & Filters */}
-      <div className="shrink-0 max-w-2xl w-full mx-auto px-3.5 pt-3 pb-2 space-y-2.5">
+      <div className="shrink-0 w-full px-3.5 pt-3 pb-2 space-y-2.5">
         <div className="relative">
           <Search className="w-4 h-4 text-tg-text-hint absolute left-3 top-1/2 -translate-y-1/2" />
           <input
@@ -729,7 +729,7 @@ export default function NotesScreen() {
 
       {/* Scrollable Notes Content */}
       <main className="flex-1 min-h-0 overflow-y-auto px-3.5 pb-24">
-        <div className="max-w-2xl w-full mx-auto pt-1">
+        <div className="w-full pt-1">
           {filteredNotes.length === 0 ? (
             <div className="text-center py-16 px-4">
               <div className="w-12 h-12 rounded-2xl bg-tg-surface border border-tg-border/30 flex items-center justify-center mx-auto mb-3 shadow-xs">

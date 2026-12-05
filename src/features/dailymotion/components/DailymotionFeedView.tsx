@@ -50,7 +50,7 @@ export const DailymotionFeedView = memo(function DailymotionFeedView({
   const [failedAvatars, setFailedAvatars] = useState<Record<string, boolean>>({});
 
   return (
-    <div className="px-3.5 py-2.5 max-w-2xl mx-auto w-full">
+    <div className="px-3.5 py-2.5 w-full">
       {/* ── Search Header & Filters Bar ── */}
       {searchResults !== null && (
         <div className="pb-3 px-0.5 space-y-2">

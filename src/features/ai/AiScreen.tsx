@@ -367,7 +367,7 @@ export default function AiScreen() {
         </div>
 
         {/* Content List of Voice Personas */}
-        <div className="p-4 space-y-2.5 max-w-2xl mx-auto w-full">
+        <div className="p-4 space-y-2.5 w-full">
           {characterList.map((character) => {
             const isCurrentSelected = aiPersona === character.id;
             return (
@@ -470,7 +470,7 @@ export default function AiScreen() {
           </div>
         </header>
 
-        <div className="p-4 space-y-4 max-w-xl mx-auto w-full">
+        <div className="p-4 space-y-4 w-full">
           {/* Action Tabs */}
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5 p-1 rounded-xl bg-tg-surface border border-tg-border/30">
             {[
@@ -579,7 +579,7 @@ export default function AiScreen() {
           </div>
         </header>
 
-        <div className="p-4 space-y-4 max-w-xl mx-auto w-full">
+        <div className="p-4 space-y-4 w-full">
           {/* Scanner action container */}
           <div className="p-4 rounded-2xl bg-tg-bg-secondary border border-tg-border/30 text-center space-y-3">
             {scannedImage ? (
@@ -710,7 +710,7 @@ export default function AiScreen() {
       </div>
 
       {/* ── App Launcher Grid (Exact Match to Tools Screen) ── */}
-      <div className="p-4 max-w-xl mx-auto w-full">
+      <div className="p-4 w-full">
         {filteredApps.length === 0 ? (
           <div className="py-12 text-center space-y-2">
             <p className="text-xs font-semibold text-tg-text">No apps found</p>

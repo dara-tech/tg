@@ -590,7 +590,7 @@ function BookReader3D({
 
       {(aiLoading || aiResult) && (
         <div className="shrink-0 bg-tg-surface border-t border-tg-border/20 p-4 max-h-56 overflow-y-auto">
-          <div className="max-w-4xl mx-auto space-y-2">
+          <div className="w-full space-y-2">
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-1.5">
                 <button

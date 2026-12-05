@@ -399,7 +399,7 @@ export default function VoiceTranscribeScreen() {
 
       {/* ── Segmented Navigation (Record vs Upload) ── */}
       <div className="px-4 pt-3 pb-1">
-        <div className="flex bg-tg-bg-secondary p-1 rounded-2xl border border-tg-border/30 max-w-xl mx-auto w-full">
+        <div className="flex bg-tg-bg-secondary p-1 rounded-2xl border border-tg-border/30 w-full">
           <button
             onClick={() => setActiveTab('record')}
             className={`flex-1 py-1.5 rounded-xl text-xs font-bold transition-all flex items-center justify-center gap-1.5 ${
@@ -426,7 +426,7 @@ export default function VoiceTranscribeScreen() {
       </div>
 
       {/* ── Main Container ── */}
-      <div className="p-4 space-y-4 max-w-xl mx-auto w-full">
+      <div className="p-4 space-y-4 w-full">
         {/* ========================================================================= */}
         {/* SECTION 1: VOICE CONSOLE (RECORD OR UPLOAD) */}
         {/* ========================================================================= */}

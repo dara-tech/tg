@@ -167,7 +167,7 @@ export default function MonthlySpendingScreen() {
       </header>
 
       <main className="flex-1 min-h-0 overflow-y-auto px-3.5 py-3 pb-24">
-        <div className="max-w-2xl w-full mx-auto space-y-3.5">
+        <div className="w-full space-y-3.5">
           {/* Month Switcher */}
           <div className="flex items-center justify-between bg-tg-surface border border-tg-border/30 rounded-2xl px-3 py-2">
             <button

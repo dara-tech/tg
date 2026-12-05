@@ -1163,11 +1163,11 @@ export default function ChatListScreen() {
                     />
                   </label>
                   <label
-                    className="w-6 h-6 rounded-full bg-tg-surface border border-tg-border/30 cursor-pointer flex items-center justify-center text-[11px] active:scale-90 transition-transform"
+                    className="w-6 h-6 rounded-full bg-tg-surface border border-tg-border/30 cursor-pointer flex items-center justify-center active:scale-90 transition-transform"
                     title="Custom image"
                     aria-label="Custom image"
                   >
-                    🖼️
+                    <ImageIcon className="w-3.5 h-3.5 text-tg-text-secondary" />
                     <input
                       type="file"
                       accept="image/*"
@@ -1443,13 +1443,12 @@ function DialogRow({
         highlightColor
           ? highlightColor.startsWith('data:image') || highlightColor.startsWith('http')
             ? {
-                backgroundImage: `linear-gradient(90deg, rgba(0,0,0,0.32), rgba(0,0,0,0.48)), url(${highlightColor})`,
+                backgroundImage: `linear-gradient(90deg, rgba(0,0,0,0.12), rgba(0,0,0,0.18)), url(${highlightColor})`,
                 backgroundSize: 'cover',
                 backgroundPosition: 'center',
               }
             : {
-                background: `linear-gradient(135deg, ${highlightColor}2b 0%, ${highlightColor}10 60%, transparent 100%)`,
-                boxShadow: `inset 3px 0 0 0 ${highlightColor}, inset 0 0 0 1px ${highlightColor}33`,
+                background: `linear-gradient(135deg, ${highlightColor}22 0%, ${highlightColor}0a 70%, transparent 100%)`,
               }
           : undefined
       }

@@ -1401,9 +1401,7 @@ function DialogRow({
         highlightColor
           ? {
               background: `linear-gradient(135deg, ${highlightColor}2b 0%, ${highlightColor}10 60%, transparent 100%)`,
-              boxShadow: `inset 0 0 0 1px ${highlightColor}44, 0 2px 10px -2px ${highlightColor}22`,
-              borderRadius: '16px',
-              margin: '2px 8px',
+              boxShadow: `inset 3px 0 0 0 ${highlightColor}, inset 0 0 0 1px ${highlightColor}33`,
             }
           : undefined
       }

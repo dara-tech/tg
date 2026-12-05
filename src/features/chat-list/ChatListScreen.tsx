@@ -1434,22 +1434,20 @@ function DialogRow({
   const lastMsgStr = typeof dialog.lastMessage === 'string' ? dialog.lastMessage : '';
   const hasExpandable = Boolean(lastMsgStr.trim()) || Boolean(dialog.lastMessageMedia);
 
+  const isImageHighlight =
+    Boolean(highlightColor) &&
+    (highlightColor!.startsWith('data:image') || highlightColor!.startsWith('http'));
+
   return (
     <div
       role="button"
       tabIndex={0}
       data-dialog-row="true"
       style={
-        highlightColor
-          ? highlightColor.startsWith('data:image') || highlightColor.startsWith('http')
-            ? {
-                backgroundImage: `linear-gradient(90deg, rgba(0,0,0,0.12), rgba(0,0,0,0.18)), url(${highlightColor})`,
-                backgroundSize: 'cover',
-                backgroundPosition: 'center',
-              }
-            : {
-                background: `linear-gradient(135deg, ${highlightColor}22 0%, ${highlightColor}0a 70%, transparent 100%)`,
-              }
+        highlightColor && !isImageHighlight
+          ? {
+              background: `linear-gradient(135deg, ${highlightColor}22 0%, ${highlightColor}0a 70%, transparent 100%)`,
+            }
           : undefined
       }
       onClick={onClick}
@@ -1464,8 +1462,17 @@ function DialogRow({
       onTouchStart={() => { onPrefetch?.(); timerRef.current = setTimeout(onLongPress, 450); }}
       onTouchEnd={() => { if (timerRef.current) clearTimeout(timerRef.current); }}
       onTouchMove={() => { if (timerRef.current) clearTimeout(timerRef.current); }}
-      className="w-full flex items-start gap-3 px-4 py-2.5 active:bg-tg-surface/60 transition-colors relative text-left cursor-pointer select-none"
+      className="w-full flex items-start gap-3 px-4 py-2.5 active:bg-tg-surface/60 transition-colors relative overflow-hidden text-left cursor-pointer select-none"
     >
+      {isImageHighlight && (
+        <div
+          aria-hidden
+          className="pointer-events-none absolute inset-0 bg-cover bg-center blur-md scale-110 opacity-75"
+          style={{
+            backgroundImage: `linear-gradient(90deg, rgba(0,0,0,0.12), rgba(0,0,0,0.18)), url(${highlightColor})`,
+          }}
+        />
+      )}
       {editMode && (
         <div
           className={`w-5 h-5 rounded-full border flex items-center justify-center shrink-0 transition-colors mt-2 ${

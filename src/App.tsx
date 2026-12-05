@@ -231,7 +231,7 @@ export default function App() {
               chatTitle,
               messageText: messageText.trim(),
               mediaKind: parsedMediaKind,
-              isGroup: peerKey.startsWith('c_') || peerKey.startsWith('g_') || Boolean(dialog?.isGroup),
+              isGroup: peerKey.startsWith('c_') || peerKey.startsWith('g_') || dialog?.peerType === 'chat' || dialog?.peerType === 'channel',
             });
             speakText(funnySpeech).catch(() => {});
           }

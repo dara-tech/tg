@@ -770,7 +770,7 @@ function MediaContent({
   onOpenLocation?: (loc: { lat: number; long: number; title?: string }) => void;
 }) {
   const [blobUrl, setBlobUrl] = useState<string | null>(() => media.localUrl ?? getMediaUrlSync(media, false));
-  const [thumbUrl, setThumbUrl] = useState<string | null>(() => media.thumbUrl ?? getMediaUrlSync(media, true));
+  const [thumbUrl, setThumbUrl] = useState<string | null>(() => (media as { thumbUrl?: string }).thumbUrl ?? getMediaUrlSync(media, true));
   const [loading, setLoading] = useState(false);
   const theme = useUIStore((s) => s.theme);
   const isDarkMap = BG_THEMES[theme]?.isDark ?? true;

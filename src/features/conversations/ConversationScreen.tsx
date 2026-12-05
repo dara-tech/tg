@@ -168,6 +168,7 @@ export default function ConversationScreen() {
   const router  = useRouter();
   const bottomRef = useRef<HTMLDivElement>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
+  const contentRef = useRef<HTMLDivElement>(null);
   const myUserId = useAuthStore((s) => s.userId);
   const { dialogs, updateUnread, updateLastMessage } = useDialogsStore();
   const { setActiveCall, startAiCall, setAiPersona, chatWallpaper, chatWallpaperImage, chatWallpaperDim, chatWallpaperBlur } = useUIStore();
@@ -610,6 +611,24 @@ export default function ConversationScreen() {
       loadOlderMessages();
     }
   }, [loading, loadingOlder, hasMoreOlder, messages.length, loadOlderMessages]);
+
+  useEffect(() => {
+    const contentEl = contentRef.current;
+    const el = scrollRef.current;
+    if (!contentEl || !el || typeof ResizeObserver === 'undefined') return;
+
+    const observer = new ResizeObserver(() => {
+      const distance = el.scrollHeight - el.scrollTop - el.clientHeight;
+      if (distance < 100) {
+        requestAnimationFrame(() => {
+          el.scrollTop = el.scrollHeight;
+        });
+      }
+    });
+
+    observer.observe(contentEl);
+    return () => observer.disconnect();
+  }, []);
 
   const handleScroll = () => {
     const el = scrollRef.current;
@@ -1330,10 +1349,10 @@ export default function ConversationScreen() {
               active.blur();
             }
           }}
-          className="relative z-10 flex-1 overflow-y-auto overflow-x-hidden scrollbar-hide px-3 pt-2 pb-4 overscroll-contain [overflow-anchor:none]"
+          className="relative z-10 flex-1 min-h-0 overflow-y-auto overflow-x-hidden scrollbar-hide px-3 pt-2 pb-4 overscroll-contain [overflow-anchor:none]"
         >
         {/* Inner flex-col with mt-auto so messages anchor to bottom when few messages exist, without flex-end scroll clipping */}
-        <div className="min-h-full flex flex-col">
+        <div ref={contentRef} className="min-h-full flex flex-col">
         <div className="mt-auto" />
         {loading && messages.length === 0 && (
           <MessageSkeletonList />

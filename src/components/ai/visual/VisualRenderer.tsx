@@ -101,25 +101,34 @@ function renderBlock(block: VisualBlock, idx: number, renderMarkdown: (t: string
       );
 
     case 'chart': {
-      const maxVal = Math.max(...block.data.map((d) => d.value), 1);
+      const items = Array.isArray(block.data)
+        ? block.data.filter((d) => d && typeof d === 'object')
+        : [];
+      if (items.length === 0) return null;
+      const values = items.map((d) => Number(d.value) || 0);
+      const maxVal = Math.max(...values, 1);
       return (
         <div key={idx} className="rounded-xl bg-tg-bg/80 border border-tg-border/20 p-3 space-y-2">
           {block.title && <p className="text-[11px] font-semibold">{block.title}</p>}
           <div className="space-y-1.5">
-            {block.data.map((d, i) => (
-              <div key={i} className="space-y-0.5">
-                <div className="flex justify-between text-[10px]">
-                  <span className="text-tg-text-secondary truncate">{d.label}</span>
-                  <span className="font-semibold">{d.value}</span>
+            {items.map((d, i) => {
+              const label = d.label ?? (d as unknown as { name?: string }).name ?? `#${i + 1}`;
+              const val = Number(d.value) || 0;
+              return (
+                <div key={i} className="space-y-0.5">
+                  <div className="flex justify-between text-[10px]">
+                    <span className="text-tg-text-secondary truncate">{label}</span>
+                    <span className="font-semibold">{val}</span>
+                  </div>
+                  <div className="h-2 rounded-full bg-tg-surface overflow-hidden">
+                    <div
+                      className="h-full rounded-full bg-tg-blue"
+                      style={{ width: `${Math.max(4, Math.min(100, (val / maxVal) * 100))}%` }}
+                    />
+                  </div>
                 </div>
-                <div className="h-2 rounded-full bg-tg-surface overflow-hidden">
-                  <div
-                    className="h-full rounded-full bg-tg-blue"
-                    style={{ width: `${Math.max(4, Math.min(100, (d.value / maxVal) * 100))}%` }}
-                  />
-                </div>
-              </div>
-            ))}
+              );
+            })}
           </div>
         </div>
       );

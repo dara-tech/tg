@@ -384,7 +384,7 @@ export default function SettingsScreen() {
         </div>
       </div>
 
-      <div className="flex-1 overflow-y-auto scrollbar-hide px-4 space-y-4 pb-4">
+      <div className="flex-1 overflow-y-auto scrollbar-hide px-4 space-y-4 pb-4 max-w-4xl mx-auto w-full">
         {/* Profile Hero Card */}
         <button
           onClick={() => setEditOpen(true)}

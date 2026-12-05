@@ -15,24 +15,43 @@ const NAV_ITEMS = [
 export function DesktopSidebarRail() {
   const location = useLocation();
   const navigate = useNavigate();
-  const navStyle = useUIStore((s) => s.navStyle);
+  const navStyle = useUIStore((s) => s.navStyle) || 'minimal';
 
   if (location.pathname === '/auth' || location.pathname === '/qr-scan') {
     return null;
   }
 
-  const isFilledActive = navStyle === 'pill' || navStyle === 'card';
+  const asideClass =
+    navStyle === 'pill'
+      ? 'hidden md:flex flex-col items-center w-16 shrink-0 my-3 ml-2 rounded-[28px] border border-tg-border/25 bg-tg-bg-secondary shadow-sm py-3 gap-2 z-30'
+      : navStyle === 'card'
+      ? 'hidden md:flex flex-col items-center w-16 shrink-0 my-3 ml-2 rounded-2xl border border-tg-border/25 bg-tg-bg-secondary shadow-sm py-3 gap-2 z-30'
+      : navStyle === 'classic'
+      ? 'hidden md:flex flex-col items-center w-16 shrink-0 border-r border-tg-border/25 bg-tg-bg-secondary py-4 gap-2 z-30'
+      : 'hidden md:flex flex-col items-center w-16 shrink-0 border-r border-tg-border/15 bg-tg-bg py-4 gap-2 z-30';
 
   return (
-    <aside className="hidden md:flex flex-col items-center w-16 shrink-0 border-r border-tg-border/25 bg-tg-bg-secondary py-4 gap-2 z-30">
+    <aside className={asideClass}>
       {NAV_ITEMS.map((item) => {
         const active =
           location.pathname === item.path ||
           (item.path === '/dialogs' &&
             (location.pathname === '/' || location.pathname.startsWith('/chat/')));
-        const activeCls = isFilledActive
-          ? 'bg-tg-blue text-white shadow-sm'
-          : 'bg-tg-blue/15 text-tg-blue';
+
+        let itemClass =
+          'text-tg-text-secondary hover:bg-tg-surface hover:text-tg-text rounded-2xl';
+        if (active) {
+          if (navStyle === 'pill') {
+            itemClass = 'bg-tg-blue text-white shadow-sm rounded-full';
+          } else if (navStyle === 'card') {
+            itemClass = 'bg-tg-blue text-white shadow-sm rounded-xl';
+          } else if (navStyle === 'classic') {
+            itemClass = 'text-tg-blue bg-tg-blue/10 rounded-xl';
+          } else {
+            itemClass = 'text-tg-text bg-tg-surface rounded-2xl';
+          }
+        }
+
         return (
           <button
             key={item.path}
@@ -40,11 +59,7 @@ export function DesktopSidebarRail() {
             onClick={() => navigate(item.path)}
             title={item.label}
             aria-label={item.label}
-            className={`w-11 h-11 rounded-2xl flex flex-col items-center justify-center gap-0.5 transition-colors ${
-              active
-                ? activeCls
-                : 'text-tg-text-secondary hover:bg-tg-surface hover:text-tg-text'
-            }`}
+            className={`w-11 h-11 flex flex-col items-center justify-center gap-0.5 transition-all relative ${itemClass}`}
           >
             {item.customIconSrc ? (
               <img

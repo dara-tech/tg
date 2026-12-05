@@ -2,11 +2,12 @@
 
 import { useState, useRef, useEffect, useMemo } from 'react';
 import { usePathname, useRouter } from 'next/navigation';
-import { ChevronLeft, Loader2, PanelRight, Plus, Trash2, X, Search, Pin, Copy, Volume2, Square, StickyNote } from 'lucide-react';
+import { ChevronLeft, Loader2, PanelRight, Plus, Trash2, X, Search, Pin, Copy, Volume2, Square, StickyNote, ArrowDown } from 'lucide-react';
 import { MessageInput } from '@/features/conversations/MessageInput';
 import { speakText as speakWithAppTts } from '@/services/tts.service';
 import { parseVisualResponse } from './visual/schema';
 import { VisualRenderer } from './visual/VisualRenderer';
+import { useChatScroll } from './useChatScroll';
 import {
   runIntelligencePipeline,
   type IntentAnalysis,
@@ -244,7 +245,14 @@ export function RouteAiAssistant() {
   });
   const [activeSessionId, setActiveSessionId] = useState<string>(() => `ai_${Date.now()}`);
   const [messages, setMessages] = useState<ChatMsg[]>([]);
-  const scrollRef = useRef<HTMLDivElement>(null);
+  const {
+    containerRef,
+    contentRef,
+    isAtBottom,
+    hasNewMessages,
+    scrollToBottom,
+    onNewMessage,
+  } = useChatScroll();
   const inputRef = useRef<HTMLInputElement>(null);
 
   const randomPrompts = useMemo(() => {
@@ -522,6 +530,7 @@ export function RouteAiAssistant() {
 
     const nextMessages: ChatMsg[] = [...messages, { role: 'user', text: query }];
     setMessages(nextMessages);
+    onNewMessage(true);
     if (!textOverride) setInput('');
     inputRef.current?.focus();
     setLoading(true);
@@ -548,6 +557,7 @@ export function RouteAiAssistant() {
           steps: result.steps,
         },
       ]);
+      onNewMessage();
     } catch (err) {
       toast(err instanceof Error ? err.message : 'AI request failed', 'error');
     } finally {
@@ -585,7 +595,8 @@ export function RouteAiAssistant() {
       </div>
 
       <div className="relative flex-1 min-h-0 flex flex-col overflow-hidden">
-            <div ref={scrollRef} className="flex-1 min-h-0 overflow-y-auto p-4 space-y-3">
+            <div ref={containerRef} className="flex-1 min-h-0 overflow-y-auto overscroll-contain p-4">
+              <div ref={contentRef} className="flex flex-col space-y-3">
               {messages.length === 0 && (
                 <div className="h-full flex flex-col items-center justify-center text-center px-2 space-y-4">
                   <div className="w-16 h-16 rounded-full overflow-hidden border border-tg-border/20 shadow-md">
@@ -731,7 +742,20 @@ export function RouteAiAssistant() {
                   <span>Thinking...</span>
                 </div>
               )}
+              </div>
             </div>
+
+            {(!isAtBottom || hasNewMessages) && messages.length > 0 && (
+              <button
+                type="button"
+                onClick={() => scrollToBottom('smooth')}
+                className="absolute bottom-3 right-4 z-20 flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-tg-surface/95 backdrop-blur-md border border-tg-border/25 shadow-lg text-xs font-medium text-tg-blue hover:bg-tg-surface active:scale-95 transition-all"
+                aria-label="Scroll to latest"
+              >
+                <ArrowDown className="w-3.5 h-3.5" />
+                {hasNewMessages && <span>សារថ្មី</span>}
+              </button>
+            )}
 
       <MessageInput
         onSend={(text) => void sendMessage(text)}

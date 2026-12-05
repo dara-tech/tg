@@ -15,7 +15,7 @@ function collectAppData(): Record<string, string> {
     if (key === LAST_SYNC_KEY || key === LAST_HASH_KEY) continue;
     if (EXCLUDED_PREFIXES.some((p) => key.toLowerCase().startsWith(p))) continue;
     const val = localStorage.getItem(key);
-    if (val !== null && val.length < 200_000) {
+    if (val !== null && val.length < 1500 && !val.includes('data:image')) {
       data[key] = val;
     }
   }
@@ -83,7 +83,7 @@ export async function pushToCloud(force = false): Promise<boolean> {
 
     const updatedAt = Date.now();
     const payload = `${SYNC_PREFIX}\n${JSON.stringify({ updatedAt, data })}`;
-    if (payload.length > 32_000) {
+    if (payload.length > 4000) {
       return false;
     }
 

@@ -258,6 +258,8 @@ export default function App() {
       void pullFromCloud().then((res) => {
         if (res.restored) {
           window.location.reload();
+        } else {
+          void pushToCloud();
         }
       });
     }, 3000);

@@ -12,7 +12,7 @@ export function DesktopChatSplit({ mode, children }: DesktopChatSplitProps) {
   if (mode === 'list') {
     return (
       <div className="flex-1 min-h-0 flex w-full overflow-hidden">
-        <div className="w-full md:w-80 lg:w-[360px] shrink-0 md:border-r md:border-tg-border/15 flex flex-col min-h-0 overflow-hidden">
+        <div className="w-full md:hidden flex flex-col min-h-0 overflow-hidden">
           <ChatListScreen />
         </div>
         <div className="hidden md:flex flex-1 min-w-0 flex-col items-center justify-center bg-tg-bg text-center p-6">
@@ -28,14 +28,5 @@ export function DesktopChatSplit({ mode, children }: DesktopChatSplitProps) {
     );
   }
 
-  return (
-    <div className="flex-1 min-h-0 flex w-full overflow-hidden">
-      <div className="hidden md:flex md:w-80 lg:w-[360px] shrink-0 border-r border-tg-border/15 flex-col min-h-0 overflow-hidden">
-        <ChatListScreen />
-      </div>
-      <div className="flex-1 min-w-0 flex flex-col min-h-0 overflow-hidden">
-        {children}
-      </div>
-    </div>
-  );
+  return <>{children}</>;
 }

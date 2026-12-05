@@ -707,9 +707,19 @@ export default function DriveScreen() {
             <div className="space-y-2 pt-1">
               <button
                 type="button"
-                onClick={() => {
-                  toast(`Sharing "${selectedFile.name}" to Telegram chat...`, 'info');
-                  router.push(`/dialogs`);
+                onClick={async () => {
+                  try {
+                    const { call: mtprotoCall } = await import('@/core/telegram/mtproto.client');
+                    await mtprotoCall('messages.sendMessage', {
+                      peer: { _: 'inputPeerSelf' },
+                      message: `📁 ${selectedFile.name}${selectedFile.sizeLabel ? ` (${selectedFile.sizeLabel})` : ''}`,
+                      random_id: Math.floor(Math.random() * 1e15),
+                    });
+                    toast(`Sent "${selectedFile.name}" to Saved Messages`, 'success');
+                    setSelectedFile(null);
+                  } catch {
+                    toast(`Failed to share "${selectedFile.name}"`, 'error');
+                  }
                 }}
                 className="w-full py-2.5 rounded-xl bg-tg-blue hover:bg-tg-blue-dark text-white font-bold text-xs flex items-center justify-center gap-1.5 active:scale-98 transition-all cursor-pointer shadow-xs"
               >

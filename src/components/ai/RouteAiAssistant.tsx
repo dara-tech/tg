@@ -5,6 +5,8 @@ import { usePathname, useRouter } from 'next/navigation';
 import { ChevronLeft, Loader2, PanelRight, Plus, Trash2, X, Search, Pin, Copy, Volume2, Square, StickyNote } from 'lucide-react';
 import { MessageInput } from '@/features/conversations/MessageInput';
 import { speakText as speakWithAppTts } from '@/services/tts.service';
+import { parseVisualResponse } from './visual/schema';
+import { VisualRenderer } from './visual/VisualRenderer';
 import { useBooksStore } from '@/store/books.store';
 import { useHabitSavingStore, getHabitStreak } from '@/store/habitSaving.store';
 import { useDialogsStore } from '@/store/dialogs.store';
@@ -527,7 +529,7 @@ export function RouteAiAssistant() {
             systemInstruction: {
               parts: [
                 {
-                  text: `You are a concise, helpful Cambodian AI assistant.\nCRITICAL LANGUAGE RULE: You MUST reply ONLY in natural Cambodian Khmer (ភាសាខ្មែរ, Khmer script អក្សរខ្មែរ). NEVER output Thai (ภาษาไทย), Lao, Hindi, or any other language unless the user explicitly requests a translation.\nUse the live app context below to answer accurately.\n\n${context}`,
+                  text: `You are a concise, helpful Cambodian AI assistant.\nCRITICAL LANGUAGE RULE: You MUST reply ONLY in natural Cambodian Khmer (ភាសាខ្មែរ, Khmer script អក្សរខ្មែរ). NEVER output Thai (ภาษาไทย), Lao, Hindi, or any other language unless the user explicitly requests a translation.\nVISUAL RESPONSE PROTOCOL: When the user asks for comparisons, analytics, schedules, progress, or structured data, you may respond with a JSON object matching:\n{"version":"1.0","blocks":[{"type":"heading","level":2,"text":"..."},{"type":"grid","columns":2,"items":[{"title":"...","value":"..."}]},{"type":"table","headers":["..."],"rows":[["..."]]},{"type":"chart","title":"...","kind":"bar","data":[{"label":"...","value":10}]},{"type":"timeline","items":[{"time":"...","title":"..."}]},{"type":"progress","label":"...","value":60,"max":100},{"type":"alert","variant":"info","text":"..."},{"type":"markdown","text":"..."}]}\nOtherwise respond with normal Khmer Markdown.\nUse the live app context below to answer accurately.\n\n${context}`,
                 },
               ],
             },
@@ -619,7 +621,16 @@ export function RouteAiAssistant() {
                         : 'bg-tg-surface border border-tg-border/15 text-tg-text'
                     }`}
                   >
-                    {m.role === 'assistant' ? renderFormattedMessage(m.text) : m.text}
+                    {m.role === 'assistant'
+                      ? (() => {
+                          const visual = parseVisualResponse(m.text);
+                          return visual ? (
+                            <VisualRenderer response={visual} renderMarkdown={renderFormattedMessage} />
+                          ) : (
+                            renderFormattedMessage(m.text)
+                          );
+                        })()
+                      : m.text}
                     {m.role === 'assistant' && (
                       <div className="flex items-center gap-1.5 mt-2 pt-1.5 border-t border-tg-border/10">
                         <button

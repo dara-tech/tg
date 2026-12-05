@@ -292,7 +292,7 @@ export default function App() {
           <KeepAliveTabs>
             <Suspense fallback={<RouteLoadingFallback />}>
               <Routes>
-                <Route path="/" element={<HomePage />} />
+                <Route path="/" element={<DesktopChatSplit mode="list" />} />
                 <Route path="/auth" element={<AuthScreen />} />
                 <Route path="/dialogs" element={<DesktopChatSplit mode="list" />} />
                 <Route path="/tools" element={<ToolsScreen />} />

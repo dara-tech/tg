@@ -19,6 +19,7 @@ import ConversationScreen from './features/conversations/ConversationScreen';
 import { ErrorBoundary } from './components/ui/ErrorBoundary';
 import { RouteAiAssistant } from './components/ai/RouteAiAssistant';
 import { DesktopChatSplit } from './components/layout/DesktopChatSplit';
+import { DesktopSidebarRail } from './components/layout/DesktopSidebarRail';
 import NchadsContactsScreen from './features/nchads/NchadsContactsScreen';
 
 import ToolsScreen from './features/tools/ToolsScreen';
@@ -261,7 +262,9 @@ export default function App() {
         }}
       >
         {/* Main application content */}
-        <main className="flex-1 min-h-0 flex flex-col overflow-hidden">
+        <div className="flex-1 min-h-0 flex flex-row overflow-hidden">
+          <DesktopSidebarRail />
+          <main className="flex-1 min-w-0 min-h-0 flex flex-col overflow-hidden">
           <KeepAliveTabs>
             <Suspense fallback={<RouteLoadingFallback />}>
               <Routes>
@@ -298,13 +301,16 @@ export default function App() {
               </Routes>
             </Suspense>
           </KeepAliveTabs>
-        </main>
+          </main>
+        </div>
 
         {/* Global floating Picture-in-Picture & background YouTube player */}
         <GlobalYouTubePlayer />
 
-        {/* Global bottom navigation */}
-        <BottomNav />
+        {/* Global bottom navigation (mobile only; desktop uses DesktopSidebarRail) */}
+        <div className="md:hidden">
+          <BottomNav />
+        </div>
 
         {/* Global edge swipe back and tab swipe gesture */}
         <SwipeNavigation />

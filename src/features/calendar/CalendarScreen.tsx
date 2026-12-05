@@ -807,7 +807,7 @@ export default function CalendarScreen() {
       </div>
 
       {/* Main Content Area */}
-      <div className="flex-1 overflow-y-auto scrollbar-hide px-3 md:px-6 pb-6 space-y-4 max-w-6xl mx-auto w-full">
+      <div className="flex-1 overflow-y-auto scrollbar-hide px-3 pb-6 space-y-4">
         {/* ========================================================================= */}
         {/* SCREEN 1: TODAY VIEW                                                     */}
         {/* ========================================================================= */}

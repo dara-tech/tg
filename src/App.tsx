@@ -18,6 +18,7 @@ import AuthScreen from './features/authentication/AuthScreen';
 import ConversationScreen from './features/conversations/ConversationScreen';
 import { ErrorBoundary } from './components/ui/ErrorBoundary';
 import { RouteAiAssistant } from './components/ai/RouteAiAssistant';
+import { DesktopChatSplit } from './components/layout/DesktopChatSplit';
 import NchadsContactsScreen from './features/nchads/NchadsContactsScreen';
 
 import ToolsScreen from './features/tools/ToolsScreen';
@@ -58,7 +59,9 @@ function ChatRoute() {
   return (
     <ErrorBoundary fallbackTitle="Chat temporarily unavailable">
       <Suspense fallback={<RouteLoadingFallback />}>
-        <ConversationScreen key={id} />
+        <DesktopChatSplit mode="chat">
+          <ConversationScreen key={id} />
+        </DesktopChatSplit>
       </Suspense>
     </ErrorBoundary>
   );
@@ -264,7 +267,7 @@ export default function App() {
               <Routes>
                 <Route path="/" element={<HomePage />} />
                 <Route path="/auth" element={<AuthScreen />} />
-                <Route path="/dialogs" element={<ChatListScreen />} />
+                <Route path="/dialogs" element={<DesktopChatSplit mode="list" />} />
                 <Route path="/tools" element={<ToolsScreen />} />
                 <Route path="/contacts" element={<Navigate to="/tools" replace />} />
                 <Route path="/ai" element={<AiScreen />} />

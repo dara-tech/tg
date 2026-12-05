@@ -70,7 +70,9 @@ export function DesktopSidebarRail() {
             ) : (
               item.Icon && <item.Icon className="w-5 h-5" />
             )}
-            <span className="text-[9px] font-medium leading-none">{item.label}</span>
+            {(navStyle === 'classic' || navStyle === 'card') && (
+              <span className="text-[9px] font-medium leading-none">{item.label}</span>
+            )}
           </button>
         );
       })}

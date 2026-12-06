@@ -47,6 +47,10 @@ export default function StoreScreen() {
   const [addOpen, setAddOpen] = useState(false);
   const [viewMode, setViewMode] = useState<'admin' | 'shop'>('admin');
   const [editingProduct, setEditingProduct] = useState<StoreProduct | null>(null);
+  const [createStoreOpen, setCreateStoreOpen] = useState(false);
+  const [storeTitle, setStoreTitle] = useState('');
+  const [storeAbout, setStoreAbout] = useState('');
+  const [creatingStore, setCreatingStore] = useState(false);
 
   const [name, setName] = useState('');
   const [price, setPrice] = useState('');
@@ -273,6 +277,15 @@ export default function StoreScreen() {
             ))}
           </select>
 
+          <button
+            type="button"
+            onClick={() => setCreateStoreOpen(true)}
+            className="px-2.5 py-1.5 rounded-xl bg-tg-surface border border-tg-border/20 text-xs font-semibold text-tg-text hover:border-tg-blue/40 active:scale-95 transition-transform whitespace-nowrap"
+            title="Create new Telegram Store channel"
+          >
+            + Store
+          </button>
+
           <div className="flex bg-tg-surface rounded-xl p-0.5 border border-tg-border/15">
             <button
               type="button"
@@ -433,6 +446,70 @@ export default function StoreScreen() {
           </div>
         )}
       </div>
+
+      {createStoreOpen && (
+        <div className="fixed inset-0 z-50 bg-black/50 backdrop-blur-xs flex items-center justify-center p-4">
+          <div className="w-full max-w-md rounded-2xl bg-tg-bg border border-tg-border/20 p-4 space-y-3 shadow-xl">
+            <div className="flex items-center justify-between">
+              <h2 className="text-sm font-bold">Create New Store (Telegram Channel)</h2>
+              <button type="button" onClick={() => setCreateStoreOpen(false)} aria-label="Close">
+                <X className="w-4 h-4 text-tg-text-secondary" />
+              </button>
+            </div>
+            <input
+              type="text"
+              value={storeTitle}
+              onChange={(e) => setStoreTitle(e.target.value)}
+              placeholder="Store name (e.g. Dara Shop)"
+              className="w-full px-3 py-2 rounded-xl bg-tg-surface border border-tg-border/15 text-xs"
+            />
+            <textarea
+              value={storeAbout}
+              onChange={(e) => setStoreAbout(e.target.value)}
+              placeholder="Store description (optional)"
+              rows={2}
+              className="w-full px-3 py-2 rounded-xl bg-tg-surface border border-tg-border/15 text-xs"
+            />
+            <button
+              type="button"
+              disabled={creatingStore || !storeTitle.trim()}
+              onClick={async () => {
+                setCreatingStore(true);
+                try {
+                  const res = await mtprotoCall<{ chats?: Array<{ id: number; access_hash?: string; title?: string }> }>(
+                    'channels.createChannel',
+                    {
+                      broadcast: true,
+                      title: storeTitle.trim(),
+                      about: storeAbout.trim() || 'Telegram Store Catalog',
+                    }
+                  );
+                  const created = res?.chats?.[0];
+                  if (created?.id) {
+                    const newId = `c_${created.id}`;
+                    localStorage.setItem(STORE_CHANNEL_KEY, newId);
+                    setSelectedChannelId(newId);
+                    toast(`Created store "${storeTitle.trim()}"!`, 'success');
+                  } else {
+                    toast('Store channel created! Refreshing...', 'success');
+                  }
+                  setCreateStoreOpen(false);
+                  setStoreTitle('');
+                  setStoreAbout('');
+                } catch {
+                  toast('Failed to create store channel', 'error');
+                } finally {
+                  setCreatingStore(false);
+                }
+              }}
+              className="w-full py-2.5 rounded-xl bg-tg-blue text-white text-xs font-bold flex items-center justify-center gap-1.5 disabled:opacity-50"
+            >
+              <Check className="w-4 h-4" />
+              <span>{creatingStore ? 'Creating...' : 'Create Store'}</span>
+            </button>
+          </div>
+        </div>
+      )}
 
       {addOpen && (
         <div className="fixed inset-0 z-50 bg-black/50 backdrop-blur-xs flex items-center justify-center p-4">

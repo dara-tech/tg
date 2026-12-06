@@ -718,7 +718,7 @@ export default function NchadsContactsScreen() {
                       <button
                         type="button"
                         onClick={() => {
-                          if (c.telegramUserId) router.push(`/dialogs/u_${c.telegramUserId}`);
+                          if (c.telegramUserId) router.push(`/chat/u_${c.telegramUserId}`);
                           else if (c.telegramUsername) window.open(`https://t.me/${c.telegramUsername}`, '_blank');
                         }}
                         className="w-7 h-7 rounded-full bg-tg-blue text-white flex items-center justify-center active:scale-95 transition-transform"

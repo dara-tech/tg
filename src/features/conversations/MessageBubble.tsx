@@ -818,7 +818,7 @@ function MediaContent({
 
   if (media.kind === 'photo') {
     const hasBottom = Boolean(hasCaption || hasBottomContent);
-    const isFullWidth = hasBottom;
+    const isFullWidth = Boolean(hasBottom || hasHeader);
     const radiusClass = hasHeader
       ? hasBottom
         ? 'rounded-none'
@@ -943,7 +943,7 @@ function MediaContent({
 
   if (media.kind === 'video') {
     const hasBottom = Boolean(hasCaption || hasBottomContent);
-    const isFullWidth = hasBottom;
+    const isFullWidth = Boolean(hasBottom || hasHeader);
     const radiusClass = hasHeader
       ? hasBottom
         ? 'rounded-none'

@@ -221,6 +221,71 @@ Problem / Issue: ${activeMission.issues || 'N/A'}`;
     [missions, selectedId]
   );
 
+  const suggestedContacts = useMemo(() => {
+    if (!activeMission) return [];
+    const loc = activeMission.location.toLowerCase();
+    return (nchadsContacts as Array<{ province?: string; siteCode?: string; name?: string; position?: string }>)
+      .filter((c) => {
+        if (!c.name) return false;
+        const prov = (c.province || '').toLowerCase();
+        return prov && loc.includes(prov);
+      })
+      .slice(0, 8);
+  }, [activeMission]);
+
+  const handleAiPolish = async () => {
+    if (!activeMission) return;
+    const apiKey = getGeminiKey();
+    if (!apiKey) {
+      toast('Gemini API Key missing. Configure it in Settings.', 'error');
+      return;
+    }
+    setAiLoading(true);
+    try {
+      const prompt = `Polish these rough mission notes into concise, formal Cambodian Khmer (ភាសាខ្មែរ) and return ONLY JSON:
+{
+  "achieved": "polished what achieved in Khmer",
+  "issues": "polished problems/issues in Khmer"
+}
+Mission: ${activeMission.title} (${activeMission.location})
+Activities: ${(activeMission.activities || []).join('; ') || 'none'}
+Rough Achieved: ${activeMission.achieved || 'none'}
+Rough Issues: ${activeMission.issues || 'none'}`;
+
+      const res = await fetch(
+        `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(apiKey)}`,
+        {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            contents: [{ role: 'user', parts: [{ text: prompt }] }],
+            generationConfig: { responseMimeType: 'application/json', temperature: 0.3 },
+          }),
+        }
+      );
+      if (!res.ok) throw new Error('Gemini error');
+      const data = await res.json();
+      const raw = data?.candidates?.[0]?.content?.parts?.[0]?.text || '{}';
+      const parsed = JSON.parse(raw) as { achieved?: string; issues?: string };
+      setMissions((prev) =>
+        prev.map((m) =>
+          m.id === activeMission.id
+            ? {
+                ...m,
+                achieved: parsed.achieved || m.achieved,
+                issues: parsed.issues || m.issues,
+              }
+            : m
+        )
+      );
+      toast('Polished Achieved & Issues in Khmer!', 'success');
+    } catch {
+      toast('AI Polish failed', 'error');
+    } finally {
+      setAiLoading(false);
+    }
+  };
+
   const handleCreateMission = () => {
     if (!title.trim()) {
       toast('Mission title is required', 'error');
@@ -619,8 +684,49 @@ Problem / Issue: ${activeMission.issues || 'N/A'}`;
                 ))}
               </div>
             )}
+            {suggestedContacts.length > 0 && (
+              <div className="space-y-1 pt-1">
+                <p className="text-[11px] text-tg-text-hint">Quick-add from NCHADS Contacts:</p>
+                <div className="flex flex-wrap gap-1.5">
+                  {suggestedContacts.map((c, idx) => {
+                    const label = c.position ? `${c.name} (${c.position})` : c.name!;
+                    const alreadyAdded = (activeMission.peopleMet || []).includes(label);
+                    if (alreadyAdded) return null;
+                    return (
+                      <button
+                        key={idx}
+                        type="button"
+                        onClick={() =>
+                          setMissions((prev) =>
+                            prev.map((m) =>
+                              m.id === activeMission.id
+                                ? { ...m, peopleMet: [...(m.peopleMet || []), label] }
+                                : m
+                            )
+                          )
+                        }
+                        className="px-2.5 py-1 rounded-full bg-tg-blue/10 text-tg-blue text-[11px] font-medium hover:bg-tg-blue/20"
+                      >
+                        + {c.name}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
 
             <div className="space-y-2 pt-2 border-t border-tg-border/10">
+              <div className="flex items-center justify-end">
+                <button
+                  type="button"
+                  disabled={aiLoading}
+                  onClick={() => void handleAiPolish()}
+                  className="px-2.5 py-1 rounded-xl bg-tg-blue/10 text-tg-blue text-[11px] font-semibold flex items-center gap-1 disabled:opacity-50"
+                >
+                  {aiLoading && <Loader2 className="w-3 h-3 animate-spin" />}
+                  <span>AI Polish</span>
+                </button>
+              </div>
               <textarea
                 value={activeMission.achieved || ''}
                 onChange={(e) =>
@@ -722,6 +828,17 @@ Problem / Issue: ${activeMission.issues || 'N/A'}`;
             )}
 
             <div className="space-y-2 pt-2 border-t border-tg-border/10">
+              <div className="flex items-center justify-end">
+                <button
+                  type="button"
+                  disabled={aiLoading}
+                  onClick={() => void handleAiPolish()}
+                  className="px-2.5 py-1 rounded-xl bg-tg-blue/10 text-tg-blue text-[11px] font-semibold flex items-center gap-1 disabled:opacity-50"
+                >
+                  {aiLoading && <Loader2 className="w-3 h-3 animate-spin" />}
+                  <span>AI Polish</span>
+                </button>
+              </div>
               <textarea
                 value={activeMission.achieved || ''}
                 onChange={(e) =>

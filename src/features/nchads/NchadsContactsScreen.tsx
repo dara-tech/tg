@@ -718,35 +718,7 @@ export default function NchadsContactsScreen() {
                       <button
                         type="button"
                         onClick={() => {
-                          if (c.telegramUserId) {
-                            const dialogId = `u_${c.telegramUserId}`;
-                            const store = useDialogsStore.getState();
-                            if (!store.dialogs.some((d) => d.id === dialogId)) {
-                              store.setDialogs([
-                                {
-                                  id: dialogId,
-                                  title: c.name,
-                                  avatarLetters: c.name.slice(0, 2).toUpperCase(),
-                                  avatarColor: '#3390EC',
-                                  lastMessage: '',
-                                  lastMessageDate: Math.floor(Date.now() / 1000),
-                                  unreadCount: 0,
-                                  isOnline: false,
-                                  isMuted: false,
-                                  isPinned: false,
-                                  peerType: 'user',
-                                  peerId: c.telegramUserId,
-                                  accessHash: c.telegramAccessHash || '0',
-                                  readOutboxMaxId: 0,
-                                  hasPhoto: Boolean(c.telegramPhotoId),
-                                  photoId: c.telegramPhotoId,
-                                  dcId: c.telegramDcId,
-                                },
-                                ...store.dialogs,
-                              ]);
-                            }
-                            router.push(`/chat/${dialogId}`);
-                          }
+                          if (c.telegramUserId) router.push(`/chat/u_${c.telegramUserId}`);
                           else if (c.telegramUsername) window.open(`https://t.me/${c.telegramUsername}`, '_blank');
                         }}
                         className="w-7 h-7 rounded-full bg-tg-blue text-white flex items-center justify-center active:scale-95 transition-transform"

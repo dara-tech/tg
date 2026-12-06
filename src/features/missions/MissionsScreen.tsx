@@ -14,7 +14,6 @@ import {
   Send,
   CheckSquare,
   Square,
-  Sparkles,
   Loader2,
 } from 'lucide-react';
 import { call as mtprotoCall } from '@/core/telegram/mtproto.client';
@@ -457,7 +456,7 @@ ${checklistSummary || 'No items'}`;
                 onClick={() => void handleAiChecklist()}
                 className="px-2.5 py-1 rounded-xl bg-tg-blue/10 text-tg-blue text-[11px] font-semibold flex items-center gap-1 disabled:opacity-50"
               >
-                {aiLoading ? <Loader2 className="w-3 h-3 animate-spin" /> : <Sparkles className="w-3 h-3" />}
+                {aiLoading && <Loader2 className="w-3 h-3 animate-spin" />}
                 <span>AI Checklist</span>
               </button>
             </div>
@@ -507,7 +506,7 @@ ${checklistSummary || 'No items'}`;
               onClick={() => void handleAiReport()}
               className="flex-1 py-2.5 rounded-xl bg-tg-surface border border-tg-blue/30 text-tg-blue text-xs font-bold flex items-center justify-center gap-1.5 disabled:opacity-50"
             >
-              {aiLoading ? <Loader2 className="w-4 h-4 animate-spin" /> : <Sparkles className="w-4 h-4" />}
+              {aiLoading && <Loader2 className="w-4 h-4 animate-spin" />}
               <span>AI Report</span>
             </button>
             <button

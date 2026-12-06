@@ -908,10 +908,13 @@ Rough Issues: ${activeMission.issues || 'none'}`;
                       >
                         <div className="shrink-0">
                           <Avatar
-                            src={mObj.peerId ? getPeerAvatarSync('user', mObj.peerId, mObj.photoId || '0') || undefined : undefined}
+                            peerType="user"
+                            peerId={mObj.peerId}
+                            photoId={mObj.photoId}
+                            hasPhoto={Boolean(mObj.photoId)}
                             letters={mObj.avatarLetters || mObj.name.slice(0, 2).toUpperCase()}
                             color={mObj.avatarColor || '#3390EC'}
-                            size={20}
+                            size="xs"
                           />
                         </div>
                         <span>{mObj.name}</span>
@@ -1358,10 +1361,15 @@ Rough Issues: ${activeMission.issues || 'none'}`;
                       <div className="flex items-center gap-2.5 min-w-0">
                         <div className="shrink-0">
                           <Avatar
-                            src={getPeerAvatarSync('user', u.peerId, u.photoId || '0') || undefined}
+                            chatId={u.id}
+                            peerType="user"
+                            peerId={u.peerId}
+                            accessHash={u.accessHash}
+                            hasPhoto={u.hasPhoto}
+                            photoId={u.photoId}
                             letters={u.avatarLetters}
                             color={u.avatarColor}
-                            size={32}
+                            size="sm"
                           />
                         </div>
                         <span className="text-xs font-medium truncate">{u.title}</span>

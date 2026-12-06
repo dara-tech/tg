@@ -145,7 +145,7 @@ export const TOOLS_APPS: ToolAppItem[] = [
     id: 'missions',
     name: 'Missions',
     khmerName: 'បេសកកម្ម',
-    iconSrc: '/icons/notes-app-clay.png',
+    iconSrc: '/icons/missions-app-clay.jpg',
     hoverBorder: 'group-hover:border-tg-blue/50',
     hoverColor: 'group-hover:text-tg-blue',
     route: '/missions',

@@ -12,6 +12,7 @@ import {
   Check,
   Store,
   Send,
+  Pencil,
 } from 'lucide-react';
 import { call as mtprotoCall } from '@/core/telegram/mtproto.client';
 import { useDialogsStore } from '@/store/dialogs.store';
@@ -44,6 +45,8 @@ export default function StoreScreen() {
   const [cart, setCart] = useState<Record<string, number>>({});
   const [cartOpen, setCartOpen] = useState(false);
   const [addOpen, setAddOpen] = useState(false);
+  const [viewMode, setViewMode] = useState<'admin' | 'shop'>('admin');
+  const [editingProduct, setEditingProduct] = useState<StoreProduct | null>(null);
 
   const [name, setName] = useState('');
   const [price, setPrice] = useState('');
@@ -166,13 +169,23 @@ export default function StoreScreen() {
         stock: Number(stock) || 1,
         description: desc.trim() || undefined,
       };
-      await mtprotoCall('messages.sendMessage', {
-        peer: getInputPeer(selectedChannelId),
-        message: `${ITEM_PREFIX}\n${JSON.stringify(payload)}`,
-        random_id: Math.floor(Math.random() * 1e15),
-      });
-      toast('Product saved to Telegram!', 'success');
+      if (editingProduct?.msgId) {
+        await mtprotoCall('messages.editMessage', {
+          peer: getInputPeer(selectedChannelId),
+          id: editingProduct.msgId,
+          message: `${ITEM_PREFIX}\n${JSON.stringify(payload)}`,
+        });
+        toast('Product updated on Telegram!', 'success');
+      } else {
+        await mtprotoCall('messages.sendMessage', {
+          peer: getInputPeer(selectedChannelId),
+          message: `${ITEM_PREFIX}\n${JSON.stringify(payload)}`,
+          random_id: Math.floor(Math.random() * 1e15),
+        });
+        toast('Product saved to Telegram!', 'success');
+      }
       setAddOpen(false);
+      setEditingProduct(null);
       setName('');
       setPrice('');
       setDesc('');
@@ -181,6 +194,28 @@ export default function StoreScreen() {
       toast('Failed to post product to Telegram', 'error');
     } finally {
       setSaving(false);
+    }
+  };
+
+  const handleDeleteProduct = async (prod: StoreProduct) => {
+    if (!prod.msgId) return;
+    try {
+      const peer = getInputPeer(selectedChannelId);
+      if (peer._ === 'inputPeerChannel') {
+        await mtprotoCall('channels.deleteMessages', {
+          channel: { _: 'inputChannel', channel_id: peer.channel_id, access_hash: peer.access_hash },
+          id: [prod.msgId],
+        });
+      } else {
+        await mtprotoCall('messages.deleteMessages', {
+          id: [prod.msgId],
+          revoke: true,
+        });
+      }
+      setProducts((prev) => prev.filter((p) => p.id !== prod.id));
+      toast('Product deleted from Telegram', 'info');
+    } catch {
+      toast('Failed to delete product', 'error');
     }
   };
 
@@ -238,9 +273,38 @@ export default function StoreScreen() {
             ))}
           </select>
 
+          <div className="flex bg-tg-surface rounded-xl p-0.5 border border-tg-border/15">
+            <button
+              type="button"
+              onClick={() => setViewMode('admin')}
+              className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold transition-colors ${
+                viewMode === 'admin' ? 'bg-tg-blue text-white' : 'text-tg-text-secondary'
+              }`}
+            >
+              Admin
+            </button>
+            <button
+              type="button"
+              onClick={() => setViewMode('shop')}
+              className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold transition-colors ${
+                viewMode === 'shop' ? 'bg-tg-blue text-white' : 'text-tg-text-secondary'
+              }`}
+            >
+              Shop
+            </button>
+          </div>
+
           <button
             type="button"
-            onClick={() => setAddOpen(true)}
+            onClick={() => {
+              setEditingProduct(null);
+              setName('');
+              setPrice('');
+              setCatInput('General');
+              setStock('10');
+              setDesc('');
+              setAddOpen(true);
+            }}
             className="px-3 py-1.5 rounded-xl bg-tg-blue text-white text-xs font-semibold flex items-center gap-1 active:scale-95 transition-transform"
           >
             <Plus className="w-3.5 h-3.5" />
@@ -325,15 +389,44 @@ export default function StoreScreen() {
                 </div>
                 <div className="flex items-center justify-between pt-1 border-t border-tg-border/10">
                   <span className="text-sm font-bold text-tg-blue">${p.price.toFixed(2)}</span>
-                  <button
-                    type="button"
-                    onClick={() =>
-                      setCart((prev) => ({ ...prev, [p.id]: (prev[p.id] || 0) + 1 }))
-                    }
-                    className="px-2.5 py-1 rounded-xl bg-tg-blue/15 hover:bg-tg-blue text-tg-blue hover:text-white text-[11px] font-semibold transition-colors"
-                  >
-                    + Cart
-                  </button>
+                  {viewMode === 'admin' ? (
+                    <div className="flex items-center gap-1">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setEditingProduct(p);
+                          setName(p.name);
+                          setPrice(String(p.price));
+                          setCatInput(p.category);
+                          setStock(String(p.stock));
+                          setDesc(p.description || '');
+                          setAddOpen(true);
+                        }}
+                        className="p-1.5 rounded-lg bg-tg-bg text-tg-text-secondary hover:text-tg-blue"
+                        aria-label="Edit"
+                      >
+                        <Pencil className="w-3.5 h-3.5" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => void handleDeleteProduct(p)}
+                        className="p-1.5 rounded-lg bg-tg-bg text-rose-500 hover:bg-rose-500/10"
+                        aria-label="Delete"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setCart((prev) => ({ ...prev, [p.id]: (prev[p.id] || 0) + 1 }))
+                      }
+                      className="px-2.5 py-1 rounded-xl bg-tg-blue/15 hover:bg-tg-blue text-tg-blue hover:text-white text-[11px] font-semibold transition-colors"
+                    >
+                      + Cart
+                    </button>
+                  )}
                 </div>
               </div>
             ))}

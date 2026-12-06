@@ -260,53 +260,6 @@ export default function StoreScreen() {
         </div>
 
         <div className="flex items-center gap-2">
-          <select
-            value={selectedChannelId}
-            onChange={(e) => {
-              setSelectedChannelId(e.target.value);
-              localStorage.setItem(STORE_CHANNEL_KEY, e.target.value);
-            }}
-            className="text-xs bg-tg-surface border border-tg-border/20 rounded-xl px-2.5 py-1.5 text-tg-text max-w-[150px] truncate"
-            title="Select Telegram backend channel"
-          >
-            <option value="self">Saved Messages</option>
-            {channels.map((c) => (
-              <option key={c.id} value={c.id}>
-                {c.title}
-              </option>
-            ))}
-          </select>
-
-          <button
-            type="button"
-            onClick={() => setCreateStoreOpen(true)}
-            className="px-2.5 py-1.5 rounded-xl bg-tg-surface border border-tg-border/20 text-xs font-semibold text-tg-text hover:border-tg-blue/40 active:scale-95 transition-transform whitespace-nowrap"
-            title="Create new Telegram Store channel"
-          >
-            + Store
-          </button>
-
-          <div className="flex bg-tg-surface rounded-xl p-0.5 border border-tg-border/15">
-            <button
-              type="button"
-              onClick={() => setViewMode('admin')}
-              className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold transition-colors ${
-                viewMode === 'admin' ? 'bg-tg-blue text-white' : 'text-tg-text-secondary'
-              }`}
-            >
-              Admin
-            </button>
-            <button
-              type="button"
-              onClick={() => setViewMode('shop')}
-              className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold transition-colors ${
-                viewMode === 'shop' ? 'bg-tg-blue text-white' : 'text-tg-text-secondary'
-              }`}
-            >
-              Shop
-            </button>
-          </div>
-
           <button
             type="button"
             onClick={() => {
@@ -341,6 +294,56 @@ export default function StoreScreen() {
       </div>
 
       <div className="p-4 space-y-3 flex-1 overflow-y-auto scrollbar-hide pb-24 md:pb-6">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center gap-2">
+            <select
+              value={selectedChannelId}
+              onChange={(e) => {
+                setSelectedChannelId(e.target.value);
+                localStorage.setItem(STORE_CHANNEL_KEY, e.target.value);
+              }}
+              className="text-xs bg-tg-surface border border-tg-border/20 rounded-xl px-2.5 py-1.5 text-tg-text max-w-[170px] truncate"
+              title="Select Telegram backend channel"
+            >
+              <option value="self">Saved Messages</option>
+              {channels.map((c) => (
+                <option key={c.id} value={c.id}>
+                  {c.title}
+                </option>
+              ))}
+            </select>
+
+            <button
+              type="button"
+              onClick={() => setCreateStoreOpen(true)}
+              className="px-2.5 py-1.5 rounded-xl bg-tg-surface border border-tg-border/20 text-xs font-semibold text-tg-text hover:border-tg-blue/40 active:scale-95 transition-transform whitespace-nowrap"
+              title="Create new Telegram Store channel"
+            >
+              + Store
+            </button>
+          </div>
+
+          <div className="flex bg-tg-surface rounded-xl p-0.5 border border-tg-border/15">
+            <button
+              type="button"
+              onClick={() => setViewMode('admin')}
+              className={`px-3 py-1 rounded-lg text-[11px] font-semibold transition-colors ${
+                viewMode === 'admin' ? 'bg-tg-blue text-white' : 'text-tg-text-secondary'
+              }`}
+            >
+              Admin
+            </button>
+            <button
+              type="button"
+              onClick={() => setViewMode('shop')}
+              className={`px-3 py-1 rounded-lg text-[11px] font-semibold transition-colors ${
+                viewMode === 'shop' ? 'bg-tg-blue text-white' : 'text-tg-text-secondary'
+              }`}
+            >
+              Shop
+            </button>
+          </div>
+        </div>
         <div className="flex flex-col sm:flex-row gap-2">
           <div className="relative flex-1">
             <Search className="w-4 h-4 text-tg-text-hint absolute left-3 top-1/2 -translate-y-1/2" />

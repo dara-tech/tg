@@ -35,6 +35,8 @@ interface MissionItem {
   budgetCode?: string;
   notes?: string;
   tasks: MissionTask[];
+  peopleMet?: string[];
+  activities?: string[];
   createdAt: number;
 }
 
@@ -80,6 +82,8 @@ export default function MissionsScreen() {
   const [budgetCode, setBudgetCode] = useState('');
   const [notes, setNotes] = useState('');
   const [newTaskText, setNewTaskText] = useState('');
+  const [newPersonText, setNewPersonText] = useState('');
+  const [newActivityText, setNewActivityText] = useState('');
   const [aiLoading, setAiLoading] = useState(false);
 
   const getGeminiKey = () =>
@@ -149,11 +153,16 @@ Return ONLY a JSON array of strings, e.g. ["Item 1", "Item 2"].`;
       const checklistSummary = activeMission.tasks
         .map((t) => `${t.done ? '[Done]' : '[Pending]'} ${t.text}`)
         .join('\n');
+      const peopleSummary = (activeMission.peopleMet || []).join(', ') || 'N/A';
+      const activitiesSummary = (activeMission.activities || []).join('\n') || 'N/A';
       const prompt = `Write a concise, formal Cambodian Khmer (ភាសាខ្មែរ) mission report for Telegram based on:
 Mission: ${activeMission.title}
 Location: ${activeMission.location}
 Date: ${activeMission.dateRange}
 Budget Code: ${activeMission.budgetCode || 'N/A'}
+People Met: ${peopleSummary}
+Activities:
+${activitiesSummary}
 Notes: ${activeMission.notes || 'N/A'}
 Checklist:
 ${checklistSummary || 'No items'}`;
@@ -279,13 +288,19 @@ ${checklistSummary || 'No items'}`;
     try {
       const doneCount = m.tasks.filter((t) => t.done).length;
       const taskLines = m.tasks.map((t) => `${t.done ? '✅' : '⬜'} ${t.text}`).join('\n');
+      const peopleLine =
+        m.peopleMet && m.peopleMet.length > 0 ? `\n👥 People Met:\n• ${m.peopleMet.join('\n• ')}` : '';
+      const actLine =
+        m.activities && m.activities.length > 0 ? `\n📝 Activities:\n• ${m.activities.join('\n• ')}` : '';
       const text = [
         `📋 Mission: ${m.title}`,
         `📍 Location: ${m.location}`,
         `📅 Date: ${m.dateRange}`,
         m.budgetCode ? `💳 Code: ${m.budgetCode}` : '',
+        peopleLine,
+        actLine,
         m.tasks.length > 0 ? `\nChecklist (${doneCount}/${m.tasks.length}):\n${taskLines}` : '',
-        m.notes ? `\n📝 Notes:\n${m.notes}` : '',
+        m.notes ? `\nNotes:\n${m.notes}` : '',
       ]
         .filter(Boolean)
         .join('\n');
@@ -497,6 +512,152 @@ ${checklistSummary || 'No items'}`;
                 </button>
               ))}
             </div>
+          </div>
+
+          <div className="space-y-2">
+            <h2 className="text-xs font-bold text-tg-text-secondary uppercase tracking-wider">
+              People Met ({(activeMission.peopleMet || []).length})
+            </h2>
+            <div className="flex gap-2">
+              <input
+                type="text"
+                value={newPersonText}
+                onChange={(e) => setNewPersonText(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' && newPersonText.trim()) {
+                    const val = newPersonText.trim();
+                    setMissions((prev) =>
+                      prev.map((m) =>
+                        m.id === activeMission.id
+                          ? { ...m, peopleMet: [...(m.peopleMet || []), val] }
+                          : m
+                      )
+                    );
+                    setNewPersonText('');
+                  }
+                }}
+                placeholder="Name / Position (e.g. Dr. Sokha - ART)"
+                className="flex-1 px-3 py-2 rounded-xl bg-tg-surface border border-tg-border/15 text-xs focus:outline-none focus:border-tg-blue/50"
+              />
+              <button
+                type="button"
+                onClick={() => {
+                  if (!newPersonText.trim()) return;
+                  const val = newPersonText.trim();
+                  setMissions((prev) =>
+                    prev.map((m) =>
+                      m.id === activeMission.id
+                        ? { ...m, peopleMet: [...(m.peopleMet || []), val] }
+                        : m
+                    )
+                  );
+                  setNewPersonText('');
+                }}
+                className="px-3 py-2 rounded-xl bg-tg-blue text-white text-xs font-semibold"
+              >
+                Add
+              </button>
+            </div>
+            {(activeMission.peopleMet || []).length > 0 && (
+              <div className="flex flex-wrap gap-1.5">
+                {(activeMission.peopleMet || []).map((person, i) => (
+                  <span
+                    key={i}
+                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-tg-surface border border-tg-border/15 text-xs"
+                  >
+                    <span>{person}</span>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setMissions((prev) =>
+                          prev.map((m) =>
+                            m.id === activeMission.id
+                              ? { ...m, peopleMet: (m.peopleMet || []).filter((_, idx) => idx !== i) }
+                              : m
+                          )
+                        )
+                      }
+                      className="text-tg-text-hint hover:text-rose-500"
+                    >
+                      ×
+                    </button>
+                  </span>
+                ))}
+              </div>
+            )}
+          </div>
+
+          <div className="space-y-2">
+            <h2 className="text-xs font-bold text-tg-text-secondary uppercase tracking-wider">
+              Activities ({(activeMission.activities || []).length})
+            </h2>
+            <div className="flex gap-2">
+              <input
+                type="text"
+                value={newActivityText}
+                onChange={(e) => setNewActivityText(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' && newActivityText.trim()) {
+                    const val = newActivityText.trim();
+                    setMissions((prev) =>
+                      prev.map((m) =>
+                        m.id === activeMission.id
+                          ? { ...m, activities: [...(m.activities || []), val] }
+                          : m
+                      )
+                    );
+                    setNewActivityText('');
+                  }
+                }}
+                placeholder="Log activity / finding..."
+                className="flex-1 px-3 py-2 rounded-xl bg-tg-surface border border-tg-border/15 text-xs focus:outline-none focus:border-tg-blue/50"
+              />
+              <button
+                type="button"
+                onClick={() => {
+                  if (!newActivityText.trim()) return;
+                  const val = newActivityText.trim();
+                  setMissions((prev) =>
+                    prev.map((m) =>
+                      m.id === activeMission.id
+                        ? { ...m, activities: [...(m.activities || []), val] }
+                        : m
+                    )
+                  );
+                  setNewActivityText('');
+                }}
+                className="px-3 py-2 rounded-xl bg-tg-blue text-white text-xs font-semibold"
+              >
+                Add
+              </button>
+            </div>
+            {(activeMission.activities || []).length > 0 && (
+              <div className="space-y-1.5">
+                {(activeMission.activities || []).map((act, i) => (
+                  <div
+                    key={i}
+                    className="flex items-center justify-between gap-2 p-2.5 rounded-xl bg-tg-surface border border-tg-border/15 text-xs"
+                  >
+                    <span>{act}</span>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setMissions((prev) =>
+                          prev.map((m) =>
+                            m.id === activeMission.id
+                              ? { ...m, activities: (m.activities || []).filter((_, idx) => idx !== i) }
+                              : m
+                          )
+                        )
+                      }
+                      className="text-tg-text-hint hover:text-rose-500 shrink-0"
+                    >
+                      ×
+                    </button>
+                  </div>
+                ))}
+              </div>
+            )}
           </div>
 
           <div className="flex gap-2 pt-2">

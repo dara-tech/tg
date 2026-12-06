@@ -132,6 +132,15 @@ export const TOOLS_APPS: ToolAppItem[] = [
     hoverColor: 'group-hover:text-[#0066dc]',
     route: '/dailymotion',
   },
+  {
+    id: 'store',
+    name: 'Store',
+    khmerName: 'ហាងទំនិញ',
+    iconSrc: '/icons/spending-app-clay.png',
+    hoverBorder: 'group-hover:border-tg-blue/50',
+    hoverColor: 'group-hover:text-tg-blue',
+    route: '/store',
+  },
 ];
 
 export default function ToolsScreen() {

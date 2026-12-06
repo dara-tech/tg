@@ -34,6 +34,7 @@ import ErpScreen from './features/erp/ErpScreen';
 import AntigravityRemoteScreen from './features/antigravity/AntigravityRemoteScreen';
 import YouTubeScreen from './features/youtube/YouTubeScreen';
 import DailymotionScreen from './features/dailymotion/DailymotionScreen';
+import StoreScreen from './features/store/StoreScreen';
 import VoiceTranscribeScreen from './features/transcribe/VoiceTranscribeScreen';
 import PhotographyScreen from './features/photography/PhotographyScreen';
 import DriveScreen from './features/drive/DriveScreen';
@@ -321,6 +322,7 @@ export default function App() {
                 <Route path="/spending" element={<MonthlySpendingScreen />} />
                 <Route path="/youtube" element={<YouTubeScreen />} />
                 <Route path="/dailymotion" element={<DailymotionScreen />} />
+                <Route path="/store" element={<StoreScreen />} />
                 <Route path="/transcribe" element={<VoiceTranscribeScreen />} />
                 <Route path="/camera" element={<PhotographyScreen />} />
                 <Route path="/photography" element={<PhotographyScreen />} />

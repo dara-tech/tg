@@ -764,10 +764,10 @@ export function RouteAiAssistant() {
                 </div>
               ))}
 
-              {loading && (
+              {loading && messages[messages.length - 1]?.role !== 'assistant' && (
                 <div className="flex items-center gap-2 text-xs text-tg-text-hint">
                   <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                  <span>Thinking...</span>
+                  <span>{liveSteps[liveSteps.length - 1]?.label || 'Thinking...'}</span>
                 </div>
               )}
               </div>

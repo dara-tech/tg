@@ -272,9 +272,24 @@ export default function App() {
       }
     };
     document.addEventListener('visibilitychange', onVisibility);
+
+    const onFocusIn = (e: FocusEvent) => {
+      const target = e.target as HTMLElement | null;
+      if (
+        target &&
+        (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.isContentEditable)
+      ) {
+        setTimeout(() => {
+          target.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        }, 280);
+      }
+    };
+    document.addEventListener('focusin', onFocusIn);
+
     return () => {
       clearTimeout(timer);
       document.removeEventListener('visibilitychange', onVisibility);
+      document.removeEventListener('focusin', onFocusIn);
     };
   }, []);
 

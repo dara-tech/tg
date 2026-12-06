@@ -76,7 +76,32 @@ export function BottomNav() {
     s.dialogs.reduce((acc, d) => acc + (!d.isMuted && d.unreadCount > 0 ? d.unreadCount : 0), 0)
   );
 
+  const [keyboardOpen, setKeyboardOpen] = useState(false);
+
+  useEffect(() => {
+    const checkInputFocus = () => {
+      const el = document.activeElement as HTMLElement | null;
+      const isInput =
+        Boolean(el) &&
+        (el!.tagName === 'INPUT' || el!.tagName === 'TEXTAREA' || el!.isContentEditable);
+      const vvShrink =
+        typeof window !== 'undefined' &&
+        window.visualViewport &&
+        window.visualViewport.height < window.innerHeight * 0.78;
+      setKeyboardOpen(Boolean(isInput || vvShrink));
+    };
+
+    document.addEventListener('focusin', checkInputFocus);
+    document.addEventListener('focusout', () => setTimeout(checkInputFocus, 50));
+    window.visualViewport?.addEventListener('resize', checkInputFocus);
+    return () => {
+      document.removeEventListener('focusin', checkInputFocus);
+      window.visualViewport?.removeEventListener('resize', checkInputFocus);
+    };
+  }, []);
+
   const hide =
+    keyboardOpen ||
     pathname.startsWith('/chat/') ||
     pathname.startsWith('/profile/') ||
     pathname === '/auth' ||
@@ -85,8 +110,6 @@ export function BottomNav() {
     pathname.startsWith('/photography') ||
     pathname.startsWith('/ask-ai') ||
     pathname.startsWith('/nchads-contacts');
-
-  const [keyboardOpen, setKeyboardOpen] = useState(false);
 
   useEffect(() => {
     const onShow = () => setKeyboardOpen(true);

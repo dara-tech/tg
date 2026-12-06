@@ -280,9 +280,13 @@ ${checklistSummary || 'No items'}`;
         <div className="flex items-center">
           <button
             type="button"
-            onClick={() => (activeMission ? setSelectedId(null) : navigate(-1))}
+            onClick={() => {
+              if (createOpen) setCreateOpen(false);
+              else if (activeMission) setSelectedId(null);
+              else navigate(-1);
+            }}
             className={`w-9 h-9 rounded-full bg-tg-surface border border-tg-border/15 flex items-center justify-center active:scale-95 transition-transform ${
-              activeMission ? '' : 'md:hidden'
+              activeMission || createOpen ? '' : 'md:hidden'
             }`}
             aria-label="Back"
           >
@@ -291,11 +295,11 @@ ${checklistSummary || 'No items'}`;
         </div>
 
         <h1 className="text-[17px] font-bold text-center truncate">
-          {activeMission ? activeMission.title : 'Missions'}
+          {createOpen ? 'New Mission' : activeMission ? activeMission.title : 'Missions'}
         </h1>
 
         <div className="flex items-center justify-end">
-          {!activeMission && (
+          {!activeMission && !createOpen && (
             <button
               type="button"
               onClick={() => setCreateOpen(true)}
@@ -308,7 +312,55 @@ ${checklistSummary || 'No items'}`;
         </div>
       </div>
 
-      {activeMission ? (
+      {createOpen ? (
+        <div className="p-4 space-y-3 flex-1 overflow-y-auto scrollbar-hide pb-24 md:pb-6">
+          <input
+            type="text"
+            value={title}
+            onChange={(e) => setTitle(e.target.value)}
+            placeholder="Mission title (e.g. Onsite PDCA, Training, DQA)"
+            className="w-full px-3.5 py-2.5 rounded-xl bg-tg-surface border border-tg-border/15 text-xs focus:outline-none focus:border-tg-blue/50"
+          />
+          <div className="grid grid-cols-2 gap-2">
+            <input
+              type="text"
+              value={location}
+              onChange={(e) => setLocation(e.target.value)}
+              placeholder="Location / Province"
+              className="px-3.5 py-2.5 rounded-xl bg-tg-surface border border-tg-border/15 text-xs focus:outline-none focus:border-tg-blue/50"
+            />
+            <input
+              type="text"
+              value={dateRange}
+              onChange={(e) => setDateRange(e.target.value)}
+              placeholder="Date (e.g. Dec 7–11)"
+              className="px-3.5 py-2.5 rounded-xl bg-tg-surface border border-tg-border/15 text-xs focus:outline-none focus:border-tg-blue/50"
+            />
+          </div>
+          <input
+            type="text"
+            value={budgetCode}
+            onChange={(e) => setBudgetCode(e.target.value)}
+            placeholder="Budget / Mission code (optional)"
+            className="w-full px-3.5 py-2.5 rounded-xl bg-tg-surface border border-tg-border/15 text-xs focus:outline-none focus:border-tg-blue/50"
+          />
+          <textarea
+            value={notes}
+            onChange={(e) => setNotes(e.target.value)}
+            placeholder="Notes / Objective (optional)"
+            rows={4}
+            className="w-full px-3.5 py-2.5 rounded-xl bg-tg-surface border border-tg-border/15 text-xs focus:outline-none focus:border-tg-blue/50"
+          />
+          <button
+            type="button"
+            onClick={handleCreateMission}
+            className="w-full py-3 rounded-xl bg-tg-blue text-white text-xs font-bold flex items-center justify-center gap-1.5 active:scale-[0.98] transition-transform"
+          >
+            <Check className="w-4 h-4" />
+            <span>Create Mission</span>
+          </button>
+        </div>
+      ) : activeMission ? (
         <div className="p-4 space-y-4 flex-1 overflow-y-auto scrollbar-hide pb-24 md:pb-6">
           <div className="rounded-2xl bg-tg-surface border border-tg-border/15 p-3.5 space-y-2">
             <div className="flex flex-wrap items-center gap-3 text-xs text-tg-text-secondary">
@@ -474,64 +526,6 @@ ${checklistSummary || 'No items'}`;
               })}
             </div>
           )}
-        </div>
-      )}
-
-      {createOpen && (
-        <div className="fixed inset-0 z-50 bg-black/50 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="w-full max-w-md rounded-2xl bg-tg-bg border border-tg-border/20 p-4 space-y-3 shadow-xl">
-            <div className="flex items-center justify-between">
-              <h2 className="text-sm font-bold">New Mission</h2>
-              <button type="button" onClick={() => setCreateOpen(false)} aria-label="Close">
-                <X className="w-4 h-4 text-tg-text-secondary" />
-              </button>
-            </div>
-            <input
-              type="text"
-              value={title}
-              onChange={(e) => setTitle(e.target.value)}
-              placeholder="Mission title (e.g. Onsite PDCA, Training, DQA)"
-              className="w-full px-3 py-2 rounded-xl bg-tg-surface border border-tg-border/15 text-xs"
-            />
-            <div className="grid grid-cols-2 gap-2">
-              <input
-                type="text"
-                value={location}
-                onChange={(e) => setLocation(e.target.value)}
-                placeholder="Location / Province"
-                className="px-3 py-2 rounded-xl bg-tg-surface border border-tg-border/15 text-xs"
-              />
-              <input
-                type="text"
-                value={dateRange}
-                onChange={(e) => setDateRange(e.target.value)}
-                placeholder="Date (e.g. Dec 7–11)"
-                className="px-3 py-2 rounded-xl bg-tg-surface border border-tg-border/15 text-xs"
-              />
-            </div>
-            <input
-              type="text"
-              value={budgetCode}
-              onChange={(e) => setBudgetCode(e.target.value)}
-              placeholder="Budget / Mission code (optional)"
-              className="w-full px-3 py-2 rounded-xl bg-tg-surface border border-tg-border/15 text-xs"
-            />
-            <textarea
-              value={notes}
-              onChange={(e) => setNotes(e.target.value)}
-              placeholder="Notes / Objective (optional)"
-              rows={2}
-              className="w-full px-3 py-2 rounded-xl bg-tg-surface border border-tg-border/15 text-xs"
-            />
-            <button
-              type="button"
-              onClick={handleCreateMission}
-              className="w-full py-2.5 rounded-xl bg-tg-blue text-white text-xs font-bold flex items-center justify-center gap-1.5"
-            >
-              <Check className="w-4 h-4" />
-              <span>Create Mission</span>
-            </button>
-          </div>
         </div>
       )}
     </div>

@@ -37,6 +37,8 @@ interface MissionItem {
   tasks: MissionTask[];
   peopleMet?: string[];
   activities?: string[];
+  achieved?: string;
+  issues?: string;
   createdAt: number;
 }
 
@@ -157,16 +159,18 @@ Return ONLY a JSON array of strings, e.g. ["Item 1", "Item 2"].`;
       const peopleSummary = (activeMission.peopleMet || []).join(', ') || 'N/A';
       const activitiesSummary = (activeMission.activities || []).join('\n') || 'N/A';
       const prompt = `Write a concise, formal Cambodian Khmer (ភាសាខ្មែរ) mission report for Telegram based on:
-Mission: ${activeMission.title}
-Location: ${activeMission.location}
+Title: ${activeMission.title}
+Goal: ${activeMission.notes || 'N/A'}
+Meet Site: ${activeMission.location}
 Date: ${activeMission.dateRange}
 Budget Code: ${activeMission.budgetCode || 'N/A'}
-People Met: ${peopleSummary}
+Meet Who: ${peopleSummary}
+What to do / Checklist:
+${checklistSummary || 'No items'}
 Activities:
 ${activitiesSummary}
-Notes: ${activeMission.notes || 'N/A'}
-Checklist:
-${checklistSummary || 'No items'}`;
+What Achieved: ${activeMission.achieved || 'N/A'}
+Problem / Issue: ${activeMission.issues || 'N/A'}`;
 
       const res = await fetch(
         `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(apiKey)}`,
@@ -290,18 +294,20 @@ ${checklistSummary || 'No items'}`;
       const doneCount = m.tasks.filter((t) => t.done).length;
       const taskLines = m.tasks.map((t) => `${t.done ? '✅' : '⬜'} ${t.text}`).join('\n');
       const peopleLine =
-        m.peopleMet && m.peopleMet.length > 0 ? `\n👥 People Met:\n• ${m.peopleMet.join('\n• ')}` : '';
+        m.peopleMet && m.peopleMet.length > 0 ? `\n👥 Meet Who:\n• ${m.peopleMet.join('\n• ')}` : '';
       const actLine =
-        m.activities && m.activities.length > 0 ? `\n📝 Activities:\n• ${m.activities.join('\n• ')}` : '';
+        m.activities && m.activities.length > 0 ? `\n📝 What to do / Activities:\n• ${m.activities.join('\n• ')}` : '';
       const text = [
-        `📋 Mission: ${m.title}`,
-        `📍 Location: ${m.location}`,
+        `📋 Title: ${m.title}`,
+        m.notes ? `🎯 Goal: ${m.notes}` : '',
+        `📍 Meet Site: ${m.location}`,
         `📅 Date: ${m.dateRange}`,
         m.budgetCode ? `💳 Code: ${m.budgetCode}` : '',
         peopleLine,
         actLine,
         m.tasks.length > 0 ? `\nChecklist (${doneCount}/${m.tasks.length}):\n${taskLines}` : '',
-        m.notes ? `\nNotes:\n${m.notes}` : '',
+        m.achieved ? `\n✅ What Achieved:\n${m.achieved}` : '',
+        m.issues ? `\n⚠️ Problem / Issue:\n${m.issues}` : '',
       ]
         .filter(Boolean)
         .join('\n');
@@ -613,6 +619,35 @@ ${checklistSummary || 'No items'}`;
                 ))}
               </div>
             )}
+
+            <div className="space-y-2 pt-2 border-t border-tg-border/10">
+              <textarea
+                value={activeMission.achieved || ''}
+                onChange={(e) =>
+                  setMissions((prev) =>
+                    prev.map((m) =>
+                      m.id === activeMission.id ? { ...m, achieved: e.target.value } : m
+                    )
+                  )
+                }
+                placeholder="What achieved..."
+                rows={2}
+                className="w-full px-3 py-2 rounded-xl bg-tg-surface border border-tg-border/15 text-xs focus:outline-none focus:border-tg-blue/50"
+              />
+              <textarea
+                value={activeMission.issues || ''}
+                onChange={(e) =>
+                  setMissions((prev) =>
+                    prev.map((m) =>
+                      m.id === activeMission.id ? { ...m, issues: e.target.value } : m
+                    )
+                  )
+                }
+                placeholder="Problem / Issue..."
+                rows={2}
+                className="w-full px-3 py-2 rounded-xl bg-tg-surface border border-tg-border/15 text-xs focus:outline-none focus:border-tg-blue/50"
+              />
+            </div>
           </div>
           )}
 
@@ -685,6 +720,35 @@ ${checklistSummary || 'No items'}`;
                 ))}
               </div>
             )}
+
+            <div className="space-y-2 pt-2 border-t border-tg-border/10">
+              <textarea
+                value={activeMission.achieved || ''}
+                onChange={(e) =>
+                  setMissions((prev) =>
+                    prev.map((m) =>
+                      m.id === activeMission.id ? { ...m, achieved: e.target.value } : m
+                    )
+                  )
+                }
+                placeholder="What achieved..."
+                rows={2}
+                className="w-full px-3 py-2 rounded-xl bg-tg-surface border border-tg-border/15 text-xs focus:outline-none focus:border-tg-blue/50"
+              />
+              <textarea
+                value={activeMission.issues || ''}
+                onChange={(e) =>
+                  setMissions((prev) =>
+                    prev.map((m) =>
+                      m.id === activeMission.id ? { ...m, issues: e.target.value } : m
+                    )
+                  )
+                }
+                placeholder="Problem / Issue..."
+                rows={2}
+                className="w-full px-3 py-2 rounded-xl bg-tg-surface border border-tg-border/15 text-xs focus:outline-none focus:border-tg-blue/50"
+              />
+            </div>
           </div>
           )}
 

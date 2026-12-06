@@ -6,16 +6,12 @@ import {
   ChevronLeft,
   Plus,
   Search,
-  ShoppingBag,
   Trash2,
   X,
   Check,
-  Store,
-  Send,
   Pencil,
 } from 'lucide-react';
 import { call as mtprotoCall } from '@/core/telegram/mtproto.client';
-import { useDialogsStore } from '@/store/dialogs.store';
 import { toast } from '@/components/ui/Toast';
 
 interface StoreProduct {
@@ -28,24 +24,37 @@ interface StoreProduct {
   description?: string;
 }
 
+interface StoreChannel {
+  id: string;
+  channelId: number;
+  accessHash: string;
+  title: string;
+}
+
 const ITEM_PREFIX = '[STORE_ITEM]';
 const STORE_CHANNEL_KEY = 'tg_store_channel_id_v1';
+const STORE_CHANNELS_LIST_KEY = 'tg_store_channels_v1';
 
 export default function StoreScreen() {
   const navigate = useNavigate();
-  const dialogs = useDialogsStore((s) => s.dialogs);
+
+  const [stores, setStores] = useState<StoreChannel[]>(() => {
+    try {
+      const raw = localStorage.getItem(STORE_CHANNELS_LIST_KEY);
+      return raw ? (JSON.parse(raw) as StoreChannel[]) : [];
+    } catch {
+      return [];
+    }
+  });
 
   const [selectedChannelId, setSelectedChannelId] = useState<string>(
-    () => localStorage.getItem(STORE_CHANNEL_KEY) || 'self'
+    () => localStorage.getItem(STORE_CHANNEL_KEY) || ''
   );
   const [products, setProducts] = useState<StoreProduct[]>([]);
   const [loading, setLoading] = useState(false);
   const [search, setSearch] = useState('');
   const [category, setCategory] = useState('All');
-  const [cart, setCart] = useState<Record<string, number>>({});
-  const [cartOpen, setCartOpen] = useState(false);
   const [addOpen, setAddOpen] = useState(false);
-  const [viewMode, setViewMode] = useState<'admin' | 'shop'>('admin');
   const [editingProduct, setEditingProduct] = useState<StoreProduct | null>(null);
   const [createStoreOpen, setCreateStoreOpen] = useState(false);
   const [storeTitle, setStoreTitle] = useState('');
@@ -59,29 +68,28 @@ export default function StoreScreen() {
   const [desc, setDesc] = useState('');
   const [saving, setSaving] = useState(false);
 
-  const channels = useMemo(
-    () => dialogs.filter((d) => d.peerType === 'channel' || d.peerType === 'chat'),
-    [dialogs]
+  const activeStore = useMemo(
+    () => stores.find((s) => s.id === selectedChannelId) || stores[0] || null,
+    [stores, selectedChannelId]
   );
 
-  const getInputPeer = (id: string) => {
-    if (id === 'self') return { _: 'inputPeerSelf' };
-    const d = dialogs.find((x) => x.id === id);
-    if (!d) return { _: 'inputPeerSelf' };
-    if (d.peerType === 'channel') {
-      return { _: 'inputPeerChannel', channel_id: d.peerId, access_hash: d.accessHash };
-    }
-    return { _: 'inputPeerChat', chat_id: d.peerId };
-  };
+  const getInputPeer = (store: StoreChannel) => ({
+    _: 'inputPeerChannel',
+    channel_id: store.channelId,
+    access_hash: store.accessHash,
+  });
 
-  const loadProducts = async (channelId = selectedChannelId) => {
+  const loadProducts = async (store: StoreChannel | null = activeStore) => {
+    if (!store) {
+      setProducts([]);
+      return;
+    }
     setLoading(true);
     try {
-      const peer = getInputPeer(channelId);
       const res = await mtprotoCall<{ messages?: Array<{ id: number; message?: string }> }>(
         'messages.getHistory',
         {
-          peer,
+          peer: getInputPeer(store),
           offset_id: 0,
           offset_date: 0,
           add_offset: 0,
@@ -121,8 +129,8 @@ export default function StoreScreen() {
   };
 
   useEffect(() => {
-    void loadProducts(selectedChannelId);
-  }, [selectedChannelId]);
+    void loadProducts(activeStore);
+  }, [activeStore?.id]);
 
   const categories = useMemo(() => {
     const set = new Set<string>(['All']);
@@ -139,27 +147,11 @@ export default function StoreScreen() {
     });
   }, [products, category, search]);
 
-  const cartItems = useMemo(() => {
-    return Object.entries(cart)
-      .filter(([, qty]) => qty > 0)
-      .map(([id, qty]) => {
-        const prod = products.find((p) => p.id === id);
-        return prod ? { prod, qty } : null;
-      })
-      .filter(Boolean) as Array<{ prod: StoreProduct; qty: number }>;
-  }, [cart, products]);
-
-  const cartTotal = useMemo(
-    () => cartItems.reduce((sum, item) => sum + item.prod.price * item.qty, 0),
-    [cartItems]
-  );
-
-  const cartCount = useMemo(
-    () => cartItems.reduce((sum, item) => sum + item.qty, 0),
-    [cartItems]
-  );
-
-  const handleAddProduct = async () => {
+  const handleSaveProduct = async () => {
+    if (!activeStore) {
+      setCreateStoreOpen(true);
+      return;
+    }
     if (!name.trim() || !price.trim()) {
       toast('Name and price are required', 'error');
       return;
@@ -175,14 +167,14 @@ export default function StoreScreen() {
       };
       if (editingProduct?.msgId) {
         await mtprotoCall('messages.editMessage', {
-          peer: getInputPeer(selectedChannelId),
+          peer: getInputPeer(activeStore),
           id: editingProduct.msgId,
           message: `${ITEM_PREFIX}\n${JSON.stringify(payload)}`,
         });
         toast('Product updated on Telegram!', 'success');
       } else {
         await mtprotoCall('messages.sendMessage', {
-          peer: getInputPeer(selectedChannelId),
+          peer: getInputPeer(activeStore),
           message: `${ITEM_PREFIX}\n${JSON.stringify(payload)}`,
           random_id: Math.floor(Math.random() * 1e15),
         });
@@ -193,29 +185,25 @@ export default function StoreScreen() {
       setName('');
       setPrice('');
       setDesc('');
-      void loadProducts(selectedChannelId);
+      void loadProducts(activeStore);
     } catch {
-      toast('Failed to post product to Telegram', 'error');
+      toast('Failed to save product to Telegram', 'error');
     } finally {
       setSaving(false);
     }
   };
 
   const handleDeleteProduct = async (prod: StoreProduct) => {
-    if (!prod.msgId) return;
+    if (!activeStore || !prod.msgId) return;
     try {
-      const peer = getInputPeer(selectedChannelId);
-      if (peer._ === 'inputPeerChannel') {
-        await mtprotoCall('channels.deleteMessages', {
-          channel: { _: 'inputChannel', channel_id: peer.channel_id, access_hash: peer.access_hash },
-          id: [prod.msgId],
-        });
-      } else {
-        await mtprotoCall('messages.deleteMessages', {
-          id: [prod.msgId],
-          revoke: true,
-        });
-      }
+      await mtprotoCall('channels.deleteMessages', {
+        channel: {
+          _: 'inputChannel',
+          channel_id: activeStore.channelId,
+          access_hash: activeStore.accessHash,
+        },
+        id: [prod.msgId],
+      });
       setProducts((prev) => prev.filter((p) => p.id !== prod.id));
       toast('Product deleted from Telegram', 'info');
     } catch {
@@ -223,30 +211,10 @@ export default function StoreScreen() {
     }
   };
 
-  const handleCheckout = async () => {
-    if (cartItems.length === 0) return;
-    try {
-      const lines = cartItems.map(
-        ({ prod, qty }) => `• ${prod.name} x${qty} = $${(prod.price * qty).toFixed(2)}`
-      );
-      const orderText = `🛍️ New Store Order\n${lines.join('\n')}\n\nTotal: $${cartTotal.toFixed(2)}`;
-      await mtprotoCall('messages.sendMessage', {
-        peer: { _: 'inputPeerSelf' },
-        message: orderText,
-        random_id: Math.floor(Math.random() * 1e15),
-      });
-      toast('Order sent to Saved Messages!', 'success');
-      setCart({});
-      setCartOpen(false);
-    } catch {
-      toast('Failed to send order', 'error');
-    }
-  };
-
   return (
     <div className="flex-1 flex flex-col h-full bg-tg-bg text-tg-text overflow-hidden">
-      <div className="px-4 pt-3 pb-2.5 safe-top border-b border-tg-border/15 bg-tg-bg/95 backdrop-blur-xl flex items-center justify-between gap-2 shrink-0">
-        <div className="flex items-center gap-2 min-w-0">
+      <div className="px-4 pt-3 pb-2.5 safe-top border-b border-tg-border/15 bg-tg-bg/95 backdrop-blur-xl grid grid-cols-3 items-center shrink-0">
+        <div className="flex items-center">
           <button
             type="button"
             onClick={() => navigate(-1)}
@@ -255,14 +223,18 @@ export default function StoreScreen() {
           >
             <ChevronLeft className="w-5 h-5" />
           </button>
-          <Store className="w-5 h-5 text-tg-blue shrink-0" />
-          <span className="text-[17px] font-bold truncate">Telegram Store</span>
         </div>
 
-        <div className="flex items-center gap-2">
+        <h1 className="text-[17px] font-bold text-center truncate">Store</h1>
+
+        <div className="flex items-center justify-end">
           <button
             type="button"
             onClick={() => {
+              if (!activeStore) {
+                setCreateStoreOpen(true);
+                return;
+              }
               setEditingProduct(null);
               setName('');
               setPrice('');
@@ -271,109 +243,82 @@ export default function StoreScreen() {
               setDesc('');
               setAddOpen(true);
             }}
-            className="px-3 py-1.5 rounded-xl bg-tg-blue text-white text-xs font-semibold flex items-center gap-1 active:scale-95 transition-transform"
+            className="w-9 h-9 rounded-full bg-tg-blue text-white flex items-center justify-center active:scale-95 transition-transform"
+            aria-label="Add product"
           >
-            <Plus className="w-3.5 h-3.5" />
-            <span>Add</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => setCartOpen(true)}
-            className="relative w-9 h-9 rounded-full bg-tg-surface border border-tg-border/15 flex items-center justify-center active:scale-95 transition-transform"
-            aria-label="Cart"
-          >
-            <ShoppingBag className="w-4 h-4" />
-            {cartCount > 0 && (
-              <span className="absolute -top-1 -right-1 min-w-[18px] h-[18px] px-1 rounded-full bg-tg-blue text-white text-[10px] font-bold flex items-center justify-center">
-                {cartCount}
-              </span>
-            )}
+            <Plus className="w-5 h-5" />
           </button>
         </div>
       </div>
 
       <div className="p-4 space-y-3 flex-1 overflow-y-auto scrollbar-hide pb-24 md:pb-6">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="flex items-center gap-2">
+        <div className="flex items-center gap-2">
+          {stores.length > 0 && (
             <select
-              value={selectedChannelId}
+              value={activeStore?.id || ''}
               onChange={(e) => {
                 setSelectedChannelId(e.target.value);
                 localStorage.setItem(STORE_CHANNEL_KEY, e.target.value);
               }}
-              className="text-xs bg-tg-surface border border-tg-border/20 rounded-xl px-2.5 py-1.5 text-tg-text max-w-[170px] truncate"
-              title="Select Telegram backend channel"
+              className="text-xs bg-tg-surface border border-tg-border/20 rounded-xl px-2.5 py-1.5 text-tg-text max-w-[180px] truncate"
+              title="Select Store"
             >
-              <option value="self">Saved Messages</option>
-              {channels.map((c) => (
-                <option key={c.id} value={c.id}>
-                  {c.title}
+              {stores.map((s) => (
+                <option key={s.id} value={s.id}>
+                  {s.title}
                 </option>
               ))}
             </select>
+          )}
 
-            <button
-              type="button"
-              onClick={() => setCreateStoreOpen(true)}
-              className="px-2.5 py-1.5 rounded-xl bg-tg-surface border border-tg-border/20 text-xs font-semibold text-tg-text hover:border-tg-blue/40 active:scale-95 transition-transform whitespace-nowrap"
-              title="Create new Telegram Store channel"
-            >
-              + Store
-            </button>
-          </div>
-
-          <div className="flex bg-tg-surface rounded-xl p-0.5 border border-tg-border/15">
-            <button
-              type="button"
-              onClick={() => setViewMode('admin')}
-              className={`px-3 py-1 rounded-lg text-[11px] font-semibold transition-colors ${
-                viewMode === 'admin' ? 'bg-tg-blue text-white' : 'text-tg-text-secondary'
-              }`}
-            >
-              Admin
-            </button>
-            <button
-              type="button"
-              onClick={() => setViewMode('shop')}
-              className={`px-3 py-1 rounded-lg text-[11px] font-semibold transition-colors ${
-                viewMode === 'shop' ? 'bg-tg-blue text-white' : 'text-tg-text-secondary'
-              }`}
-            >
-              Shop
-            </button>
-          </div>
-        </div>
-        <div className="flex flex-col sm:flex-row gap-2">
-          <div className="relative flex-1">
-            <Search className="w-4 h-4 text-tg-text-hint absolute left-3 top-1/2 -translate-y-1/2" />
-            <input
-              type="text"
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              placeholder="Search products..."
-              className="w-full pl-9 pr-3 py-2 rounded-xl bg-tg-surface border border-tg-border/15 text-xs text-tg-text placeholder:text-tg-text-hint focus:outline-none focus:border-tg-blue/50"
-            />
-          </div>
-          <div className="flex items-center gap-1.5 overflow-x-auto scrollbar-hide">
-            {categories.map((c) => (
-              <button
-                key={c}
-                type="button"
-                onClick={() => setCategory(c)}
-                className={`px-3 py-1.5 rounded-xl text-xs font-medium whitespace-nowrap transition-colors ${
-                  category === c
-                    ? 'bg-tg-blue text-white'
-                    : 'bg-tg-surface text-tg-text-secondary hover:text-tg-text'
-                }`}
-              >
-                {c}
-              </button>
-            ))}
-          </div>
+          <button
+            type="button"
+            onClick={() => setCreateStoreOpen(true)}
+            className="px-3 py-1.5 rounded-xl bg-tg-surface border border-tg-border/20 text-xs font-semibold text-tg-text hover:border-tg-blue/40 active:scale-95 transition-transform whitespace-nowrap"
+          >
+            + Store
+          </button>
         </div>
 
-        {loading ? (
+        {activeStore && (
+          <div className="flex flex-col sm:flex-row gap-2">
+            <div className="relative flex-1">
+              <Search className="w-4 h-4 text-tg-text-hint absolute left-3 top-1/2 -translate-y-1/2" />
+              <input
+                type="text"
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                placeholder="Search products..."
+                className="w-full pl-9 pr-3 py-2 rounded-xl bg-tg-surface border border-tg-border/15 text-xs text-tg-text placeholder:text-tg-text-hint focus:outline-none focus:border-tg-blue/50"
+              />
+            </div>
+            <div className="flex items-center gap-1.5 overflow-x-auto scrollbar-hide">
+              {categories.map((c) => (
+                <button
+                  key={c}
+                  type="button"
+                  onClick={() => setCategory(c)}
+                  className={`px-3 py-1.5 rounded-xl text-xs font-medium whitespace-nowrap transition-colors ${
+                    category === c
+                      ? 'bg-tg-blue text-white'
+                      : 'bg-tg-surface text-tg-text-secondary hover:text-tg-text'
+                  }`}
+                >
+                  {c}
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
+
+        {!activeStore ? (
+          <div className="text-center py-12 space-y-2">
+            <p className="text-sm font-semibold text-tg-text">No store created yet</p>
+            <p className="text-xs text-tg-text-secondary">
+              Tap <strong>+ Store</strong> to create your Telegram Store channel.
+            </p>
+          </div>
+        ) : loading ? (
           <div className="text-center py-12 text-xs text-tg-text-hint">
             Loading catalog from Telegram...
           </div>
@@ -381,7 +326,7 @@ export default function StoreScreen() {
           <div className="text-center py-12 space-y-2">
             <p className="text-sm font-semibold text-tg-text">No products yet</p>
             <p className="text-xs text-tg-text-secondary">
-              Click <strong>+ Add</strong> to post your first product to Telegram.
+              Tap <strong>+</strong> to post your first product.
             </p>
           </div>
         ) : (
@@ -405,44 +350,32 @@ export default function StoreScreen() {
                 </div>
                 <div className="flex items-center justify-between pt-1 border-t border-tg-border/10">
                   <span className="text-sm font-bold text-tg-blue">${p.price.toFixed(2)}</span>
-                  {viewMode === 'admin' ? (
-                    <div className="flex items-center gap-1">
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setEditingProduct(p);
-                          setName(p.name);
-                          setPrice(String(p.price));
-                          setCatInput(p.category);
-                          setStock(String(p.stock));
-                          setDesc(p.description || '');
-                          setAddOpen(true);
-                        }}
-                        className="p-1.5 rounded-lg bg-tg-bg text-tg-text-secondary hover:text-tg-blue"
-                        aria-label="Edit"
-                      >
-                        <Pencil className="w-3.5 h-3.5" />
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => void handleDeleteProduct(p)}
-                        className="p-1.5 rounded-lg bg-tg-bg text-rose-500 hover:bg-rose-500/10"
-                        aria-label="Delete"
-                      >
-                        <Trash2 className="w-3.5 h-3.5" />
-                      </button>
-                    </div>
-                  ) : (
+                  <div className="flex items-center gap-1">
                     <button
                       type="button"
-                      onClick={() =>
-                        setCart((prev) => ({ ...prev, [p.id]: (prev[p.id] || 0) + 1 }))
-                      }
-                      className="px-2.5 py-1 rounded-xl bg-tg-blue/15 hover:bg-tg-blue text-tg-blue hover:text-white text-[11px] font-semibold transition-colors"
+                      onClick={() => {
+                        setEditingProduct(p);
+                        setName(p.name);
+                        setPrice(String(p.price));
+                        setCatInput(p.category);
+                        setStock(String(p.stock));
+                        setDesc(p.description || '');
+                        setAddOpen(true);
+                      }}
+                      className="p-1.5 rounded-lg bg-tg-bg text-tg-text-secondary hover:text-tg-blue"
+                      aria-label="Edit"
                     >
-                      + Cart
+                      <Pencil className="w-3.5 h-3.5" />
                     </button>
-                  )}
+                    <button
+                      type="button"
+                      onClick={() => void handleDeleteProduct(p)}
+                      className="p-1.5 rounded-lg bg-tg-bg text-rose-500 hover:bg-rose-500/10"
+                      aria-label="Delete"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
                 </div>
               </div>
             ))}
@@ -454,7 +387,7 @@ export default function StoreScreen() {
         <div className="fixed inset-0 z-50 bg-black/50 backdrop-blur-xs flex items-center justify-center p-4">
           <div className="w-full max-w-md rounded-2xl bg-tg-bg border border-tg-border/20 p-4 space-y-3 shadow-xl">
             <div className="flex items-center justify-between">
-              <h2 className="text-sm font-bold">Create New Store (Telegram Channel)</h2>
+              <h2 className="text-sm font-bold">Create New Store</h2>
               <button type="button" onClick={() => setCreateStoreOpen(false)} aria-label="Close">
                 <X className="w-4 h-4 text-tg-text-secondary" />
               </button>
@@ -479,22 +412,27 @@ export default function StoreScreen() {
               onClick={async () => {
                 setCreatingStore(true);
                 try {
-                  const res = await mtprotoCall<{ chats?: Array<{ id: number; access_hash?: string; title?: string }> }>(
-                    'channels.createChannel',
-                    {
-                      broadcast: true,
-                      title: storeTitle.trim(),
-                      about: storeAbout.trim() || 'Telegram Store Catalog',
-                    }
-                  );
+                  const res = await mtprotoCall<{
+                    chats?: Array<{ id: number; access_hash?: string; title?: string }>;
+                  }>('channels.createChannel', {
+                    broadcast: true,
+                    title: storeTitle.trim(),
+                    about: storeAbout.trim() || 'Telegram Store Catalog',
+                  });
                   const created = res?.chats?.[0];
-                  if (created?.id) {
-                    const newId = `c_${created.id}`;
-                    localStorage.setItem(STORE_CHANNEL_KEY, newId);
-                    setSelectedChannelId(newId);
-                    toast(`Created store "${storeTitle.trim()}"!`, 'success');
-                  } else {
-                    toast('Store channel created! Refreshing...', 'success');
+                  if (created?.id && created?.access_hash) {
+                    const newStore: StoreChannel = {
+                      id: `c_${created.id}`,
+                      channelId: created.id,
+                      accessHash: created.access_hash,
+                      title: created.title || storeTitle.trim(),
+                    };
+                    const nextStores = [newStore, ...stores];
+                    setStores(nextStores);
+                    localStorage.setItem(STORE_CHANNELS_LIST_KEY, JSON.stringify(nextStores));
+                    localStorage.setItem(STORE_CHANNEL_KEY, newStore.id);
+                    setSelectedChannelId(newStore.id);
+                    toast(`Created store "${newStore.title}"!`, 'success');
                   }
                   setCreateStoreOpen(false);
                   setStoreTitle('');
@@ -518,7 +456,9 @@ export default function StoreScreen() {
         <div className="fixed inset-0 z-50 bg-black/50 backdrop-blur-xs flex items-center justify-center p-4">
           <div className="w-full max-w-md rounded-2xl bg-tg-bg border border-tg-border/20 p-4 space-y-3 shadow-xl">
             <div className="flex items-center justify-between">
-              <h2 className="text-sm font-bold">Add Product to Telegram</h2>
+              <h2 className="text-sm font-bold">
+                {editingProduct ? 'Edit Product' : 'Add Product'}
+              </h2>
               <button type="button" onClick={() => setAddOpen(false)} aria-label="Close">
                 <X className="w-4 h-4 text-tg-text-secondary" />
               </button>
@@ -563,70 +503,11 @@ export default function StoreScreen() {
             <button
               type="button"
               disabled={saving}
-              onClick={() => void handleAddProduct()}
+              onClick={() => void handleSaveProduct()}
               className="w-full py-2.5 rounded-xl bg-tg-blue text-white text-xs font-bold flex items-center justify-center gap-1.5 disabled:opacity-50"
             >
               <Check className="w-4 h-4" />
-              <span>{saving ? 'Posting...' : 'Save to Telegram'}</span>
-            </button>
-          </div>
-        </div>
-      )}
-
-      {cartOpen && (
-        <div className="fixed inset-0 z-50 bg-black/50 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="w-full max-w-md rounded-2xl bg-tg-bg border border-tg-border/20 p-4 space-y-3 shadow-xl">
-            <div className="flex items-center justify-between">
-              <h2 className="text-sm font-bold">Shopping Cart ({cartCount})</h2>
-              <button type="button" onClick={() => setCartOpen(false)} aria-label="Close">
-                <X className="w-4 h-4 text-tg-text-secondary" />
-              </button>
-            </div>
-            {cartItems.length === 0 ? (
-              <p className="text-xs text-tg-text-hint py-6 text-center">Your cart is empty.</p>
-            ) : (
-              <div className="space-y-2 max-h-60 overflow-y-auto">
-                {cartItems.map(({ prod, qty }) => (
-                  <div
-                    key={prod.id}
-                    className="flex items-center justify-between gap-2 p-2 rounded-xl bg-tg-surface"
-                  >
-                    <div className="min-w-0">
-                      <p className="text-xs font-semibold truncate">{prod.name}</p>
-                      <p className="text-[11px] text-tg-text-secondary">
-                        ${prod.price.toFixed(2)} × {qty}
-                      </p>
-                    </div>
-                    <button
-                      type="button"
-                      onClick={() =>
-                        setCart((prev) => {
-                          const next = { ...prev };
-                          delete next[prod.id];
-                          return next;
-                        })
-                      }
-                      className="p-1 text-rose-500"
-                      aria-label="Remove"
-                    >
-                      <Trash2 className="w-3.5 h-3.5" />
-                    </button>
-                  </div>
-                ))}
-              </div>
-            )}
-            <div className="flex items-center justify-between pt-2 border-t border-tg-border/15">
-              <span className="text-xs font-semibold">Total</span>
-              <span className="text-sm font-bold text-tg-blue">${cartTotal.toFixed(2)}</span>
-            </div>
-            <button
-              type="button"
-              disabled={cartItems.length === 0}
-              onClick={() => void handleCheckout()}
-              className="w-full py-2.5 rounded-xl bg-tg-blue text-white text-xs font-bold flex items-center justify-center gap-1.5 disabled:opacity-50"
-            >
-              <Send className="w-4 h-4" />
-              <span>Checkout to Telegram</span>
+              <span>{saving ? 'Saving...' : 'Save to Telegram'}</span>
             </button>
           </div>
         </div>

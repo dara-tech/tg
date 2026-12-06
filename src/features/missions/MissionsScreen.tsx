@@ -20,6 +20,7 @@ import { call as mtprotoCall } from '@/core/telegram/mtproto.client';
 import { useUIStore } from '@/store/ui.store';
 import { useDialogsStore } from '@/store/dialogs.store';
 import { Avatar } from '@/components/ui/Avatar';
+import { getPeerAvatarSync } from '@/services/telegram.real';
 import { toast } from '@/components/ui/Toast';
 import nchadsContacts from '@/features/nchads/nchadsContacts.json';
 
@@ -37,6 +38,8 @@ interface PersonBadge {
   name: string;
   avatarColor?: string;
   avatarLetters?: string;
+  peerId?: number;
+  photoId?: string;
 }
 
 interface MissionTask {
@@ -903,7 +906,12 @@ Rough Issues: ${activeMission.issues || 'none'}`;
                         key={i}
                         className="inline-flex items-center gap-1.5 pl-1 pr-2.5 py-1 rounded-full bg-tg-blue/10 text-tg-blue text-xs"
                       >
-                        <Avatar letters={mObj.avatarLetters || mObj.name.slice(0, 2).toUpperCase()} color={mObj.avatarColor || '#3390EC'} size={18} />
+                        <Avatar
+                          src={mObj.peerId ? getPeerAvatarSync('user', mObj.peerId, mObj.photoId || '0') || undefined : undefined}
+                          letters={mObj.avatarLetters || mObj.name.slice(0, 2).toUpperCase()}
+                          color={mObj.avatarColor || '#3390EC'}
+                          size={20}
+                        />
                         <span>{mObj.name}</span>
                         <button
                           type="button"
@@ -1331,6 +1339,8 @@ Rough Issues: ${activeMission.issues || 'none'}`;
                           name: u.title,
                           avatarLetters: u.avatarLetters,
                           avatarColor: u.avatarColor,
+                          peerId: u.peerId,
+                          photoId: u.photoId,
                         };
                         setMissions((prev) =>
                           prev.map((m) =>
@@ -1344,7 +1354,12 @@ Rough Issues: ${activeMission.issues || 'none'}`;
                       className="w-full flex items-center justify-between gap-2 p-2 rounded-xl bg-tg-surface border border-tg-border/15 text-left hover:border-tg-blue/40"
                     >
                       <div className="flex items-center gap-2.5 min-w-0">
-                        <Avatar letters={u.avatarLetters} color={u.avatarColor} size={28} />
+                        <Avatar
+                          src={getPeerAvatarSync('user', u.peerId, u.photoId || '0') || undefined}
+                          letters={u.avatarLetters}
+                          color={u.avatarColor}
+                          size={32}
+                        />
                         <span className="text-xs font-medium truncate">{u.title}</span>
                       </div>
                       {added && <Check className="w-4 h-4 text-tg-blue shrink-0" />}

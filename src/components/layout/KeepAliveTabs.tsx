@@ -2,7 +2,7 @@
 import { useState, useEffect, lazy, Suspense } from 'react';
 import { usePathname } from 'next/navigation';
 import { useAuthStore } from '@/store/auth.store';
-import ChatListScreen from '@/features/chat-list/ChatListScreen';
+import { DesktopChatSplit } from './DesktopChatSplit';
 
 import ToolsScreen from '@/features/tools/ToolsScreen';
 import CalendarScreen from '@/features/calendar/CalendarScreen';
@@ -43,7 +43,7 @@ export function KeepAliveTabs({ children }: { children: React.ReactNode }) {
     <>
       {mounted['/dialogs'] && (
         <div className={activeTab === '/dialogs' ? 'flex-1 min-h-0 flex flex-col h-full' : 'hidden'}>
-          <ChatListScreen />
+          <DesktopChatSplit mode="list" />
         </div>
       )}
       {mounted['/tools'] && (

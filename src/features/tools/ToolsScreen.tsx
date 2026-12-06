@@ -136,7 +136,7 @@ export const TOOLS_APPS: ToolAppItem[] = [
     id: 'store',
     name: 'Store',
     khmerName: 'ហាងទំនិញ',
-    iconSrc: '/icons/spending-app-clay.png',
+    iconSrc: '/icons/store-app-clay.jpg',
     hoverBorder: 'group-hover:border-tg-blue/50',
     hoverColor: 'group-hover:text-tg-blue',
     route: '/store',

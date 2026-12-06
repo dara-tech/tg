@@ -18,8 +18,26 @@ import {
 } from 'lucide-react';
 import { call as mtprotoCall } from '@/core/telegram/mtproto.client';
 import { useUIStore } from '@/store/ui.store';
+import { useDialogsStore } from '@/store/dialogs.store';
+import { Avatar } from '@/components/ui/Avatar';
 import { toast } from '@/components/ui/Toast';
 import nchadsContacts from '@/features/nchads/nchadsContacts.json';
+
+type MissionStatus = 'Planned' | 'In Progress' | 'Submitted' | 'Approved';
+
+interface CapaItem {
+  id: string;
+  issue: string;
+  owner: string;
+  dueDate: string;
+  status: 'Open' | 'Resolved';
+}
+
+interface PersonBadge {
+  name: string;
+  avatarColor?: string;
+  avatarLetters?: string;
+}
 
 interface MissionTask {
   id: string;
@@ -34,9 +52,14 @@ interface MissionItem {
   dateRange: string;
   budgetCode?: string;
   notes?: string;
+  status?: MissionStatus;
+  statusUpdatedAt?: number;
+  checkIn?: string;
+  evidencePhotos?: string[];
+  capaItems?: CapaItem[];
   tasks: MissionTask[];
   peopleMet?: string[];
-  teamMembers?: string[];
+  teamMembers?: PersonBadge[];
   activities?: string[];
   achieved?: string;
   issues?: string;
@@ -102,10 +125,19 @@ export default function MissionsScreen() {
     }
   });
   const [creatingChannel, setCreatingChannel] = useState(false);
+  const dialogs = useDialogsStore((s) => s.dialogs);
+  const telegramUsers = useMemo(
+    () => dialogs.filter((d) => d.peerType === 'user').slice(0, 12),
+    [dialogs]
+  );
+
   const [newTaskText, setNewTaskText] = useState('');
   const [newPersonText, setNewPersonText] = useState('');
   const [newTeamText, setNewTeamText] = useState('');
   const [newActivityText, setNewActivityText] = useState('');
+  const [capaIssue, setCapaIssue] = useState('');
+  const [capaOwner, setCapaOwner] = useState('');
+  const [capaDue, setCapaDue] = useState('');
   const [activeSection, setActiveSection] = useState<'checklist' | 'people' | 'activities'>('checklist');
   const [aiLoading, setAiLoading] = useState(false);
 
@@ -176,7 +208,7 @@ Return ONLY a JSON array of strings, e.g. ["Item 1", "Item 2"].`;
       const checklistSummary = activeMission.tasks
         .map((t) => `${t.done ? '[Done]' : '[Pending]'} ${t.text}`)
         .join('\n');
-      const teamSummary = (activeMission.teamMembers || []).join(', ') || 'N/A';
+      const teamSummary = (activeMission.teamMembers || []).map((t) => (typeof t === 'string' ? t : t.name)).join(', ') || 'N/A';
       const peopleSummary = (activeMission.peopleMet || []).join(', ') || 'N/A';
       const activitiesSummary = (activeMission.activities || []).join('\n') || 'N/A';
       const prompt = `Write a concise, formal Cambodian Khmer (ភាសាខ្មែរ) mission report for Telegram based on:
@@ -242,6 +274,66 @@ Problem / Issue: ${activeMission.issues || 'N/A'}`;
     () => missions.find((m) => m.id === selectedId) || null,
     [missions, selectedId]
   );
+
+  const openPriorCapas = useMemo(() => {
+    if (!activeMission) return [];
+    const list: Array<{ missionTitle: string; item: CapaItem }> = [];
+    for (const m of missions) {
+      if (m.id === activeMission.id) continue;
+      if (m.location === activeMission.location) {
+        for (const c of m.capaItems || []) {
+          if (c.status === 'Open') list.push({ missionTitle: m.title, item: c });
+        }
+      }
+    }
+    return list;
+  }, [missions, activeMission]);
+
+  const handleCheckIn = () => {
+    if (!activeMission) return;
+    const nowStr = new Date().toLocaleString();
+    if (typeof navigator !== 'undefined' && navigator.geolocation) {
+      navigator.geolocation.getCurrentPosition(
+        (pos) => {
+          const val = `${nowStr} (${pos.coords.latitude.toFixed(4)}, ${pos.coords.longitude.toFixed(4)})`;
+          setMissions((prev) =>
+            prev.map((m) => (m.id === activeMission.id ? { ...m, checkIn: val } : m))
+          );
+          toast('Checked in with GPS!', 'success');
+        },
+        () => {
+          setMissions((prev) =>
+            prev.map((m) => (m.id === activeMission.id ? { ...m, checkIn: nowStr } : m))
+          );
+          toast('Checked in!', 'success');
+        },
+        { timeout: 4000 }
+      );
+    } else {
+      setMissions((prev) =>
+        prev.map((m) => (m.id === activeMission.id ? { ...m, checkIn: nowStr } : m))
+      );
+      toast('Checked in!', 'success');
+    }
+  };
+
+  const handleExportPdf = (m: MissionItem) => {
+    const win = window.open('', '_blank');
+    if (!win) {
+      toast('Allow popups to export PDF', 'error');
+      return;
+    }
+    const teamNames = (m.teamMembers || []).map((t) => (typeof t === 'string' ? t : t.name)).join(', ') || 'N/A';
+    const peopleNames = (m.peopleMet || []).join(', ') || 'N/A';
+    const tasksHtml = m.tasks
+      .map((t) => `<tr><td>${t.done ? '✅ Done' : '⬜ Pending'}</td><td>${t.text}</td></tr>`)
+      .join('');
+    const capaHtml = (m.capaItems || [])
+      .map((c) => `<tr><td>${c.issue}</td><td>${c.owner}</td><td>${c.dueDate}</td><td>${c.status}</td></tr>`)
+      .join('');
+    win.document.write(`<!doctype html><html><head><title>${m.title}</title><style>body{font-family:sans-serif;padding:24px;max-width:800px;margin:auto}h1{margin-bottom:4px}table{width:100%;border-collapse:collapse;margin:12px 0}th,td{border:1px solid #ddd;padding:8px;text-align:left;font-size:13px}th{background:#f5f5f5}</style></head><body><h1>${m.title}</h1><p><strong>Status:</strong> ${m.status || 'Planned'} | <strong>Site:</strong> ${m.location} | <strong>Date:</strong> ${m.dateRange}</p>${m.checkIn ? `<p><strong>Check-in:</strong> ${m.checkIn}</p>` : ''}${m.notes ? `<p><strong>Goal:</strong> ${m.notes}</p>` : ''}<p><strong>Team (Who Came):</strong> ${teamNames}</p><p><strong>Meet Who:</strong> ${peopleNames}</p><h3>Checklist</h3><table><tr><th>Status</th><th>Item</th></tr>${tasksHtml || '<tr><td colspan="2">None</td></tr>'}</table><h3>What Achieved</h3><p>${m.achieved || 'N/A'}</p><h3>Problem / Issue & CAPA</h3><p>${m.issues || ''}</p>${capaHtml ? `<table><tr><th>Issue</th><th>Owner</th><th>Due</th><th>Status</th></tr>${capaHtml}</table>` : ''}<script>window.print();</script></body></html>`);
+    win.document.close();
+  };
 
   const suggestedContacts = useMemo(() => {
     if (!activeMission) return [];
@@ -411,7 +503,9 @@ Rough Issues: ${activeMission.issues || 'none'}`;
       const doneCount = m.tasks.filter((t) => t.done).length;
       const taskLines = m.tasks.map((t) => `${t.done ? '✅' : '⬜'} ${t.text}`).join('\n');
       const teamLine =
-        m.teamMembers && m.teamMembers.length > 0 ? `\n🚐 Team (Who Came):\n• ${m.teamMembers.join('\n• ')}` : '';
+        m.teamMembers && m.teamMembers.length > 0
+          ? `\n🚐 Team (Who Came):\n• ${m.teamMembers.map((t) => (typeof t === 'string' ? t : t.name)).join('\n• ')}`
+          : '';
       const peopleLine =
         m.peopleMet && m.peopleMet.length > 0 ? `\n👥 Meet Who:\n• ${m.peopleMet.join('\n• ')}` : '';
       const actLine =
@@ -615,7 +709,49 @@ Rough Issues: ${activeMission.issues || 'none'}`;
                 {activeMission.notes}
               </p>
             )}
+            <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-tg-border/10">
+              <div className="flex items-center gap-1 flex-wrap">
+                {(['Planned', 'In Progress', 'Submitted', 'Approved'] as MissionStatus[]).map((st) => (
+                  <button
+                    key={st}
+                    type="button"
+                    onClick={() =>
+                      setMissions((prev) =>
+                        prev.map((m) =>
+                          m.id === activeMission.id
+                            ? { ...m, status: st, statusUpdatedAt: Date.now() }
+                            : m
+                        )
+                      )
+                    }
+                    className={`px-2 py-0.5 rounded-full text-[10px] font-semibold transition-colors ${
+                      (activeMission.status || 'Planned') === st
+                        ? 'bg-tg-blue text-white'
+                        : 'bg-tg-bg text-tg-text-secondary'
+                    }`}
+                  >
+                    {st}
+                  </button>
+                ))}
+              </div>
+              <button
+                type="button"
+                onClick={handleCheckIn}
+                className="px-2.5 py-1 rounded-full bg-emerald-500/15 text-emerald-500 text-[10px] font-semibold"
+              >
+                {activeMission.checkIn ? `✓ ${activeMission.checkIn.split('(')[0].trim()}` : 'Check-in'}
+              </button>
+            </div>
           </div>
+
+          {openPriorCapas.length > 0 && (
+            <div className="rounded-xl bg-amber-500/10 border border-amber-500/30 p-2.5 text-[11px] text-amber-600 space-y-1">
+              <p className="font-bold">Open CAPA from previous visits ({openPriorCapas.length}):</p>
+              {openPriorCapas.map((x, idx) => (
+                <p key={idx}>• {x.item.issue} ({x.item.owner} · Due {x.item.dueDate})</p>
+              ))}
+            </div>
+          )}
 
           <div className="flex bg-tg-surface rounded-xl p-1 border border-tg-border/15">
             <button
@@ -711,7 +847,7 @@ Rough Issues: ${activeMission.issues || 'none'}`;
                   onChange={(e) => setNewTeamText(e.target.value)}
                   onKeyDown={(e) => {
                     if (e.key === 'Enter' && newTeamText.trim()) {
-                      const val = newTeamText.trim();
+                      const val: PersonBadge = { name: newTeamText.trim(), avatarLetters: newTeamText.trim().slice(0, 2).toUpperCase(), avatarColor: '#3390EC' };
                       setMissions((prev) =>
                         prev.map((m) =>
                           m.id === activeMission.id
@@ -729,7 +865,7 @@ Rough Issues: ${activeMission.issues || 'none'}`;
                   type="button"
                   onClick={() => {
                     if (!newTeamText.trim()) return;
-                    const val = newTeamText.trim();
+                    const val: PersonBadge = { name: newTeamText.trim(), avatarLetters: newTeamText.trim().slice(0, 2).toUpperCase(), avatarColor: '#3390EC' };
                     setMissions((prev) =>
                       prev.map((m) =>
                         m.id === activeMission.id
@@ -746,29 +882,68 @@ Rough Issues: ${activeMission.issues || 'none'}`;
               </div>
               {(activeMission.teamMembers || []).length > 0 && (
                 <div className="flex flex-wrap gap-1.5">
-                  {(activeMission.teamMembers || []).map((member, i) => (
-                    <span
-                      key={i}
-                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-tg-blue/10 text-tg-blue text-xs"
-                    >
-                      <span>{member}</span>
+                  {(activeMission.teamMembers || []).map((member, i) => {
+                    const mObj = typeof member === 'string' ? { name: member, avatarLetters: member.slice(0, 2).toUpperCase(), avatarColor: '#3390EC' } : member;
+                    return (
+                      <span
+                        key={i}
+                        className="inline-flex items-center gap-1.5 pl-1 pr-2.5 py-1 rounded-full bg-tg-blue/10 text-tg-blue text-xs"
+                      >
+                        <Avatar letters={mObj.avatarLetters || mObj.name.slice(0, 2).toUpperCase()} color={mObj.avatarColor || '#3390EC'} size={18} />
+                        <span>{mObj.name}</span>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setMissions((prev) =>
+                              prev.map((m) =>
+                                m.id === activeMission.id
+                                  ? { ...m, teamMembers: (m.teamMembers || []).filter((_, idx) => idx !== i) }
+                                  : m
+                              )
+                            )
+                          }
+                          className="hover:text-rose-500"
+                        >
+                          ×
+                        </button>
+                      </span>
+                    );
+                  })}
+                </div>
+              )}
+              {telegramUsers.length > 0 && (
+                <div className="space-y-1 pt-1">
+                  <p className="text-[11px] text-tg-text-hint">Quick-add from Telegram:</p>
+                  <div className="flex flex-wrap gap-1.5">
+                    {telegramUsers.map((u) => (
                       <button
+                        key={u.id}
                         type="button"
-                        onClick={() =>
+                        onClick={() => {
+                          const exists = (activeMission.teamMembers || []).some(
+                            (t) => (typeof t === 'string' ? t : t.name) === u.title
+                          );
+                          if (exists) return;
+                          const badge: PersonBadge = {
+                            name: u.title,
+                            avatarLetters: u.avatarLetters,
+                            avatarColor: u.avatarColor,
+                          };
                           setMissions((prev) =>
                             prev.map((m) =>
                               m.id === activeMission.id
-                                ? { ...m, teamMembers: (m.teamMembers || []).filter((_, idx) => idx !== i) }
+                                ? { ...m, teamMembers: [...(m.teamMembers || []), badge] }
                                 : m
                             )
-                          )
-                        }
-                        className="hover:text-rose-500"
+                          );
+                        }}
+                        className="inline-flex items-center gap-1.5 pl-1 pr-2.5 py-1 rounded-full bg-tg-surface border border-tg-border/15 text-[11px] hover:border-tg-blue/40"
                       >
-                        ×
+                        <Avatar letters={u.avatarLetters} color={u.avatarColor} size={18} />
+                        <span>+ {u.title}</span>
                       </button>
-                    </span>
-                  ))}
+                    ))}
+                  </div>
                 </div>
               )}
             </div>
@@ -1045,6 +1220,13 @@ Rough Issues: ${activeMission.issues || 'none'}`;
             >
               <Send className="w-4 h-4" />
               <span>Send</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => handleExportPdf(activeMission)}
+              className="px-3 py-2.5 rounded-xl bg-tg-surface border border-tg-border/20 text-xs font-bold"
+            >
+              PDF
             </button>
             <button
               type="button"

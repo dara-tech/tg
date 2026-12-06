@@ -84,6 +84,7 @@ export default function MissionsScreen() {
   const [newTaskText, setNewTaskText] = useState('');
   const [newPersonText, setNewPersonText] = useState('');
   const [newActivityText, setNewActivityText] = useState('');
+  const [activeSection, setActiveSection] = useState<'checklist' | 'people' | 'activities'>('checklist');
   const [aiLoading, setAiLoading] = useState(false);
 
   const getGeminiKey = () =>
@@ -460,11 +461,39 @@ ${checklistSummary || 'No items'}`;
             )}
           </div>
 
+          <div className="flex bg-tg-surface rounded-xl p-1 border border-tg-border/15">
+            <button
+              type="button"
+              onClick={() => setActiveSection('checklist')}
+              className={`flex-1 py-1.5 rounded-lg text-xs font-semibold transition-colors ${
+                activeSection === 'checklist' ? 'bg-tg-blue text-white' : 'text-tg-text-secondary'
+              }`}
+            >
+              Checklist ({activeMission.tasks.filter((t) => t.done).length}/{activeMission.tasks.length})
+            </button>
+            <button
+              type="button"
+              onClick={() => setActiveSection('people')}
+              className={`flex-1 py-1.5 rounded-lg text-xs font-semibold transition-colors ${
+                activeSection === 'people' ? 'bg-tg-blue text-white' : 'text-tg-text-secondary'
+              }`}
+            >
+              People ({(activeMission.peopleMet || []).length})
+            </button>
+            <button
+              type="button"
+              onClick={() => setActiveSection('activities')}
+              className={`flex-1 py-1.5 rounded-lg text-xs font-semibold transition-colors ${
+                activeSection === 'activities' ? 'bg-tg-blue text-white' : 'text-tg-text-secondary'
+              }`}
+            >
+              Activities ({(activeMission.activities || []).length})
+            </button>
+          </div>
+
+          {activeSection === 'checklist' && (
           <div className="space-y-2">
-            <div className="flex items-center justify-between">
-              <h2 className="text-xs font-bold text-tg-text-secondary uppercase tracking-wider">
-                Checklist ({activeMission.tasks.filter((t) => t.done).length}/{activeMission.tasks.length})
-              </h2>
+            <div className="flex items-center justify-end">
               <button
                 type="button"
                 disabled={aiLoading}
@@ -513,11 +542,10 @@ ${checklistSummary || 'No items'}`;
               ))}
             </div>
           </div>
+          )}
 
+          {activeSection === 'people' && (
           <div className="space-y-2">
-            <h2 className="text-xs font-bold text-tg-text-secondary uppercase tracking-wider">
-              People Met ({(activeMission.peopleMet || []).length})
-            </h2>
             <div className="flex gap-2">
               <input
                 type="text"
@@ -586,11 +614,10 @@ ${checklistSummary || 'No items'}`;
               </div>
             )}
           </div>
+          )}
 
+          {activeSection === 'activities' && (
           <div className="space-y-2">
-            <h2 className="text-xs font-bold text-tg-text-secondary uppercase tracking-wider">
-              Activities ({(activeMission.activities || []).length})
-            </h2>
             <div className="flex gap-2">
               <input
                 type="text"
@@ -659,6 +686,7 @@ ${checklistSummary || 'No items'}`;
               </div>
             )}
           </div>
+          )}
 
           <div className="flex gap-2 pt-2">
             <button

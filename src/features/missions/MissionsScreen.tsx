@@ -14,8 +14,11 @@ import {
   Send,
   CheckSquare,
   Square,
+  Sparkles,
+  Loader2,
 } from 'lucide-react';
 import { call as mtprotoCall } from '@/core/telegram/mtproto.client';
+import { useUIStore } from '@/store/ui.store';
 import { toast } from '@/components/ui/Toast';
 
 interface MissionTask {
@@ -59,6 +62,112 @@ export default function MissionsScreen() {
   const [budgetCode, setBudgetCode] = useState('');
   const [notes, setNotes] = useState('');
   const [newTaskText, setNewTaskText] = useState('');
+  const [aiLoading, setAiLoading] = useState(false);
+
+  const getGeminiKey = () =>
+    useUIStore.getState().geminiKeys?.find((k) => k.enabled && k.key)?.key ||
+    (typeof import.meta !== 'undefined' ? (import.meta as any).env?.VITE_GEMINI_API_KEY : '') ||
+    '';
+
+  const handleAiChecklist = async () => {
+    if (!activeMission) return;
+    const apiKey = getGeminiKey();
+    if (!apiKey) {
+      toast('Gemini API Key missing. Configure it in Settings.', 'error');
+      return;
+    }
+    setAiLoading(true);
+    try {
+      const prompt = `Generate a concise 6-item practical field mission checklist in Cambodian Khmer (ភាសាខ្មែរ) for:
+Mission: ${activeMission.title}
+Location: ${activeMission.location}
+Notes: ${activeMission.notes || 'none'}
+Return ONLY a JSON array of strings, e.g. ["Item 1", "Item 2"].`;
+
+      const res = await fetch(
+        `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(apiKey)}`,
+        {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            contents: [{ role: 'user', parts: [{ text: prompt }] }],
+            generationConfig: { responseMimeType: 'application/json', temperature: 0.3 },
+          }),
+        }
+      );
+      if (!res.ok) throw new Error('Gemini error');
+      const data = await res.json();
+      const raw = data?.candidates?.[0]?.content?.parts?.[0]?.text || '[]';
+      const items = JSON.parse(raw) as string[];
+      if (Array.isArray(items) && items.length > 0) {
+        const newTasks: MissionTask[] = items.map((txt, i) => ({
+          id: `t_${Date.now()}_${i}`,
+          text: String(txt),
+          done: false,
+        }));
+        setMissions((prev) =>
+          prev.map((m) =>
+            m.id === activeMission.id ? { ...m, tasks: [...m.tasks, ...newTasks] } : m
+          )
+        );
+        toast(`Added ${newTasks.length} AI checklist items!`, 'success');
+      }
+    } catch {
+      toast('AI checklist generation failed', 'error');
+    } finally {
+      setAiLoading(false);
+    }
+  };
+
+  const handleAiReport = async () => {
+    if (!activeMission) return;
+    const apiKey = getGeminiKey();
+    if (!apiKey) {
+      toast('Gemini API Key missing. Configure it in Settings.', 'error');
+      return;
+    }
+    setAiLoading(true);
+    try {
+      const checklistSummary = activeMission.tasks
+        .map((t) => `${t.done ? '[Done]' : '[Pending]'} ${t.text}`)
+        .join('\n');
+      const prompt = `Write a concise, formal Cambodian Khmer (ភាសាខ្មែរ) mission report for Telegram based on:
+Mission: ${activeMission.title}
+Location: ${activeMission.location}
+Date: ${activeMission.dateRange}
+Budget Code: ${activeMission.budgetCode || 'N/A'}
+Notes: ${activeMission.notes || 'N/A'}
+Checklist:
+${checklistSummary || 'No items'}`;
+
+      const res = await fetch(
+        `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(apiKey)}`,
+        {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            contents: [{ role: 'user', parts: [{ text: prompt }] }],
+            generationConfig: { temperature: 0.4 },
+          }),
+        }
+      );
+      if (!res.ok) throw new Error('Gemini error');
+      const data = await res.json();
+      const report = data?.candidates?.[0]?.content?.parts?.[0]?.text;
+      if (report) {
+        await mtprotoCall('messages.sendMessage', {
+          peer: { _: 'inputPeerSelf' },
+          message: report,
+          random_id: Math.floor(Math.random() * 1e15),
+        });
+        toast('AI Khmer report sent to Saved Messages!', 'success');
+      }
+    } catch {
+      toast('AI report failed', 'error');
+    } finally {
+      setAiLoading(false);
+    }
+  };
 
   useEffect(() => {
     localStorage.setItem(MISSIONS_KEY, JSON.stringify(missions));
@@ -225,9 +334,20 @@ export default function MissionsScreen() {
           </div>
 
           <div className="space-y-2">
-            <h2 className="text-xs font-bold text-tg-text-secondary uppercase tracking-wider">
-              Checklist ({activeMission.tasks.filter((t) => t.done).length}/{activeMission.tasks.length})
-            </h2>
+            <div className="flex items-center justify-between">
+              <h2 className="text-xs font-bold text-tg-text-secondary uppercase tracking-wider">
+                Checklist ({activeMission.tasks.filter((t) => t.done).length}/{activeMission.tasks.length})
+              </h2>
+              <button
+                type="button"
+                disabled={aiLoading}
+                onClick={() => void handleAiChecklist()}
+                className="px-2.5 py-1 rounded-xl bg-tg-blue/10 text-tg-blue text-[11px] font-semibold flex items-center gap-1 disabled:opacity-50"
+              >
+                {aiLoading ? <Loader2 className="w-3 h-3 animate-spin" /> : <Sparkles className="w-3 h-3" />}
+                <span>AI Checklist</span>
+              </button>
+            </div>
             <div className="flex gap-2">
               <input
                 type="text"
@@ -270,11 +390,20 @@ export default function MissionsScreen() {
           <div className="flex gap-2 pt-2">
             <button
               type="button"
+              disabled={aiLoading}
+              onClick={() => void handleAiReport()}
+              className="flex-1 py-2.5 rounded-xl bg-tg-surface border border-tg-blue/30 text-tg-blue text-xs font-bold flex items-center justify-center gap-1.5 disabled:opacity-50"
+            >
+              {aiLoading ? <Loader2 className="w-4 h-4 animate-spin" /> : <Sparkles className="w-4 h-4" />}
+              <span>AI Report</span>
+            </button>
+            <button
+              type="button"
               onClick={() => void sendReportToTelegram(activeMission)}
               className="flex-1 py-2.5 rounded-xl bg-tg-blue text-white text-xs font-bold flex items-center justify-center gap-1.5"
             >
               <Send className="w-4 h-4" />
-              <span>Send Report to Telegram</span>
+              <span>Send</span>
             </button>
             <button
               type="button"

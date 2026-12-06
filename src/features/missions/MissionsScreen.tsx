@@ -36,6 +36,7 @@ interface MissionItem {
   notes?: string;
   tasks: MissionTask[];
   peopleMet?: string[];
+  teamMembers?: string[];
   activities?: string[];
   achieved?: string;
   issues?: string;
@@ -103,6 +104,7 @@ export default function MissionsScreen() {
   const [creatingChannel, setCreatingChannel] = useState(false);
   const [newTaskText, setNewTaskText] = useState('');
   const [newPersonText, setNewPersonText] = useState('');
+  const [newTeamText, setNewTeamText] = useState('');
   const [newActivityText, setNewActivityText] = useState('');
   const [activeSection, setActiveSection] = useState<'checklist' | 'people' | 'activities'>('checklist');
   const [aiLoading, setAiLoading] = useState(false);
@@ -174,6 +176,7 @@ Return ONLY a JSON array of strings, e.g. ["Item 1", "Item 2"].`;
       const checklistSummary = activeMission.tasks
         .map((t) => `${t.done ? '[Done]' : '[Pending]'} ${t.text}`)
         .join('\n');
+      const teamSummary = (activeMission.teamMembers || []).join(', ') || 'N/A';
       const peopleSummary = (activeMission.peopleMet || []).join(', ') || 'N/A';
       const activitiesSummary = (activeMission.activities || []).join('\n') || 'N/A';
       const prompt = `Write a concise, formal Cambodian Khmer (ភាសាខ្មែរ) mission report for Telegram based on:
@@ -182,6 +185,7 @@ Goal: ${activeMission.notes || 'N/A'}
 Meet Site: ${activeMission.location}
 Date: ${activeMission.dateRange}
 Budget Code: ${activeMission.budgetCode || 'N/A'}
+Team (Who Came): ${teamSummary}
 Meet Who: ${peopleSummary}
 What to do / Checklist:
 ${checklistSummary || 'No items'}
@@ -406,6 +410,8 @@ Rough Issues: ${activeMission.issues || 'none'}`;
     try {
       const doneCount = m.tasks.filter((t) => t.done).length;
       const taskLines = m.tasks.map((t) => `${t.done ? '✅' : '⬜'} ${t.text}`).join('\n');
+      const teamLine =
+        m.teamMembers && m.teamMembers.length > 0 ? `\n🚐 Team (Who Came):\n• ${m.teamMembers.join('\n• ')}` : '';
       const peopleLine =
         m.peopleMet && m.peopleMet.length > 0 ? `\n👥 Meet Who:\n• ${m.peopleMet.join('\n• ')}` : '';
       const actLine =
@@ -416,6 +422,7 @@ Rough Issues: ${activeMission.issues || 'none'}`;
         `📍 Meet Site: ${m.location}`,
         `📅 Date: ${m.dateRange}`,
         m.budgetCode ? `💳 Code: ${m.budgetCode}` : '',
+        teamLine,
         peopleLine,
         actLine,
         m.tasks.length > 0 ? `\nChecklist (${doneCount}/${m.tasks.length}):\n${taskLines}` : '',
@@ -694,7 +701,80 @@ Rough Issues: ${activeMission.issues || 'none'}`;
           )}
 
           {activeSection === 'people' && (
-          <div className="space-y-2">
+          <div className="space-y-3">
+            <div className="space-y-2">
+              <p className="text-[11px] font-semibold text-tg-text-secondary">Team (Who Came)</p>
+              <div className="flex gap-2">
+                <input
+                  type="text"
+                  value={newTeamText}
+                  onChange={(e) => setNewTeamText(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter' && newTeamText.trim()) {
+                      const val = newTeamText.trim();
+                      setMissions((prev) =>
+                        prev.map((m) =>
+                          m.id === activeMission.id
+                            ? { ...m, teamMembers: [...(m.teamMembers || []), val] }
+                            : m
+                        )
+                      );
+                      setNewTeamText('');
+                    }
+                  }}
+                  placeholder="Team member name..."
+                  className="flex-1 px-3 py-2 rounded-xl bg-tg-surface border border-tg-border/15 text-xs focus:outline-none focus:border-tg-blue/50"
+                />
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (!newTeamText.trim()) return;
+                    const val = newTeamText.trim();
+                    setMissions((prev) =>
+                      prev.map((m) =>
+                        m.id === activeMission.id
+                          ? { ...m, teamMembers: [...(m.teamMembers || []), val] }
+                          : m
+                      )
+                    );
+                    setNewTeamText('');
+                  }}
+                  className="px-3 py-2 rounded-xl bg-tg-blue text-white text-xs font-semibold"
+                >
+                  Add
+                </button>
+              </div>
+              {(activeMission.teamMembers || []).length > 0 && (
+                <div className="flex flex-wrap gap-1.5">
+                  {(activeMission.teamMembers || []).map((member, i) => (
+                    <span
+                      key={i}
+                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-tg-blue/10 text-tg-blue text-xs"
+                    >
+                      <span>{member}</span>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setMissions((prev) =>
+                            prev.map((m) =>
+                              m.id === activeMission.id
+                                ? { ...m, teamMembers: (m.teamMembers || []).filter((_, idx) => idx !== i) }
+                                : m
+                            )
+                          )
+                        }
+                        className="hover:text-rose-500"
+                      >
+                        ×
+                      </button>
+                    </span>
+                  ))}
+                </div>
+              )}
+            </div>
+
+            <div className="space-y-2 pt-2 border-t border-tg-border/10">
+              <p className="text-[11px] font-semibold text-tg-text-secondary">Meet Who (Site Staff)</p>
             <div className="flex gap-2">
               <input
                 type="text"
@@ -832,6 +912,7 @@ Rough Issues: ${activeMission.issues || 'none'}`;
                 className="w-full px-3 py-2 rounded-xl bg-tg-surface border border-tg-border/15 text-xs focus:outline-none focus:border-tg-blue/50"
               />
             </div>
+          </div>
           </div>
           )}
 

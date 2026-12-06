@@ -27,6 +27,7 @@ interface PipelineInput {
   history: Array<{ role: 'user' | 'assistant'; content: string }>;
   apiKey: string;
   onProgress?: (steps: IntelligenceStep[], intent?: IntentAnalysis) => void;
+  onToken?: (partialText: string) => void;
 }
 
 interface PipelineResult {
@@ -37,6 +38,8 @@ interface PipelineResult {
 
 const GEMINI_ENDPOINT =
   'https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent';
+const GEMINI_STREAM_ENDPOINT =
+  'https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:streamGenerateContent?alt=sse';
 
 async function callGemini(
   apiKey: string,
@@ -74,6 +77,77 @@ async function callGemini(
     throw new Error('Empty response from Gemini');
   }
   return text;
+}
+
+async function callGeminiStream(
+  apiKey: string,
+  contents: Array<{ role: string; parts: Array<{ text: string }> }>,
+  systemInstruction: string | undefined,
+  temperature: number,
+  onToken?: (partialText: string) => void
+): Promise<string> {
+  if (!onToken) {
+    return callGemini(apiKey, contents, systemInstruction, temperature);
+  }
+
+  const body: Record<string, unknown> = {
+    contents,
+    generationConfig: { temperature },
+  };
+  if (systemInstruction) {
+    body.systemInstruction = { parts: [{ text: systemInstruction }] };
+  }
+
+  const res = await fetch(`${GEMINI_STREAM_ENDPOINT}&key=${encodeURIComponent(apiKey)}`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+  });
+
+  if (!res.ok) {
+    const errText = await res.text().catch(() => res.statusText);
+    throw new Error(`Gemini API error (${res.status}): ${errText}`);
+  }
+
+  const reader = res.body?.getReader();
+  if (!reader) {
+    return callGemini(apiKey, contents, systemInstruction, temperature);
+  }
+
+  const decoder = new TextDecoder();
+  let buffer = '';
+  let fullText = '';
+
+  while (true) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    buffer += decoder.decode(value, { stream: true });
+
+    const lines = buffer.split('\n');
+    buffer = lines.pop() ?? '';
+
+    for (const line of lines) {
+      const trimmed = line.trim();
+      if (!trimmed.startsWith('data:')) continue;
+      const jsonStr = trimmed.slice(5).trim();
+      if (!jsonStr || jsonStr === '[DONE]') continue;
+      try {
+        const chunk = JSON.parse(jsonStr);
+        const delta = chunk?.candidates?.[0]?.content?.parts?.[0]?.text;
+        if (typeof delta === 'string' && delta.length > 0) {
+          fullText += delta;
+          onToken(fullText);
+        }
+      } catch {
+        // Ignore partial/malformed SSE chunk
+      }
+    }
+  }
+
+  if (!fullText) {
+    throw new Error('Empty response from Gemini');
+  }
+  return fullText;
 }
 
 async function classifyIntent(
@@ -161,6 +235,7 @@ export async function runIntelligencePipeline({
   history,
   apiKey,
   onProgress,
+  onToken,
 }: PipelineInput): Promise<PipelineResult> {
   const steps: IntelligenceStep[] = [
     { id: 'intent', label: 'Understanding question', status: 'running' },
@@ -185,7 +260,7 @@ export async function runIntelligencePipeline({
     steps.push({ id: 'respond', label: 'Preparing response', status: 'running' });
     onProgress?.([...steps], intent);
 
-    const reply = await callGemini(
+    const reply = await callGeminiStream(
       apiKey,
       [
         ...historyContents,
@@ -195,7 +270,8 @@ export async function runIntelligencePipeline({
         },
       ],
       VISUAL_RESPONSE_SYSTEM_PROMPT,
-      0.5
+      0.5,
+      onToken
     );
 
     steps[steps.length - 1] = {
@@ -283,11 +359,12 @@ User question: ${query}
 Verified analysis:
 ${verifiedNotes}`;
 
-  const reply = await callGemini(
+  const reply = await callGeminiStream(
     apiKey,
     [{ role: 'user', parts: [{ text: synthesisPrompt }] }],
     VISUAL_RESPONSE_SYSTEM_PROMPT,
-    0.4
+    0.4,
+    onToken
   );
 
   steps[steps.length - 1] = {

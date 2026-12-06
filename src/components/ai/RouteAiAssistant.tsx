@@ -534,6 +534,24 @@ export function RouteAiAssistant() {
 
     try {
       const context = getRouteContext(pathname);
+      let streamStarted = false;
+      let pendingText = '';
+      let rafScheduled = false;
+
+      const flushStream = () => {
+        rafScheduled = false;
+        const textSnapshot = pendingText;
+        setMessages((prev) => {
+          if (!streamStarted) {
+            streamStarted = true;
+            return [...prev, { role: 'assistant', text: textSnapshot }];
+          }
+          const copy = [...prev];
+          copy[copy.length - 1] = { ...copy[copy.length - 1], text: textSnapshot };
+          return copy;
+        });
+      };
+
       const result = await runIntelligencePipeline({
         query,
         context,
@@ -543,16 +561,28 @@ export function RouteAiAssistant() {
         })),
         apiKey,
         onProgress: (steps) => setLiveSteps(steps),
+        onToken: (partial) => {
+          pendingText = partial;
+          if (!rafScheduled) {
+            rafScheduled = true;
+            requestAnimationFrame(flushStream);
+          }
+        },
       });
-      setMessages((prev) => [
-        ...prev,
-        {
+      setMessages((prev) => {
+        const finalMsg: ChatMsg = {
           role: 'assistant',
           text: result.reply,
           intent: result.intent,
           steps: result.steps,
-        },
-      ]);
+        };
+        if (streamStarted && prev[prev.length - 1]?.role === 'assistant') {
+          const copy = [...prev];
+          copy[copy.length - 1] = finalMsg;
+          return copy;
+        }
+        return [...prev, finalMsg];
+      });
       onNewMessage();
     } catch (err) {
       toast(err instanceof Error ? err.message : 'AI request failed', 'error');
@@ -654,11 +684,13 @@ export function RouteAiAssistant() {
                     {m.role === 'assistant'
                       ? (() => {
                           const visual = parseVisualResponse(m.text);
-                          return visual ? (
-                            <VisualRenderer response={visual} renderMarkdown={renderFormattedMessage} />
-                          ) : (
-                            renderFormattedMessage(m.text)
-                          );
+                          if (visual) {
+                            return <VisualRenderer response={visual} renderMarkdown={renderFormattedMessage} />;
+                          }
+                          if (loading && idx === messages.length - 1 && m.text.trimStart().startsWith('{')) {
+                            return <span className="text-tg-text-hint italic">Generating visual...</span>;
+                          }
+                          return renderFormattedMessage(m.text);
                         })()
                       : m.text}
                     {m.role === 'assistant' && m.steps && m.steps.length > 0 && (

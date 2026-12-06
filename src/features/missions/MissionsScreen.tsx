@@ -39,10 +39,18 @@ interface MissionItem {
   activities?: string[];
   achieved?: string;
   issues?: string;
+  bannerUrl?: string;
   createdAt: number;
 }
 
+interface MissionChannel {
+  channelId: number;
+  accessHash: string;
+  title: string;
+}
+
 const MISSIONS_KEY = 'tg_missions_v1';
+const MISSION_CHANNEL_KEY = 'tg_mission_channel_v1';
 
 export default function MissionsScreen() {
   const navigate = useNavigate();
@@ -83,6 +91,16 @@ export default function MissionsScreen() {
   }, [province]);
   const [budgetCode, setBudgetCode] = useState('');
   const [notes, setNotes] = useState('');
+  const [bannerUrl, setBannerUrl] = useState('');
+  const [missionChannel, setMissionChannel] = useState<MissionChannel | null>(() => {
+    try {
+      const raw = localStorage.getItem(MISSION_CHANNEL_KEY);
+      return raw ? (JSON.parse(raw) as MissionChannel) : null;
+    } catch {
+      return null;
+    }
+  });
+  const [creatingChannel, setCreatingChannel] = useState(false);
   const [newTaskText, setNewTaskText] = useState('');
   const [newPersonText, setNewPersonText] = useState('');
   const [newActivityText, setNewActivityText] = useState('');
@@ -306,6 +324,7 @@ Rough Issues: ${activeMission.issues || 'none'}`;
       dateRange: dateRange.trim() || new Date().toLocaleDateString(),
       budgetCode: budgetCode.trim() || undefined,
       notes: notes.trim() || undefined,
+      bannerUrl: bannerUrl || undefined,
       tasks: [],
       createdAt: Date.now(),
     };
@@ -318,7 +337,36 @@ Rough Issues: ${activeMission.issues || 'none'}`;
     setDateRange('');
     setBudgetCode('');
     setNotes('');
+    setBannerUrl('');
     toast('Mission created!', 'success');
+  };
+
+  const handleCreateMissionChannel = async () => {
+    setCreatingChannel(true);
+    try {
+      const res = await mtprotoCall<{
+        chats?: Array<{ id: number; access_hash?: string; title?: string }>;
+      }>('channels.createChannel', {
+        broadcast: true,
+        title: 'Missions Storage',
+        about: 'Telegram channel for storing Mission banners and reports',
+      });
+      const created = res?.chats?.[0];
+      if (created?.id && created?.access_hash) {
+        const ch: MissionChannel = {
+          channelId: created.id,
+          accessHash: created.access_hash,
+          title: created.title || 'Missions Storage',
+        };
+        setMissionChannel(ch);
+        localStorage.setItem(MISSION_CHANNEL_KEY, JSON.stringify(ch));
+        toast(`Created channel "${ch.title}"!`, 'success');
+      }
+    } catch {
+      toast('Failed to create mission channel', 'error');
+    } finally {
+      setCreatingChannel(false);
+    }
   };
 
   const handleAddTask = () => {
@@ -428,6 +476,29 @@ Rough Issues: ${activeMission.issues || 'none'}`;
 
       {createOpen ? (
         <div className="p-4 space-y-3 flex-1 overflow-y-auto scrollbar-hide pb-24 md:pb-6">
+          <label className="block rounded-2xl border border-dashed border-tg-border/40 bg-tg-surface/60 overflow-hidden cursor-pointer">
+            {bannerUrl ? (
+              <img src={bannerUrl} alt="Mission banner" className="w-full h-36 object-cover" />
+            ) : (
+              <div className="h-24 flex items-center justify-center text-xs text-tg-text-hint">
+                + Tap to add Mission Banner Image
+              </div>
+            )}
+            <input
+              type="file"
+              accept="image/*"
+              className="hidden"
+              onChange={(e) => {
+                const file = e.target.files?.[0];
+                if (!file) return;
+                const reader = new FileReader();
+                reader.onload = () => {
+                  if (typeof reader.result === 'string') setBannerUrl(reader.result);
+                };
+                reader.readAsDataURL(file);
+              }}
+            />
+          </label>
           <input
             type="text"
             value={title}
@@ -509,6 +580,13 @@ Rough Issues: ${activeMission.issues || 'none'}`;
         </div>
       ) : activeMission ? (
         <div className="p-4 space-y-4 flex-1 overflow-y-auto scrollbar-hide pb-24 md:pb-6">
+          {activeMission.bannerUrl && (
+            <img
+              src={activeMission.bannerUrl}
+              alt={activeMission.title}
+              className="w-full h-40 object-cover rounded-2xl border border-tg-border/15"
+            />
+          )}
           <div className="rounded-2xl bg-tg-surface border border-tg-border/15 p-3.5 space-y-2">
             <div className="flex flex-wrap items-center gap-3 text-xs text-tg-text-secondary">
               <span className="flex items-center gap-1">
@@ -899,15 +977,31 @@ Rough Issues: ${activeMission.issues || 'none'}`;
         </div>
       ) : (
         <div className="p-4 space-y-3 flex-1 overflow-y-auto scrollbar-hide pb-24 md:pb-6">
-          <div className="relative">
-            <Search className="w-4 h-4 text-tg-text-hint absolute left-3 top-1/2 -translate-y-1/2" />
-            <input
-              type="text"
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              placeholder="Search missions..."
-              className="w-full pl-9 pr-3 py-2 rounded-xl bg-tg-surface border border-tg-border/15 text-xs text-tg-text placeholder:text-tg-text-hint focus:outline-none focus:border-tg-blue/50"
-            />
+          <div className="flex items-center gap-2">
+            <div className="relative flex-1">
+              <Search className="w-4 h-4 text-tg-text-hint absolute left-3 top-1/2 -translate-y-1/2" />
+              <input
+                type="text"
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                placeholder="Search missions..."
+                className="w-full pl-9 pr-3 py-2 rounded-xl bg-tg-surface border border-tg-border/15 text-xs text-tg-text placeholder:text-tg-text-hint focus:outline-none focus:border-tg-blue/50"
+              />
+            </div>
+            {!missionChannel ? (
+              <button
+                type="button"
+                disabled={creatingChannel}
+                onClick={() => void handleCreateMissionChannel()}
+                className="px-3 py-2 rounded-xl bg-tg-surface border border-tg-border/20 text-xs font-semibold text-tg-text hover:border-tg-blue/40 whitespace-nowrap disabled:opacity-50"
+              >
+                {creatingChannel ? 'Creating...' : '+ Channel'}
+              </button>
+            ) : (
+              <span className="px-2.5 py-1.5 rounded-xl bg-tg-blue/10 text-tg-blue text-[11px] font-semibold whitespace-nowrap">
+                ✓ {missionChannel.title}
+              </span>
+            )}
           </div>
 
           {filtered.length === 0 ? (

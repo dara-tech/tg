@@ -127,9 +127,11 @@ export default function MissionsScreen() {
   const [creatingChannel, setCreatingChannel] = useState(false);
   const dialogs = useDialogsStore((s) => s.dialogs);
   const telegramUsers = useMemo(
-    () => dialogs.filter((d) => d.peerType === 'user').slice(0, 12),
+    () => dialogs.filter((d) => d.peerType === 'user'),
     [dialogs]
   );
+  const [teamModalOpen, setTeamModalOpen] = useState(false);
+  const [teamSearch, setTeamSearch] = useState('');
 
   const [newTaskText, setNewTaskText] = useState('');
   const [newPersonText, setNewPersonText] = useState('');
@@ -839,7 +841,19 @@ Rough Issues: ${activeMission.issues || 'none'}`;
           {activeSection === 'people' && (
           <div className="space-y-3">
             <div className="space-y-2">
-              <p className="text-[11px] font-semibold text-tg-text-secondary">Team (Who Came)</p>
+              <div className="flex items-center justify-between">
+                <p className="text-[11px] font-semibold text-tg-text-secondary">Team (Who Came)</p>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setTeamSearch('');
+                    setTeamModalOpen(true);
+                  }}
+                  className="px-2.5 py-1 rounded-xl bg-tg-blue/10 text-tg-blue text-[11px] font-semibold"
+                >
+                  + From Telegram
+                </button>
+              </div>
               <div className="flex gap-2">
                 <input
                   type="text"
@@ -909,41 +923,6 @@ Rough Issues: ${activeMission.issues || 'none'}`;
                       </span>
                     );
                   })}
-                </div>
-              )}
-              {telegramUsers.length > 0 && (
-                <div className="space-y-1 pt-1">
-                  <p className="text-[11px] text-tg-text-hint">Quick-add from Telegram:</p>
-                  <div className="flex flex-wrap gap-1.5">
-                    {telegramUsers.map((u) => (
-                      <button
-                        key={u.id}
-                        type="button"
-                        onClick={() => {
-                          const exists = (activeMission.teamMembers || []).some(
-                            (t) => (typeof t === 'string' ? t : t.name) === u.title
-                          );
-                          if (exists) return;
-                          const badge: PersonBadge = {
-                            name: u.title,
-                            avatarLetters: u.avatarLetters,
-                            avatarColor: u.avatarColor,
-                          };
-                          setMissions((prev) =>
-                            prev.map((m) =>
-                              m.id === activeMission.id
-                                ? { ...m, teamMembers: [...(m.teamMembers || []), badge] }
-                                : m
-                            )
-                          );
-                        }}
-                        className="inline-flex items-center gap-1.5 pl-1 pr-2.5 py-1 rounded-full bg-tg-surface border border-tg-border/15 text-[11px] hover:border-tg-blue/40"
-                      >
-                        <Avatar letters={u.avatarLetters} color={u.avatarColor} size={18} />
-                        <span>+ {u.title}</span>
-                      </button>
-                    ))}
-                  </div>
                 </div>
               )}
             </div>
@@ -1313,6 +1292,67 @@ Rough Issues: ${activeMission.issues || 'none'}`;
               })}
             </div>
           )}
+        </div>
+      )}
+
+      {teamModalOpen && activeMission && (
+        <div className="fixed inset-0 z-50 bg-black/50 backdrop-blur-xs flex items-center justify-center p-4">
+          <div className="w-full max-w-md rounded-2xl bg-tg-bg border border-tg-border/20 p-4 space-y-3 shadow-xl">
+            <div className="flex items-center justify-between">
+              <h2 className="text-sm font-bold">Select Team from Telegram</h2>
+              <button type="button" onClick={() => setTeamModalOpen(false)} aria-label="Close">
+                <X className="w-4 h-4 text-tg-text-secondary" />
+              </button>
+            </div>
+            <div className="relative">
+              <Search className="w-4 h-4 text-tg-text-hint absolute left-3 top-1/2 -translate-y-1/2" />
+              <input
+                type="text"
+                value={teamSearch}
+                onChange={(e) => setTeamSearch(e.target.value)}
+                placeholder="Search Telegram contacts..."
+                className="w-full pl-9 pr-3 py-2 rounded-xl bg-tg-surface border border-tg-border/15 text-xs focus:outline-none focus:border-tg-blue/50"
+              />
+            </div>
+            <div className="max-h-72 overflow-y-auto space-y-1.5">
+              {telegramUsers
+                .filter((u) => u.title.toLowerCase().includes(teamSearch.trim().toLowerCase()))
+                .map((u) => {
+                  const added = (activeMission.teamMembers || []).some(
+                    (t) => (typeof t === 'string' ? t : t.name) === u.title
+                  );
+                  return (
+                    <button
+                      key={u.id}
+                      type="button"
+                      onClick={() => {
+                        if (added) return;
+                        const badge: PersonBadge = {
+                          name: u.title,
+                          avatarLetters: u.avatarLetters,
+                          avatarColor: u.avatarColor,
+                        };
+                        setMissions((prev) =>
+                          prev.map((m) =>
+                            m.id === activeMission.id
+                              ? { ...m, teamMembers: [...(m.teamMembers || []), badge] }
+                              : m
+                          )
+                        );
+                        toast(`Added ${u.title}`, 'success');
+                      }}
+                      className="w-full flex items-center justify-between gap-2 p-2 rounded-xl bg-tg-surface border border-tg-border/15 text-left hover:border-tg-blue/40"
+                    >
+                      <div className="flex items-center gap-2.5 min-w-0">
+                        <Avatar letters={u.avatarLetters} color={u.avatarColor} size={28} />
+                        <span className="text-xs font-medium truncate">{u.title}</span>
+                      </div>
+                      {added && <Check className="w-4 h-4 text-tg-blue shrink-0" />}
+                    </button>
+                  );
+                })}
+            </div>
+          </div>
         </div>
       )}
     </div>

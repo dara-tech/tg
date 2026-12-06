@@ -20,6 +20,7 @@ import {
 import { call as mtprotoCall } from '@/core/telegram/mtproto.client';
 import { useUIStore } from '@/store/ui.store';
 import { toast } from '@/components/ui/Toast';
+import nchadsContacts from '@/features/nchads/nchadsContacts.json';
 
 interface MissionTask {
   id: string;
@@ -57,8 +58,26 @@ export default function MissionsScreen() {
   const [createOpen, setCreateOpen] = useState(false);
 
   const [title, setTitle] = useState('');
-  const [location, setLocation] = useState('');
+  const [province, setProvince] = useState('');
+  const [site, setSite] = useState('');
   const [dateRange, setDateRange] = useState('');
+
+  const provinces = useMemo(() => {
+    const set = new Set<string>();
+    for (const c of nchadsContacts as Array<{ province?: string }>) {
+      if (c.province) set.add(c.province);
+    }
+    return Array.from(set).sort();
+  }, []);
+
+  const sitesForProvince = useMemo(() => {
+    if (!province) return [];
+    const set = new Set<string>();
+    for (const c of nchadsContacts as Array<{ province?: string; siteCode?: string }>) {
+      if (c.province === province && c.siteCode) set.add(c.siteCode);
+    }
+    return Array.from(set).sort();
+  }, [province]);
   const [budgetCode, setBudgetCode] = useState('');
   const [notes, setNotes] = useState('');
   const [newTaskText, setNewTaskText] = useState('');
@@ -194,10 +213,18 @@ ${checklistSummary || 'No items'}`;
       toast('Mission title is required', 'error');
       return;
     }
+    if (!province) {
+      toast('Please select a province', 'error');
+      return;
+    }
+    if (sitesForProvince.length > 0 && !site) {
+      toast('Please select a valid site for this province', 'error');
+      return;
+    }
     const item: MissionItem = {
       id: `m_${Date.now()}`,
       title: title.trim(),
-      location: location.trim() || 'Onsite',
+      location: site ? `${province} · ${site}` : province,
       dateRange: dateRange.trim() || new Date().toLocaleDateString(),
       budgetCode: budgetCode.trim() || undefined,
       notes: notes.trim() || undefined,
@@ -208,7 +235,8 @@ ${checklistSummary || 'No items'}`;
     setCreateOpen(false);
     setSelectedId(item.id);
     setTitle('');
-    setLocation('');
+    setProvince('');
+    setSite('');
     setDateRange('');
     setBudgetCode('');
     setNotes('');
@@ -321,22 +349,55 @@ ${checklistSummary || 'No items'}`;
             placeholder="Mission title (e.g. Onsite PDCA, Training, DQA)"
             className="w-full px-3.5 py-2.5 rounded-xl bg-tg-surface border border-tg-border/15 text-xs focus:outline-none focus:border-tg-blue/50"
           />
-          <div className="grid grid-cols-2 gap-2">
-            <input
-              type="text"
-              value={location}
-              onChange={(e) => setLocation(e.target.value)}
-              placeholder="Location / Province"
-              className="px-3.5 py-2.5 rounded-xl bg-tg-surface border border-tg-border/15 text-xs focus:outline-none focus:border-tg-blue/50"
-            />
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+            <select
+              value={province}
+              onChange={(e) => {
+                setProvince(e.target.value);
+                setSite('');
+              }}
+              className="px-3.5 py-2.5 rounded-xl bg-tg-surface border border-tg-border/15 text-xs text-tg-text focus:outline-none focus:border-tg-blue/50"
+            >
+              <option value="">Select Province...</option>
+              {provinces.map((p) => (
+                <option key={p} value={p}>
+                  {p}
+                </option>
+              ))}
+            </select>
+
+            {sitesForProvince.length > 0 ? (
+              <select
+                value={site}
+                onChange={(e) => setSite(e.target.value)}
+                className="px-3.5 py-2.5 rounded-xl bg-tg-surface border border-tg-border/15 text-xs text-tg-text focus:outline-none focus:border-tg-blue/50"
+              >
+                <option value="">Select Site...</option>
+                {sitesForProvince.map((s) => (
+                  <option key={s} value={s}>
+                    {s}
+                  </option>
+                ))}
+              </select>
+            ) : (
+              <input
+                type="text"
+                value={dateRange}
+                onChange={(e) => setDateRange(e.target.value)}
+                placeholder="Date (e.g. Dec 7–11)"
+                className="px-3.5 py-2.5 rounded-xl bg-tg-surface border border-tg-border/15 text-xs focus:outline-none focus:border-tg-blue/50"
+              />
+            )}
+          </div>
+          {sitesForProvince.length > 0 && (
             <input
               type="text"
               value={dateRange}
               onChange={(e) => setDateRange(e.target.value)}
               placeholder="Date (e.g. Dec 7–11)"
-              className="px-3.5 py-2.5 rounded-xl bg-tg-surface border border-tg-border/15 text-xs focus:outline-none focus:border-tg-blue/50"
+              className="w-full px-3.5 py-2.5 rounded-xl bg-tg-surface border border-tg-border/15 text-xs focus:outline-none focus:border-tg-blue/50"
             />
-          </div>
+          )}
           <input
             type="text"
             value={budgetCode}

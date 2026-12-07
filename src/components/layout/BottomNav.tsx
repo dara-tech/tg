@@ -109,7 +109,8 @@ export function BottomNav() {
     pathname.startsWith('/camera') ||
     pathname.startsWith('/photography') ||
     pathname.startsWith('/ask-ai') ||
-    pathname.startsWith('/nchads-contacts');
+    pathname.startsWith('/nchads-contacts') ||
+    pathname.startsWith('/notes');
 
   useEffect(() => {
     const onShow = () => setKeyboardOpen(true);

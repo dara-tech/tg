@@ -22,6 +22,7 @@ interface StoreProduct {
   category: string;
   stock: number;
   description?: string;
+  imageUrl?: string;
 }
 
 interface StoreChannel {
@@ -66,7 +67,28 @@ export default function StoreScreen() {
   const [catInput, setCatInput] = useState('General');
   const [stock, setStock] = useState('10');
   const [desc, setDesc] = useState('');
+  const [imageUrl, setImageUrl] = useState('');
   const [saving, setSaving] = useState(false);
+
+  const compressImage = (file: File): Promise<string> =>
+    new Promise((resolve) => {
+      const reader = new FileReader();
+      reader.onload = () => {
+        const img = new Image();
+        img.onload = () => {
+          const maxW = 240;
+          const scale = Math.min(1, maxW / img.width);
+          const canvas = document.createElement('canvas');
+          canvas.width = Math.round(img.width * scale);
+          canvas.height = Math.round(img.height * scale);
+          const ctx = canvas.getContext('2d');
+          ctx?.drawImage(img, 0, 0, canvas.width, canvas.height);
+          resolve(canvas.toDataURL('image/jpeg', 0.55));
+        };
+        img.src = String(reader.result || '');
+      };
+      reader.readAsDataURL(file);
+    });
 
   const activeStore = useMemo(
     () => stores.find((s) => s.id === selectedChannelId) || stores[0] || null,
@@ -113,6 +135,7 @@ export default function StoreScreen() {
                 category: obj.category || 'General',
                 stock: Number(obj.stock) ?? 1,
                 description: obj.description,
+                imageUrl: obj.imageUrl,
               });
             }
           } catch {
@@ -164,6 +187,7 @@ export default function StoreScreen() {
         category: catInput.trim() || 'General',
         stock: Number(stock) || 1,
         description: desc.trim() || undefined,
+        imageUrl: imageUrl || undefined,
       };
       if (editingProduct?.msgId) {
         await mtprotoCall('messages.editMessage', {
@@ -185,6 +209,7 @@ export default function StoreScreen() {
       setName('');
       setPrice('');
       setDesc('');
+      setImageUrl('');
       void loadProducts(activeStore);
     } catch {
       toast('Failed to save product to Telegram', 'error');
@@ -241,6 +266,7 @@ export default function StoreScreen() {
               setCatInput('General');
               setStock('10');
               setDesc('');
+              setImageUrl('');
               setAddOpen(true);
             }}
             className="w-9 h-9 rounded-full bg-tg-blue text-white flex items-center justify-center active:scale-95 transition-transform"
@@ -336,7 +362,14 @@ export default function StoreScreen() {
                 key={p.id}
                 className="rounded-2xl bg-tg-surface border border-tg-border/15 p-3 flex flex-col justify-between gap-2"
               >
-                <div className="space-y-1">
+                <div className="space-y-1.5">
+                  {p.imageUrl && (
+                    <img
+                      src={p.imageUrl}
+                      alt={p.name}
+                      className="w-full h-28 object-cover rounded-xl"
+                    />
+                  )}
                   <div className="flex items-center justify-between gap-1">
                     <span className="text-[10px] px-2 py-0.5 rounded-full bg-tg-blue/10 text-tg-blue font-medium">
                       {p.category}
@@ -360,6 +393,7 @@ export default function StoreScreen() {
                         setCatInput(p.category);
                         setStock(String(p.stock));
                         setDesc(p.description || '');
+                        setImageUrl(p.imageUrl || '');
                         setAddOpen(true);
                       }}
                       className="p-1.5 rounded-lg bg-tg-bg text-tg-text-secondary hover:text-tg-blue"
@@ -463,6 +497,26 @@ export default function StoreScreen() {
                 <X className="w-4 h-4 text-tg-text-secondary" />
               </button>
             </div>
+            <label className="block rounded-xl border border-dashed border-tg-border/40 bg-tg-surface/60 overflow-hidden cursor-pointer">
+              {imageUrl ? (
+                <img src={imageUrl} alt="Product" className="w-full h-28 object-cover" />
+              ) : (
+                <div className="h-20 flex items-center justify-center text-xs text-tg-text-hint">
+                  + Tap to add Product Image
+                </div>
+              )}
+              <input
+                type="file"
+                accept="image/*"
+                className="hidden"
+                onChange={async (e) => {
+                  const file = e.target.files?.[0];
+                  if (!file) return;
+                  const compressed = await compressImage(file);
+                  setImageUrl(compressed);
+                }}
+              />
+            </label>
             <input
               type="text"
               value={name}

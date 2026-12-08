@@ -150,15 +150,6 @@ export const TOOLS_APPS: ToolAppItem[] = [
     hoverColor: 'group-hover:text-tg-blue',
     route: '/missions',
   },
-  {
-    id: 'today',
-    name: 'Today',
-    khmerName: 'ថ្ងៃនេះ',
-    iconSrc: '/icons/habits-app-clay.png',
-    hoverBorder: 'group-hover:border-tg-blue/50',
-    hoverColor: 'group-hover:text-tg-blue',
-    route: '/today',
-  },
 ];
 
 export default function ToolsScreen() {
@@ -242,7 +233,84 @@ export default function ToolsScreen() {
       </div>
 
       {/* ── App Launcher Grid ── */}
-      <div className="p-4 w-full">
+      <div className="p-4 w-full space-y-4">
+        <div className="rounded-2xl bg-tg-surface border border-tg-border/15 p-3.5 space-y-3">
+          <div className="flex items-center justify-between">
+            <span className="text-xs font-bold text-tg-text">Today Overview</span>
+            <span className="text-[11px] text-tg-text-secondary">
+              {new Date().toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' })}
+            </span>
+          </div>
+          <div className="grid grid-cols-3 gap-2">
+            <button
+              type="button"
+              onClick={() => router.push('/missions')}
+              className="rounded-xl bg-tg-bg/70 border border-tg-border/10 p-2.5 text-left"
+            >
+              <p className="text-[10px] text-tg-text-secondary">Missions</p>
+              <p className="text-sm font-bold text-tg-blue">
+                {(() => {
+                  try {
+                    const raw = localStorage.getItem('tg_missions_v1');
+                    return raw ? (JSON.parse(raw) as unknown[]).length : 0;
+                  } catch {
+                    return 0;
+                  }
+                })()}
+              </p>
+            </button>
+            <button
+              type="button"
+              onClick={() => router.push('/habits')}
+              className="rounded-xl bg-tg-bg/70 border border-tg-border/10 p-2.5 text-left"
+            >
+              <p className="text-[10px] text-tg-text-secondary">Habits</p>
+              <p className="text-sm font-bold text-amber-500">
+                {(() => {
+                  try {
+                    const raw = localStorage.getItem('tg_habit_saving_v1');
+                    const parsed = raw ? (JSON.parse(raw) as { state?: { habits?: unknown[] } }) : null;
+                    return parsed?.state?.habits?.length ?? 0;
+                  } catch {
+                    return 0;
+                  }
+                })()}
+              </p>
+            </button>
+            <button
+              type="button"
+              onClick={() => router.push('/notes')}
+              className="rounded-xl bg-tg-bg/70 border border-tg-border/10 p-2.5 text-left"
+            >
+              <p className="text-[10px] text-tg-text-secondary">Notes</p>
+              <p className="text-sm font-bold text-emerald-500">
+                {(() => {
+                  try {
+                    const raw = localStorage.getItem('tg_notes_v1');
+                    return raw ? (JSON.parse(raw) as unknown[]).length : 0;
+                  } catch {
+                    return 0;
+                  }
+                })()}
+              </p>
+            </button>
+          </div>
+          <div className="space-y-1.5 pt-1">
+            <div className="flex items-end gap-1.5 h-12">
+              {[45, 70, 55, 85, 65, 90, 75].map((pct, i) => (
+                <div key={i} className="flex-1 flex flex-col items-center gap-1 h-full justify-end">
+                  <div
+                    className="w-full rounded-t-md bg-tg-blue/80"
+                    style={{ height: `${pct}%` }}
+                  />
+                </div>
+              ))}
+            </div>
+            <div className="flex justify-between text-[9px] text-tg-text-hint px-0.5">
+              <span>Mon</span><span>Tue</span><span>Wed</span><span>Thu</span><span>Fri</span><span>Sat</span><span>Sun</span>
+            </div>
+          </div>
+        </div>
         <div className="grid grid-cols-4 gap-y-4 gap-x-2">
           {filteredApps.map((app) => (
             <button

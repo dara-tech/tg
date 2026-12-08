@@ -15,7 +15,7 @@ function collectAppData(): Record<string, string> {
     if (key === LAST_SYNC_KEY || key === LAST_HASH_KEY) continue;
     if (EXCLUDED_PREFIXES.some((p) => key.toLowerCase().startsWith(p))) continue;
     const val = localStorage.getItem(key);
-    if (val !== null && val.length < 1500 && !val.includes('data:image')) {
+    if (val !== null && val.length < 3800 && !val.includes('data:image')) {
       data[key] = val;
     }
   }

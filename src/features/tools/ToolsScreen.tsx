@@ -150,15 +150,6 @@ export const TOOLS_APPS: ToolAppItem[] = [
     hoverColor: 'group-hover:text-tg-blue',
     route: '/missions',
   },
-  {
-    id: 'focus',
-    name: 'Focus',
-    khmerName: 'ផ្តោតអារម្មណ៍',
-    iconSrc: '/icons/habits-app-clay.png',
-    hoverBorder: 'group-hover:border-tg-blue/50',
-    hoverColor: 'group-hover:text-tg-blue',
-    route: '/focus',
-  },
 ];
 
 const DAILY_QUOTES = [

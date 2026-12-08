@@ -702,9 +702,18 @@ export function RouteAiAssistant() {
                               </span>
                             );
                           }
+                          const cleanText = m.text
+                            .replace(/```html\s*/gi, '')
+                            .replace(/<br\s*\/?>/gi, '\n')
+                            .replace(/<\/(p|div|li|tr|h[1-6])>/gi, '\n')
+                            .replace(/<[^>]+>/g, '')
+                            .replace(/&nbsp;/gi, ' ')
+                            .replace(/&amp;/gi, '&')
+                            .replace(/&lt;/gi, '<')
+                            .replace(/&gt;/gi, '>');
                           return (
                             <span className="transition-opacity duration-150">
-                              {renderFormattedMessage(m.text)}
+                              {renderFormattedMessage(cleanText)}
                               {isStreamingThis && (
                                 <span className="inline-block w-1.5 h-3.5 ml-1 align-middle rounded-full bg-tg-blue animate-pulse" />
                               )}

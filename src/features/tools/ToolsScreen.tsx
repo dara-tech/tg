@@ -152,9 +152,20 @@ export const TOOLS_APPS: ToolAppItem[] = [
   },
 ];
 
+const DAILY_QUOTES = [
+  'ភាពជោគជ័យកើតចេញពីការខិតខំប្រឹងប្រែងតូចៗជារៀងរាល់ថ្ងៃ។',
+  'ការងារល្អបំផុត គឺការងារដែលធ្វើដោយយកចិត្តទុកដាក់ និងទៀងទាត់។',
+  'រក្សាទម្លាប់ល្អថ្ងៃនេះ ដើម្បីអនាគតកាន់តែប្រសើរ។',
+  'Small consistent steps every day build extraordinary results.',
+  'Focus on progress, not perfection.',
+];
+
 export default function ToolsScreen() {
   const router = useRouter();
   const [searchQuery, setSearchQuery] = useState('');
+  const [dailyQuote] = useState(
+    () => DAILY_QUOTES[Math.floor(Math.random() * DAILY_QUOTES.length)]
+  );
   const disabledApps = useAppManagerStore((s) => s.disabledApps);
   const customIcons = useAppManagerStore((s) => s.customIcons);
 
@@ -241,6 +252,9 @@ export default function ToolsScreen() {
               {new Date().toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' })}
             </span>
           </div>
+          <p className="text-[11px] italic text-tg-text-secondary bg-tg-bg/60 rounded-xl px-3 py-2 border border-tg-border/10">
+            “{dailyQuote}”
+          </p>
           <div className="grid grid-cols-3 gap-2">
             <button
               type="button"

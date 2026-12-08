@@ -150,6 +150,15 @@ export const TOOLS_APPS: ToolAppItem[] = [
     hoverColor: 'group-hover:text-tg-blue',
     route: '/missions',
   },
+  {
+    id: 'dqa',
+    name: 'DQA',
+    khmerName: 'ត្រួតពិនិត្យទិន្នន័យ',
+    iconSrc: '/icons/spending-app-clay.png',
+    hoverBorder: 'group-hover:border-tg-blue/50',
+    hoverColor: 'group-hover:text-tg-blue',
+    route: '/dqa',
+  },
 ];
 
 const DAILY_QUOTES = [

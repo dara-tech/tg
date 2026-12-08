@@ -687,10 +687,29 @@ export function RouteAiAssistant() {
                           if (visual) {
                             return <VisualRenderer response={visual} renderMarkdown={renderFormattedMessage} />;
                           }
-                          if (loading && idx === messages.length - 1 && m.text.trimStart().startsWith('{')) {
-                            return <span className="text-tg-text-hint italic">Generating visual...</span>;
+                          const trimmed = m.text.trimStart();
+                          const isStreamingThis = loading && idx === messages.length - 1;
+                          const looksLikeStructured =
+                            trimmed.startsWith('{') ||
+                            trimmed.startsWith('```json') ||
+                            trimmed.startsWith('<html') ||
+                            trimmed.startsWith('<!DOCTYPE');
+                          if (isStreamingThis && looksLikeStructured) {
+                            return (
+                              <span className="inline-flex items-center gap-1.5 text-tg-text-hint italic animate-pulse">
+                                <span className="w-2 h-2 rounded-full bg-tg-blue animate-ping" />
+                                <span>Preparing visual response...</span>
+                              </span>
+                            );
                           }
-                          return renderFormattedMessage(m.text);
+                          return (
+                            <span className="transition-opacity duration-150">
+                              {renderFormattedMessage(m.text)}
+                              {isStreamingThis && (
+                                <span className="inline-block w-1.5 h-3.5 ml-1 align-middle rounded-full bg-tg-blue animate-pulse" />
+                              )}
+                            </span>
+                          );
                         })()
                       : m.text}
                     {m.role === 'assistant' && m.steps && m.steps.length > 0 && (

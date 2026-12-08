@@ -150,6 +150,15 @@ export const TOOLS_APPS: ToolAppItem[] = [
     hoverColor: 'group-hover:text-tg-blue',
     route: '/missions',
   },
+  {
+    id: 'today',
+    name: 'Today',
+    khmerName: 'ថ្ងៃនេះ',
+    iconSrc: '/icons/habits-app-clay.png',
+    hoverBorder: 'group-hover:border-tg-blue/50',
+    hoverColor: 'group-hover:text-tg-blue',
+    route: '/today',
+  },
 ];
 
 export default function ToolsScreen() {

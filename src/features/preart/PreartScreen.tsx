@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { ChevronLeft, ChevronDown, Loader2, Search } from 'lucide-react';
+import { ChevronLeft, ChevronDown, Loader2, Search, Settings, X } from 'lucide-react';
 import { PreartAuthProvider, usePreartAuth } from './contexts/PreartAuthContext';
 import { siteService, SiteInfo } from './services/preartServices';
 import PreartLoginView from './components/PreartLoginView';
@@ -44,6 +44,24 @@ function PreartShell() {
   });
   const [periodModalOpen, setPeriodModalOpen] = useState(false);
   const [patientSearchOpen, setPatientSearchOpen] = useState(false);
+  const [settingsModalOpen, setSettingsModalOpen] = useState(false);
+  const [enabledModules, setEnabledModules] = useState<Record<string, boolean>>(() => {
+    try {
+      const saved = localStorage.getItem('preart_enabled_modules');
+      return saved ? JSON.parse(saved) : {};
+    } catch {
+      return {};
+    }
+  });
+
+  const isModuleEnabled = (id: PreartModuleId) => enabledModules[id] !== false;
+  const toggleModuleEnabled = (id: PreartModuleId) => {
+    setEnabledModules((prev) => {
+      const next = { ...prev, [id]: prev[id] === false };
+      localStorage.setItem('preart_enabled_modules', JSON.stringify(next));
+      return next;
+    });
+  };
 
   useEffect(() => {
     if (!user) return;
@@ -100,7 +118,16 @@ function PreartShell() {
           </h1>
         )}
 
-        {activeModule === 'patient-360' ? (
+        {activeModule === 'dashboard' ? (
+          <button
+            type="button"
+            onClick={() => setSettingsModalOpen(true)}
+            className="w-9 h-9 rounded-full bg-tg-surface border border-tg-border/15 flex items-center justify-center shadow-xs hover:opacity-80 transition-opacity shrink-0"
+            aria-label="Module Settings"
+          >
+            <Settings className="w-4 h-4 text-tg-text-hint" />
+          </button>
+        ) : activeModule === 'patient-360' ? (
           <button
             type="button"
             onClick={() => setPatientSearchOpen((v) => !v)}
@@ -146,7 +173,11 @@ function PreartShell() {
       <main className="flex-1 min-h-0 overflow-y-auto p-4 pb-[max(env(safe-area-inset-bottom),16px)]">
         <div className="max-w-3xl w-full mx-auto">
         {activeModule === 'dashboard' && (
-          <PreartDashboardModule siteCode={siteCode} onNavigateModule={setActiveModule} />
+          <PreartDashboardModule
+            siteCode={siteCode}
+            onNavigateModule={setActiveModule}
+            enabledModules={enabledModules}
+          />
         )}
         {activeModule === 'patient-360' && (
           <PreartPatient360Module siteCode={siteCode} searchOpen={patientSearchOpen} />
@@ -177,6 +208,55 @@ function PreartShell() {
         onClose={() => setPeriodModalOpen(false)}
         onApply={(p) => setPeriod(p)}
       />
+
+      {settingsModalOpen && (
+        <div
+          className="fixed inset-0 z-50 bg-black/50 backdrop-blur-xs flex items-end sm:items-center justify-center"
+          onClick={() => setSettingsModalOpen(false)}
+        >
+          <div
+            className="w-full sm:max-w-md max-h-[80vh] bg-tg-surface border-t sm:border border-tg-border/15 rounded-t-3xl sm:rounded-2xl flex flex-col overflow-hidden pb-[env(safe-area-inset-bottom)]"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between px-4 py-3.5 border-b border-tg-border/15">
+              <div>
+                <h2 className="text-base font-semibold">Module Settings</h2>
+                <p className="text-xs text-tg-text-hint">Enable or disable modules on home screen</p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setSettingsModalOpen(false)}
+                className="p-1.5 rounded-full hover:bg-tg-bg"
+                aria-label="Close"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            <div className="flex-1 min-h-0 overflow-y-auto divide-y divide-tg-border/10">
+              {MODULES.filter((m) => m.id !== 'dashboard').map((m) => {
+                const active = isModuleEnabled(m.id);
+                return (
+                  <button
+                    key={m.id}
+                    type="button"
+                    onClick={() => toggleModuleEnabled(m.id)}
+                    className="w-full px-4 py-3 flex items-center justify-between text-left hover:bg-tg-bg/60 transition-colors"
+                  >
+                    <span className="text-sm font-medium">{m.label}</span>
+                    <span
+                      className={`w-11 h-6 rounded-full p-0.5 transition-colors flex items-center ${
+                        active ? 'bg-tg-blue justify-end' : 'bg-tg-border/30 justify-start'
+                      }`}
+                    >
+                      <span className="w-5 h-5 rounded-full bg-white shadow-xs" />
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

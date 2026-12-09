@@ -33,9 +33,10 @@ export type PreartModuleId =
 interface Props {
   siteCode: string;
   onNavigateModule: (mod: PreartModuleId) => void;
+  enabledModules?: Record<string, boolean>;
 }
 
-export default function PreartDashboardModule({ siteCode, onNavigateModule }: Props) {
+export default function PreartDashboardModule({ siteCode, onNavigateModule, enabledModules }: Props) {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [indicators, setIndicators] = useState<any[]>([]);
@@ -145,7 +146,9 @@ export default function PreartDashboardModule({ siteCode, onNavigateModule }: Pr
       <div className="space-y-2.5">
         <h3 className="text-sm font-semibold">All Modules</h3>
         <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3">
-          {quickModules.map((m) => (
+          {quickModules
+            .filter((m) => !enabledModules || enabledModules[m.id] !== false)
+            .map((m) => (
             <button
               key={m.id}
               type="button"

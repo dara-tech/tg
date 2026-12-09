@@ -89,27 +89,6 @@ export default function PreartDashboardModule({ siteCode, onNavigateModule }: Pr
 
   return (
     <div className="space-y-5">
-      <div className="flex items-center justify-between">
-        <div>
-          <h2 className="text-lg font-semibold flex items-center gap-2">
-            <Activity className="w-5 h-5 text-tg-blue" />
-            PreART Dashboard
-          </h2>
-          <p className="text-xs text-tg-text-hint">
-            {siteCode ? `Site: ${siteCode}` : 'All Sites Overview'}
-          </p>
-        </div>
-        <button
-          type="button"
-          onClick={loadData}
-          disabled={loading}
-          className="px-3 py-1.5 rounded-xl border border-tg-border/15 text-xs font-medium flex items-center gap-1.5 hover:bg-tg-bg disabled:opacity-50"
-        >
-          <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />
-          Refresh
-        </button>
-      </div>
-
       {error && (
         <div className="rounded-xl border border-red-500/30 bg-red-500/10 px-4 py-3 text-xs text-red-600 dark:text-red-400">
           {error}

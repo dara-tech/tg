@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { ChevronLeft, Loader2, MapPin, X, Check } from 'lucide-react';
+import { ChevronLeft, ChevronDown, Loader2, RefreshCw, X, Check } from 'lucide-react';
 import { PreartAuthProvider, usePreartAuth } from './contexts/PreartAuthContext';
 import { siteService, SiteInfo } from './services/preartServices';
 import PreartLoginView from './components/PreartLoginView';
@@ -71,44 +71,41 @@ function PreartShell() {
 
   return (
     <div className="flex flex-col h-full w-full bg-tg-bg text-tg-text overflow-hidden">
-      <header className="shrink-0 z-20 pt-[env(safe-area-inset-top)] border-b border-tg-border/15 bg-tg-surface/90 backdrop-blur">
-        <div className="flex items-center justify-between gap-2 px-3 py-2.5">
-          <div className="flex items-center gap-1.5 min-w-0">
-            <button
-              type="button"
-              onClick={() =>
-                activeModule === 'dashboard' ? navigate('/tools') : setActiveModule('dashboard')
-              }
-              className="p-1.5 -ml-1 rounded-full hover:bg-tg-bg transition-colors shrink-0"
-              aria-label={activeModule === 'dashboard' ? 'Back to Tools' : 'Back to Dashboard'}
-            >
-              <ChevronLeft className="w-5 h-5" />
-            </button>
-            <div className="min-w-0">
-              <h1 className="text-[15px] font-semibold truncate">
-                {activeModule === 'dashboard'
-                  ? 'PreART'
-                  : MODULES.find((m) => m.id === activeModule)?.label || 'PreART'}
-              </h1>
-              <p className="text-[11px] text-tg-text-hint truncate">
-                {user.fullName || user.username}
-              </p>
-            </div>
-          </div>
+      <header className="shrink-0 z-20 pt-[max(env(safe-area-inset-top),8px)] px-4 py-2.5 flex items-center justify-between gap-2 bg-tg-bg">
+        <button
+          type="button"
+          onClick={() =>
+            activeModule === 'dashboard' ? navigate('/tools') : setActiveModule('dashboard')
+          }
+          className="w-9 h-9 rounded-full bg-tg-surface border border-tg-border/15 flex items-center justify-center shadow-xs hover:opacity-80 transition-opacity shrink-0"
+          aria-label={activeModule === 'dashboard' ? 'Back to Tools' : 'Back to Dashboard'}
+        >
+          <ChevronLeft className="w-5 h-5" />
+        </button>
 
-          <div className="flex items-center gap-1.5 shrink-0">
-            {sites.length > 0 && (
-              <button
-                type="button"
-                onClick={() => setSiteModalOpen(true)}
-                className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-full bg-tg-bg border border-tg-border/15 text-xs font-medium hover:border-tg-blue/40 transition-colors"
-              >
-                <MapPin className="w-3.5 h-3.5 text-tg-blue" />
-                <span>{siteCode || 'All Sites'}</span>
-              </button>
-            )}
-          </div>
-        </div>
+        {activeModule === 'dashboard' ? (
+          <button
+            type="button"
+            onClick={() => setSiteModalOpen(true)}
+            className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-tg-surface border border-tg-border/15 text-xs font-semibold shadow-xs hover:border-tg-blue/40 transition-colors max-w-[180px] truncate"
+          >
+            <span className="truncate">{siteCode || 'All Sites'}</span>
+            <ChevronDown className="w-3.5 h-3.5 text-tg-text-hint shrink-0" />
+          </button>
+        ) : (
+          <h1 className="text-[15px] font-semibold truncate">
+            {MODULES.find((m) => m.id === activeModule)?.label || 'PreART'}
+          </h1>
+        )}
+
+        <button
+          type="button"
+          onClick={() => setSiteModalOpen(true)}
+          className="w-9 h-9 rounded-full bg-tg-surface border border-tg-border/15 flex items-center justify-center shadow-xs hover:opacity-80 transition-opacity shrink-0"
+          aria-label="Select Site"
+        >
+          <RefreshCw className="w-4 h-4 text-tg-text-hint" />
+        </button>
       </header>
 
       <main className="flex-1 min-h-0 overflow-y-auto p-4 pb-[max(env(safe-area-inset-bottom),16px)]">

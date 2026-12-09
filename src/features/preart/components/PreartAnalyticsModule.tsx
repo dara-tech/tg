@@ -102,6 +102,7 @@ export default function PreartAnalyticsModule({ siteCode, period, mode }: Props)
   const runSelected = async (idsToRun?: string[]) => {
     const ids = idsToRun || selectedIds;
     if (mode !== 'visualize' || ids.length === 0) return;
+    if (idsToRun) setSelectedIds(idsToRun);
     setRunning(true);
     setRunResult(null);
     try {
@@ -164,10 +165,17 @@ export default function PreartAnalyticsModule({ siteCode, period, mode }: Props)
           <div className="rounded-2xl border border-tg-border/15 bg-tg-surface divide-y divide-tg-border/10 overflow-hidden">
             {resultRows.slice(0, 50).map((row: any, idx: number) => (
               <div key={idx} className="px-4 py-3 text-xs flex items-center justify-between gap-3">
-                <span className="font-medium truncate">
-                  {row.label || row.name || row.siteName || row.province || `Row ${idx + 1}`}
-                </span>
-                <span className="font-semibold text-tg-blue shrink-0">
+                <div className="min-w-0">
+                  <div className="font-medium truncate">
+                    {row.periodLabel || row.period || row.label || row.name || row.siteName || row.province || row.indicatorId || `Row ${idx + 1}`}
+                  </div>
+                  {(row.male !== undefined || row.female !== undefined) && (
+                    <div className="text-[11px] text-tg-text-hint">
+                      M: {row.male ?? 0} · F: {row.female ?? 0}
+                    </div>
+                  )}
+                </div>
+                <span className="font-semibold text-tg-blue shrink-0 text-sm">
                   {String(row.total ?? row.value ?? row.count ?? '—')}
                 </span>
               </div>

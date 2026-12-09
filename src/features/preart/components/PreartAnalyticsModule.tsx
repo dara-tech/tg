@@ -174,10 +174,19 @@ export default function PreartAnalyticsModule({ siteCode, period, mode }: Props)
     new Set(list.map((it) => String(it.program || '').trim()).filter(Boolean))
   );
 
-  const filteredList =
+  const filteredList = (
     programFilter === 'all'
       ? list
-      : list.filter((it) => String(it.program || '').trim() === programFilter);
+      : list.filter((it) => String(it.program || '').trim() === programFilter)
+  )
+    .slice()
+    .sort((a, b) =>
+      String(a.id || a.indicatorId || '').localeCompare(
+        String(b.id || b.indicatorId || ''),
+        undefined,
+        { numeric: true, sensitivity: 'base' }
+      )
+    );
 
   const PROGRAM_LABELS: Record<string, string> = {
     'adult-child': 'មនុស្សពេញវ័យ និងកុមារ',

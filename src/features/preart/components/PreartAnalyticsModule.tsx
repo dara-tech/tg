@@ -1,13 +1,23 @@
 import React, { useEffect, useState } from 'react';
-import { BarChart3, Globe, FolderOpen, Loader2, RefreshCw, Play, ArrowLeft } from 'lucide-react';
+import { Loader2, Play, ArrowLeft } from 'lucide-react';
 import { analyticsService, visualizeService } from '../services/preartServices';
+import { PreartPeriod } from './PreartPeriodPickerModal';
 
 interface Props {
   siteCode: string;
+  period?: PreartPeriod;
   mode: 'visualize' | 'country-analytics' | 'documents';
 }
 
-export default function PreartAnalyticsModule({ siteCode, mode }: Props) {
+function formatIndicatorLabel(item: any, idx: number): string {
+  const raw = item.label || item.name || item.title;
+  if (raw && String(raw).trim()) return String(raw).trim();
+  const id = String(item.id || item.indicatorId || '');
+  if (!id) return `Item ${idx + 1}`;
+  return id.replace(/_/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase());
+}
+
+export default function PreartAnalyticsModule({ siteCode, period, mode }: Props) {
   const [loading, setLoading] = useState(false);
   const [data, setData] = useState<any>(null);
   const [error, setError] = useState<string | null>(null);
@@ -51,6 +61,9 @@ export default function PreartAnalyticsModule({ siteCode, mode }: Props) {
       const res = await visualizeService.run({
         indicatorId: item.id || item.indicatorId,
         siteCode: siteCode || undefined,
+        periodType: period?.type,
+        year: period?.year,
+        periods: period?.values,
       });
       setRunResult(res);
     } catch (err: any) {
@@ -59,16 +72,6 @@ export default function PreartAnalyticsModule({ siteCode, mode }: Props) {
       setRunning(false);
     }
   };
-
-  const title =
-    mode === 'visualize'
-      ? 'Visualize'
-      : mode === 'country-analytics'
-      ? 'Country Analytics'
-      : 'Documents & Query Reference';
-
-  const Icon =
-    mode === 'visualize' ? BarChart3 : mode === 'country-analytics' ? Globe : FolderOpen;
 
   const list: any[] = Array.isArray(data)
     ? data
@@ -102,7 +105,7 @@ export default function PreartAnalyticsModule({ siteCode, mode }: Props) {
 
         <div className="rounded-2xl border border-tg-border/15 bg-tg-surface p-4 space-y-1">
           <div className="text-sm font-semibold">
-            {selectedIndicator.label || selectedIndicator.name || selectedIndicator.id}
+            {formatIndicatorLabel(selectedIndicator, 0)}
           </div>
           <div className="text-xs text-tg-text-hint">
             Program: {selectedIndicator.program || '—'} · Chapter: {selectedIndicator.chapter || '—'}
@@ -141,22 +144,6 @@ export default function PreartAnalyticsModule({ siteCode, mode }: Props) {
 
   return (
     <div className="space-y-4">
-      <div className="flex items-center justify-between">
-        <h2 className="text-base font-semibold flex items-center gap-2">
-          <Icon className="w-5 h-5 text-violet-500" />
-          {title}
-        </h2>
-        <button
-          type="button"
-          onClick={load}
-          disabled={loading}
-          className="px-3 py-1.5 rounded-xl border border-tg-border/15 text-xs flex items-center gap-1.5"
-        >
-          <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />
-          Refresh
-        </button>
-      </div>
-
       {error && (
         <div className="rounded-xl border border-red-500/30 bg-red-500/10 px-4 py-2.5 text-xs text-red-600 dark:text-red-400">
           {error}
@@ -165,7 +152,7 @@ export default function PreartAnalyticsModule({ siteCode, mode }: Props) {
 
       {loading ? (
         <div className="flex justify-center py-12">
-          <Loader2 className="w-6 h-6 animate-spin text-violet-500" />
+          <Loader2 className="w-6 h-6 animate-spin text-tg-blue" />
         </div>
       ) : list.length > 0 ? (
         <div className="rounded-2xl border border-tg-border/15 bg-tg-surface divide-y divide-tg-border/10 overflow-hidden">
@@ -178,7 +165,7 @@ export default function PreartAnalyticsModule({ siteCode, mode }: Props) {
             >
               <div className="min-w-0">
                 <div className="font-medium text-sm truncate">
-                  {item.label || item.name || item.title || item.id || `Item ${idx + 1}`}
+                  {formatIndicatorLabel(item, idx)}
                 </div>
                 <div className="text-tg-text-hint truncate">
                   {item.description ||
@@ -191,7 +178,7 @@ export default function PreartAnalyticsModule({ siteCode, mode }: Props) {
                 <Play className="w-4 h-4 text-tg-blue shrink-0" />
               ) : (
                 item.value !== undefined && (
-                  <span className="font-semibold text-violet-600 dark:text-violet-400 shrink-0">
+                  <span className="font-semibold text-tg-blue shrink-0">
                     {String(item.value)}
                   </span>
                 )

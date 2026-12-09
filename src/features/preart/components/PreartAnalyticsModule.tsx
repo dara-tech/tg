@@ -17,6 +17,47 @@ function formatIndicatorLabel(item: any, idx: number): string {
   return id.replace(/_/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase());
 }
 
+function buildPeriodObjects(period?: PreartPeriod) {
+  const year = period?.year || new Date().getFullYear();
+  const vals = period?.values?.length ? period.values : [`Q4 ${year}`];
+  const pad = (n: number) => String(n).padStart(2, '0');
+  const lastDay = (y: number, m: number) => new Date(y, m, 0).getDate();
+
+  return vals.map((label) => {
+    const qMatch = /^Q([1-4])\s+(\d{4})$/i.exec(label);
+    if (qMatch) {
+      const q = Number(qMatch[1]);
+      const y = Number(qMatch[2]);
+      if (q === 1) return { label, startDate: `${y}-01-01`, endDate: `${y}-03-31`, previousEndDate: `${y - 1}-12-31` };
+      if (q === 2) return { label, startDate: `${y}-04-01`, endDate: `${y}-06-30`, previousEndDate: `${y}-03-31` };
+      if (q === 3) return { label, startDate: `${y}-07-01`, endDate: `${y}-09-30`, previousEndDate: `${y}-06-30` };
+      return { label, startDate: `${y}-10-01`, endDate: `${y}-12-31`, previousEndDate: `${y}-09-30` };
+    }
+    const yMatch = /^(\d{4})$/.exec(label);
+    if (yMatch) {
+      const y = Number(yMatch[1]);
+      return { label, startDate: `${y}-01-01`, endDate: `${y}-12-31`, previousEndDate: `${y - 1}-12-31` };
+    }
+    const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+    const mMatch = /^([A-Za-z]{3})\s+(\d{4})$/.exec(label);
+    if (mMatch) {
+      const mIdx = months.findIndex((m) => m.toLowerCase() === mMatch[1].toLowerCase()) + 1;
+      const y = Number(mMatch[2]);
+      if (mIdx >= 1) {
+        const prevY = mIdx === 1 ? y - 1 : y;
+        const prevM = mIdx === 1 ? 12 : mIdx - 1;
+        return {
+          label,
+          startDate: `${y}-${pad(mIdx)}-01`,
+          endDate: `${y}-${pad(mIdx)}-${pad(lastDay(y, mIdx))}`,
+          previousEndDate: `${prevY}-${pad(prevM)}-${pad(lastDay(prevY, prevM))}`,
+        };
+      }
+    }
+    return { label, startDate: `${year}-10-01`, endDate: `${year}-12-31`, previousEndDate: `${year}-09-30` };
+  });
+}
+
 export default function PreartAnalyticsModule({ siteCode, period, mode }: Props) {
   const [loading, setLoading] = useState(false);
   const [data, setData] = useState<any>(null);
@@ -61,9 +102,9 @@ export default function PreartAnalyticsModule({ siteCode, period, mode }: Props)
       const res = await visualizeService.run({
         indicatorId: item.id || item.indicatorId,
         siteCode: siteCode || 'ALL',
-        periodType: period?.type,
-        year: period?.year,
-        periods: period?.values,
+        periodType: period?.type || 'quarter',
+        year: period?.year || 2026,
+        periods: buildPeriodObjects(period),
       });
       setRunResult(res);
     } catch (err: any) {

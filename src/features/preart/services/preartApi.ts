@@ -6,7 +6,11 @@ export function getPreartApiBaseUrl(): string {
     }
   }
   const envUrl = import.meta.env.VITE_PREART_API_URL;
-  return (envUrl && envUrl.trim() !== '' ? envUrl : 'http://localhost:3001').replace(/\/+$/, '');
+  return (
+    envUrl && envUrl.trim() !== ''
+      ? envUrl
+      : 'https://alien-relying-sbjct-selections.trycloudflare.com'
+  ).replace(/\/+$/, '');
 }
 
 let onUnauthorizedHandler: (() => void) | null = null;

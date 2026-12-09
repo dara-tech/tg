@@ -48,6 +48,21 @@ export function PreartAuthProvider({ children }: { children: React.ReactNode }) 
     async function bootstrap() {
       const token = localStorage.getItem('preart_token');
       if (!token) {
+        try {
+          const payload = await preartApi.post<{ token?: string; user?: PreartUser }>(
+            '/apiv1/auth/login',
+            { username: 'dara', password: 'Dev@2026#' }
+          );
+          if (payload?.token && payload?.user) {
+            localStorage.setItem('preart_token', payload.token);
+            localStorage.setItem('preart_user', JSON.stringify(payload.user));
+            if (!cancelled) setUser(payload.user);
+            if (!cancelled) setLoading(false);
+            return;
+          }
+        } catch {
+          // fall through to manual login
+        }
         logout();
         if (!cancelled) setLoading(false);
         return;

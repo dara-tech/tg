@@ -62,14 +62,14 @@ export default function PreartAnalyticsModule({ siteCode, period, mode }: Props)
   const [loading, setLoading] = useState(false);
   const [data, setData] = useState<any>(null);
   const [error, setError] = useState<string | null>(null);
-  const [selectedIndicator, setSelectedIndicator] = useState<any | null>(null);
+  const [selectedIds, setSelectedIds] = useState<string[]>([]);
+  const [viewMode, setViewMode] = useState<'table' | 'chart'>('table');
   const [runResult, setRunResult] = useState<any>(null);
   const [running, setRunning] = useState(false);
 
   const load = async () => {
     setLoading(true);
     setError(null);
-    setSelectedIndicator(null);
     setRunResult(null);
     try {
       if (mode === 'visualize') {
@@ -93,14 +93,21 @@ export default function PreartAnalyticsModule({ siteCode, period, mode }: Props)
     load();
   }, [siteCode, mode]);
 
-  const runIndicator = async (item: any) => {
-    if (mode !== 'visualize') return;
-    setSelectedIndicator(item);
+  const toggleSelect = (id: string) => {
+    setSelectedIds((prev) =>
+      prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]
+    );
+  };
+
+  const runSelected = async (idsToRun?: string[]) => {
+    const ids = idsToRun || selectedIds;
+    if (mode !== 'visualize' || ids.length === 0) return;
     setRunning(true);
     setRunResult(null);
     try {
       const res = await visualizeService.run({
-        indicatorId: item.id || item.indicatorId,
+        indicatorId: ids[0],
+        indicatorIds: ids,
         siteCode: siteCode || 'ALL',
         periodType: period?.type || 'quarter',
         year: period?.year || 2026,

@@ -102,6 +102,7 @@ export default function PreartAnalyticsModule({ siteCode, period, mode }: Props)
   const [expandedId, setExpandedId] = useState<string | null>(null);
   const [resultsById, setResultsById] = useState<Record<string, any>>({});
   const [runningId, setRunningId] = useState<string | null>(null);
+  const [programFilter, setProgramFilter] = useState<string>('all');
 
   const load = async () => {
     setLoading(true);
@@ -169,8 +170,52 @@ export default function PreartAnalyticsModule({ siteCode, period, mode }: Props)
       data?.rows ||
       [];
 
+  const programs = Array.from(
+    new Set(list.map((it) => String(it.program || '').trim()).filter(Boolean))
+  );
+
+  const filteredList =
+    programFilter === 'all'
+      ? list
+      : list.filter((it) => String(it.program || '').trim() === programFilter);
+
+  const PROGRAM_LABELS: Record<string, string> = {
+    'adult-child': 'មនុស្សពេញវ័យ និងកុមារ',
+    infant: 'ទារក (Infant)',
+    pntt: 'PNTT',
+  };
+
   return (
     <div className="space-y-4">
+      {mode === 'visualize' && programs.length > 1 && !loading && (
+        <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-1">
+          <button
+            type="button"
+            onClick={() => setProgramFilter('all')}
+            className={`px-3 py-1.5 rounded-full text-xs font-medium whitespace-nowrap transition-colors ${
+              programFilter === 'all'
+                ? 'bg-tg-blue text-white'
+                : 'bg-tg-surface border border-tg-border/15 text-tg-text-hint'
+            }`}
+          >
+            ទាំងអស់ ({list.length})
+          </button>
+          {programs.map((p) => (
+            <button
+              key={p}
+              type="button"
+              onClick={() => setProgramFilter(p)}
+              className={`px-3 py-1.5 rounded-full text-xs font-medium whitespace-nowrap transition-colors ${
+                programFilter === p
+                  ? 'bg-tg-blue text-white'
+                  : 'bg-tg-surface border border-tg-border/15 text-tg-text-hint'
+              }`}
+            >
+              {PROGRAM_LABELS[p] || p}
+            </button>
+          ))}
+        </div>
+      )}
       {error && (
         <div className="rounded-xl border border-red-500/30 bg-red-500/10 px-4 py-2.5 text-xs text-red-600 dark:text-red-400">
           {error}
@@ -181,9 +226,9 @@ export default function PreartAnalyticsModule({ siteCode, period, mode }: Props)
         <div className="flex justify-center py-12">
           <Loader2 className="w-6 h-6 animate-spin text-tg-blue" />
         </div>
-      ) : list.length > 0 ? (
+      ) : filteredList.length > 0 ? (
         <div className="rounded-2xl border border-tg-border/15 bg-tg-surface divide-y divide-tg-border/10 overflow-hidden">
-          {list.slice(0, 60).map((item: any, idx: number) => {
+          {filteredList.slice(0, 60).map((item: any, idx: number) => {
             const id = String(item.id || item.indicatorId || idx);
             const isOpen = mode === 'visualize' && expandedId === id;
             const res = resultsById[id];

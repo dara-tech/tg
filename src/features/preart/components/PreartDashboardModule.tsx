@@ -143,9 +143,8 @@ export default function PreartDashboardModule({ siteCode, onNavigateModule, enab
         </div>
       )}
 
-      <div className="space-y-2.5">
-        <h3 className="text-sm font-semibold">All Modules</h3>
-        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3">
+      <div className="space-y-3">
+        <div className="grid grid-cols-3 gap-3">
           {quickModules
             .filter((m) => !enabledModules || enabledModules[m.id] !== false)
             .map((m) => (
@@ -153,15 +152,14 @@ export default function PreartDashboardModule({ siteCode, onNavigateModule, enab
               key={m.id}
               type="button"
               onClick={() => onNavigateModule(m.id)}
-              className="text-left rounded-2xl border border-tg-border/15 bg-tg-surface p-3.5 hover:border-tg-blue/40 transition-colors group"
+              className="flex flex-col items-center justify-center text-center rounded-2xl border border-tg-border/15 bg-tg-surface p-3.5 hover:border-tg-blue/40 transition-colors group"
             >
-              <div className={`w-9 h-9 rounded-xl bg-gradient-to-br ${m.color} text-white flex items-center justify-center mb-2.5 shadow-sm`}>
+              <div className={`w-12 h-12 rounded-2xl bg-gradient-to-br ${m.color} text-white flex items-center justify-center mb-2 shadow-sm`}>
                 {m.icon}
               </div>
-              <div className="text-sm font-semibold group-hover:text-tg-blue transition-colors">
+              <div className="text-xs font-semibold leading-tight group-hover:text-tg-blue transition-colors line-clamp-1">
                 {m.label}
               </div>
-              <div className="text-[11px] text-tg-text-hint mt-0.5 line-clamp-1">{m.desc}</div>
             </button>
           ))}
         </div>

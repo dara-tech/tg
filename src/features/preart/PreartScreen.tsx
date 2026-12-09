@@ -189,7 +189,7 @@ function PreartShell() {
           <PreartReportsModule siteCode={siteCode} mode={activeModule} />
         )}
         {(activeModule === 'visualize' || activeModule === 'country-analytics' || activeModule === 'documents') && (
-          <PreartAnalyticsModule siteCode={siteCode} mode={activeModule} />
+          <PreartAnalyticsModule siteCode={siteCode} period={period} mode={activeModule} />
         )}
         {activeModule === 'admin' && <PreartAdminModule />}
         </div>

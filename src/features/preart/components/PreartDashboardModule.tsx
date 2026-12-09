@@ -74,18 +74,18 @@ export default function PreartDashboardModule({ siteCode, onNavigateModule, enab
     loadData();
   }, [siteCode]);
 
-  const quickModules: { id: PreartModuleId; label: string; desc: string; icon: React.ReactNode; color: string }[] = [
-    { id: 'patient-360', label: 'Patient 360', desc: 'Search & full patient history', icon: <Users className="w-5 h-5" />, color: 'from-blue-500 to-cyan-500' },
-    { id: 'forms', label: 'Clinical Forms', desc: 'Intake & visit entry', icon: <ClipboardList className="w-5 h-5" />, color: 'from-emerald-500 to-teal-500' },
-    { id: 'lab-app', label: 'Lab App', desc: 'VL, CD4 & lab results', icon: <FlaskConical className="w-5 h-5" />, color: 'from-purple-500 to-indigo-500' },
-    { id: 'vcct', label: 'VCCT', desc: 'Counseling & testing', icon: <HeartPulse className="w-5 h-5" />, color: 'from-rose-500 to-pink-500' },
-    { id: 'pmtct-infant', label: 'PMTCT Infant', desc: 'Mother & infant follow-up', icon: <Baby className="w-5 h-5" />, color: 'from-amber-500 to-orange-500' },
-    { id: 'reports', label: 'Reports', desc: 'Indicators & PNTT/Infant', icon: <FileSpreadsheet className="w-5 h-5" />, color: 'from-sky-500 to-blue-600' },
-    { id: 'dqa', label: 'DQA', desc: 'Data quality audit', icon: <ShieldAlert className="w-5 h-5" />, color: 'from-red-500 to-orange-600' },
-    { id: 'visualize', label: 'Visualize', desc: 'Charts & custom queries', icon: <BarChart3 className="w-5 h-5" />, color: 'from-violet-500 to-purple-600' },
-    { id: 'country-analytics', label: 'Country Analytics', desc: 'National & province ETL', icon: <Globe className="w-5 h-5" />, color: 'from-teal-500 to-emerald-600' },
-    { id: 'documents', label: 'Documents', desc: 'Clinical & system docs', icon: <FolderOpen className="w-5 h-5" />, color: 'from-slate-500 to-zinc-600' },
-    { id: 'admin', label: 'Admin', desc: 'Users, roles & sites', icon: <Settings className="w-5 h-5" />, color: 'from-zinc-600 to-neutral-700' },
+  const quickModules: { id: PreartModuleId; label: string; desc: string; iconUrl: string }[] = [
+    { id: 'patient-360', label: 'Patient 360', desc: 'Search & full patient history', iconUrl: 'https://img.icons8.com/3d-fluency/94/user-group-man-woman.png' },
+    { id: 'forms', label: 'Clinical Forms', desc: 'Intake & visit entry', iconUrl: 'https://img.icons8.com/3d-fluency/94/medical-history.png' },
+    { id: 'lab-app', label: 'Lab App', desc: 'VL, CD4 & lab results', iconUrl: 'https://img.icons8.com/3d-fluency/94/test-tube.png' },
+    { id: 'vcct', label: 'VCCT', desc: 'Counseling & testing', iconUrl: 'https://img.icons8.com/3d-fluency/94/heart-with-pulse.png' },
+    { id: 'pmtct-infant', label: 'PMTCT Infant', desc: 'Mother & infant follow-up', iconUrl: 'https://img.icons8.com/3d-fluency/94/baby.png' },
+    { id: 'reports', label: 'Reports', desc: 'Indicators & PNTT/Infant', iconUrl: 'https://img.icons8.com/3d-fluency/94/combo-chart.png' },
+    { id: 'dqa', label: 'DQA', desc: 'Data quality audit', iconUrl: 'https://img.icons8.com/3d-fluency/94/shield.png' },
+    { id: 'visualize', label: 'Visualize', desc: 'Charts & custom queries', iconUrl: 'https://img.icons8.com/3d-fluency/94/bar-chart.png' },
+    { id: 'country-analytics', label: 'Country Analytics', desc: 'National & province ETL', iconUrl: 'https://img.icons8.com/3d-fluency/94/globe.png' },
+    { id: 'documents', label: 'Documents', desc: 'Clinical & system docs', iconUrl: 'https://img.icons8.com/3d-fluency/94/folder-invoices.png' },
+    { id: 'admin', label: 'Admin', desc: 'Users, roles & sites', iconUrl: 'https://img.icons8.com/3d-fluency/94/settings.png' },
   ];
 
   return (
@@ -154,8 +154,8 @@ export default function PreartDashboardModule({ siteCode, onNavigateModule, enab
               onClick={() => onNavigateModule(m.id)}
               className="flex flex-col items-center justify-center text-center rounded-2xl border border-tg-border/15 bg-tg-surface p-3.5 hover:border-tg-blue/40 transition-colors group"
             >
-              <div className={`w-12 h-12 rounded-2xl bg-gradient-to-br ${m.color} text-white flex items-center justify-center mb-2 shadow-sm`}>
-                {m.icon}
+              <div className="w-12 h-12 rounded-2xl bg-tg-bg flex items-center justify-center mb-2 p-1.5">
+                <img src={m.iconUrl} alt={m.label} className="w-full h-full object-contain" />
               </div>
               <div className="text-xs font-semibold leading-tight group-hover:text-tg-blue transition-colors line-clamp-1">
                 {m.label}

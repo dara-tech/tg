@@ -73,7 +73,7 @@ export const TOOLS_APPS: ToolAppItem[] = [
     id: 'preart',
     name: 'PreART',
     khmerName: 'ប្រព័ន្ធ PreART',
-    iconSrc: '/icons/nchads-contacts.jpg',
+    iconSrc: 'https://img.icons8.com/3d-fluency/94/hospital.png',
     hoverBorder: 'group-hover:border-orange-400/50',
     hoverColor: 'group-hover:text-orange-500',
     route: '/preart',

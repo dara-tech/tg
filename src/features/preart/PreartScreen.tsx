@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { ChevronLeft, ChevronDown, Loader2, RefreshCw } from 'lucide-react';
+import { ChevronLeft, ChevronDown, Loader2, Search } from 'lucide-react';
 import { PreartAuthProvider, usePreartAuth } from './contexts/PreartAuthContext';
 import { siteService, SiteInfo } from './services/preartServices';
 import PreartLoginView from './components/PreartLoginView';
@@ -43,6 +43,7 @@ function PreartShell() {
     values: ['Q4 2026'],
   });
   const [periodModalOpen, setPeriodModalOpen] = useState(false);
+  const [patientSearchOpen, setPatientSearchOpen] = useState(false);
 
   useEffect(() => {
     if (!user) return;
@@ -99,7 +100,22 @@ function PreartShell() {
           </h1>
         )}
 
-        <div className="w-9 h-9 shrink-0" />
+        {activeModule === 'patient-360' ? (
+          <button
+            type="button"
+            onClick={() => setPatientSearchOpen((v) => !v)}
+            className={`w-9 h-9 rounded-full border flex items-center justify-center shadow-xs transition-colors shrink-0 ${
+              patientSearchOpen
+                ? 'bg-tg-blue text-white border-tg-blue'
+                : 'bg-tg-surface border-tg-border/15 hover:opacity-80'
+            }`}
+            aria-label="Search Patients"
+          >
+            <Search className="w-4 h-4" />
+          </button>
+        ) : (
+          <div className="w-9 h-9 shrink-0" />
+        )}
       </header>
 
       {activeModule !== 'dashboard' && (
@@ -132,7 +148,9 @@ function PreartShell() {
         {activeModule === 'dashboard' && (
           <PreartDashboardModule siteCode={siteCode} onNavigateModule={setActiveModule} />
         )}
-        {activeModule === 'patient-360' && <PreartPatient360Module siteCode={siteCode} />}
+        {activeModule === 'patient-360' && (
+          <PreartPatient360Module siteCode={siteCode} searchOpen={patientSearchOpen} />
+        )}
         {activeModule === 'forms' && <PreartClinicalFormsModule siteCode={siteCode} />}
         {activeModule === 'lab-app' && <PreartLabModule siteCode={siteCode} />}
         {activeModule === 'vcct' && <PreartVcctModule siteCode={siteCode} />}

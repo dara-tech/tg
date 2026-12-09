@@ -27,6 +27,7 @@ interface DqaCheckItem {
 
 const API_URL_KEY = 'tg_dqa_api_url_v1';
 const API_TOKEN_KEY = 'tg_dqa_api_token_v1';
+const DEFAULT_API_URL = 'https://alien-relying-sbjct-selections.trycloudflare.com';
 
 const PERIOD_OPTIONS = [
   'All Periods',
@@ -54,8 +55,11 @@ export default function DqaScreen() {
   const [configOpen, setConfigOpen] = useState(false);
   const [siteSearch, setSiteSearch] = useState('');
 
-  const [apiUrl, setApiUrl] = useState(() => localStorage.getItem(API_URL_KEY) || 'http://localhost:5000/api');
+  const [apiUrl, setApiUrl] = useState(() => localStorage.getItem(API_URL_KEY) || DEFAULT_API_URL);
   const [apiToken, setApiToken] = useState(() => localStorage.getItem(API_TOKEN_KEY) || '');
+  const [loginUser, setLoginUser] = useState('');
+  const [loginPass, setLoginPass] = useState('');
+  const [loggingIn, setLoggingIn] = useState(false);
   const [checks, setChecks] = useState<DqaCheckItem[]>(DEMO_CHECKS);
   const [loading, setLoading] = useState(false);
   const [selectedCheck, setSelectedCheck] = useState<DqaCheckItem | null>(null);
@@ -81,7 +85,7 @@ export default function DqaScreen() {
     try {
       const headers: Record<string, string> = {};
       if (apiToken) headers.Authorization = `Bearer ${apiToken}`;
-      const res = await fetch(`${apiUrl.replace(/\/$/, '')}/dqa/summary?siteCode=${encodeURIComponent(siteCode)}`, {
+      const res = await fetch(`${apiUrl.replace(/\/$/, '')}/apiv1/dqa/summary?siteCode=${encodeURIComponent(siteCode)}`, {
         headers,
       });
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
@@ -365,14 +369,59 @@ export default function DqaScreen() {
               type="text"
               value={apiUrl}
               onChange={(e) => setApiUrl(e.target.value)}
-              placeholder="API Base URL (e.g. http://localhost:5000/api)"
+              placeholder="API Base URL"
               className="w-full px-3 py-2 rounded-xl bg-tg-surface border border-tg-border/15 text-xs"
             />
+            <div className="grid grid-cols-2 gap-2">
+              <input
+                type="text"
+                value={loginUser}
+                onChange={(e) => setLoginUser(e.target.value)}
+                placeholder="Username"
+                className="px-3 py-2 rounded-xl bg-tg-surface border border-tg-border/15 text-xs"
+              />
+              <input
+                type="password"
+                value={loginPass}
+                onChange={(e) => setLoginPass(e.target.value)}
+                placeholder="Password"
+                className="px-3 py-2 rounded-xl bg-tg-surface border border-tg-border/15 text-xs"
+              />
+            </div>
+            <button
+              type="button"
+              disabled={loggingIn || !loginUser.trim() || !loginPass.trim()}
+              onClick={async () => {
+                setLoggingIn(true);
+                try {
+                  const res = await fetch(`${apiUrl.replace(/\/$/, '')}/apiv1/auth/login`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ username: loginUser.trim(), password: loginPass }),
+                  });
+                  const data = (await res.json()) as { success?: boolean; token?: string; error?: string };
+                  if (!res.ok || !data.token) throw new Error(data.error || 'Login failed');
+                  setApiToken(data.token);
+                  localStorage.setItem(API_URL_KEY, apiUrl.trim());
+                  localStorage.setItem(API_TOKEN_KEY, data.token);
+                  setConfigOpen(false);
+                  void fetchDqaSummary();
+                  toast('Signed in to ART Backend!', 'success');
+                } catch (err) {
+                  toast(err instanceof Error ? err.message : 'Login failed', 'error');
+                } finally {
+                  setLoggingIn(false);
+                }
+              }}
+              className="w-full py-2.5 rounded-xl bg-tg-blue text-white text-xs font-bold disabled:opacity-50"
+            >
+              {loggingIn ? 'Signing in...' : 'Sign In & Connect'}
+            </button>
             <input
               type="password"
               value={apiToken}
               onChange={(e) => setApiToken(e.target.value)}
-              placeholder="Bearer Token (optional)"
+              placeholder="Or paste Bearer Token"
               className="w-full px-3 py-2 rounded-xl bg-tg-surface border border-tg-border/15 text-xs"
             />
             <button

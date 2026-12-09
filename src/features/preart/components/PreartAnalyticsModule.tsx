@@ -132,20 +132,24 @@ export default function PreartAnalyticsModule({ siteCode, period, mode }: Props)
       data?.rows ||
       [];
 
-  if (selectedIndicator) {
+  if (runResult) {
     const resultRows: any[] = Array.isArray(runResult)
       ? runResult
       : runResult?.rows || runResult?.data || runResult?.results || [];
 
     return (
       <div className="space-y-4">
-        <div className="rounded-2xl border border-tg-border/15 bg-tg-surface p-4 space-y-1">
-          <div className="text-sm font-semibold">
-            {formatIndicatorLabel(selectedIndicator, 0)}
-          </div>
+        <div className="flex items-center justify-between">
           <div className="text-xs text-tg-text-hint">
-            Program: {selectedIndicator.program || '—'} · Chapter: {selectedIndicator.chapter || '—'}
+            {selectedIds.length} indicator(s) · {siteCode || 'Cambodia'}
           </div>
+          <button
+            type="button"
+            onClick={() => setRunResult(null)}
+            className="text-xs font-medium text-tg-blue hover:underline"
+          >
+            Change Indicators
+          </button>
         </div>
 
         {running ? (
@@ -196,7 +200,11 @@ export default function PreartAnalyticsModule({ siteCode, period, mode }: Props)
             <button
               key={item.id || idx}
               type="button"
-              onClick={() => runIndicator(item)}
+              onClick={() =>
+                mode === 'visualize'
+                  ? runSelected([item.id || item.indicatorId])
+                  : undefined
+              }
               className="w-full text-left px-4 py-3 text-xs flex items-center justify-between gap-3 hover:bg-tg-bg/60 transition-colors"
             >
               <div className="min-w-0">

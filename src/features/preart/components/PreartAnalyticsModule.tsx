@@ -205,8 +205,11 @@ export default function PreartAnalyticsModule({ siteCode, period, mode }: Props)
             <Loader2 className="w-6 h-6 animate-spin text-tg-blue" />
           </div>
         ) : runResult?.error ? (
-          <div className="rounded-xl border border-red-500/30 bg-red-500/10 px-4 py-2.5 text-xs text-red-600 dark:text-red-400">
-            {runResult.error}
+          <div className="rounded-2xl border border-tg-border/15 bg-tg-surface p-8 text-center space-y-2">
+            <div className="text-sm font-medium text-tg-text">No data to display</div>
+            <div className="text-xs text-tg-text-hint">
+              Please select a site and period above, then run an indicator.
+            </div>
           </div>
         ) : resultRows.length > 0 ? (
           <div className="space-y-2.5">

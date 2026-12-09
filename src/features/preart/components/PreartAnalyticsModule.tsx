@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Loader2, Play } from 'lucide-react';
+import { ChevronDown, ChevronRight, Loader2 } from 'lucide-react';
 import { analyticsService, visualizeService } from '../services/preartServices';
 import { PreartPeriod } from './PreartPeriodPickerModal';
 
@@ -99,15 +99,15 @@ export default function PreartAnalyticsModule({ siteCode, period, mode }: Props)
   const [loading, setLoading] = useState(false);
   const [data, setData] = useState<any>(null);
   const [error, setError] = useState<string | null>(null);
-  const [selectedIds, setSelectedIds] = useState<string[]>([]);
-  const [viewMode, setViewMode] = useState<'table' | 'chart'>('table');
-  const [runResult, setRunResult] = useState<any>(null);
-  const [running, setRunning] = useState(false);
+  const [expandedId, setExpandedId] = useState<string | null>(null);
+  const [resultsById, setResultsById] = useState<Record<string, any>>({});
+  const [runningId, setRunningId] = useState<string | null>(null);
 
   const load = async () => {
     setLoading(true);
     setError(null);
-    setRunResult(null);
+    setExpandedId(null);
+    setResultsById({});
     try {
       if (mode === 'visualize') {
         const res = await visualizeService.getCatalog();
@@ -128,34 +128,33 @@ export default function PreartAnalyticsModule({ siteCode, period, mode }: Props)
 
   useEffect(() => {
     load();
-  }, [siteCode, mode]);
+  }, [siteCode, mode, period]);
 
-  const toggleSelect = (id: string) => {
-    setSelectedIds((prev) =>
-      prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]
-    );
-  };
+  const toggleIndicator = async (item: any, idx: number) => {
+    if (mode !== 'visualize') return;
+    const id = String(item.id || item.indicatorId || idx);
+    if (expandedId === id) {
+      setExpandedId(null);
+      return;
+    }
+    setExpandedId(id);
+    if (resultsById[id]) return;
 
-  const runSelected = async (idsToRun?: string[]) => {
-    const ids = idsToRun || selectedIds;
-    if (mode !== 'visualize' || ids.length === 0) return;
-    if (idsToRun) setSelectedIds(idsToRun);
-    setRunning(true);
-    setRunResult(null);
+    setRunningId(id);
     try {
       const res = await visualizeService.run({
-        indicatorId: ids[0],
-        indicatorIds: ids,
+        indicatorId: id,
+        indicatorIds: [id],
         siteCode: siteCode || 'ALL',
         periodType: period?.type || 'quarter',
         year: period?.year || 2026,
         periods: buildPeriodObjects(period),
       });
-      setRunResult(res);
+      setResultsById((prev) => ({ ...prev, [id]: res }));
     } catch (err: any) {
-      setRunResult({ error: err?.message || 'Failed to run indicator' });
+      setResultsById((prev) => ({ ...prev, [id]: { error: err?.message || 'Error' } }));
     } finally {
-      setRunning(false);
+      setRunningId(null);
     }
   };
 
@@ -169,160 +168,6 @@ export default function PreartAnalyticsModule({ siteCode, period, mode }: Props)
       data?.data ||
       data?.rows ||
       [];
-
-  if (runResult) {
-    const resultRows: any[] = Array.isArray(runResult)
-      ? runResult
-      : runResult?.rows || runResult?.data || runResult?.results || [];
-
-    const totalSum = resultRows.reduce(
-      (acc, r) => acc + Number(r.total ?? r.value ?? r.count ?? 0),
-      0
-    );
-    const maleSum = resultRows.reduce((acc, r) => acc + Number(r.male ?? 0), 0);
-    const femaleSum = resultRows.reduce((acc, r) => acc + Number(r.female ?? 0), 0);
-    const hasSex = maleSum > 0 || femaleSum > 0;
-    const maxVal = Math.max(
-      1,
-      ...resultRows.map((r) => Number(r.total ?? r.value ?? r.count ?? 0))
-    );
-
-    const activeLabel =
-      selectedIds.length === 1
-        ? (() => {
-            const found = list.find((it) => (it.id || it.indicatorId) === selectedIds[0]);
-            return found ? formatIndicatorLabel(found, 0) : selectedIds[0];
-          })()
-        : `${selectedIds.length} indicator(s)`;
-
-    return (
-      <div className="space-y-4">
-        <div className="flex items-center justify-between gap-2">
-          <div className="text-xs text-tg-text-hint truncate">
-            {siteCode || 'Cambodia'} · {period?.values?.join(', ') || period?.year || ''}
-          </div>
-          <button
-            type="button"
-            onClick={() => setRunResult(null)}
-            className="text-xs font-medium text-tg-blue hover:underline shrink-0"
-          >
-            ផ្លាស់ប្តូរសូចនាករ
-          </button>
-        </div>
-
-        {!runResult?.error && resultRows.length > 0 && (
-          <div className="rounded-2xl border border-tg-border/15 bg-tg-surface p-4 space-y-3">
-            <div className="text-xs font-medium text-tg-text-hint truncate">{activeLabel}</div>
-            <div className="text-3xl font-bold text-tg-blue">
-              {totalSum.toLocaleString()}
-            </div>
-            {hasSex && (
-              <div className="space-y-1.5 pt-1">
-                <div className="flex justify-between text-[11px] text-tg-text-hint">
-                  <span>ប្រុស: {maleSum.toLocaleString()} ({Math.round((maleSum / Math.max(1, maleSum + femaleSum)) * 100)}%)</span>
-                  <span>ស្រី: {femaleSum.toLocaleString()} ({Math.round((femaleSum / Math.max(1, maleSum + femaleSum)) * 100)}%)</span>
-                </div>
-                <div className="h-2 w-full rounded-full bg-tg-bg overflow-hidden flex">
-                  <div
-                    className="h-full bg-tg-blue"
-                    style={{ width: `${(maleSum / Math.max(1, maleSum + femaleSum)) * 100}%` }}
-                  />
-                  <div
-                    className="h-full bg-pink-500"
-                    style={{ width: `${(femaleSum / Math.max(1, maleSum + femaleSum)) * 100}%` }}
-                  />
-                </div>
-              </div>
-            )}
-          </div>
-        )}
-
-        {running ? (
-          <div className="flex justify-center py-12">
-            <Loader2 className="w-6 h-6 animate-spin text-tg-blue" />
-          </div>
-        ) : runResult?.error ? (
-          <div className="rounded-2xl border border-tg-border/15 bg-tg-surface p-8 text-center space-y-2">
-            <div className="text-sm font-medium text-tg-text">ពុំមានទិន្នន័យបង្ហាញ</div>
-            <div className="text-xs text-tg-text-hint">
-              សូមជ្រើសរើសមូលដ្ឋាន និងរយៈពេល រួចដំណើរការសូចនាករ។
-            </div>
-          </div>
-        ) : resultRows.length > 0 ? (
-          <div className="space-y-2.5">
-            <div className="flex justify-end">
-              <div className="inline-flex rounded-xl border border-tg-border/15 bg-tg-surface p-0.5 text-xs">
-                <button
-                  type="button"
-                  onClick={() => setViewMode('table')}
-                  className={`px-3 py-1 rounded-lg font-medium ${
-                    viewMode === 'table' ? 'bg-tg-blue text-white' : 'text-tg-text-hint'
-                  }`}
-                >
-                  តារាង
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setViewMode('chart')}
-                  className={`px-3 py-1 rounded-lg font-medium ${
-                    viewMode === 'chart' ? 'bg-tg-blue text-white' : 'text-tg-text-hint'
-                  }`}
-                >
-                  ក្រាហ្វិក
-                </button>
-              </div>
-            </div>
-
-            {viewMode === 'table' ? (
-              <div className="rounded-2xl border border-tg-border/15 bg-tg-surface divide-y divide-tg-border/10 overflow-hidden">
-                {resultRows.slice(0, 50).map((row: any, idx: number) => (
-                  <div key={idx} className="px-4 py-3 text-xs flex items-center justify-between gap-3">
-                    <div className="min-w-0">
-                      <div className="font-medium truncate">
-                        {row.periodLabel || row.period || row.label || row.name || row.siteName || row.province || row.indicatorId || `Row ${idx + 1}`}
-                      </div>
-                      {(row.male !== undefined || row.female !== undefined) && (
-                        <div className="text-[11px] text-tg-text-hint">
-                          M: {row.male ?? 0} · F: {row.female ?? 0}
-                        </div>
-                      )}
-                    </div>
-                    <span className="font-semibold text-tg-blue shrink-0 text-sm">
-                      {Number(row.total ?? row.value ?? row.count ?? 0).toLocaleString()}
-                    </span>
-                  </div>
-                ))}
-              </div>
-            ) : (
-              <div className="rounded-2xl border border-tg-border/15 bg-tg-surface p-4 space-y-3">
-                {resultRows.slice(0, 20).map((row: any, idx: number) => {
-                  const val = Number(row.total ?? row.value ?? row.count ?? 0);
-                  const pct = Math.max(4, Math.round((val / maxVal) * 100));
-                  return (
-                    <div key={idx} className="space-y-1">
-                      <div className="flex justify-between text-xs">
-                        <span className="font-medium truncate">
-                          {row.periodLabel || row.period || row.label || row.name || row.siteName || `Row ${idx + 1}`}
-                        </span>
-                        <span className="font-semibold text-tg-blue">{val.toLocaleString()}</span>
-                      </div>
-                      <div className="h-2.5 w-full rounded-full bg-tg-bg overflow-hidden">
-                        <div className="h-full rounded-full bg-tg-blue" style={{ width: `${pct}%` }} />
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
-            )}
-          </div>
-        ) : (
-          <div className="rounded-2xl border border-tg-border/15 bg-tg-surface p-4 text-xs text-tg-text-hint">
-            No data rows returned for this indicator.
-          </div>
-        )}
-      </div>
-    );
-  }
 
   return (
     <div className="space-y-4">
@@ -338,43 +183,84 @@ export default function PreartAnalyticsModule({ siteCode, period, mode }: Props)
         </div>
       ) : list.length > 0 ? (
         <div className="rounded-2xl border border-tg-border/15 bg-tg-surface divide-y divide-tg-border/10 overflow-hidden">
-          {list.slice(0, 60).map((item: any, idx: number) => (
-            <button
-              key={item.id || idx}
-              type="button"
-              onClick={() =>
-                mode === 'visualize'
-                  ? runSelected([item.id || item.indicatorId])
-                  : undefined
-              }
-              className="w-full text-left px-4 py-3 text-xs flex items-center justify-between gap-3 hover:bg-tg-bg/60 transition-colors"
-            >
-              <div className="min-w-0">
-                <div className="font-medium text-sm truncate">
-                  {formatIndicatorLabel(item, idx)}
-                </div>
-                <div className="text-tg-text-hint truncate">
-                  {item.description ||
-                    [item.program, item.chapter ? `Ch. ${item.chapter}` : null]
-                      .filter(Boolean)
-                      .join(' · ')}
-                </div>
-              </div>
-              {mode === 'visualize' ? (
-                <Play className="w-4 h-4 text-tg-blue shrink-0" />
-              ) : (
-                item.value !== undefined && (
-                  <span className="font-semibold text-tg-blue shrink-0">
-                    {String(item.value)}
+          {list.slice(0, 60).map((item: any, idx: number) => {
+            const id = String(item.id || item.indicatorId || idx);
+            const isOpen = mode === 'visualize' && expandedId === id;
+            const res = resultsById[id];
+            const isRunning = runningId === id;
+            const rows: any[] = Array.isArray(res)
+              ? res
+              : res?.rows || res?.data || res?.results || [];
+
+            return (
+              <div key={id}>
+                <button
+                  type="button"
+                  onClick={() => toggleIndicator(item, idx)}
+                  className="w-full text-left px-4 py-3.5 text-xs flex items-center justify-between gap-3 hover:bg-tg-bg/60 transition-colors"
+                >
+                  <span className="font-medium text-sm truncate">
+                    {formatIndicatorLabel(item, idx)}
                   </span>
-                )
-              )}
-            </button>
-          ))}
+                  {mode === 'visualize' ? (
+                    isOpen ? (
+                      <ChevronDown className="w-4 h-4 text-tg-blue shrink-0" />
+                    ) : (
+                      <ChevronRight className="w-4 h-4 text-tg-text-hint shrink-0" />
+                    )
+                  ) : (
+                    item.value !== undefined && (
+                      <span className="font-semibold text-tg-blue shrink-0">
+                        {String(item.value)}
+                      </span>
+                    )
+                  )}
+                </button>
+
+                {isOpen && (
+                  <div className="px-4 pb-3.5 pt-1 bg-tg-bg/40 border-t border-tg-border/10">
+                    {isRunning ? (
+                      <div className="flex items-center gap-2 py-2 text-xs text-tg-text-hint">
+                        <Loader2 className="w-4 h-4 animate-spin text-tg-blue" />
+                        <span>កំពុងដំណើរការ...</span>
+                      </div>
+                    ) : res?.error || rows.length === 0 ? (
+                      <div className="py-2 text-xs text-tg-text-hint">
+                        ពុំមានទិន្នន័យបង្ហាញ
+                      </div>
+                    ) : (
+                      <div className="space-y-1.5">
+                        {rows.slice(0, 20).map((row: any, rIdx: number) => (
+                          <div
+                            key={rIdx}
+                            className="flex items-center justify-between text-xs py-1 border-b border-tg-border/10 last:border-0"
+                          >
+                            <div>
+                              <span className="font-medium">
+                                {row.periodLabel || row.period || row.label || row.name || `លទ្ធផល ${rIdx + 1}`}
+                              </span>
+                              {(row.male !== undefined || row.female !== undefined) && (
+                                <span className="ml-2 text-[11px] text-tg-text-hint">
+                                  ប្រុស: {row.male ?? 0} · ស្រី: {row.female ?? 0}
+                                </span>
+                              )}
+                            </div>
+                            <span className="font-bold text-tg-blue text-sm">
+                              {Number(row.total ?? row.value ?? row.count ?? 0).toLocaleString()}
+                            </span>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                )}
+              </div>
+            );
+          })}
         </div>
       ) : (
         <div className="rounded-2xl border border-tg-border/15 bg-tg-surface p-6 text-center text-xs text-tg-text-hint">
-          No items available.
+          ពុំមានទិន្នន័យបង្ហាញ
         </div>
       )}
     </div>

@@ -45,7 +45,7 @@ const DEMO_CHECKS: DqaCheckItem[] = [
   { id: 'tpt-cohort', title: 'TPT Active Cohort Completeness', category: 'TPT', passed: 85, issues: 15 },
 ];
 
-export default function DqaScreen() {
+export default function ArtScreen() {
   const navigate = useNavigate();
 
   const [siteCode, setSiteCode] = useState<string>('ALL');

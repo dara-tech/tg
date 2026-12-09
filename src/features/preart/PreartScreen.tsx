@@ -103,25 +103,25 @@ function PreartShell() {
       </header>
 
       {activeModule !== 'dashboard' && (
-        <div className="shrink-0 px-4 pb-2.5 flex items-center gap-2 bg-tg-bg">
+        <div className="shrink-0 px-4 pb-2.5 grid grid-cols-2 gap-2 bg-tg-bg w-full">
+          <button
+            type="button"
+            onClick={() => setSiteModalOpen(true)}
+            className="w-full inline-flex items-center justify-between gap-1.5 px-3.5 py-2 rounded-full bg-tg-surface border border-tg-border/15 text-xs font-semibold shadow-xs hover:border-tg-blue/40 transition-colors truncate"
+            aria-label="Select Site"
+          >
+            <span className="truncate">{siteCode || 'Cambodia'}</span>
+            <ChevronDown className="w-3.5 h-3.5 text-tg-text-hint shrink-0" />
+          </button>
           <button
             type="button"
             onClick={() => setPeriodModalOpen(true)}
-            className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-tg-surface border border-tg-border/15 text-xs font-semibold shadow-xs hover:border-tg-blue/40 transition-colors max-w-[160px] truncate"
+            className="w-full inline-flex items-center justify-between gap-1.5 px-3.5 py-2 rounded-full bg-tg-surface border border-tg-border/15 text-xs font-semibold shadow-xs hover:border-tg-blue/40 transition-colors truncate"
             aria-label="Select Period"
           >
             <span className="truncate">
               {period.values[0] || String(period.year)}
             </span>
-            <ChevronDown className="w-3.5 h-3.5 text-tg-text-hint shrink-0" />
-          </button>
-          <button
-            type="button"
-            onClick={() => setSiteModalOpen(true)}
-            className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-tg-surface border border-tg-border/15 text-xs font-semibold shadow-xs hover:border-tg-blue/40 transition-colors max-w-[160px] truncate"
-            aria-label="Select Site"
-          >
-            <span className="truncate">{siteCode || 'Cambodia'}</span>
             <ChevronDown className="w-3.5 h-3.5 text-tg-text-hint shrink-0" />
           </button>
         </div>

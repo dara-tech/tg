@@ -89,7 +89,7 @@ function PreartShell() {
             onClick={() => setSiteModalOpen(true)}
             className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-tg-surface border border-tg-border/15 text-xs font-semibold shadow-xs hover:border-tg-blue/40 transition-colors max-w-[180px] truncate"
           >
-            <span className="truncate">{siteCode || 'All Sites'}</span>
+            <span className="truncate">{siteCode || 'Cambodia'}</span>
             <ChevronDown className="w-3.5 h-3.5 text-tg-text-hint shrink-0" />
           </button>
         ) : (
@@ -156,7 +156,7 @@ function PreartShell() {
                 }}
                 className="w-full px-4 py-3 text-left text-sm flex items-center justify-between hover:bg-tg-bg/60"
               >
-                <span>All Sites</span>
+                <span>Cambodia</span>
                 {siteCode === '' && <Check className="w-4 h-4 text-tg-blue" />}
               </button>
               {sites.map((s) => (
@@ -170,10 +170,11 @@ function PreartShell() {
                   className="w-full px-4 py-3 text-left text-sm flex items-center justify-between hover:bg-tg-bg/60"
                 >
                   <div>
-                    <div className="font-medium">{s.siteCode}</div>
-                    {(s.siteName || s.name) && (
-                      <div className="text-xs text-tg-text-hint">{s.siteName || s.name}</div>
-                    )}
+                    <div className="font-medium">{s.siteName || s.name || s.siteCode}</div>
+                    <div className="text-xs text-tg-text-hint">
+                      {s.siteCode}
+                      {s.province ? ` · ${s.province}` : ''}
+                    </div>
                   </div>
                   {siteCode === s.siteCode && <Check className="w-4 h-4 text-tg-blue shrink-0" />}
                 </button>

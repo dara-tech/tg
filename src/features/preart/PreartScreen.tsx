@@ -70,7 +70,7 @@ function PreartShell() {
 
   return (
     <div className="flex flex-col h-full w-full bg-tg-bg text-tg-text overflow-hidden">
-      <header className="shrink-0 z-20 border-b border-tg-border/15 bg-tg-surface/90 backdrop-blur">
+      <header className="shrink-0 z-20 pt-[env(safe-area-inset-top)] border-b border-tg-border/15 bg-tg-surface/90 backdrop-blur">
         <div className="flex items-center justify-between gap-3 px-4 py-2.5">
           <div className="flex items-center gap-2.5 min-w-0">
             <button
@@ -137,7 +137,7 @@ function PreartShell() {
         </nav>
       </header>
 
-      <main className="flex-1 min-h-0 overflow-y-auto p-4">
+      <main className="flex-1 min-h-0 overflow-y-auto p-4 pb-[max(env(safe-area-inset-bottom),16px)]">
         <div className="max-w-3xl w-full mx-auto">
         {activeModule === 'dashboard' && (
           <PreartDashboardModule siteCode={siteCode} onNavigateModule={setActiveModule} />

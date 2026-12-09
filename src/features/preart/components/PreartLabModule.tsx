@@ -58,14 +58,14 @@ export default function PreartLabModule({ siteCode }: Props) {
           <Loader2 className="w-6 h-6 animate-spin text-purple-500" />
         </div>
       ) : results.length === 0 ? (
-        <div className="text-center py-12 text-xs text-tg-muted">No lab test results found.</div>
+        <div className="text-center py-12 text-xs text-tg-text-hint">No lab test results found.</div>
       ) : (
         <div className="rounded-2xl border border-tg-border/15 bg-tg-surface divide-y divide-tg-border/10 overflow-hidden">
           {results.map((r: any, i: number) => (
             <div key={i} className="px-4 py-3 flex items-center justify-between gap-3 text-xs">
               <div>
                 <div className="font-semibold text-sm">{r.clinicId || r.ClinicID || r.patientId || '—'}</div>
-                <div className="text-tg-muted">{r.testType || r.TestType || 'Lab Test'} · {r.testDate || r.DaTest || ''}</div>
+                <div className="text-tg-text-hint">{r.testType || r.TestType || 'Lab Test'} · {r.testDate || r.DaTest || ''}</div>
               </div>
               <span className="px-2.5 py-1 rounded-full bg-purple-500/10 text-purple-600 dark:text-purple-400 font-medium">
                 {r.result ?? r.Result ?? r.value ?? '—'}

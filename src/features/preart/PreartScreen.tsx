@@ -58,7 +58,7 @@ function PreartShell() {
 
   if (loading) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-tg-bg text-tg-text">
+      <div className="h-full min-h-0 overflow-y-auto flex items-center justify-center bg-tg-bg text-tg-text">
         <Loader2 className="w-7 h-7 animate-spin text-tg-blue" />
       </div>
     );
@@ -69,7 +69,7 @@ function PreartShell() {
   }
 
   return (
-    <div className="min-h-screen bg-tg-bg text-tg-text flex flex-col">
+    <div className="h-full min-h-0 overflow-y-auto bg-tg-bg text-tg-text flex flex-col">
       <header className="sticky top-0 z-20 border-b border-tg-border/15 bg-tg-surface/90 backdrop-blur">
         <div className="flex items-center justify-between gap-3 px-4 py-2.5">
           <div className="flex items-center gap-2.5 min-w-0">
@@ -86,7 +86,7 @@ function PreartShell() {
             </div>
             <div className="min-w-0">
               <h1 className="text-sm font-semibold truncate">PreART Medical System</h1>
-              <p className="text-[11px] text-tg-muted truncate">
+              <p className="text-[11px] text-tg-text-hint truncate">
                 {user.fullName || user.username}
               </p>
             </div>
@@ -128,7 +128,7 @@ function PreartShell() {
               className={`px-3 py-1.5 rounded-xl text-xs font-medium whitespace-nowrap transition-colors ${
                 activeModule === m.id
                   ? 'bg-tg-blue text-white shadow-sm'
-                  : 'text-tg-muted hover:bg-tg-bg'
+                  : 'text-tg-text-hint hover:bg-tg-bg'
               }`}
             >
               {m.label}
@@ -137,7 +137,7 @@ function PreartShell() {
         </nav>
       </header>
 
-      <main className="flex-1 p-4 max-w-6xl w-full mx-auto">
+      <main className="flex-1 p-4 max-w-3xl w-full mx-auto">
         {activeModule === 'dashboard' && (
           <PreartDashboardModule siteCode={siteCode} onNavigateModule={setActiveModule} />
         )}

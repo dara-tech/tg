@@ -74,7 +74,7 @@ export default function PreartAdminModule() {
                 .slice(0, 4)
                 .map(([k, v]) => (
                   <div key={k} className="rounded-2xl border border-tg-border/15 bg-tg-surface p-3.5">
-                    <div className="text-[11px] uppercase text-tg-muted truncate">{k}</div>
+                    <div className="text-[11px] uppercase text-tg-text-hint truncate">{k}</div>
                     <div className="text-xl font-bold mt-1">{String(v)}</div>
                   </div>
                 ))}
@@ -87,14 +87,14 @@ export default function PreartAdminModule() {
               Users ({users.length})
             </div>
             {users.length === 0 ? (
-              <div className="p-4 text-xs text-tg-muted">No users loaded.</div>
+              <div className="p-4 text-xs text-tg-text-hint">No users loaded.</div>
             ) : (
               <div className="divide-y divide-tg-border/10">
                 {users.map((u: any, idx: number) => (
                   <div key={u.id || idx} className="px-4 py-2.5 flex items-center justify-between text-xs">
                     <div>
                       <div className="font-medium text-sm">{u.username || u.fullName || `User ${idx + 1}`}</div>
-                      <div className="text-tg-muted">{u.role || (Array.isArray(u.roles) ? u.roles.join(', ') : 'User')}</div>
+                      <div className="text-tg-text-hint">{u.role || (Array.isArray(u.roles) ? u.roles.join(', ') : 'User')}</div>
                     </div>
                     <span className={`px-2 py-0.5 rounded-full text-[11px] ${u.active !== false ? 'bg-emerald-500/10 text-emerald-600' : 'bg-zinc-500/10 text-zinc-500'}`}>
                       {u.active !== false ? 'Active' : 'Inactive'}

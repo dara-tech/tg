@@ -95,7 +95,7 @@ export default function PreartDashboardModule({ siteCode, onNavigateModule }: Pr
             <Activity className="w-5 h-5 text-tg-blue" />
             PreART Dashboard
           </h2>
-          <p className="text-xs text-tg-muted">
+          <p className="text-xs text-tg-text-hint">
             {siteCode ? `Site: ${siteCode}` : 'All Sites Overview'}
           </p>
         </div>
@@ -126,7 +126,7 @@ export default function PreartDashboardModule({ siteCode, onNavigateModule }: Pr
                 key={k}
                 className="rounded-2xl border border-tg-border/15 bg-tg-surface p-3.5"
               >
-                <div className="text-[11px] uppercase tracking-wider text-tg-muted truncate">{k}</div>
+                <div className="text-[11px] uppercase tracking-wider text-tg-text-hint truncate">{k}</div>
                 <div className="text-xl font-bold mt-1">{String(v)}</div>
               </div>
             ))}
@@ -179,7 +179,7 @@ export default function PreartDashboardModule({ siteCode, onNavigateModule }: Pr
               <div className="text-sm font-semibold group-hover:text-tg-blue transition-colors">
                 {m.label}
               </div>
-              <div className="text-[11px] text-tg-muted mt-0.5 line-clamp-1">{m.desc}</div>
+              <div className="text-[11px] text-tg-text-hint mt-0.5 line-clamp-1">{m.desc}</div>
             </button>
           ))}
         </div>

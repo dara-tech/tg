@@ -87,16 +87,16 @@ export default function PreartPatient360Module({ siteCode }: Props) {
                   <h3 className="text-base font-semibold">
                     {profile.fullName || profile.name || profile.clinicId || profile.ClinicID || 'Patient'}
                   </h3>
-                  <p className="text-xs text-tg-muted">
+                  <p className="text-xs text-tg-text-hint">
                     Clinic ID: {profile.clinicId || profile.ClinicID || '—'} · Sex: {profile.sex || profile.Sex || '—'} · Age: {profile.age ?? profile.Age ?? '—'}
                   </p>
                 </div>
               </div>
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 pt-2 border-t border-tg-border/10 text-xs">
-                <div><span className="text-tg-muted">ART No:</span> <span className="font-medium">{profile.artNumber || profile.ART || '—'}</span></div>
-                <div><span className="text-tg-muted">Status:</span> <span className="font-medium">{profile.status || profile.Status || '—'}</span></div>
-                <div><span className="text-tg-muted">Site:</span> <span className="font-medium">{profile.siteCode || siteCode || '—'}</span></div>
-                <div><span className="text-tg-muted">First Visit:</span> <span className="font-medium">{profile.firstVisitDate || profile.DaFirstVisit || '—'}</span></div>
+                <div><span className="text-tg-text-hint">ART No:</span> <span className="font-medium">{profile.artNumber || profile.ART || '—'}</span></div>
+                <div><span className="text-tg-text-hint">Status:</span> <span className="font-medium">{profile.status || profile.Status || '—'}</span></div>
+                <div><span className="text-tg-text-hint">Site:</span> <span className="font-medium">{profile.siteCode || siteCode || '—'}</span></div>
+                <div><span className="text-tg-text-hint">First Visit:</span> <span className="font-medium">{profile.firstVisitDate || profile.DaFirstVisit || '—'}</span></div>
               </div>
             </div>
 
@@ -110,7 +110,7 @@ export default function PreartPatient360Module({ siteCode }: Props) {
                   {drugs.slice(0, 15).map((d: any, i: number) => (
                     <div key={i} className="text-xs flex items-center justify-between py-1.5 border-b border-tg-border/10 last:border-0">
                       <span className="font-medium">{d.drugName || d.DrugName || d.regimen || JSON.stringify(d)}</span>
-                      <span className="text-tg-muted">{d.date || d.Da || ''}</span>
+                      <span className="text-tg-text-hint">{d.date || d.Da || ''}</span>
                     </div>
                   ))}
                 </div>
@@ -123,7 +123,7 @@ export default function PreartPatient360Module({ siteCode }: Props) {
                 Visit History ({visits.length})
               </h4>
               {visits.length === 0 ? (
-                <p className="text-xs text-tg-muted">No visits recorded.</p>
+                <p className="text-xs text-tg-text-hint">No visits recorded.</p>
               ) : (
                 <div className="space-y-1.5 max-h-64 overflow-y-auto">
                   {visits.slice(0, 20).map((v: any, i: number) => (
@@ -132,7 +132,7 @@ export default function PreartPatient360Module({ siteCode }: Props) {
                         <Activity className="w-3.5 h-3.5 opacity-50" />
                         {v.visitDate || v.DaVisit || v.date || `Visit #${i + 1}`}
                       </span>
-                      <span className="text-tg-muted">{v.whoStage || v.WHO || v.status || ''}</span>
+                      <span className="text-tg-text-hint">{v.whoStage || v.WHO || v.status || ''}</span>
                     </div>
                   ))}
                 </div>
@@ -183,7 +183,7 @@ export default function PreartPatient360Module({ siteCode }: Props) {
           <Loader2 className="w-6 h-6 animate-spin text-tg-blue" />
         </div>
       ) : patients.length === 0 ? (
-        <div className="text-center py-12 text-xs text-tg-muted">
+        <div className="text-center py-12 text-xs text-tg-text-hint">
           No patients found{siteCode ? ` for site ${siteCode}` : ''}.
         </div>
       ) : (
@@ -199,7 +199,7 @@ export default function PreartPatient360Module({ siteCode }: Props) {
                 <div className="text-sm font-medium">
                   {p.fullName || p.name || p.clinicId || p.ClinicID || `Patient ${idx + 1}`}
                 </div>
-                <div className="text-xs text-tg-muted">
+                <div className="text-xs text-tg-text-hint">
                   ID: {p.clinicId || p.ClinicID || '—'} · {p.sex || p.Sex || '—'} · Age {p.age ?? p.Age ?? '—'}
                 </div>
               </div>

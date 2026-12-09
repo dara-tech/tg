@@ -72,7 +72,7 @@ export default function PreartClinicalFormsModule({ siteCode }: Props) {
             type="button"
             onClick={() => setFormType('intake')}
             className={`px-3 py-1.5 rounded-lg font-medium transition-colors ${
-              formType === 'intake' ? 'bg-white dark:bg-zinc-800 shadow-sm' : 'text-tg-muted'
+              formType === 'intake' ? 'bg-white dark:bg-zinc-800 shadow-sm' : 'text-tg-text-hint'
             }`}
           >
             Patient Intake
@@ -81,7 +81,7 @@ export default function PreartClinicalFormsModule({ siteCode }: Props) {
             type="button"
             onClick={() => setFormType('visit')}
             className={`px-3 py-1.5 rounded-lg font-medium transition-colors ${
-              formType === 'visit' ? 'bg-white dark:bg-zinc-800 shadow-sm' : 'text-tg-muted'
+              formType === 'visit' ? 'bg-white dark:bg-zinc-800 shadow-sm' : 'text-tg-text-hint'
             }`}
           >
             Follow-up Visit

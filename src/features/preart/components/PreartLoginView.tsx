@@ -38,7 +38,7 @@ export default function PreartLoginView() {
   };
 
   return (
-    <div className="min-h-screen bg-tg-bg text-tg-text flex flex-col">
+    <div className="h-full min-h-0 overflow-y-auto bg-tg-bg text-tg-text flex flex-col">
       <header className="flex items-center gap-3 px-4 py-3 border-b border-tg-border/15 bg-tg-surface/90 backdrop-blur">
         <button
           type="button"
@@ -54,7 +54,7 @@ export default function PreartLoginView() {
           </div>
           <div>
             <h1 className="text-sm font-semibold leading-tight">PreART Medical System</h1>
-            <p className="text-[11px] text-tg-muted">Sign in to continue</p>
+            <p className="text-[11px] text-tg-text-hint">Sign in to continue</p>
           </div>
         </div>
       </header>
@@ -66,7 +66,7 @@ export default function PreartLoginView() {
               <ShieldCheck className="w-6 h-6" />
             </div>
             <h2 className="text-lg font-semibold">PreART Sign In</h2>
-            <p className="text-xs text-tg-muted">
+            <p className="text-xs text-tg-text-hint">
               Connects to your PreART backend ({getPreartApiBaseUrl()})
             </p>
           </div>

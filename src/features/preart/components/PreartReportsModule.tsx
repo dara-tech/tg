@@ -74,7 +74,7 @@ export default function PreartReportsModule({ siteCode, mode }: Props) {
           <Loader2 className="w-6 h-6 animate-spin text-sky-500" />
         </div>
       ) : items.length === 0 ? (
-        <div className="text-center py-12 text-xs text-tg-muted">No report rows available.</div>
+        <div className="text-center py-12 text-xs text-tg-text-hint">No report rows available.</div>
       ) : (
         <div className="rounded-2xl border border-tg-border/15 bg-tg-surface divide-y divide-tg-border/10 overflow-hidden">
           {items.map((item: any, idx: number) => (
@@ -84,7 +84,7 @@ export default function PreartReportsModule({ siteCode, mode }: Props) {
                   {item.name || item.title || item.indicatorName || `Row ${idx + 1}`}
                 </div>
                 {item.description && (
-                  <div className="text-tg-muted truncate">{item.description}</div>
+                  <div className="text-tg-text-hint truncate">{item.description}</div>
                 )}
               </div>
               <span className="px-2.5 py-1 rounded-full bg-sky-500/10 text-sky-600 dark:text-sky-400 font-semibold shrink-0">

@@ -88,7 +88,7 @@ export default function PreartAnalyticsModule({ siteCode, mode }: Props) {
                   {item.name || item.title || item.label || item.indicator || `Item ${idx + 1}`}
                 </div>
                 {item.description && (
-                  <div className="text-tg-muted truncate">{item.description}</div>
+                  <div className="text-tg-text-hint truncate">{item.description}</div>
                 )}
               </div>
               {item.value !== undefined && (

@@ -58,14 +58,14 @@ export default function PreartVcctModule({ siteCode }: Props) {
           <Loader2 className="w-6 h-6 animate-spin text-rose-500" />
         </div>
       ) : patients.length === 0 ? (
-        <div className="text-center py-12 text-xs text-tg-muted">No VCCT records found.</div>
+        <div className="text-center py-12 text-xs text-tg-text-hint">No VCCT records found.</div>
       ) : (
         <div className="rounded-2xl border border-tg-border/15 bg-tg-surface divide-y divide-tg-border/10 overflow-hidden">
           {patients.map((p: any, i: number) => (
             <div key={i} className="px-4 py-3 flex items-center justify-between gap-3 text-xs">
               <div>
                 <div className="font-semibold text-sm">{p.vcctId || p.clientCode || p.id || `Client ${i + 1}`}</div>
-                <div className="text-tg-muted">{p.sex || '—'} · Age {p.age ?? '—'} · {p.testDate || ''}</div>
+                <div className="text-tg-text-hint">{p.sex || '—'} · Age {p.age ?? '—'} · {p.testDate || ''}</div>
               </div>
               <span className="px-2.5 py-1 rounded-full bg-rose-500/10 text-rose-600 dark:text-rose-400 font-medium">
                 {p.result || p.hivResult || p.status || 'Recorded'}

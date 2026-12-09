@@ -9,11 +9,48 @@ interface Props {
   mode: 'visualize' | 'country-analytics' | 'documents';
 }
 
+const KH_INDICATOR_LABELS: Record<string, string> = {
+  '01_active_art_previous': '1. ចំនួនអ្នកជំងឺ ART សកម្មដល់ចុងត្រីមាសមុន',
+  '02_active_pre_art_previous': '2. ចំនួនអ្នកជំងឺ Pre-ART សកម្មដល់ចុងត្រីមាសមុន',
+  '03_newly_enrolled': '3. ចំនួនអ្នកជំងឺចុះឈ្មោះថ្មី',
+  '04_retested_positive': '4. ចំនួនអ្នកជំងឺដែលវិជ្ជមានពីតេស្តបញ្ជាក់',
+  '05_newly_initiated': '5. ចំនួនអ្នកជំងឺចាប់ផ្តើមព្យាបាលដោយ ARV ថ្មី',
+  '05.1.1_art_same_day': '5.1.1. ក្នុងថ្ងៃតែមួយ',
+  '05.1.2_art_1_7_days': '5.1.2. ពី ១ ទៅ ៧ ថ្ងៃ',
+  '05.1.3_art_over_7_days': '5.1.3. ច្រើនជាង ៧ ថ្ងៃ',
+  '05.2_art_with_tld': '5.2. ចាប់ផ្តើម ART ដោយ TLD',
+  '05.3_art_pregnant': '5.3. ចំនួនអ្នកជំងឺ ART ថ្មីដែលមានផ្ទៃពោះ',
+  '06_transfer_in': '6. បញ្ជូនចូល',
+  '07_lost_and_return': '7. បោះបង់ហើយត្រឡប់',
+  '08_tpt_new_start': '8. ចំនួនអ្នកជំងឺចាប់ផ្តើម TPT ក្នុងត្រីមាសនេះ',
+  '09.1_dead': '9.1. ស្លាប់',
+  '09.2_lost_to_followup': '9.2. បោះបង់',
+  '09.3_transfer_out': '9.3. ផ្ទេរចេញ',
+  '10_active_pre_art': '10. Pre-ART សកម្ម',
+  '11_active_art_current': '11. ART សកម្ម',
+  '11.1_eligible_mmd': '11.1. សមស្រប MMD',
+  '11.2_mmd': '11.2. MMD',
+  '11.3_tld': '11.3. TLD',
+  '11.4_tpt_start': '11.4. ចាប់ផ្តើម TPT',
+  '11.5_tpt_complete': '11.5. បញ្ចប់ TPT',
+  '11.5.1_started_art_over_6m': '11.5.1. ចាប់ផ្តើម ART > 6M',
+  '11.6_eligible_vl_test': '11.6. សមស្របតេស្ត VL',
+  '11.7_vl_tested_12m': '11.7. VL ក្នុង 12M',
+  '11.8_vl_suppression': '11.8. VL បង្ក្រាប',
+  '11.9_eligible_eac_high_vl': '11.9. សមស្រប EAC',
+  '11.10_eac_session_1': '11.10. EAC 1',
+  '11.11_eac_session_2': '11.11. EAC 2',
+  '11.12_eac_session_3': '11.12. EAC 3',
+  '11.13_vl_followup_6m_after_eac': '11.13. VL តាមដាន ≤6M',
+  '11.14_vl_followup_6m_apart_high_vl': '11.14. VL តាមដាន ≥6M',
+};
+
 function formatIndicatorLabel(item: any, idx: number): string {
+  const id = String(item.id || item.indicatorId || '');
+  if (id && KH_INDICATOR_LABELS[id]) return KH_INDICATOR_LABELS[id];
   const raw = item.label || item.name || item.title;
   if (raw && String(raw).trim()) return String(raw).trim();
-  const id = String(item.id || item.indicatorId || '');
-  if (!id) return `Item ${idx + 1}`;
+  if (!id) return `សូចនាករ ${idx + 1}`;
   return id.replace(/_/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase());
 }
 
@@ -169,7 +206,7 @@ export default function PreartAnalyticsModule({ siteCode, period, mode }: Props)
             onClick={() => setRunResult(null)}
             className="text-xs font-medium text-tg-blue hover:underline shrink-0"
           >
-            Change Indicators
+            ផ្លាស់ប្តូរសូចនាករ
           </button>
         </div>
 
@@ -182,8 +219,8 @@ export default function PreartAnalyticsModule({ siteCode, period, mode }: Props)
             {hasSex && (
               <div className="space-y-1.5 pt-1">
                 <div className="flex justify-between text-[11px] text-tg-text-hint">
-                  <span>Male: {maleSum.toLocaleString()} ({Math.round((maleSum / Math.max(1, maleSum + femaleSum)) * 100)}%)</span>
-                  <span>Female: {femaleSum.toLocaleString()} ({Math.round((femaleSum / Math.max(1, maleSum + femaleSum)) * 100)}%)</span>
+                  <span>ប្រុស: {maleSum.toLocaleString()} ({Math.round((maleSum / Math.max(1, maleSum + femaleSum)) * 100)}%)</span>
+                  <span>ស្រី: {femaleSum.toLocaleString()} ({Math.round((femaleSum / Math.max(1, maleSum + femaleSum)) * 100)}%)</span>
                 </div>
                 <div className="h-2 w-full rounded-full bg-tg-bg overflow-hidden flex">
                   <div
@@ -206,9 +243,9 @@ export default function PreartAnalyticsModule({ siteCode, period, mode }: Props)
           </div>
         ) : runResult?.error ? (
           <div className="rounded-2xl border border-tg-border/15 bg-tg-surface p-8 text-center space-y-2">
-            <div className="text-sm font-medium text-tg-text">No data to display</div>
+            <div className="text-sm font-medium text-tg-text">ពុំមានទិន្នន័យបង្ហាញ</div>
             <div className="text-xs text-tg-text-hint">
-              Please select a site and period above, then run an indicator.
+              សូមជ្រើសរើសមូលដ្ឋាន និងរយៈពេល រួចដំណើរការសូចនាករ។
             </div>
           </div>
         ) : resultRows.length > 0 ? (
@@ -222,7 +259,7 @@ export default function PreartAnalyticsModule({ siteCode, period, mode }: Props)
                     viewMode === 'table' ? 'bg-tg-blue text-white' : 'text-tg-text-hint'
                   }`}
                 >
-                  Table
+                  តារាង
                 </button>
                 <button
                   type="button"
@@ -231,7 +268,7 @@ export default function PreartAnalyticsModule({ siteCode, period, mode }: Props)
                     viewMode === 'chart' ? 'bg-tg-blue text-white' : 'text-tg-text-hint'
                   }`}
                 >
-                  Chart
+                  ក្រាហ្វិក
                 </button>
               </div>
             </div>

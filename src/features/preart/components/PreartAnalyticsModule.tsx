@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Loader2, Play, ArrowLeft } from 'lucide-react';
+import { Loader2, Play } from 'lucide-react';
 import { analyticsService, visualizeService } from '../services/preartServices';
 import { PreartPeriod } from './PreartPeriodPickerModal';
 
@@ -60,7 +60,7 @@ export default function PreartAnalyticsModule({ siteCode, period, mode }: Props)
     try {
       const res = await visualizeService.run({
         indicatorId: item.id || item.indicatorId,
-        siteCode: siteCode || undefined,
+        siteCode: siteCode || 'ALL',
         periodType: period?.type,
         year: period?.year,
         periods: period?.values,
@@ -91,18 +91,6 @@ export default function PreartAnalyticsModule({ siteCode, period, mode }: Props)
 
     return (
       <div className="space-y-4">
-        <button
-          type="button"
-          onClick={() => {
-            setSelectedIndicator(null);
-            setRunResult(null);
-          }}
-          className="inline-flex items-center gap-1.5 text-xs font-medium text-tg-blue hover:underline"
-        >
-          <ArrowLeft className="w-3.5 h-3.5" />
-          Back to Indicators
-        </button>
-
         <div className="rounded-2xl border border-tg-border/15 bg-tg-surface p-4 space-y-1">
           <div className="text-sm font-semibold">
             {formatIndicatorLabel(selectedIndicator, 0)}

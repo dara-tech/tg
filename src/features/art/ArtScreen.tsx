@@ -63,7 +63,7 @@ export default function ArtScreen() {
   const [checks, setChecks] = useState<DqaCheckItem[]>(DEMO_CHECKS);
   const [loading, setLoading] = useState(false);
   const [selectedCheck, setSelectedCheck] = useState<DqaCheckItem | null>(null);
-  const [activeTab, setActiveTab] = useState<'indicators' | 'patients' | 'dqa'>('indicators');
+  const [activeTab, setActiveTab] = useState<'dashboard' | 'active_linelist' | 'linelist' | 'dqa'>('dashboard');
   const [patientQuery, setPatientQuery] = useState('');
   const [patients, setPatients] = useState<Array<{ clinicId?: string; sex?: string; age?: number; status?: string }>>([]);
 
@@ -194,21 +194,26 @@ export default function ArtScreen() {
         </div>
 
         <div className="flex bg-tg-surface rounded-xl p-1 border border-tg-border/15">
-          {(['indicators', 'patients', 'dqa'] as const).map((tab) => (
+          {([
+            { id: 'dashboard', label: 'Dashboard' },
+            { id: 'active_linelist', label: 'Active List' },
+            { id: 'linelist', label: 'Line List' },
+            { id: 'dqa', label: 'DQA' },
+          ] as const).map((tab) => (
             <button
-              key={tab}
+              key={tab.id}
               type="button"
-              onClick={() => setActiveTab(tab)}
-              className={`flex-1 py-1.5 rounded-lg text-xs font-semibold capitalize transition-colors ${
-                activeTab === tab ? 'bg-tg-blue text-white' : 'text-tg-text-secondary'
+              onClick={() => setActiveTab(tab.id)}
+              className={`flex-1 py-1.5 rounded-lg text-[11px] font-semibold transition-colors ${
+                activeTab === tab.id ? 'bg-tg-blue text-white' : 'text-tg-text-secondary'
               }`}
             >
-              {tab === 'patients' ? 'Patient 360' : tab === 'dqa' ? 'DQA' : 'Indicators'}
+              {tab.label}
             </button>
           ))}
         </div>
 
-        {activeTab === 'patients' && (
+        {(activeTab === 'active_linelist' || activeTab === 'linelist') && (
           <div className="space-y-3">
             <div className="flex gap-2">
               <input
@@ -254,7 +259,7 @@ export default function ArtScreen() {
           </div>
         )}
 
-        {activeTab === 'indicators' && (
+        {activeTab === 'dashboard' && (
           <div className="rounded-2xl bg-tg-surface border border-tg-border/15 p-4 space-y-2.5">
             <div className="flex items-center justify-between">
               <h2 className="text-xs font-bold uppercase tracking-wider text-tg-text-secondary">
@@ -279,7 +284,7 @@ export default function ArtScreen() {
           </div>
         )}
 
-        {activeTab !== 'patients' && (
+        {(activeTab === 'dashboard' || activeTab === 'dqa') && (
         <>
 
         <div className="grid grid-cols-2 gap-3">

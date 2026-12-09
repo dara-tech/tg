@@ -92,10 +92,10 @@ export default function PreartDashboardModule({ siteCode, onNavigateModule }: Pr
       <div className="flex items-center justify-between">
         <div>
           <h2 className="text-lg font-semibold flex items-center gap-2">
-            <Activity className="w-5 h-5 text-orange-500" />
+            <Activity className="w-5 h-5 text-tg-blue" />
             PreART Dashboard
           </h2>
-          <p className="text-xs opacity-65">
+          <p className="text-xs text-tg-muted">
             {siteCode ? `Site: ${siteCode}` : 'All Sites Overview'}
           </p>
         </div>
@@ -103,7 +103,7 @@ export default function PreartDashboardModule({ siteCode, onNavigateModule }: Pr
           type="button"
           onClick={loadData}
           disabled={loading}
-          className="px-3 py-1.5 rounded-xl border border-black/10 dark:border-white/10 text-xs font-medium flex items-center gap-1.5 hover:bg-black/5 dark:hover:bg-white/5 disabled:opacity-50"
+          className="px-3 py-1.5 rounded-xl border border-tg-border/15 text-xs font-medium flex items-center gap-1.5 hover:bg-tg-bg disabled:opacity-50"
         >
           <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />
           Refresh
@@ -124,9 +124,9 @@ export default function PreartDashboardModule({ siteCode, onNavigateModule }: Pr
             .map(([k, v]) => (
               <div
                 key={k}
-                className="rounded-2xl border border-black/10 dark:border-white/10 bg-white dark:bg-zinc-900 p-3.5"
+                className="rounded-2xl border border-tg-border/15 bg-tg-surface p-3.5"
               >
-                <div className="text-[11px] uppercase tracking-wider opacity-55 truncate">{k}</div>
+                <div className="text-[11px] uppercase tracking-wider text-tg-muted truncate">{k}</div>
                 <div className="text-xl font-bold mt-1">{String(v)}</div>
               </div>
             ))}
@@ -134,13 +134,13 @@ export default function PreartDashboardModule({ siteCode, onNavigateModule }: Pr
       )}
 
       {indicators.length > 0 && (
-        <div className="rounded-2xl border border-black/10 dark:border-white/10 bg-white dark:bg-zinc-900 p-4 space-y-3">
+        <div className="rounded-2xl border border-tg-border/15 bg-tg-surface p-4 space-y-3">
           <div className="flex items-center justify-between">
             <h3 className="text-sm font-semibold">Key Indicators ({indicators.length})</h3>
             <button
               type="button"
               onClick={() => onNavigateModule('reports')}
-              className="text-xs text-orange-600 dark:text-orange-400 hover:underline"
+              className="text-xs text-tg-blue hover:underline"
             >
               View all →
             </button>
@@ -149,12 +149,12 @@ export default function PreartDashboardModule({ siteCode, onNavigateModule }: Pr
             {indicators.slice(0, 6).map((ind: any, idx: number) => (
               <div
                 key={ind.id || ind.indicatorId || idx}
-                className="rounded-xl border border-black/5 dark:border-white/5 bg-black/[0.02] dark:bg-white/[0.02] p-3"
+                className="rounded-xl border border-tg-border/10 bg-tg-bg/60 p-3"
               >
                 <div className="text-xs font-medium line-clamp-1">
                   {ind.name || ind.title || ind.indicatorName || `Indicator ${idx + 1}`}
                 </div>
-                <div className="text-lg font-bold mt-1 text-orange-600 dark:text-orange-400">
+                <div className="text-lg font-bold mt-1 text-tg-blue">
                   {ind.total ?? ind.value ?? ind.count ?? '—'}
                 </div>
               </div>
@@ -171,15 +171,15 @@ export default function PreartDashboardModule({ siteCode, onNavigateModule }: Pr
               key={m.id}
               type="button"
               onClick={() => onNavigateModule(m.id)}
-              className="text-left rounded-2xl border border-black/10 dark:border-white/10 bg-white dark:bg-zinc-900 p-3.5 hover:border-orange-500/40 transition-colors group"
+              className="text-left rounded-2xl border border-tg-border/15 bg-tg-surface p-3.5 hover:border-tg-blue/40 transition-colors group"
             >
               <div className={`w-9 h-9 rounded-xl bg-gradient-to-br ${m.color} text-white flex items-center justify-center mb-2.5 shadow-sm`}>
                 {m.icon}
               </div>
-              <div className="text-sm font-semibold group-hover:text-orange-600 dark:group-hover:text-orange-400 transition-colors">
+              <div className="text-sm font-semibold group-hover:text-tg-blue transition-colors">
                 {m.label}
               </div>
-              <div className="text-[11px] opacity-60 mt-0.5 line-clamp-1">{m.desc}</div>
+              <div className="text-[11px] text-tg-muted mt-0.5 line-clamp-1">{m.desc}</div>
             </button>
           ))}
         </div>

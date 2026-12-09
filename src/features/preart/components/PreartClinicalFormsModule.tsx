@@ -67,12 +67,12 @@ export default function PreartClinicalFormsModule({ siteCode }: Props) {
           <ClipboardList className="w-5 h-5 text-emerald-500" />
           Clinical Forms
         </h2>
-        <div className="flex rounded-xl border border-black/10 dark:border-white/10 p-0.5 bg-black/5 dark:bg-white/5 text-xs">
+        <div className="flex rounded-xl border border-tg-border/15 p-0.5 bg-tg-bg text-xs">
           <button
             type="button"
             onClick={() => setFormType('intake')}
             className={`px-3 py-1.5 rounded-lg font-medium transition-colors ${
-              formType === 'intake' ? 'bg-white dark:bg-zinc-800 shadow-sm' : 'opacity-65'
+              formType === 'intake' ? 'bg-white dark:bg-zinc-800 shadow-sm' : 'text-tg-muted'
             }`}
           >
             Patient Intake
@@ -81,7 +81,7 @@ export default function PreartClinicalFormsModule({ siteCode }: Props) {
             type="button"
             onClick={() => setFormType('visit')}
             className={`px-3 py-1.5 rounded-lg font-medium transition-colors ${
-              formType === 'visit' ? 'bg-white dark:bg-zinc-800 shadow-sm' : 'opacity-65'
+              formType === 'visit' ? 'bg-white dark:bg-zinc-800 shadow-sm' : 'text-tg-muted'
             }`}
           >
             Follow-up Visit
@@ -103,7 +103,7 @@ export default function PreartClinicalFormsModule({ siteCode }: Props) {
 
       <form
         onSubmit={handleSubmit}
-        className="rounded-2xl border border-black/10 dark:border-white/10 bg-white dark:bg-zinc-900 p-4 space-y-4"
+        className="rounded-2xl border border-tg-border/15 bg-tg-surface p-4 space-y-4"
       >
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <div className="space-y-1">
@@ -111,7 +111,7 @@ export default function PreartClinicalFormsModule({ siteCode }: Props) {
             <select
               value={program}
               onChange={(e) => setProgram(e.target.value as any)}
-              className="w-full px-3 py-2 rounded-xl border border-black/15 dark:border-white/15 bg-transparent text-sm"
+              className="w-full px-3 py-2 rounded-xl border border-tg-border/20 bg-transparent text-sm"
             >
               <option value="adult">Adult</option>
               <option value="child">Child</option>
@@ -125,7 +125,7 @@ export default function PreartClinicalFormsModule({ siteCode }: Props) {
               value={clinicId}
               onChange={(e) => setClinicId(e.target.value)}
               placeholder="e.g. 000123"
-              className="w-full px-3 py-2 rounded-xl border border-black/15 dark:border-white/15 bg-transparent text-sm"
+              className="w-full px-3 py-2 rounded-xl border border-tg-border/20 bg-transparent text-sm"
             />
           </div>
           <div className="space-y-1">
@@ -136,7 +136,7 @@ export default function PreartClinicalFormsModule({ siteCode }: Props) {
               type="date"
               value={visitDate}
               onChange={(e) => setVisitDate(e.target.value)}
-              className="w-full px-3 py-2 rounded-xl border border-black/15 dark:border-white/15 bg-transparent text-sm"
+              className="w-full px-3 py-2 rounded-xl border border-tg-border/20 bg-transparent text-sm"
             />
           </div>
           {formType === 'intake' ? (
@@ -146,7 +146,7 @@ export default function PreartClinicalFormsModule({ siteCode }: Props) {
                 <select
                   value={sex}
                   onChange={(e) => setSex(e.target.value)}
-                  className="w-full px-3 py-2 rounded-xl border border-black/15 dark:border-white/15 bg-transparent text-sm"
+                  className="w-full px-3 py-2 rounded-xl border border-tg-border/20 bg-transparent text-sm"
                 >
                   <option value="M">Male</option>
                   <option value="F">Female</option>
@@ -159,7 +159,7 @@ export default function PreartClinicalFormsModule({ siteCode }: Props) {
                   value={age}
                   onChange={(e) => setAge(e.target.value)}
                   placeholder="Years"
-                  className="w-full px-3 py-2 rounded-xl border border-black/15 dark:border-white/15 bg-transparent text-sm"
+                  className="w-full px-3 py-2 rounded-xl border border-tg-border/20 bg-transparent text-sm"
                 />
               </div>
             </>
@@ -169,7 +169,7 @@ export default function PreartClinicalFormsModule({ siteCode }: Props) {
               <select
                 value={whoStage}
                 onChange={(e) => setWhoStage(e.target.value)}
-                className="w-full px-3 py-2 rounded-xl border border-black/15 dark:border-white/15 bg-transparent text-sm"
+                className="w-full px-3 py-2 rounded-xl border border-tg-border/20 bg-transparent text-sm"
               >
                 <option value="1">Stage 1</option>
                 <option value="2">Stage 2</option>
@@ -187,7 +187,7 @@ export default function PreartClinicalFormsModule({ siteCode }: Props) {
             value={notes}
             onChange={(e) => setNotes(e.target.value)}
             placeholder="Optional clinical notes..."
-            className="w-full px-3 py-2 rounded-xl border border-black/15 dark:border-white/15 bg-transparent text-sm"
+            className="w-full px-3 py-2 rounded-xl border border-tg-border/20 bg-transparent text-sm"
           />
         </div>
 

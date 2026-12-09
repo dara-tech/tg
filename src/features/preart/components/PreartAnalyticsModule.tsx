@@ -62,7 +62,7 @@ export default function PreartAnalyticsModule({ siteCode, mode }: Props) {
           type="button"
           onClick={load}
           disabled={loading}
-          className="px-3 py-1.5 rounded-xl border border-black/10 dark:border-white/10 text-xs flex items-center gap-1.5"
+          className="px-3 py-1.5 rounded-xl border border-tg-border/15 text-xs flex items-center gap-1.5"
         >
           <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />
           Refresh
@@ -80,7 +80,7 @@ export default function PreartAnalyticsModule({ siteCode, mode }: Props) {
           <Loader2 className="w-6 h-6 animate-spin text-violet-500" />
         </div>
       ) : Array.isArray(list) && list.length > 0 ? (
-        <div className="rounded-2xl border border-black/10 dark:border-white/10 bg-white dark:bg-zinc-900 divide-y divide-black/5 dark:divide-white/5 overflow-hidden">
+        <div className="rounded-2xl border border-tg-border/15 bg-tg-surface divide-y divide-tg-border/10 overflow-hidden">
           {list.slice(0, 40).map((item: any, idx: number) => (
             <div key={idx} className="px-4 py-3 text-xs flex items-center justify-between gap-3">
               <div className="min-w-0">
@@ -88,7 +88,7 @@ export default function PreartAnalyticsModule({ siteCode, mode }: Props) {
                   {item.name || item.title || item.label || item.indicator || `Item ${idx + 1}`}
                 </div>
                 {item.description && (
-                  <div className="opacity-60 truncate">{item.description}</div>
+                  <div className="text-tg-muted truncate">{item.description}</div>
                 )}
               </div>
               {item.value !== undefined && (
@@ -100,7 +100,7 @@ export default function PreartAnalyticsModule({ siteCode, mode }: Props) {
           ))}
         </div>
       ) : (
-        <div className="rounded-2xl border border-black/10 dark:border-white/10 bg-white dark:bg-zinc-900 p-4 text-xs opacity-75 overflow-x-auto">
+        <div className="rounded-2xl border border-tg-border/15 bg-tg-surface p-4 text-xs opacity-75 overflow-x-auto">
           <pre>{JSON.stringify(data, null, 2)}</pre>
         </div>
       )}

@@ -48,7 +48,7 @@ export default function PreartAdminModule() {
           type="button"
           onClick={load}
           disabled={loading}
-          className="px-3 py-1.5 rounded-xl border border-black/10 dark:border-white/10 text-xs flex items-center gap-1.5"
+          className="px-3 py-1.5 rounded-xl border border-tg-border/15 text-xs flex items-center gap-1.5"
         >
           <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />
           Refresh
@@ -73,28 +73,28 @@ export default function PreartAdminModule() {
                 .filter(([, v]) => typeof v === 'number' || typeof v === 'string')
                 .slice(0, 4)
                 .map(([k, v]) => (
-                  <div key={k} className="rounded-2xl border border-black/10 dark:border-white/10 bg-white dark:bg-zinc-900 p-3.5">
-                    <div className="text-[11px] uppercase opacity-55 truncate">{k}</div>
+                  <div key={k} className="rounded-2xl border border-tg-border/15 bg-tg-surface p-3.5">
+                    <div className="text-[11px] uppercase text-tg-muted truncate">{k}</div>
                     <div className="text-xl font-bold mt-1">{String(v)}</div>
                   </div>
                 ))}
             </div>
           )}
 
-          <div className="rounded-2xl border border-black/10 dark:border-white/10 bg-white dark:bg-zinc-900 overflow-hidden">
-            <div className="px-4 py-3 border-b border-black/5 dark:border-white/5 flex items-center gap-2 text-sm font-semibold">
+          <div className="rounded-2xl border border-tg-border/15 bg-tg-surface overflow-hidden">
+            <div className="px-4 py-3 border-b border-tg-border/10 flex items-center gap-2 text-sm font-semibold">
               <Users className="w-4 h-4 opacity-70" />
               Users ({users.length})
             </div>
             {users.length === 0 ? (
-              <div className="p-4 text-xs opacity-60">No users loaded.</div>
+              <div className="p-4 text-xs text-tg-muted">No users loaded.</div>
             ) : (
-              <div className="divide-y divide-black/5 dark:divide-white/5">
+              <div className="divide-y divide-tg-border/10">
                 {users.map((u: any, idx: number) => (
                   <div key={u.id || idx} className="px-4 py-2.5 flex items-center justify-between text-xs">
                     <div>
                       <div className="font-medium text-sm">{u.username || u.fullName || `User ${idx + 1}`}</div>
-                      <div className="opacity-60">{u.role || (Array.isArray(u.roles) ? u.roles.join(', ') : 'User')}</div>
+                      <div className="text-tg-muted">{u.role || (Array.isArray(u.roles) ? u.roles.join(', ') : 'User')}</div>
                     </div>
                     <span className={`px-2 py-0.5 rounded-full text-[11px] ${u.active !== false ? 'bg-emerald-500/10 text-emerald-600' : 'bg-zinc-500/10 text-zinc-500'}`}>
                       {u.active !== false ? 'Active' : 'Inactive'}

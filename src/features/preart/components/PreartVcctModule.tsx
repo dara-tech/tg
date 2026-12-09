@@ -40,7 +40,7 @@ export default function PreartVcctModule({ siteCode }: Props) {
           type="button"
           onClick={load}
           disabled={loading}
-          className="px-3 py-1.5 rounded-xl border border-black/10 dark:border-white/10 text-xs flex items-center gap-1.5"
+          className="px-3 py-1.5 rounded-xl border border-tg-border/15 text-xs flex items-center gap-1.5"
         >
           <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />
           Refresh
@@ -58,14 +58,14 @@ export default function PreartVcctModule({ siteCode }: Props) {
           <Loader2 className="w-6 h-6 animate-spin text-rose-500" />
         </div>
       ) : patients.length === 0 ? (
-        <div className="text-center py-12 text-xs opacity-60">No VCCT records found.</div>
+        <div className="text-center py-12 text-xs text-tg-muted">No VCCT records found.</div>
       ) : (
-        <div className="rounded-2xl border border-black/10 dark:border-white/10 bg-white dark:bg-zinc-900 divide-y divide-black/5 dark:divide-white/5 overflow-hidden">
+        <div className="rounded-2xl border border-tg-border/15 bg-tg-surface divide-y divide-tg-border/10 overflow-hidden">
           {patients.map((p: any, i: number) => (
             <div key={i} className="px-4 py-3 flex items-center justify-between gap-3 text-xs">
               <div>
                 <div className="font-semibold text-sm">{p.vcctId || p.clientCode || p.id || `Client ${i + 1}`}</div>
-                <div className="opacity-60">{p.sex || '—'} · Age {p.age ?? '—'} · {p.testDate || ''}</div>
+                <div className="text-tg-muted">{p.sex || '—'} · Age {p.age ?? '—'} · {p.testDate || ''}</div>
               </div>
               <span className="px-2.5 py-1 rounded-full bg-rose-500/10 text-rose-600 dark:text-rose-400 font-medium">
                 {p.result || p.hivResult || p.status || 'Recorded'}

@@ -56,7 +56,7 @@ export default function PreartReportsModule({ siteCode, mode }: Props) {
           type="button"
           onClick={load}
           disabled={loading}
-          className="px-3 py-1.5 rounded-xl border border-black/10 dark:border-white/10 text-xs flex items-center gap-1.5"
+          className="px-3 py-1.5 rounded-xl border border-tg-border/15 text-xs flex items-center gap-1.5"
         >
           <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />
           Refresh
@@ -74,9 +74,9 @@ export default function PreartReportsModule({ siteCode, mode }: Props) {
           <Loader2 className="w-6 h-6 animate-spin text-sky-500" />
         </div>
       ) : items.length === 0 ? (
-        <div className="text-center py-12 text-xs opacity-60">No report rows available.</div>
+        <div className="text-center py-12 text-xs text-tg-muted">No report rows available.</div>
       ) : (
-        <div className="rounded-2xl border border-black/10 dark:border-white/10 bg-white dark:bg-zinc-900 divide-y divide-black/5 dark:divide-white/5 overflow-hidden">
+        <div className="rounded-2xl border border-tg-border/15 bg-tg-surface divide-y divide-tg-border/10 overflow-hidden">
           {items.map((item: any, idx: number) => (
             <div key={item.id || item.indicatorId || idx} className="px-4 py-3 flex items-center justify-between gap-3 text-xs">
               <div className="min-w-0">
@@ -84,7 +84,7 @@ export default function PreartReportsModule({ siteCode, mode }: Props) {
                   {item.name || item.title || item.indicatorName || `Row ${idx + 1}`}
                 </div>
                 {item.description && (
-                  <div className="opacity-60 truncate">{item.description}</div>
+                  <div className="text-tg-muted truncate">{item.description}</div>
                 )}
               </div>
               <span className="px-2.5 py-1 rounded-full bg-sky-500/10 text-sky-600 dark:text-sky-400 font-semibold shrink-0">

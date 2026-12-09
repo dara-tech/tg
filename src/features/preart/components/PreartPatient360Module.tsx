@@ -66,7 +66,7 @@ export default function PreartPatient360Module({ siteCode }: Props) {
         <button
           type="button"
           onClick={() => setSelectedPatient(null)}
-          className="inline-flex items-center gap-1.5 text-xs font-medium text-orange-600 dark:text-orange-400 hover:underline"
+          className="inline-flex items-center gap-1.5 text-xs font-medium text-tg-blue hover:underline"
         >
           <ArrowLeft className="w-3.5 h-3.5" />
           Back to Patient List
@@ -74,11 +74,11 @@ export default function PreartPatient360Module({ siteCode }: Props) {
 
         {detailLoading ? (
           <div className="flex items-center justify-center py-12">
-            <Loader2 className="w-6 h-6 animate-spin text-orange-500" />
+            <Loader2 className="w-6 h-6 animate-spin text-tg-blue" />
           </div>
         ) : (
           <div className="space-y-4">
-            <div className="rounded-2xl border border-black/10 dark:border-white/10 bg-white dark:bg-zinc-900 p-4 space-y-3">
+            <div className="rounded-2xl border border-tg-border/15 bg-tg-surface p-4 space-y-3">
               <div className="flex items-center gap-3">
                 <div className="w-11 h-11 rounded-2xl bg-gradient-to-br from-blue-500 to-cyan-500 text-white flex items-center justify-center">
                   <User className="w-5 h-5" />
@@ -87,52 +87,52 @@ export default function PreartPatient360Module({ siteCode }: Props) {
                   <h3 className="text-base font-semibold">
                     {profile.fullName || profile.name || profile.clinicId || profile.ClinicID || 'Patient'}
                   </h3>
-                  <p className="text-xs opacity-65">
+                  <p className="text-xs text-tg-muted">
                     Clinic ID: {profile.clinicId || profile.ClinicID || '—'} · Sex: {profile.sex || profile.Sex || '—'} · Age: {profile.age ?? profile.Age ?? '—'}
                   </p>
                 </div>
               </div>
-              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 pt-2 border-t border-black/5 dark:border-white/5 text-xs">
-                <div><span className="opacity-55">ART No:</span> <span className="font-medium">{profile.artNumber || profile.ART || '—'}</span></div>
-                <div><span className="opacity-55">Status:</span> <span className="font-medium">{profile.status || profile.Status || '—'}</span></div>
-                <div><span className="opacity-55">Site:</span> <span className="font-medium">{profile.siteCode || siteCode || '—'}</span></div>
-                <div><span className="opacity-55">First Visit:</span> <span className="font-medium">{profile.firstVisitDate || profile.DaFirstVisit || '—'}</span></div>
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 pt-2 border-t border-tg-border/10 text-xs">
+                <div><span className="text-tg-muted">ART No:</span> <span className="font-medium">{profile.artNumber || profile.ART || '—'}</span></div>
+                <div><span className="text-tg-muted">Status:</span> <span className="font-medium">{profile.status || profile.Status || '—'}</span></div>
+                <div><span className="text-tg-muted">Site:</span> <span className="font-medium">{profile.siteCode || siteCode || '—'}</span></div>
+                <div><span className="text-tg-muted">First Visit:</span> <span className="font-medium">{profile.firstVisitDate || profile.DaFirstVisit || '—'}</span></div>
               </div>
             </div>
 
             {drugs.length > 0 && (
-              <div className="rounded-2xl border border-black/10 dark:border-white/10 bg-white dark:bg-zinc-900 p-4 space-y-2">
+              <div className="rounded-2xl border border-tg-border/15 bg-tg-surface p-4 space-y-2">
                 <h4 className="text-sm font-semibold flex items-center gap-1.5">
                   <Pill className="w-4 h-4 text-emerald-500" />
                   Regimens / Drugs ({drugs.length})
                 </h4>
                 <div className="space-y-1.5 max-h-48 overflow-y-auto">
                   {drugs.slice(0, 15).map((d: any, i: number) => (
-                    <div key={i} className="text-xs flex items-center justify-between py-1.5 border-b border-black/5 dark:border-white/5 last:border-0">
+                    <div key={i} className="text-xs flex items-center justify-between py-1.5 border-b border-tg-border/10 last:border-0">
                       <span className="font-medium">{d.drugName || d.DrugName || d.regimen || JSON.stringify(d)}</span>
-                      <span className="opacity-60">{d.date || d.Da || ''}</span>
+                      <span className="text-tg-muted">{d.date || d.Da || ''}</span>
                     </div>
                   ))}
                 </div>
               </div>
             )}
 
-            <div className="rounded-2xl border border-black/10 dark:border-white/10 bg-white dark:bg-zinc-900 p-4 space-y-2">
+            <div className="rounded-2xl border border-tg-border/15 bg-tg-surface p-4 space-y-2">
               <h4 className="text-sm font-semibold flex items-center gap-1.5">
                 <Calendar className="w-4 h-4 text-blue-500" />
                 Visit History ({visits.length})
               </h4>
               {visits.length === 0 ? (
-                <p className="text-xs opacity-60">No visits recorded.</p>
+                <p className="text-xs text-tg-muted">No visits recorded.</p>
               ) : (
                 <div className="space-y-1.5 max-h-64 overflow-y-auto">
                   {visits.slice(0, 20).map((v: any, i: number) => (
-                    <div key={i} className="text-xs flex items-center justify-between py-1.5 border-b border-black/5 dark:border-white/5 last:border-0">
+                    <div key={i} className="text-xs flex items-center justify-between py-1.5 border-b border-tg-border/10 last:border-0">
                       <span className="font-medium flex items-center gap-1.5">
                         <Activity className="w-3.5 h-3.5 opacity-50" />
                         {v.visitDate || v.DaVisit || v.date || `Visit #${i + 1}`}
                       </span>
-                      <span className="opacity-65">{v.whoStage || v.WHO || v.status || ''}</span>
+                      <span className="text-tg-muted">{v.whoStage || v.WHO || v.status || ''}</span>
                     </div>
                   ))}
                 </div>
@@ -160,7 +160,7 @@ export default function PreartPatient360Module({ siteCode }: Props) {
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             placeholder="Search by Clinic ID, ART No, or Name..."
-            className="w-full pl-9 pr-3 py-2 rounded-xl border border-black/15 dark:border-white/15 bg-white dark:bg-zinc-900 text-sm focus:outline-none focus:ring-2 focus:ring-orange-500/40"
+            className="w-full pl-9 pr-3 py-2 rounded-xl border border-tg-border/20 bg-tg-surface text-sm focus:outline-none focus:ring-2 focus:ring-orange-500/40"
           />
         </div>
         <button
@@ -180,30 +180,30 @@ export default function PreartPatient360Module({ siteCode }: Props) {
 
       {loading ? (
         <div className="flex items-center justify-center py-12">
-          <Loader2 className="w-6 h-6 animate-spin text-orange-500" />
+          <Loader2 className="w-6 h-6 animate-spin text-tg-blue" />
         </div>
       ) : patients.length === 0 ? (
-        <div className="text-center py-12 text-xs opacity-60">
+        <div className="text-center py-12 text-xs text-tg-muted">
           No patients found{siteCode ? ` for site ${siteCode}` : ''}.
         </div>
       ) : (
-        <div className="rounded-2xl border border-black/10 dark:border-white/10 bg-white dark:bg-zinc-900 divide-y divide-black/5 dark:divide-white/5 overflow-hidden">
+        <div className="rounded-2xl border border-tg-border/15 bg-tg-surface divide-y divide-tg-border/10 overflow-hidden">
           {patients.map((p: any, idx: number) => (
             <button
               key={p.clinicId || p.ClinicID || idx}
               type="button"
               onClick={() => openDetail(p)}
-              className="w-full text-left px-4 py-3 hover:bg-black/[0.02] dark:hover:bg-white/[0.02] flex items-center justify-between gap-3 transition-colors"
+              className="w-full text-left px-4 py-3 hover:bg-tg-bg/60 flex items-center justify-between gap-3 transition-colors"
             >
               <div>
                 <div className="text-sm font-medium">
                   {p.fullName || p.name || p.clinicId || p.ClinicID || `Patient ${idx + 1}`}
                 </div>
-                <div className="text-xs opacity-60">
+                <div className="text-xs text-tg-muted">
                   ID: {p.clinicId || p.ClinicID || '—'} · {p.sex || p.Sex || '—'} · Age {p.age ?? p.Age ?? '—'}
                 </div>
               </div>
-              <span className="text-xs px-2.5 py-1 rounded-full bg-black/5 dark:bg-white/10 opacity-80">
+              <span className="text-xs px-2.5 py-1 rounded-full bg-tg-bg opacity-80">
                 {p.status || p.Status || 'View 360'}
               </span>
             </button>

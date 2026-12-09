@@ -70,6 +70,15 @@ export const TOOLS_APPS: ToolAppItem[] = [
     route: '/nchads-contacts',
   },
   {
+    id: 'preart',
+    name: 'PreART',
+    khmerName: 'ប្រព័ន្ធ PreART',
+    iconSrc: '/icons/nchads-contacts.jpg',
+    hoverBorder: 'group-hover:border-orange-400/50',
+    hoverColor: 'group-hover:text-orange-500',
+    route: '/preart',
+  },
+  {
     id: 'ai',
     name: 'Ask AI',
     khmerName: 'សួរ AI',

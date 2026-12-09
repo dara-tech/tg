@@ -22,6 +22,7 @@ import { DesktopChatSplit } from './components/layout/DesktopChatSplit';
 import { DesktopSidebarRail } from './components/layout/DesktopSidebarRail';
 import { pullFromCloud, pushToCloud } from './services/cloudSync.service';
 import NchadsContactsScreen from './features/nchads/NchadsContactsScreen';
+const PreartScreen = lazy(() => import('./features/preart/PreartScreen'));
 
 import ToolsScreen from './features/tools/ToolsScreen';
 import AiScreen from './features/ai/AiScreen';
@@ -347,6 +348,7 @@ export default function App() {
                 <Route path="/photography" element={<PhotographyScreen />} />
                 <Route path="/ask-ai" element={<RouteAiAssistant />} />
                 <Route path="/nchads-contacts" element={<NchadsContactsScreen />} />
+                <Route path="/preart" element={<PreartScreen />} />
                 <Route path="*" element={<Navigate to="/dialogs" replace />} />
               </Routes>
             </Suspense>

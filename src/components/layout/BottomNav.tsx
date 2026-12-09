@@ -110,6 +110,7 @@ export function BottomNav() {
     pathname.startsWith('/photography') ||
     pathname.startsWith('/ask-ai') ||
     pathname.startsWith('/nchads-contacts') ||
+    pathname.startsWith('/preart') ||
     pathname.startsWith('/notes');
 
   useEffect(() => {

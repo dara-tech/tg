@@ -37,7 +37,6 @@ import DailymotionScreen from './features/dailymotion/DailymotionScreen';
 import StoreScreen from './features/store/StoreScreen';
 import MissionsScreen from './features/missions/MissionsScreen';
 import TodayScreen from './features/today/TodayScreen';
-import ArtScreen from './features/art/ArtScreen';
 import VoiceTranscribeScreen from './features/transcribe/VoiceTranscribeScreen';
 import PhotographyScreen from './features/photography/PhotographyScreen';
 import DriveScreen from './features/drive/DriveScreen';
@@ -343,8 +342,6 @@ export default function App() {
                 <Route path="/store" element={<StoreScreen />} />
                 <Route path="/missions" element={<MissionsScreen />} />
                 <Route path="/today" element={<TodayScreen />} />
-                <Route path="/dqa" element={<ArtScreen />} />
-                <Route path="/art" element={<ArtScreen />} />
                 <Route path="/transcribe" element={<VoiceTranscribeScreen />} />
                 <Route path="/camera" element={<PhotographyScreen />} />
                 <Route path="/photography" element={<PhotographyScreen />} />

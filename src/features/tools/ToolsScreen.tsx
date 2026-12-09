@@ -150,15 +150,6 @@ export const TOOLS_APPS: ToolAppItem[] = [
     hoverColor: 'group-hover:text-tg-blue',
     route: '/missions',
   },
-  {
-    id: 'art',
-    name: 'ART',
-    khmerName: 'ប្រព័ន្ធ ART',
-    iconSrc: '/icons/dqa-app-icon.jpg',
-    hoverBorder: 'group-hover:border-tg-blue/50',
-    hoverColor: 'group-hover:text-tg-blue',
-    route: '/art',
-  },
 ];
 
 const DAILY_QUOTES = [

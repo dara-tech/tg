@@ -254,6 +254,31 @@ export default function DqaScreen() {
           </div>
         )}
 
+        {activeTab === 'indicators' && (
+          <div className="rounded-2xl bg-tg-surface border border-tg-border/15 p-4 space-y-2.5">
+            <div className="flex items-center justify-between">
+              <h2 className="text-xs font-bold uppercase tracking-wider text-tg-text-secondary">
+                Active ART &amp; TPT Cohort
+              </h2>
+              <span className="text-[10px] text-tg-blue font-semibold">Live / Demo</span>
+            </div>
+            <div className="grid grid-cols-3 gap-2 text-center">
+              <div className="p-2.5 rounded-xl bg-tg-bg/70 border border-tg-border/10">
+                <p className="text-[10px] text-tg-text-hint">Active ART</p>
+                <p className="text-sm font-bold text-tg-text">1,248</p>
+              </div>
+              <div className="p-2.5 rounded-xl bg-tg-bg/70 border border-tg-border/10">
+                <p className="text-[10px] text-tg-text-hint">TPT Started</p>
+                <p className="text-sm font-bold text-emerald-500">982</p>
+              </div>
+              <div className="p-2.5 rounded-xl bg-tg-bg/70 border border-tg-border/10">
+                <p className="text-[10px] text-tg-text-hint">VL Tested</p>
+                <p className="text-sm font-bold text-tg-blue">91%</p>
+              </div>
+            </div>
+          </div>
+        )}
+
         {activeTab !== 'patients' && (
         <>
 

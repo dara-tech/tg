@@ -85,28 +85,26 @@ function PreartShell() {
         </button>
 
         {activeModule === 'dashboard' ? (
-          <button
-            type="button"
-            onClick={() => setSiteModalOpen(true)}
-            className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-tg-surface border border-tg-border/15 text-xs font-semibold shadow-xs hover:border-tg-blue/40 transition-colors max-w-[180px] truncate"
-          >
-            <span className="truncate">{siteCode || 'Cambodia'}</span>
-            <ChevronDown className="w-3.5 h-3.5 text-tg-text-hint shrink-0" />
-          </button>
+          <h1 className="text-[15px] font-semibold truncate">PreART</h1>
         ) : (
           <h1 className="text-[15px] font-semibold truncate">
             {MODULES.find((m) => m.id === activeModule)?.label || 'PreART'}
           </h1>
         )}
 
-        <button
-          type="button"
-          onClick={() => setSiteModalOpen(true)}
-          className="w-9 h-9 rounded-full bg-tg-surface border border-tg-border/15 flex items-center justify-center shadow-xs hover:opacity-80 transition-opacity shrink-0"
-          aria-label="Select Site"
-        >
-          <RefreshCw className="w-4 h-4 text-tg-text-hint" />
-        </button>
+        {activeModule === 'dashboard' ? (
+          <div className="w-9 h-9 shrink-0" />
+        ) : (
+          <button
+            type="button"
+            onClick={() => setSiteModalOpen(true)}
+            className="inline-flex items-center gap-1 px-3 py-1.5 rounded-full bg-tg-surface border border-tg-border/15 text-xs font-semibold shadow-xs hover:border-tg-blue/40 transition-colors max-w-[140px] truncate shrink-0"
+            aria-label="Select Site"
+          >
+            <span className="truncate">{siteCode || 'Cambodia'}</span>
+            <ChevronDown className="w-3.5 h-3.5 text-tg-text-hint shrink-0" />
+          </button>
+        )}
       </header>
 
       <main className="flex-1 min-h-0 overflow-y-auto p-4 pb-[max(env(safe-area-inset-bottom),16px)]">

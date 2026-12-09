@@ -10,6 +10,9 @@ interface Props {
   onApply: (siteCode: string) => void;
 }
 
+const getSiteCode = (s: SiteInfo) =>
+  String(s.siteCode || (s as any).code || (s as any).site_code || (s as any).id || '').trim();
+
 export default function PreartSitePickerModal({
   open,
   sites,
@@ -28,7 +31,7 @@ export default function PreartSitePickerModal({
     for (const s of sites) {
       const prov = String(s.province || s.provinceName || 'Other').trim() || 'Other';
       const name = String(s.siteName || s.name || '').toLowerCase();
-      const code = String(s.siteCode || '').toLowerCase();
+      const code = getSiteCode(s).toLowerCase();
       if (q && !prov.toLowerCase().includes(q) && !name.includes(q) && !code.includes(q)) {
         continue;
       }
@@ -46,8 +49,8 @@ export default function PreartSitePickerModal({
 
   const draftLabel = draftSiteCode
     ? (() => {
-        const found = sites.find((s) => s.siteCode === draftSiteCode);
-        return found ? `${found.siteCode} - ${found.siteName || found.name || ''}` : draftSiteCode;
+        const found = sites.find((s) => getSiteCode(s) === draftSiteCode);
+        return found ? `${getSiteCode(found)} - ${found.siteName || found.name || ''}` : draftSiteCode;
       })()
     : 'Cambodia';
 
@@ -153,12 +156,13 @@ export default function PreartSitePickerModal({
                     {isExpanded && (
                       <div className="pl-4 border-l border-tg-border/15 ml-4 space-y-1">
                         {provSites.map((s) => {
-                          const selected = draftSiteCode === s.siteCode;
+                          const code = getSiteCode(s);
+                          const selected = draftSiteCode !== '' && draftSiteCode === code;
                           return (
                             <button
-                              key={s.siteCode}
+                              key={code || s.siteName || s.name}
                               type="button"
-                              onClick={() => setDraftSiteCode(s.siteCode)}
+                              onClick={() => setDraftSiteCode(code)}
                               className={`w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-left text-xs transition-colors ${
                                 selected ? 'bg-tg-blue/10 text-tg-blue font-semibold' : 'hover:bg-tg-bg/60'
                               }`}
@@ -173,7 +177,7 @@ export default function PreartSitePickerModal({
                                 {selected && <Check className="w-3 h-3" />}
                               </span>
                               <span className="truncate">
-                                {s.siteCode} - {s.siteName || s.name || s.siteCode}
+                                {code ? `${code} - ` : ''}{s.siteName || s.name || code}
                               </span>
                             </button>
                           );

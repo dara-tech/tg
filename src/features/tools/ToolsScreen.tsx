@@ -151,13 +151,13 @@ export const TOOLS_APPS: ToolAppItem[] = [
     route: '/missions',
   },
   {
-    id: 'dqa',
-    name: 'DQA',
-    khmerName: 'ត្រួតពិនិត្យទិន្នន័យ',
+    id: 'art',
+    name: 'ART',
+    khmerName: 'ប្រព័ន្ធ ART',
     iconSrc: '/icons/dqa-app-icon.jpg',
     hoverBorder: 'group-hover:border-tg-blue/50',
     hoverColor: 'group-hover:text-tg-blue',
-    route: '/dqa',
+    route: '/art',
   },
 ];
 

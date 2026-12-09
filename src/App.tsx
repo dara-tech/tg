@@ -344,6 +344,7 @@ export default function App() {
                 <Route path="/missions" element={<MissionsScreen />} />
                 <Route path="/today" element={<TodayScreen />} />
                 <Route path="/dqa" element={<DqaScreen />} />
+                <Route path="/art" element={<DqaScreen />} />
                 <Route path="/transcribe" element={<VoiceTranscribeScreen />} />
                 <Route path="/camera" element={<PhotographyScreen />} />
                 <Route path="/photography" element={<PhotographyScreen />} />

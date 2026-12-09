@@ -63,6 +63,9 @@ export default function DqaScreen() {
   const [checks, setChecks] = useState<DqaCheckItem[]>(DEMO_CHECKS);
   const [loading, setLoading] = useState(false);
   const [selectedCheck, setSelectedCheck] = useState<DqaCheckItem | null>(null);
+  const [activeTab, setActiveTab] = useState<'indicators' | 'patients' | 'dqa'>('indicators');
+  const [patientQuery, setPatientQuery] = useState('');
+  const [patients, setPatients] = useState<Array<{ clinicId?: string; sex?: string; age?: number; status?: string }>>([]);
 
   const sites = useMemo(() => {
     const map = new Map<string, string>();
@@ -136,7 +139,7 @@ export default function DqaScreen() {
           </button>
         </div>
 
-        <h1 className="text-[17px] font-bold text-center truncate">DQA</h1>
+        <h1 className="text-[17px] font-bold text-center truncate">ART</h1>
 
         <div className="flex items-center justify-end gap-1.5">
           <button
@@ -189,6 +192,70 @@ export default function DqaScreen() {
             </div>
           </button>
         </div>
+
+        <div className="flex bg-tg-surface rounded-xl p-1 border border-tg-border/15">
+          {(['indicators', 'patients', 'dqa'] as const).map((tab) => (
+            <button
+              key={tab}
+              type="button"
+              onClick={() => setActiveTab(tab)}
+              className={`flex-1 py-1.5 rounded-lg text-xs font-semibold capitalize transition-colors ${
+                activeTab === tab ? 'bg-tg-blue text-white' : 'text-tg-text-secondary'
+              }`}
+            >
+              {tab === 'patients' ? 'Patient 360' : tab === 'dqa' ? 'DQA' : 'Indicators'}
+            </button>
+          ))}
+        </div>
+
+        {activeTab === 'patients' && (
+          <div className="space-y-3">
+            <div className="flex gap-2">
+              <input
+                type="text"
+                value={patientQuery}
+                onChange={(e) => setPatientQuery(e.target.value)}
+                placeholder="Search Clinic ID or name..."
+                className="flex-1 px-3 py-2 rounded-xl bg-tg-surface border border-tg-border/15 text-xs"
+              />
+              <button
+                type="button"
+                onClick={async () => {
+                  try {
+                    const headers: Record<string, string> = {};
+                    if (apiToken) headers.Authorization = `Bearer ${apiToken}`;
+                    const res = await fetch(
+                      `${apiUrl.replace(/\/$/, '')}/apiv1/patient-360/search?q=${encodeURIComponent(patientQuery)}`,
+                      { headers }
+                    );
+                    const json = (await res.json()) as { data?: Array<{ clinicId?: string; sex?: string; age?: number; status?: string }> };
+                    setPatients(Array.isArray(json.data) ? json.data : []);
+                  } catch {
+                    toast('Connect backend in Settings to search patients', 'info');
+                  }
+                }}
+                className="px-3 py-2 rounded-xl bg-tg-blue text-white text-xs font-semibold"
+              >
+                Search
+              </button>
+            </div>
+            {patients.length === 0 ? (
+              <p className="text-xs text-tg-text-hint text-center py-6">Search Patient 360 by Clinic ID.</p>
+            ) : (
+              <div className="space-y-2">
+                {patients.map((pt, i) => (
+                  <div key={i} className="p-3 rounded-xl bg-tg-surface border border-tg-border/15 flex items-center justify-between text-xs">
+                    <span className="font-bold">{pt.clinicId || `Patient #${i + 1}`}</span>
+                    <span className="text-tg-text-secondary">{pt.sex || ''} {pt.age ? `· ${pt.age}y` : ''} {pt.status ? `· ${pt.status}` : ''}</span>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        )}
+
+        {activeTab !== 'patients' && (
+        <>
 
         <div className="grid grid-cols-2 gap-3">
           <div className="rounded-2xl bg-tg-surface border border-tg-border/15 p-3.5 space-y-1">
@@ -268,6 +335,8 @@ export default function DqaScreen() {
             ))}
           </div>
         </div>
+        </>
+        )}
       </div>
 
       {siteModalOpen && (

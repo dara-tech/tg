@@ -4,9 +4,10 @@ import { patient360Service } from '../services/preartServices';
 
 interface Props {
   siteCode: string;
+  searchOpen?: boolean;
 }
 
-export default function PreartPatient360Module({ siteCode }: Props) {
+export default function PreartPatient360Module({ siteCode, searchOpen = false }: Props) {
   const [query, setQuery] = useState('');
   const [loading, setLoading] = useState(false);
   const [patients, setPatients] = useState<any[]>([]);
@@ -146,31 +147,34 @@ export default function PreartPatient360Module({ siteCode }: Props) {
 
   return (
     <div className="space-y-4">
-      <form
-        onSubmit={(e) => {
-          e.preventDefault();
-          loadPatients(query);
-        }}
-        className="flex gap-2"
-      >
-        <div className="relative flex-1">
-          <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 opacity-45" />
-          <input
-            type="text"
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            placeholder="Search by Clinic ID, ART No, or Name..."
-            className="w-full pl-9 pr-3 py-2 rounded-xl border border-tg-border/20 bg-tg-surface text-sm focus:outline-none focus:ring-2 focus:ring-orange-500/40"
-          />
-        </div>
-        <button
-          type="submit"
-          disabled={loading}
-          className="px-4 py-2 rounded-xl bg-orange-500 text-white text-sm font-medium hover:bg-orange-600 disabled:opacity-50"
+      {searchOpen && (
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            loadPatients(query);
+          }}
+          className="flex gap-2"
         >
-          Search
-        </button>
-      </form>
+          <div className="relative flex-1">
+            <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 opacity-45" />
+            <input
+              type="text"
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              placeholder="Search by Clinic ID, ART No, or Name..."
+              autoFocus
+              className="w-full pl-9 pr-3 py-2 rounded-xl border border-tg-border/20 bg-tg-surface text-sm focus:outline-none focus:ring-2 focus:ring-tg-blue/40"
+            />
+          </div>
+          <button
+            type="submit"
+            disabled={loading}
+            className="px-4 py-2 rounded-xl bg-tg-blue text-white text-sm font-medium hover:opacity-90 disabled:opacity-50"
+          >
+            Search
+          </button>
+        </form>
+      )}
 
       {error && (
         <div className="rounded-xl border border-red-500/30 bg-red-500/10 px-4 py-2.5 text-xs text-red-600 dark:text-red-400">

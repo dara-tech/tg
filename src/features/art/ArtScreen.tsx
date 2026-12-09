@@ -57,6 +57,7 @@ export default function ArtScreen() {
 
   const [apiUrl, setApiUrl] = useState(() => localStorage.getItem(API_URL_KEY) || DEFAULT_API_URL);
   const [apiToken, setApiToken] = useState(() => localStorage.getItem(API_TOKEN_KEY) || '');
+  const [demoMode, setDemoMode] = useState(false);
   const [loginUser, setLoginUser] = useState('');
   const [loginPass, setLoginPass] = useState('');
   const [loggingIn, setLoggingIn] = useState(false);
@@ -124,6 +125,87 @@ export default function ArtScreen() {
     const sum = checks.reduce((s, c) => s + (c.passed / Math.max(1, c.passed + c.issues)) * 100, 0);
     return Math.round(sum / checks.length);
   }, [checks]);
+
+  if (!apiToken && !demoMode) {
+    return (
+      <div className="flex-1 flex flex-col h-full bg-tg-bg text-tg-text overflow-hidden">
+        <div className="px-4 pt-3 pb-2.5 safe-top border-b border-tg-border/15 bg-tg-bg/95 backdrop-blur-xl grid grid-cols-3 items-center shrink-0">
+          <div className="flex items-center">
+            <button
+              type="button"
+              onClick={() => navigate(-1)}
+              className="w-9 h-9 rounded-full bg-tg-surface border border-tg-border/15 flex items-center justify-center active:scale-95 transition-transform md:hidden"
+              aria-label="Back"
+            >
+              <ChevronLeft className="w-5 h-5" />
+            </button>
+          </div>
+          <h1 className="text-[17px] font-bold text-center">ART Login</h1>
+          <div />
+        </div>
+
+        <div className="flex-1 flex items-center justify-center p-4">
+          <div className="w-full max-w-sm rounded-2xl bg-tg-surface border border-tg-border/15 p-5 space-y-3.5 shadow-sm">
+            <div className="space-y-1 text-center">
+              <h2 className="text-base font-bold">Sign in to ART</h2>
+              <p className="text-xs text-tg-text-secondary">
+                Connect to your ART backend server
+              </p>
+            </div>
+            <input
+              type="text"
+              value={loginUser}
+              onChange={(e) => setLoginUser(e.target.value)}
+              placeholder="Username"
+              className="w-full px-3.5 py-2.5 rounded-xl bg-tg-bg border border-tg-border/15 text-xs focus:outline-none focus:border-tg-blue/50"
+            />
+            <input
+              type="password"
+              value={loginPass}
+              onChange={(e) => setLoginPass(e.target.value)}
+              placeholder="Password"
+              className="w-full px-3.5 py-2.5 rounded-xl bg-tg-bg border border-tg-border/15 text-xs focus:outline-none focus:border-tg-blue/50"
+            />
+            <button
+              type="button"
+              disabled={loggingIn || !loginUser.trim() || !loginPass.trim()}
+              onClick={async () => {
+                setLoggingIn(true);
+                try {
+                  const res = await fetch(`${apiUrl.replace(/\/$/, '')}/apiv1/auth/login`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ username: loginUser.trim(), password: loginPass }),
+                  });
+                  const data = (await res.json()) as { success?: boolean; token?: string; error?: string };
+                  if (!res.ok || !data.token) throw new Error(data.error || 'Login failed');
+                  setApiToken(data.token);
+                  localStorage.setItem(API_URL_KEY, apiUrl.trim());
+                  localStorage.setItem(API_TOKEN_KEY, data.token);
+                  void fetchDqaSummary();
+                  toast('Signed in to ART!', 'success');
+                } catch (err) {
+                  toast(err instanceof Error ? err.message : 'Login failed', 'error');
+                } finally {
+                  setLoggingIn(false);
+                }
+              }}
+              className="w-full py-2.5 rounded-xl bg-tg-blue text-white text-xs font-bold disabled:opacity-50"
+            >
+              {loggingIn ? 'Signing in...' : 'Sign In'}
+            </button>
+            <button
+              type="button"
+              onClick={() => setDemoMode(true)}
+              className="w-full py-2 rounded-xl bg-tg-bg border border-tg-border/15 text-xs font-medium text-tg-text-secondary hover:text-tg-text"
+            >
+              Continue in Demo Mode
+            </button>
+          </div>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="flex-1 flex flex-col h-full bg-tg-bg text-tg-text overflow-hidden">
@@ -318,7 +400,88 @@ export default function ArtScreen() {
             {checks.map((c) => {
               const total = Math.max(1, c.passed + c.issues);
               const passPct = Math.round((c.passed / total) * 100);
-              return (
+              if (!apiToken && !demoMode) {
+    return (
+      <div className="flex-1 flex flex-col h-full bg-tg-bg text-tg-text overflow-hidden">
+        <div className="px-4 pt-3 pb-2.5 safe-top border-b border-tg-border/15 bg-tg-bg/95 backdrop-blur-xl grid grid-cols-3 items-center shrink-0">
+          <div className="flex items-center">
+            <button
+              type="button"
+              onClick={() => navigate(-1)}
+              className="w-9 h-9 rounded-full bg-tg-surface border border-tg-border/15 flex items-center justify-center active:scale-95 transition-transform md:hidden"
+              aria-label="Back"
+            >
+              <ChevronLeft className="w-5 h-5" />
+            </button>
+          </div>
+          <h1 className="text-[17px] font-bold text-center">ART Login</h1>
+          <div />
+        </div>
+
+        <div className="flex-1 flex items-center justify-center p-4">
+          <div className="w-full max-w-sm rounded-2xl bg-tg-surface border border-tg-border/15 p-5 space-y-3.5 shadow-sm">
+            <div className="space-y-1 text-center">
+              <h2 className="text-base font-bold">Sign in to ART</h2>
+              <p className="text-xs text-tg-text-secondary">
+                Connect to your ART backend server
+              </p>
+            </div>
+            <input
+              type="text"
+              value={loginUser}
+              onChange={(e) => setLoginUser(e.target.value)}
+              placeholder="Username"
+              className="w-full px-3.5 py-2.5 rounded-xl bg-tg-bg border border-tg-border/15 text-xs focus:outline-none focus:border-tg-blue/50"
+            />
+            <input
+              type="password"
+              value={loginPass}
+              onChange={(e) => setLoginPass(e.target.value)}
+              placeholder="Password"
+              className="w-full px-3.5 py-2.5 rounded-xl bg-tg-bg border border-tg-border/15 text-xs focus:outline-none focus:border-tg-blue/50"
+            />
+            <button
+              type="button"
+              disabled={loggingIn || !loginUser.trim() || !loginPass.trim()}
+              onClick={async () => {
+                setLoggingIn(true);
+                try {
+                  const res = await fetch(`${apiUrl.replace(/\/$/, '')}/apiv1/auth/login`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ username: loginUser.trim(), password: loginPass }),
+                  });
+                  const data = (await res.json()) as { success?: boolean; token?: string; error?: string };
+                  if (!res.ok || !data.token) throw new Error(data.error || 'Login failed');
+                  setApiToken(data.token);
+                  localStorage.setItem(API_URL_KEY, apiUrl.trim());
+                  localStorage.setItem(API_TOKEN_KEY, data.token);
+                  void fetchDqaSummary();
+                  toast('Signed in to ART!', 'success');
+                } catch (err) {
+                  toast(err instanceof Error ? err.message : 'Login failed', 'error');
+                } finally {
+                  setLoggingIn(false);
+                }
+              }}
+              className="w-full py-2.5 rounded-xl bg-tg-blue text-white text-xs font-bold disabled:opacity-50"
+            >
+              {loggingIn ? 'Signing in...' : 'Sign In'}
+            </button>
+            <button
+              type="button"
+              onClick={() => setDemoMode(true)}
+              className="w-full py-2 rounded-xl bg-tg-bg border border-tg-border/15 text-xs font-medium text-tg-text-secondary hover:text-tg-text"
+            >
+              Continue in Demo Mode
+            </button>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  return (
                 <div key={c.id} className="space-y-1">
                   <div className="flex items-center justify-between text-[11px]">
                     <span className="font-semibold text-tg-text">{c.category}</span>

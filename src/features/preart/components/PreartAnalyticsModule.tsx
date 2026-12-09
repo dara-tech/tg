@@ -138,20 +138,67 @@ export default function PreartAnalyticsModule({ siteCode, period, mode }: Props)
       ? runResult
       : runResult?.rows || runResult?.data || runResult?.results || [];
 
+    const totalSum = resultRows.reduce(
+      (acc, r) => acc + Number(r.total ?? r.value ?? r.count ?? 0),
+      0
+    );
+    const maleSum = resultRows.reduce((acc, r) => acc + Number(r.male ?? 0), 0);
+    const femaleSum = resultRows.reduce((acc, r) => acc + Number(r.female ?? 0), 0);
+    const hasSex = maleSum > 0 || femaleSum > 0;
+    const maxVal = Math.max(
+      1,
+      ...resultRows.map((r) => Number(r.total ?? r.value ?? r.count ?? 0))
+    );
+
+    const activeLabel =
+      selectedIds.length === 1
+        ? (() => {
+            const found = list.find((it) => (it.id || it.indicatorId) === selectedIds[0]);
+            return found ? formatIndicatorLabel(found, 0) : selectedIds[0];
+          })()
+        : `${selectedIds.length} indicator(s)`;
+
     return (
       <div className="space-y-4">
-        <div className="flex items-center justify-between">
-          <div className="text-xs text-tg-text-hint">
-            {selectedIds.length} indicator(s) · {siteCode || 'Cambodia'}
+        <div className="flex items-center justify-between gap-2">
+          <div className="text-xs text-tg-text-hint truncate">
+            {siteCode || 'Cambodia'} · {period?.values?.join(', ') || period?.year || ''}
           </div>
           <button
             type="button"
             onClick={() => setRunResult(null)}
-            className="text-xs font-medium text-tg-blue hover:underline"
+            className="text-xs font-medium text-tg-blue hover:underline shrink-0"
           >
             Change Indicators
           </button>
         </div>
+
+        {!runResult?.error && resultRows.length > 0 && (
+          <div className="rounded-2xl border border-tg-border/15 bg-tg-surface p-4 space-y-3">
+            <div className="text-xs font-medium text-tg-text-hint truncate">{activeLabel}</div>
+            <div className="text-3xl font-bold text-tg-blue">
+              {totalSum.toLocaleString()}
+            </div>
+            {hasSex && (
+              <div className="space-y-1.5 pt-1">
+                <div className="flex justify-between text-[11px] text-tg-text-hint">
+                  <span>Male: {maleSum.toLocaleString()} ({Math.round((maleSum / Math.max(1, maleSum + femaleSum)) * 100)}%)</span>
+                  <span>Female: {femaleSum.toLocaleString()} ({Math.round((femaleSum / Math.max(1, maleSum + femaleSum)) * 100)}%)</span>
+                </div>
+                <div className="h-2 w-full rounded-full bg-tg-bg overflow-hidden flex">
+                  <div
+                    className="h-full bg-tg-blue"
+                    style={{ width: `${(maleSum / Math.max(1, maleSum + femaleSum)) * 100}%` }}
+                  />
+                  <div
+                    className="h-full bg-pink-500"
+                    style={{ width: `${(femaleSum / Math.max(1, maleSum + femaleSum)) * 100}%` }}
+                  />
+                </div>
+              </div>
+            )}
+          </div>
+        )}
 
         {running ? (
           <div className="flex justify-center py-12">
@@ -162,24 +209,71 @@ export default function PreartAnalyticsModule({ siteCode, period, mode }: Props)
             {runResult.error}
           </div>
         ) : resultRows.length > 0 ? (
-          <div className="rounded-2xl border border-tg-border/15 bg-tg-surface divide-y divide-tg-border/10 overflow-hidden">
-            {resultRows.slice(0, 50).map((row: any, idx: number) => (
-              <div key={idx} className="px-4 py-3 text-xs flex items-center justify-between gap-3">
-                <div className="min-w-0">
-                  <div className="font-medium truncate">
-                    {row.periodLabel || row.period || row.label || row.name || row.siteName || row.province || row.indicatorId || `Row ${idx + 1}`}
-                  </div>
-                  {(row.male !== undefined || row.female !== undefined) && (
-                    <div className="text-[11px] text-tg-text-hint">
-                      M: {row.male ?? 0} · F: {row.female ?? 0}
-                    </div>
-                  )}
-                </div>
-                <span className="font-semibold text-tg-blue shrink-0 text-sm">
-                  {String(row.total ?? row.value ?? row.count ?? '—')}
-                </span>
+          <div className="space-y-2.5">
+            <div className="flex justify-end">
+              <div className="inline-flex rounded-xl border border-tg-border/15 bg-tg-surface p-0.5 text-xs">
+                <button
+                  type="button"
+                  onClick={() => setViewMode('table')}
+                  className={`px-3 py-1 rounded-lg font-medium ${
+                    viewMode === 'table' ? 'bg-tg-blue text-white' : 'text-tg-text-hint'
+                  }`}
+                >
+                  Table
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setViewMode('chart')}
+                  className={`px-3 py-1 rounded-lg font-medium ${
+                    viewMode === 'chart' ? 'bg-tg-blue text-white' : 'text-tg-text-hint'
+                  }`}
+                >
+                  Chart
+                </button>
               </div>
-            ))}
+            </div>
+
+            {viewMode === 'table' ? (
+              <div className="rounded-2xl border border-tg-border/15 bg-tg-surface divide-y divide-tg-border/10 overflow-hidden">
+                {resultRows.slice(0, 50).map((row: any, idx: number) => (
+                  <div key={idx} className="px-4 py-3 text-xs flex items-center justify-between gap-3">
+                    <div className="min-w-0">
+                      <div className="font-medium truncate">
+                        {row.periodLabel || row.period || row.label || row.name || row.siteName || row.province || row.indicatorId || `Row ${idx + 1}`}
+                      </div>
+                      {(row.male !== undefined || row.female !== undefined) && (
+                        <div className="text-[11px] text-tg-text-hint">
+                          M: {row.male ?? 0} · F: {row.female ?? 0}
+                        </div>
+                      )}
+                    </div>
+                    <span className="font-semibold text-tg-blue shrink-0 text-sm">
+                      {Number(row.total ?? row.value ?? row.count ?? 0).toLocaleString()}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <div className="rounded-2xl border border-tg-border/15 bg-tg-surface p-4 space-y-3">
+                {resultRows.slice(0, 20).map((row: any, idx: number) => {
+                  const val = Number(row.total ?? row.value ?? row.count ?? 0);
+                  const pct = Math.max(4, Math.round((val / maxVal) * 100));
+                  return (
+                    <div key={idx} className="space-y-1">
+                      <div className="flex justify-between text-xs">
+                        <span className="font-medium truncate">
+                          {row.periodLabel || row.period || row.label || row.name || row.siteName || `Row ${idx + 1}`}
+                        </span>
+                        <span className="font-semibold text-tg-blue">{val.toLocaleString()}</span>
+                      </div>
+                      <div className="h-2.5 w-full rounded-full bg-tg-bg overflow-hidden">
+                        <div className="h-full rounded-full bg-tg-blue" style={{ width: `${pct}%` }} />
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
           </div>
         ) : (
           <div className="rounded-2xl border border-tg-border/15 bg-tg-surface p-4 text-xs text-tg-text-hint">

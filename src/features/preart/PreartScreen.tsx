@@ -71,33 +71,36 @@ function PreartShell() {
   return (
     <div className="flex flex-col h-full w-full bg-tg-bg text-tg-text overflow-hidden">
       <header className="shrink-0 z-20 pt-[env(safe-area-inset-top)] border-b border-tg-border/15 bg-tg-surface/90 backdrop-blur">
-        <div className="flex items-center justify-between gap-3 px-4 py-2.5">
-          <div className="flex items-center gap-2.5 min-w-0">
+        <div className="flex items-center justify-between gap-2 px-3 py-2.5">
+          <div className="flex items-center gap-1.5 min-w-0">
             <button
               type="button"
-              onClick={() => navigate('/tools')}
-              className="p-2 -ml-2 rounded-full hover:bg-tg-bg transition-colors"
-              aria-label="Back to Tools"
+              onClick={() =>
+                activeModule === 'dashboard' ? navigate('/tools') : setActiveModule('dashboard')
+              }
+              className="p-1.5 -ml-1 rounded-full hover:bg-tg-bg transition-colors shrink-0"
+              aria-label={activeModule === 'dashboard' ? 'Back to Tools' : 'Back to Dashboard'}
             >
               <ChevronLeft className="w-5 h-5" />
             </button>
-            <div className="w-8 h-8 rounded-xl bg-tg-blue/15 text-tg-blue flex items-center justify-center font-bold text-xs shrink-0">
-              PA
-            </div>
             <div className="min-w-0">
-              <h1 className="text-sm font-semibold truncate">PreART Medical System</h1>
+              <h1 className="text-[15px] font-semibold truncate">
+                {activeModule === 'dashboard'
+                  ? 'PreART'
+                  : MODULES.find((m) => m.id === activeModule)?.label || 'PreART'}
+              </h1>
               <p className="text-[11px] text-tg-text-hint truncate">
                 {user.fullName || user.username}
               </p>
             </div>
           </div>
 
-          <div className="flex items-center gap-2 shrink-0">
+          <div className="flex items-center gap-1.5 shrink-0">
             {sites.length > 0 && (
               <select
                 value={siteCode}
                 onChange={(e) => setSiteCode(e.target.value)}
-                className="max-w-[140px] px-2.5 py-1.5 rounded-xl border border-tg-border/15 bg-tg-bg text-xs"
+                className="max-w-[125px] px-2.5 py-1.5 rounded-xl border border-tg-border/15 bg-tg-bg text-xs"
                 aria-label="Select Site"
               >
                 <option value="">All Sites</option>
@@ -118,23 +121,6 @@ function PreartShell() {
             </button>
           </div>
         </div>
-
-        <nav className="flex items-center gap-1 px-4 pb-2 overflow-x-auto no-scrollbar">
-          {MODULES.map((m) => (
-            <button
-              key={m.id}
-              type="button"
-              onClick={() => setActiveModule(m.id)}
-              className={`px-3 py-1.5 rounded-xl text-xs font-medium whitespace-nowrap transition-colors ${
-                activeModule === m.id
-                  ? 'bg-tg-blue text-white shadow-sm'
-                  : 'text-tg-text-hint hover:bg-tg-bg'
-              }`}
-            >
-              {m.label}
-            </button>
-          ))}
-        </nav>
       </header>
 
       <main className="flex-1 min-h-0 overflow-y-auto p-4 pb-[max(env(safe-area-inset-bottom),16px)]">

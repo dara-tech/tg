@@ -5,6 +5,7 @@ import { PreartAuthProvider, usePreartAuth } from './contexts/PreartAuthContext'
 import { siteService, SiteInfo } from './services/preartServices';
 import PreartLoginView from './components/PreartLoginView';
 import PreartSitePickerModal from './components/PreartSitePickerModal';
+import PreartPeriodPickerModal, { PreartPeriod } from './components/PreartPeriodPickerModal';
 import PreartDashboardModule, { PreartModuleId } from './components/PreartDashboardModule';
 import PreartPatient360Module from './components/PreartPatient360Module';
 import PreartClinicalFormsModule from './components/PreartClinicalFormsModule';
@@ -36,6 +37,12 @@ function PreartShell() {
   const [sites, setSites] = useState<SiteInfo[]>([]);
   const [siteCode, setSiteCode] = useState<string>('');
   const [siteModalOpen, setSiteModalOpen] = useState(false);
+  const [period, setPeriod] = useState<PreartPeriod>({
+    type: 'quarter',
+    year: 2026,
+    values: ['Q4 2026'],
+  });
+  const [periodModalOpen, setPeriodModalOpen] = useState(false);
 
   useEffect(() => {
     if (!user) return;
@@ -95,15 +102,28 @@ function PreartShell() {
         {activeModule === 'dashboard' ? (
           <div className="w-9 h-9 shrink-0" />
         ) : (
-          <button
-            type="button"
-            onClick={() => setSiteModalOpen(true)}
-            className="inline-flex items-center gap-1 px-3 py-1.5 rounded-full bg-tg-surface border border-tg-border/15 text-xs font-semibold shadow-xs hover:border-tg-blue/40 transition-colors max-w-[140px] truncate shrink-0"
-            aria-label="Select Site"
-          >
-            <span className="truncate">{siteCode || 'Cambodia'}</span>
-            <ChevronDown className="w-3.5 h-3.5 text-tg-text-hint shrink-0" />
-          </button>
+          <div className="flex items-center gap-1.5 shrink-0">
+            <button
+              type="button"
+              onClick={() => setPeriodModalOpen(true)}
+              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-full bg-tg-surface border border-tg-border/15 text-xs font-semibold shadow-xs hover:border-tg-blue/40 transition-colors max-w-[110px] truncate"
+              aria-label="Select Period"
+            >
+              <span className="truncate">
+                {period.values[0] || String(period.year)}
+              </span>
+              <ChevronDown className="w-3 h-3 text-tg-text-hint shrink-0" />
+            </button>
+            <button
+              type="button"
+              onClick={() => setSiteModalOpen(true)}
+              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-full bg-tg-surface border border-tg-border/15 text-xs font-semibold shadow-xs hover:border-tg-blue/40 transition-colors max-w-[110px] truncate"
+              aria-label="Select Site"
+            >
+              <span className="truncate">{siteCode || 'Cambodia'}</span>
+              <ChevronDown className="w-3 h-3 text-tg-text-hint shrink-0" />
+            </button>
+          </div>
         )}
       </header>
 
@@ -132,6 +152,12 @@ function PreartShell() {
         selectedSiteCode={siteCode}
         onClose={() => setSiteModalOpen(false)}
         onApply={(code) => setSiteCode(code)}
+      />
+      <PreartPeriodPickerModal
+        open={periodModalOpen}
+        period={period}
+        onClose={() => setPeriodModalOpen(false)}
+        onApply={(p) => setPeriod(p)}
       />
     </div>
   );

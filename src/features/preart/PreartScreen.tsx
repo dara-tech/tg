@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { ChevronLeft, LogOut, Loader2 } from 'lucide-react';
+import { ChevronLeft, Loader2, MapPin, X, Check } from 'lucide-react';
 import { PreartAuthProvider, usePreartAuth } from './contexts/PreartAuthContext';
 import { siteService, SiteInfo } from './services/preartServices';
 import PreartLoginView from './components/PreartLoginView';
@@ -30,10 +30,11 @@ const MODULES: { id: PreartModuleId; label: string }[] = [
 
 function PreartShell() {
   const navigate = useNavigate();
-  const { user, loading, logout } = usePreartAuth();
+  const { user, loading } = usePreartAuth();
   const [activeModule, setActiveModule] = useState<PreartModuleId>('dashboard');
   const [sites, setSites] = useState<SiteInfo[]>([]);
   const [siteCode, setSiteCode] = useState<string>('');
+  const [siteModalOpen, setSiteModalOpen] = useState(false);
 
   useEffect(() => {
     if (!user) return;
@@ -97,28 +98,15 @@ function PreartShell() {
 
           <div className="flex items-center gap-1.5 shrink-0">
             {sites.length > 0 && (
-              <select
-                value={siteCode}
-                onChange={(e) => setSiteCode(e.target.value)}
-                className="max-w-[125px] px-2.5 py-1.5 rounded-xl border border-tg-border/15 bg-tg-bg text-xs"
-                aria-label="Select Site"
+              <button
+                type="button"
+                onClick={() => setSiteModalOpen(true)}
+                className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-full bg-tg-bg border border-tg-border/15 text-xs font-medium hover:border-tg-blue/40 transition-colors"
               >
-                <option value="">All Sites</option>
-                {sites.map((s) => (
-                  <option key={s.siteCode} value={s.siteCode}>
-                    {s.siteCode} {s.siteName || s.name ? `- ${s.siteName || s.name}` : ''}
-                  </option>
-                ))}
-              </select>
+                <MapPin className="w-3.5 h-3.5 text-tg-blue" />
+                <span>{siteCode || 'All Sites'}</span>
+              </button>
             )}
-            <button
-              type="button"
-              onClick={logout}
-              className="p-2 rounded-xl border border-tg-border/15 hover:bg-red-500/10 hover:text-red-500 transition-colors"
-              title="Sign Out"
-            >
-              <LogOut className="w-4 h-4" />
-            </button>
           </div>
         </div>
       </header>
@@ -141,6 +129,62 @@ function PreartShell() {
         {activeModule === 'admin' && <PreartAdminModule />}
         </div>
       </main>
+
+      {siteModalOpen && (
+        <div
+          className="fixed inset-0 z-50 bg-black/50 backdrop-blur-xs flex items-end sm:items-center justify-center"
+          onClick={() => setSiteModalOpen(false)}
+        >
+          <div
+            className="w-full sm:max-w-md max-h-[75vh] bg-tg-surface border-t sm:border border-tg-border/15 rounded-t-3xl sm:rounded-2xl flex flex-col overflow-hidden pb-[env(safe-area-inset-bottom)]"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between px-4 py-3 border-b border-tg-border/15">
+              <h2 className="text-sm font-semibold">Select Site</h2>
+              <button
+                type="button"
+                onClick={() => setSiteModalOpen(false)}
+                className="p-1.5 rounded-full hover:bg-tg-bg"
+                aria-label="Close"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            <div className="overflow-y-auto divide-y divide-tg-border/10">
+              <button
+                type="button"
+                onClick={() => {
+                  setSiteCode('');
+                  setSiteModalOpen(false);
+                }}
+                className="w-full px-4 py-3 text-left text-sm flex items-center justify-between hover:bg-tg-bg/60"
+              >
+                <span>All Sites</span>
+                {siteCode === '' && <Check className="w-4 h-4 text-tg-blue" />}
+              </button>
+              {sites.map((s) => (
+                <button
+                  key={s.siteCode}
+                  type="button"
+                  onClick={() => {
+                    setSiteCode(s.siteCode);
+                    setSiteModalOpen(false);
+                  }}
+                  className="w-full px-4 py-3 text-left text-sm flex items-center justify-between hover:bg-tg-bg/60"
+                >
+                  <div>
+                    <div className="font-medium">{s.siteCode}</div>
+                    {(s.siteName || s.name) && (
+                      <div className="text-xs text-tg-text-hint">{s.siteName || s.name}</div>
+                    )}
+                  </div>
+                  {siteCode === s.siteCode && <Check className="w-4 h-4 text-tg-blue shrink-0" />}
+                </button>
+              ))}
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

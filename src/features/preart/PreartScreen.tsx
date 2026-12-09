@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { ArrowLeft, LogOut, Loader2 } from 'lucide-react';
+import { ChevronLeft, LogOut, Loader2 } from 'lucide-react';
 import { PreartAuthProvider, usePreartAuth } from './contexts/PreartAuthContext';
 import { siteService, SiteInfo } from './services/preartServices';
 import PreartLoginView from './components/PreartLoginView';
@@ -58,8 +58,8 @@ function PreartShell() {
 
   if (loading) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-[var(--tg-bg,#f8fafc)]">
-        <Loader2 className="w-7 h-7 animate-spin text-orange-500" />
+      <div className="min-h-screen flex items-center justify-center bg-tg-bg text-tg-text">
+        <Loader2 className="w-7 h-7 animate-spin text-tg-blue" />
       </div>
     );
   }
@@ -69,24 +69,24 @@ function PreartShell() {
   }
 
   return (
-    <div className="min-h-screen bg-[var(--tg-bg,#f8fafc)] text-[var(--tg-text,#0f172a)] flex flex-col">
-      <header className="sticky top-0 z-20 border-b border-black/10 dark:border-white/10 bg-white/90 dark:bg-zinc-900/90 backdrop-blur">
+    <div className="min-h-screen bg-tg-bg text-tg-text flex flex-col">
+      <header className="sticky top-0 z-20 border-b border-tg-border/15 bg-tg-surface/90 backdrop-blur">
         <div className="flex items-center justify-between gap-3 px-4 py-2.5">
           <div className="flex items-center gap-2.5 min-w-0">
             <button
               type="button"
               onClick={() => navigate('/tools')}
-              className="p-2 -ml-2 rounded-full hover:bg-black/5 dark:hover:bg-white/10 transition-colors"
+              className="p-2 -ml-2 rounded-full hover:bg-tg-bg transition-colors"
               aria-label="Back to Tools"
             >
-              <ArrowLeft className="w-5 h-5" />
+              <ChevronLeft className="w-5 h-5" />
             </button>
-            <div className="w-8 h-8 rounded-lg bg-gradient-to-br from-orange-500 to-pink-500 flex items-center justify-center text-white font-bold text-xs shrink-0">
+            <div className="w-8 h-8 rounded-xl bg-tg-blue/15 text-tg-blue flex items-center justify-center font-bold text-xs shrink-0">
               PA
             </div>
             <div className="min-w-0">
               <h1 className="text-sm font-semibold truncate">PreART Medical System</h1>
-              <p className="text-[11px] opacity-60 truncate">
+              <p className="text-[11px] text-tg-muted truncate">
                 {user.fullName || user.username}
               </p>
             </div>
@@ -97,7 +97,7 @@ function PreartShell() {
               <select
                 value={siteCode}
                 onChange={(e) => setSiteCode(e.target.value)}
-                className="max-w-[140px] px-2.5 py-1.5 rounded-xl border border-black/15 dark:border-white/15 bg-transparent text-xs"
+                className="max-w-[140px] px-2.5 py-1.5 rounded-xl border border-tg-border/15 bg-tg-bg text-xs"
                 aria-label="Select Site"
               >
                 <option value="">All Sites</option>
@@ -111,7 +111,7 @@ function PreartShell() {
             <button
               type="button"
               onClick={logout}
-              className="p-2 rounded-xl border border-black/10 dark:border-white/10 hover:bg-red-500/10 hover:text-red-600 transition-colors"
+              className="p-2 rounded-xl border border-tg-border/15 hover:bg-red-500/10 hover:text-red-500 transition-colors"
               title="Sign Out"
             >
               <LogOut className="w-4 h-4" />
@@ -127,8 +127,8 @@ function PreartShell() {
               onClick={() => setActiveModule(m.id)}
               className={`px-3 py-1.5 rounded-xl text-xs font-medium whitespace-nowrap transition-colors ${
                 activeModule === m.id
-                  ? 'bg-orange-500 text-white shadow-sm'
-                  : 'hover:bg-black/5 dark:hover:bg-white/10 opacity-75'
+                  ? 'bg-tg-blue text-white shadow-sm'
+                  : 'text-tg-muted hover:bg-tg-bg'
               }`}
             >
               {m.label}

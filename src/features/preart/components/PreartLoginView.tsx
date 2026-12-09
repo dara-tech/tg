@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { ArrowLeft, Lock, Server, User, Loader2, ShieldCheck } from 'lucide-react';
+import { ChevronLeft, Lock, Server, User, Loader2, ShieldCheck } from 'lucide-react';
 import { usePreartAuth } from '../contexts/PreartAuthContext';
 import { getPreartApiBaseUrl } from '../services/preartApi';
 
@@ -38,35 +38,35 @@ export default function PreartLoginView() {
   };
 
   return (
-    <div className="min-h-screen bg-[var(--tg-bg,#f8fafc)] text-[var(--tg-text,#0f172a)] flex flex-col">
-      <header className="flex items-center gap-3 px-4 py-3 border-b border-black/10 dark:border-white/10 bg-white/80 dark:bg-zinc-900/80 backdrop-blur">
+    <div className="min-h-screen bg-tg-bg text-tg-text flex flex-col">
+      <header className="flex items-center gap-3 px-4 py-3 border-b border-tg-border/15 bg-tg-surface/90 backdrop-blur">
         <button
           type="button"
           onClick={() => navigate('/tools')}
-          className="p-2 -ml-2 rounded-full hover:bg-black/5 dark:hover:bg-white/10 transition-colors"
+          className="p-2 -ml-2 rounded-full hover:bg-tg-bg transition-colors"
           aria-label="Back to Tools"
         >
-          <ArrowLeft className="w-5 h-5" />
+          <ChevronLeft className="w-5 h-5" />
         </button>
         <div className="flex items-center gap-2">
-          <div className="w-8 h-8 rounded-lg bg-gradient-to-br from-orange-500 to-pink-500 flex items-center justify-center text-white font-bold text-sm">
+          <div className="w-8 h-8 rounded-xl bg-tg-blue/15 text-tg-blue flex items-center justify-center font-bold text-sm">
             PA
           </div>
           <div>
             <h1 className="text-sm font-semibold leading-tight">PreART Medical System</h1>
-            <p className="text-[11px] opacity-60">Sign in to continue</p>
+            <p className="text-[11px] text-tg-muted">Sign in to continue</p>
           </div>
         </div>
       </header>
 
       <div className="flex-1 flex items-center justify-center p-4">
-        <div className="w-full max-w-md rounded-2xl border border-black/10 dark:border-white/10 bg-white dark:bg-zinc-900 shadow-sm p-6 space-y-5">
+        <div className="w-full max-w-md rounded-2xl border border-tg-border/15 bg-tg-surface shadow-sm p-6 space-y-5">
           <div className="text-center space-y-1.5">
-            <div className="w-12 h-12 mx-auto rounded-2xl bg-gradient-to-br from-orange-500 to-pink-500 flex items-center justify-center text-white shadow-sm">
+            <div className="w-12 h-12 mx-auto rounded-2xl bg-tg-blue/15 text-tg-blue flex items-center justify-center">
               <ShieldCheck className="w-6 h-6" />
             </div>
             <h2 className="text-lg font-semibold">PreART Sign In</h2>
-            <p className="text-xs opacity-65">
+            <p className="text-xs text-tg-muted">
               Connects to your PreART backend ({getPreartApiBaseUrl()})
             </p>
           </div>
@@ -143,7 +143,7 @@ export default function PreartLoginView() {
             <button
               type="submit"
               disabled={submitting}
-              className="w-full py-2.5 rounded-xl bg-gradient-to-r from-orange-500 to-pink-500 text-white font-medium text-sm shadow-sm hover:opacity-95 disabled:opacity-60 flex items-center justify-center gap-2 transition-opacity"
+              className="w-full py-2.5 rounded-xl bg-tg-blue text-white font-medium text-sm shadow-sm hover:opacity-95 disabled:opacity-60 flex items-center justify-center gap-2 transition-opacity"
             >
               {submitting ? (
                 <>

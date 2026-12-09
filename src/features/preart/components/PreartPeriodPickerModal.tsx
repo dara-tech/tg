@@ -159,13 +159,7 @@ export default function PreartPeriodPickerModal({ open, period, onClose, onApply
           </div>
         </div>
 
-        <div className="flex items-center justify-between gap-2 px-4 py-3 border-t border-tg-border/15 bg-tg-surface">
-          <div className="text-xs text-tg-text-hint truncate">
-            Selected:{' '}
-            <span className="text-tg-blue font-medium">
-              {draftValues.length > 0 ? draftValues.join(', ') : 'None'}
-            </span>
-          </div>
+        <div className="flex items-center justify-end gap-2 px-4 py-3 border-t border-tg-border/15 bg-tg-surface">
           <div className="flex items-center gap-2 shrink-0">
             <button
               type="button"

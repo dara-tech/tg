@@ -1,9 +1,10 @@
 import React, { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { ChevronLeft, ChevronDown, Loader2, RefreshCw, X, Check } from 'lucide-react';
+import { ChevronLeft, ChevronDown, Loader2, RefreshCw } from 'lucide-react';
 import { PreartAuthProvider, usePreartAuth } from './contexts/PreartAuthContext';
 import { siteService, SiteInfo } from './services/preartServices';
 import PreartLoginView from './components/PreartLoginView';
+import PreartSitePickerModal from './components/PreartSitePickerModal';
 import PreartDashboardModule, { PreartModuleId } from './components/PreartDashboardModule';
 import PreartPatient360Module from './components/PreartPatient360Module';
 import PreartClinicalFormsModule from './components/PreartClinicalFormsModule';
@@ -127,62 +128,13 @@ function PreartShell() {
         </div>
       </main>
 
-      {siteModalOpen && (
-        <div
-          className="fixed inset-0 z-50 bg-black/50 backdrop-blur-xs flex items-end sm:items-center justify-center"
-          onClick={() => setSiteModalOpen(false)}
-        >
-          <div
-            className="w-full sm:max-w-md max-h-[75vh] bg-tg-surface border-t sm:border border-tg-border/15 rounded-t-3xl sm:rounded-2xl flex flex-col overflow-hidden pb-[env(safe-area-inset-bottom)]"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div className="flex items-center justify-between px-4 py-3 border-b border-tg-border/15">
-              <h2 className="text-sm font-semibold">Select Site</h2>
-              <button
-                type="button"
-                onClick={() => setSiteModalOpen(false)}
-                className="p-1.5 rounded-full hover:bg-tg-bg"
-                aria-label="Close"
-              >
-                <X className="w-4 h-4" />
-              </button>
-            </div>
-            <div className="overflow-y-auto divide-y divide-tg-border/10">
-              <button
-                type="button"
-                onClick={() => {
-                  setSiteCode('');
-                  setSiteModalOpen(false);
-                }}
-                className="w-full px-4 py-3 text-left text-sm flex items-center justify-between hover:bg-tg-bg/60"
-              >
-                <span>Cambodia</span>
-                {siteCode === '' && <Check className="w-4 h-4 text-tg-blue" />}
-              </button>
-              {sites.map((s) => (
-                <button
-                  key={s.siteCode}
-                  type="button"
-                  onClick={() => {
-                    setSiteCode(s.siteCode);
-                    setSiteModalOpen(false);
-                  }}
-                  className="w-full px-4 py-3 text-left text-sm flex items-center justify-between hover:bg-tg-bg/60"
-                >
-                  <div>
-                    <div className="font-medium">{s.siteName || s.name || s.siteCode}</div>
-                    <div className="text-xs text-tg-text-hint">
-                      {s.siteCode}
-                      {s.province ? ` · ${s.province}` : ''}
-                    </div>
-                  </div>
-                  {siteCode === s.siteCode && <Check className="w-4 h-4 text-tg-blue shrink-0" />}
-                </button>
-              ))}
-            </div>
-          </div>
-        </div>
-      )}
+      <PreartSitePickerModal
+        open={siteModalOpen}
+        sites={sites}
+        selectedSiteCode={siteCode}
+        onClose={() => setSiteModalOpen(false)}
+        onApply={(code) => setSiteCode(code)}
+      />
     </div>
   );
 }

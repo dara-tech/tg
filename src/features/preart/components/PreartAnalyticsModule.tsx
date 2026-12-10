@@ -1,7 +1,14 @@
-import React, { useEffect, useState } from 'react';
-import { ChevronDown, ChevronRight, Loader2 } from 'lucide-react';
+import React, { useEffect, useRef, useState } from 'react';
+import { Check, ChevronDown, ListFilter, Loader2, Play, Search, X } from 'lucide-react';
 import { analyticsService, visualizeService } from '../services/preartServices';
+import { BottomSheet } from '../../../components/ui/BottomSheet';
 import { PreartPeriod } from './PreartPeriodPickerModal';
+import { ErrorText, PreartErrorNotice } from './PreartErrorNotice';
+import {
+  KH_INDICATOR_LABELS,
+  formatIndicatorLabel,
+  splitIndicatorLabel,
+} from './preartIndicators';
 
 interface Props {
   siteCode: string;
@@ -9,49 +16,40 @@ interface Props {
   mode: 'visualize' | 'country-analytics' | 'documents';
 }
 
-const KH_INDICATOR_LABELS: Record<string, string> = {
-  '01_active_art_previous': '1. ចំនួនអ្នកជំងឺ ART សកម្មដល់ចុងត្រីមាសមុន',
-  '02_active_pre_art_previous': '2. ចំនួនអ្នកជំងឺ Pre-ART សកម្មដល់ចុងត្រីមាសមុន',
-  '03_newly_enrolled': '3. ចំនួនអ្នកជំងឺចុះឈ្មោះថ្មី',
-  '04_retested_positive': '4. ចំនួនអ្នកជំងឺដែលវិជ្ជមានពីតេស្តបញ្ជាក់',
-  '05_newly_initiated': '5. ចំនួនអ្នកជំងឺចាប់ផ្តើមព្យាបាលដោយ ARV ថ្មី',
-  '05.1.1_art_same_day': '5.1.1. ក្នុងថ្ងៃតែមួយ',
-  '05.1.2_art_1_7_days': '5.1.2. ពី ១ ទៅ ៧ ថ្ងៃ',
-  '05.1.3_art_over_7_days': '5.1.3. ច្រើនជាង ៧ ថ្ងៃ',
-  '05.2_art_with_tld': '5.2. ចាប់ផ្តើម ART ដោយ TLD',
-  '05.3_art_pregnant': '5.3. ចំនួនអ្នកជំងឺ ART ថ្មីដែលមានផ្ទៃពោះ',
-  '06_transfer_in': '6. បញ្ជូនចូល',
-  '07_lost_and_return': '7. បោះបង់ហើយត្រឡប់',
-  '08_tpt_new_start': '8. ចំនួនអ្នកជំងឺចាប់ផ្តើម TPT ក្នុងត្រីមាសនេះ',
-  '09.1_dead': '9.1. ស្លាប់',
-  '09.2_lost_to_followup': '9.2. បោះបង់',
-  '09.3_transfer_out': '9.3. ផ្ទេរចេញ',
-  '10_active_pre_art': '10. Pre-ART សកម្ម',
-  '11_active_art_current': '11. ART សកម្ម',
-  '11.1_eligible_mmd': '11.1. សមស្រប MMD',
-  '11.2_mmd': '11.2. MMD',
-  '11.3_tld': '11.3. TLD',
-  '11.4_tpt_start': '11.4. ចាប់ផ្តើម TPT',
-  '11.5_tpt_complete': '11.5. បញ្ចប់ TPT',
-  '11.5.1_started_art_over_6m': '11.5.1. ចាប់ផ្តើម ART > 6M',
-  '11.6_eligible_vl_test': '11.6. សមស្របតេស្ត VL',
-  '11.7_vl_tested_12m': '11.7. VL ក្នុង 12M',
-  '11.8_vl_suppression': '11.8. VL បង្ក្រាប',
-  '11.9_eligible_eac_high_vl': '11.9. សមស្រប EAC',
-  '11.10_eac_session_1': '11.10. EAC 1',
-  '11.11_eac_session_2': '11.11. EAC 2',
-  '11.12_eac_session_3': '11.12. EAC 3',
-  '11.13_vl_followup_6m_after_eac': '11.13. VL តាមដាន ≤6M',
-  '11.14_vl_followup_6m_apart_high_vl': '11.14. VL តាមដាន ≥6M',
+/** Indicator groups (same as old frontend ART_EVENT_GROUPS) */
+const INDICATOR_GROUPS: { id: string; label: string; ids: string[] }[] = [
+  { id: 'baseline', label: 'គោលដ្ឋាន', ids: ['01_active_art_previous', '02_active_pre_art_previous'] },
+  {
+    id: 'enrollment',
+    label: 'ចុះឈ្មោះ / ART',
+    ids: ['03_newly_enrolled', '04_retested_positive', '05_newly_initiated', '05.1.1_art_same_day', '05.1.2_art_1_7_days', '05.1.3_art_over_7_days', '05.2_art_with_tld', '05.3_art_pregnant'],
+  },
+  { id: 'movement', label: 'ផ្ទេរ / ត្រឡប់', ids: ['06_transfer_in', '07_lost_and_return'] },
+  { id: 'outcomes', label: 'លទ្ធផល', ids: ['09.1_dead', '09.2_lost_to_followup', '09.3_transfer_out'] },
+  { id: 'active', label: 'សកម្ម', ids: ['10_active_pre_art', '11_active_art_current'] },
+  {
+    id: 'quality',
+    label: 'គុណភាពព្យាបាល',
+    ids: ['08_tpt_new_start', '11.1_eligible_mmd', '11.2_mmd', '11.3_tld', '11.4_tpt_start', '11.4.1_tpt_new_start', '11.5_tpt_complete'],
+  },
+  {
+    id: 'vl_eac',
+    label: 'VL / EAC',
+    ids: ['11.5.1_started_art_over_6m', '11.6_eligible_vl_test', '11.7_vl_tested_12m', '11.8_vl_suppression', '11.9_eligible_eac_high_vl', '11.10_eac_session_1', '11.11_eac_session_2', '11.12_eac_session_3', '11.13_vl_followup_6m_after_eac', '11.14_vl_followup_6m_apart_high_vl'],
+  },
+];
+
+const PROGRAM_LABELS: Record<string, string> = {
+  'adult-child': 'មនុស្សពេញវ័យ និងកុមារ',
+  infant: 'ទារក (Infant)',
+  pntt: 'PNTT',
 };
 
-function formatIndicatorLabel(item: any, idx: number): string {
-  const id = String(item.id || item.indicatorId || '');
-  if (id && KH_INDICATOR_LABELS[id]) return KH_INDICATOR_LABELS[id];
-  const raw = item.label || item.name || item.title;
-  if (raw && String(raw).trim()) return String(raw).trim();
-  if (!id) return `សូចនាករ ${idx + 1}`;
-  return id.replace(/_/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase());
+const SEX_COLORS = { male: '#2AABEE', female: '#C084FC' };
+
+function toNum(value: unknown): number {
+  const n = Number(value);
+  return Number.isFinite(n) ? n : 0;
 }
 
 function buildPeriodObjects(period?: PreartPeriod) {
@@ -95,19 +93,53 @@ function buildPeriodObjects(period?: PreartPeriod) {
   });
 }
 
+function FilterRow({
+  label,
+  selected,
+  onClick,
+}: {
+  label: string;
+  selected: boolean;
+  onClick: () => void;
+}) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      className={`flex w-full items-center justify-between gap-3 rounded-xl px-3 py-2.5 text-left transition-colors hover:bg-tg-surface active:bg-tg-surface ${
+        selected ? 'text-tg-blue' : 'text-tg-text'
+      }`}
+    >
+      <span className={`min-w-0 truncate text-[13px] ${selected ? 'font-semibold' : 'font-medium'}`}>
+        {label}
+      </span>
+      {selected && <Check className="h-4 w-4 shrink-0" />}
+    </button>
+  );
+}
+
 export default function PreartAnalyticsModule({ siteCode, period, mode }: Props) {
   const [loading, setLoading] = useState(false);
   const [data, setData] = useState<any>(null);
   const [error, setError] = useState<string | null>(null);
-  const [expandedId, setExpandedId] = useState<string | null>(null);
+  const [expandedIds, setExpandedIds] = useState<string[]>([]);
   const [resultsById, setResultsById] = useState<Record<string, any>>({});
-  const [runningId, setRunningId] = useState<string | null>(null);
+  const [runningIds, setRunningIds] = useState<string[]>([]);
   const [programFilter, setProgramFilter] = useState<string>('all');
+  const [groupFilter, setGroupFilter] = useState<string | null>(null);
+  const [query, setQuery] = useState('');
+  const [filterOpen, setFilterOpen] = useState(false);
+
+  // Stable key so a new period object with same values doesn't re-trigger
+  const periodKey = JSON.stringify({ t: period?.type, y: period?.year, v: period?.values || [] });
+  const paramsRef = useRef({ siteCode, period });
+  paramsRef.current = { siteCode, period };
+  const requestSeq = useRef(0);
 
   const load = async () => {
     setLoading(true);
     setError(null);
-    setExpandedId(null);
+    setExpandedIds([]);
     setResultsById({});
     try {
       if (mode === 'visualize') {
@@ -127,36 +159,68 @@ export default function PreartAnalyticsModule({ siteCode, period, mode }: Props)
     }
   };
 
+  // Catalog only reloads when the module changes (country analytics also depends on site)
   useEffect(() => {
     load();
-  }, [siteCode, mode, period]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [mode, mode === 'country-analytics' ? siteCode : '']);
 
-  const toggleIndicator = async (item: any, idx: number) => {
-    if (mode !== 'visualize') return;
-    const id = String(item.id || item.indicatorId || idx);
-    if (expandedId === id) {
-      setExpandedId(null);
-      return;
-    }
-    setExpandedId(id);
-    if (resultsById[id]) return;
-
-    setRunningId(id);
+  const runOne = async (id: string, seq: number) => {
+    const { siteCode: sc, period: p } = paramsRef.current;
+    setRunningIds((prev) => (prev.includes(id) ? prev : [...prev, id]));
     try {
       const res = await visualizeService.run({
         indicatorId: id,
         indicatorIds: [id],
-        siteCode: siteCode || 'ALL',
-        periodType: period?.type || 'quarter',
-        year: period?.year || 2026,
-        periods: buildPeriodObjects(period),
+        siteCode: sc || 'ALL',
+        periodType: p?.type || 'quarter',
+        year: p?.year || new Date().getFullYear(),
+        periods: buildPeriodObjects(p),
       });
+      if (seq !== requestSeq.current) return; // stale (site/period changed)
       setResultsById((prev) => ({ ...prev, [id]: res }));
     } catch (err: any) {
+      if (seq !== requestSeq.current) return;
       setResultsById((prev) => ({ ...prev, [id]: { error: err?.message || 'Error' } }));
     } finally {
-      setRunningId(null);
+      if (seq === requestSeq.current) {
+        setRunningIds((prev) => prev.filter((x) => x !== id));
+      }
     }
+  };
+
+  /** Run several indicators with limited concurrency */
+  const runMany = async (ids: string[]) => {
+    const seq = requestSeq.current;
+    const queue = [...ids];
+    const workers = Array.from({ length: Math.min(3, queue.length) }, async () => {
+      while (queue.length) {
+        const next = queue.shift();
+        if (next) await runOne(next, seq);
+      }
+    });
+    await Promise.all(workers);
+  };
+
+  // When site/period changes: keep the list and open rows, just re-run them quietly (no flicker)
+  useEffect(() => {
+    if (mode !== 'visualize') return;
+    requestSeq.current += 1;
+    setRunningIds([]);
+    setResultsById({});
+    if (expandedIds.length) runMany(expandedIds);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [siteCode, periodKey]);
+
+  const toggleIndicator = (item: any, idx: number) => {
+    if (mode !== 'visualize') return;
+    const id = String(item.id || item.indicatorId || idx);
+    if (expandedIds.includes(id)) {
+      setExpandedIds((prev) => prev.filter((x) => x !== id));
+      return;
+    }
+    setExpandedIds((prev) => [...prev, id]);
+    if (!resultsById[id] && !runningIds.includes(id)) runMany([id]);
   };
 
   const list: any[] = Array.isArray(data)
@@ -174,8 +238,14 @@ export default function PreartAnalyticsModule({ siteCode, period, mode }: Props)
     new Set(list.map((it) => String(it.program || '').trim()).filter(Boolean))
   );
 
+  const activeGroup = INDICATOR_GROUPS.find((g) => g.id === groupFilter) || null;
+  const listIds = new Set(list.map((it) => String(it.id || it.indicatorId || '')));
+  const availableGroups = INDICATOR_GROUPS.filter((g) => g.ids.some((id) => listIds.has(id)));
+
   const filteredList = (
-    programFilter === 'all'
+    activeGroup
+      ? list.filter((it) => activeGroup.ids.includes(String(it.id || it.indicatorId || '')))
+      : programFilter === 'all'
       ? list
       : list.filter((it) => String(it.program || '').trim() === programFilter)
   )
@@ -188,124 +258,273 @@ export default function PreartAnalyticsModule({ siteCode, period, mode }: Props)
       )
     );
 
-  const PROGRAM_LABELS: Record<string, string> = {
-    'adult-child': 'មនុស្សពេញវ័យ និងកុមារ',
-    infant: 'ទារក (Infant)',
-    pntt: 'PNTT',
+  const normalizedQuery = query.trim().toLowerCase();
+  const visibleList = normalizedQuery
+    ? filteredList.filter((item, idx) => {
+        const label = formatIndicatorLabel(item, idx).toLowerCase();
+        const id = String(item.id || item.indicatorId || '').toLowerCase();
+        return label.includes(normalizedQuery) || id.includes(normalizedQuery);
+      })
+    : filteredList;
+
+  const runAllVisible = () => {
+    const ids = visibleList.map((it, idx) => String(it.id || it.indicatorId || idx));
+    const missing = ids.filter((id) => !resultsById[id] && !runningIds.includes(id));
+    if (missing.length) runMany(missing);
   };
 
+  const indicatorIdOf = (item: any, idx: number) => String(item.id || item.indicatorId || idx);
+
+  const filterActive = !!groupFilter || programFilter !== 'all';
+  const activeFilterLabel = activeGroup
+    ? activeGroup.label
+    : programFilter !== 'all'
+    ? PROGRAM_LABELS[programFilter] || programFilter
+    : '';
+  const clearFilters = () => {
+    setProgramFilter('all');
+    setGroupFilter(null);
+  };
+  const countProgram = (p: string) =>
+    p === 'all' ? list.length : list.filter((it) => String(it.program || '').trim() === p).length;
+
   return (
-    <div className="space-y-4">
-      {mode === 'visualize' && programs.length > 1 && !loading && (
-        <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-1">
-          <button
-            type="button"
-            onClick={() => setProgramFilter('all')}
-            className={`px-3 py-1.5 rounded-full text-xs font-medium whitespace-nowrap transition-colors ${
-              programFilter === 'all'
-                ? 'bg-tg-blue text-white'
-                : 'bg-tg-surface border border-tg-border/15 text-tg-text-hint'
-            }`}
-          >
-            ទាំងអស់ ({list.length})
-          </button>
-          {programs.map((p) => (
-            <button
-              key={p}
-              type="button"
-              onClick={() => setProgramFilter(p)}
-              className={`px-3 py-1.5 rounded-full text-xs font-medium whitespace-nowrap transition-colors ${
-                programFilter === p
-                  ? 'bg-tg-blue text-white'
-                  : 'bg-tg-surface border border-tg-border/15 text-tg-text-hint'
-              }`}
-            >
-              {PROGRAM_LABELS[p] || p}
-            </button>
-          ))}
-        </div>
-      )}
-      {error && (
-        <div className="rounded-xl border border-red-500/30 bg-red-500/10 px-4 py-2.5 text-xs text-red-600 dark:text-red-400">
-          {error}
+    <div className="space-y-3">
+      {mode === 'visualize' && !loading && (
+        <div className="space-y-2 pb-2">
+          {list.length > 0 && (
+            <div className="flex items-center gap-2">
+              <div className="relative flex-1">
+                <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-tg-text-hint/60" />
+                <input
+                  value={query}
+                  onChange={(e) => setQuery(e.target.value)}
+                  placeholder="ស្វែងរកសូចនាករ…"
+                  className="h-10 w-full rounded-2xl border border-tg-border/15 bg-tg-surface pl-10 pr-10 text-[13px] text-tg-text outline-none transition-colors placeholder:text-tg-text-hint/60 focus:border-tg-blue/50"
+                />
+                {query && (
+                  <button
+                    type="button"
+                    onClick={() => setQuery('')}
+                    aria-label="Clear search"
+                    className="absolute right-2.5 top-1/2 flex h-6 w-6 -translate-y-1/2 items-center justify-center rounded-full text-tg-text-hint/70 hover:bg-tg-border/20"
+                  >
+                    <X className="h-3.5 w-3.5" />
+                  </button>
+                )}
+              </div>
+              <button
+                type="button"
+                onClick={() => setFilterOpen(true)}
+                aria-label="Filter indicators"
+                className={`relative flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl border transition-colors ${
+                  filterActive
+                    ? 'border-tg-blue/30 bg-tg-blue/10 text-tg-blue'
+                    : 'border-tg-border/15 bg-tg-surface text-tg-text-hint'
+                }`}
+              >
+                <ListFilter className="h-4 w-4" />
+                {filterActive && (
+                  <span className="absolute right-2 top-2 h-1.5 w-1.5 rounded-full bg-tg-blue" />
+                )}
+              </button>
+            </div>
+          )}
+
+          <div className="flex items-center justify-between gap-2 px-0.5 text-[11px] text-tg-text-hint">
+            <div className="flex min-w-0 items-center gap-2">
+              {activeFilterLabel && (
+                <button
+                  type="button"
+                  onClick={clearFilters}
+                  className="inline-flex max-w-[150px] shrink-0 items-center gap-1 rounded-full bg-tg-blue/10 px-2 py-0.5 text-[10px] font-semibold text-tg-blue"
+                >
+                  <span className="truncate">{activeFilterLabel}</span>
+                  <X className="h-2.5 w-2.5 shrink-0" />
+                </button>
+              )}
+              <span className="truncate tabular-nums">
+                {visibleList.length} សូចនាករ
+                {runningIds.length > 0 && (
+                  <span className="text-tg-blue"> · {runningIds.length} កំពុងដំណើរការ</span>
+                )}
+              </span>
+            </div>
+            <div className="flex shrink-0 items-center gap-3">
+              {expandedIds.length > 0 && (
+                <button
+                  type="button"
+                  onClick={() => setExpandedIds([])}
+                  className="font-medium hover:text-tg-text-secondary"
+                >
+                  បិទទាំងអស់
+                </button>
+              )}
+              {visibleList.length > 0 && (
+                <button
+                  type="button"
+                  onClick={runAllVisible}
+                  className="inline-flex items-center gap-1 font-semibold text-tg-blue"
+                >
+                  <Play className="h-3 w-3" />
+                  ដំណើរការទាំងអស់
+                </button>
+              )}
+            </div>
+          </div>
         </div>
       )}
 
+      {error && <PreartErrorNotice message={error} onRetry={load} />}
+
       {loading ? (
-        <div className="flex justify-center py-12">
-          <Loader2 className="w-6 h-6 animate-spin text-tg-blue" />
+        <div className="space-y-2">
+          {Array.from({ length: 6 }).map((_, i) => (
+            <div
+              key={i}
+              className="h-[52px] animate-pulse rounded-2xl border border-tg-border/10 bg-tg-surface"
+            />
+          ))}
         </div>
-      ) : filteredList.length > 0 ? (
-        <div className="rounded-2xl border border-tg-border/15 bg-tg-surface divide-y divide-tg-border/10 overflow-hidden">
-          {filteredList.slice(0, 60).map((item: any, idx: number) => {
-            const id = String(item.id || item.indicatorId || idx);
-            const isOpen = mode === 'visualize' && expandedId === id;
+      ) : visibleList.length > 0 ? (
+        <div className="overflow-hidden rounded-2xl border border-tg-border/15 bg-tg-surface">
+          {visibleList.slice(0, 60).map((item: any, idx: number) => {
+            const id = indicatorIdOf(item, idx);
+            const label = formatIndicatorLabel(item, idx);
+            const { code, title } = splitIndicatorLabel(label);
+            const isOpen = mode === 'visualize' && expandedIds.includes(id);
             const res = resultsById[id];
-            const isRunning = runningId === id;
+            const isRunning = runningIds.includes(id) || (isOpen && !res);
+            const hasResult = !!res && !res?.error;
             const rows: any[] = Array.isArray(res)
               ? res
               : res?.rows || res?.data || res?.results || [];
 
             return (
-              <div key={id}>
+              <div key={id} className="border-b border-tg-border/10 last:border-b-0">
                 <button
                   type="button"
                   onClick={() => toggleIndicator(item, idx)}
-                  className="w-full text-left px-4 py-3.5 text-xs flex items-center justify-between gap-3 hover:bg-tg-bg/60 transition-colors"
+                  aria-expanded={isOpen}
+                  className="flex w-full items-start gap-3 px-4 py-3 text-left transition-colors hover:bg-tg-bg/40 active:bg-tg-bg/60"
                 >
-                  <span className="font-medium text-sm truncate">
-                    {formatIndicatorLabel(item, idx)}
+                  <span className="mt-px w-9 shrink-0 text-[10px] font-semibold leading-5 tabular-nums text-tg-text-hint/70">
+                    {code || String(idx + 1).padStart(2, '0')}
                   </span>
-                  {mode === 'visualize' ? (
-                    isOpen ? (
-                      <ChevronDown className="w-4 h-4 text-tg-blue shrink-0" />
+                  <span className="line-clamp-2 min-w-0 flex-1 text-[13px] font-medium leading-[18px] text-tg-text">
+                    {title}
+                  </span>
+                  <span className="flex shrink-0 items-center gap-1.5 pt-1">
+                    {isRunning ? (
+                      <Loader2 className="h-3.5 w-3.5 animate-spin text-tg-blue" />
+                    ) : hasResult && !isOpen ? (
+                      <span className="h-1.5 w-1.5 rounded-full bg-tg-green" />
+                    ) : null}
+                    {mode === 'visualize' ? (
+                      <ChevronDown
+                        className={`h-3.5 w-3.5 text-tg-text-hint/60 transition-transform duration-200 ${
+                          isOpen ? 'rotate-180' : ''
+                        }`}
+                      />
                     ) : (
-                      <ChevronRight className="w-4 h-4 text-tg-text-hint shrink-0" />
-                    )
-                  ) : (
-                    item.value !== undefined && (
-                      <span className="font-semibold text-tg-blue shrink-0">
-                        {String(item.value)}
-                      </span>
-                    )
-                  )}
+                      item.value !== undefined && (
+                        <span className="text-[13px] font-semibold tabular-nums text-tg-blue">
+                          {String(item.value)}
+                        </span>
+                      )
+                    )}
+                  </span>
                 </button>
 
-                {isOpen && (
-                  <div className="px-4 pb-3.5 pt-1 bg-tg-bg/40 border-t border-tg-border/10">
-                    {isRunning ? (
-                      <div className="flex items-center gap-2 py-2 text-xs text-tg-text-hint">
-                        <Loader2 className="w-4 h-4 animate-spin text-tg-blue" />
-                        <span>កំពុងដំណើរការ...</span>
-                      </div>
-                    ) : res?.error || rows.length === 0 ? (
-                      <div className="py-2 text-xs text-tg-text-hint">
-                        ពុំមានទិន្នន័យបង្ហាញ
-                      </div>
-                    ) : (
-                      <div className="space-y-1.5">
-                        {rows.slice(0, 20).map((row: any, rIdx: number) => (
-                          <div
-                            key={rIdx}
-                            className="flex items-center justify-between text-xs py-1 border-b border-tg-border/10 last:border-0"
-                          >
-                            <div>
-                              <span className="font-medium">
-                                {row.periodLabel || row.period || row.label || row.name || `លទ្ធផល ${rIdx + 1}`}
-                              </span>
-                              {(row.male !== undefined || row.female !== undefined) && (
-                                <span className="ml-2 text-[11px] text-tg-text-hint">
-                                  ប្រុស: {row.male ?? 0} · ស្រី: {row.female ?? 0}
-                                </span>
-                              )}
-                            </div>
-                            <span className="font-bold text-tg-blue text-sm">
-                              {Number(row.total ?? row.value ?? row.count ?? 0).toLocaleString()}
-                            </span>
+                {mode === 'visualize' && (
+                  <div
+                    className={`grid transition-all duration-200 ease-out ${
+                      isOpen ? 'grid-rows-[1fr] opacity-100' : 'grid-rows-[0fr] opacity-0'
+                    }`}
+                  >
+                    <div className="overflow-hidden">
+                      <div className="mx-3 mb-2.5 rounded-xl border border-tg-border/10 bg-tg-bg/50 px-3.5 py-3">
+                        {isRunning ? (
+                          <div className="space-y-2.5">
+                            <div className="h-2.5 w-2/3 animate-pulse rounded-full bg-tg-border/20" />
+                            <div className="h-1 animate-pulse rounded-full bg-tg-border/15" />
                           </div>
-                        ))}
+                        ) : res?.error ? (
+                          <div className="space-y-2">
+                            <ErrorText message={String(res.error)} />
+                            <div className="flex justify-end">
+                              <button
+                                type="button"
+                                onClick={() => runMany([id])}
+                                className="text-[11px] font-semibold text-tg-blue"
+                              >
+                                ព្យាយាមម្ដងទៀត
+                              </button>
+                            </div>
+                          </div>
+                        ) : rows.length === 0 ? (
+                          <div className="py-1 text-xs text-tg-text-hint">ពុំមានទិន្នន័យបង្ហាញ</div>
+                        ) : (
+                          <div className="divide-y divide-tg-border/10">
+                            {rows.slice(0, 20).map((row: any, rIdx: number) => {
+                              const male = row.male !== undefined && row.male !== null ? toNum(row.male) : null;
+                              const female = row.female !== undefined && row.female !== null ? toNum(row.female) : null;
+                              const mfTotal = (male ?? 0) + (female ?? 0);
+                              let total = toNum(row.total ?? row.value ?? row.count);
+                              if (!total && mfTotal) total = mfTotal;
+                              const mPct = mfTotal > 0 ? ((male ?? 0) / mfTotal) * 100 : 0;
+
+                              return (
+                                <div key={rIdx} className="py-2.5 first:pt-0.5 last:pb-0.5">
+                                  <div className="flex items-baseline justify-between gap-3">
+                                    <span className="truncate text-[11px] font-medium text-tg-text-secondary">
+                                      {row.periodLabel ||
+                                        row.period ||
+                                        row.label ||
+                                        row.name ||
+                                        `លទ្ធផល ${rIdx + 1}`}
+                                    </span>
+                                    <span className="text-sm font-bold tabular-nums text-tg-text">
+                                      {total.toLocaleString()}
+                                    </span>
+                                  </div>
+                                  {mfTotal > 0 && (
+                                    <>
+                                      <div className="mt-1.5 flex h-1 w-full overflow-hidden rounded-full bg-tg-border/15">
+                                        <span
+                                          className="h-full rounded-full transition-[width] duration-300"
+                                          style={{ width: `${mPct}%`, backgroundColor: SEX_COLORS.male }}
+                                        />
+                                        <span
+                                          className="h-full rounded-full transition-[width] duration-300"
+                                          style={{ width: `${100 - mPct}%`, backgroundColor: SEX_COLORS.female }}
+                                        />
+                                      </div>
+                                      <div className="mt-1 flex items-center gap-3 text-[10px] text-tg-text-hint">
+                                        <span className="inline-flex items-center gap-1">
+                                          <span
+                                            className="h-1 w-1 rounded-full"
+                                            style={{ backgroundColor: SEX_COLORS.male }}
+                                          />
+                                          ប្រុស {male?.toLocaleString() ?? 0}
+                                        </span>
+                                        <span className="inline-flex items-center gap-1">
+                                          <span
+                                            className="h-1 w-1 rounded-full"
+                                            style={{ backgroundColor: SEX_COLORS.female }}
+                                          />
+                                          ស្រី {female?.toLocaleString() ?? 0}
+                                        </span>
+                                      </div>
+                                    </>
+                                  )}
+                                </div>
+                              );
+                            })}
+                          </div>
+                        )}
                       </div>
-                    )}
+                    </div>
                   </div>
                 )}
               </div>
@@ -313,9 +532,76 @@ export default function PreartAnalyticsModule({ siteCode, period, mode }: Props)
           })}
         </div>
       ) : (
-        <div className="rounded-2xl border border-tg-border/15 bg-tg-surface p-6 text-center text-xs text-tg-text-hint">
-          ពុំមានទិន្នន័យបង្ហាញ
+        <div className="flex flex-col items-center justify-center gap-2 rounded-2xl border border-dashed border-tg-border/25 bg-tg-surface/50 px-6 py-12 text-center">
+          <Search className="h-5 w-5 text-tg-text-hint/50" />
+          <p className="text-xs text-tg-text-hint">
+            {normalizedQuery ? 'ពុំមានសូចនាករត្រូវនឹងការស្វែងរក' : 'ពុំមានទិន្នន័យបង្ហាញ'}
+          </p>
         </div>
+      )}
+
+      {mode === 'visualize' && (
+        <BottomSheet
+          open={filterOpen}
+          onClose={() => setFilterOpen(false)}
+          title="តម្រងសូចនាករ"
+          description="ជ្រើសកម្មវិធី ឬក្រុមសូចនាករ"
+        >
+          <div className="px-2 pb-6 pt-1">
+            {programs.length > 1 && (
+              <>
+                <div className="px-2 pb-1 pt-3 text-[11px] font-semibold text-tg-text-hint">កម្មវិធី</div>
+                <FilterRow
+                  label={`ទាំងអស់ (${list.length})`}
+                  selected={programFilter === 'all' && !groupFilter}
+                  onClick={() => {
+                    setProgramFilter('all');
+                    setGroupFilter(null);
+                    setFilterOpen(false);
+                  }}
+                />
+                {programs.map((p) => (
+                  <FilterRow
+                    key={p}
+                    label={`${PROGRAM_LABELS[p] || p} (${countProgram(p)})`}
+                    selected={programFilter === p && !groupFilter}
+                    onClick={() => {
+                      setProgramFilter(p);
+                      setGroupFilter(null);
+                      setFilterOpen(false);
+                    }}
+                  />
+                ))}
+              </>
+            )}
+
+            {availableGroups.length > 0 && (programFilter === 'all' || programFilter === 'adult-child') && (
+              <>
+                <div className="px-2 pb-1 pt-4 text-[11px] font-semibold text-tg-text-hint">ក្រុមសូចនាករ</div>
+                <FilterRow
+                  label={`ទាំងអស់ (${listIds.size})`}
+                  selected={!groupFilter}
+                  onClick={() => {
+                    setGroupFilter(null);
+                    setFilterOpen(false);
+                  }}
+                />
+                {availableGroups.map((g) => (
+                  <FilterRow
+                    key={g.id}
+                    label={`${g.label} (${g.ids.filter((id) => listIds.has(id)).length})`}
+                    selected={groupFilter === g.id}
+                    onClick={() => {
+                      setGroupFilter(g.id);
+                      setProgramFilter('all');
+                      setFilterOpen(false);
+                    }}
+                  />
+                ))}
+              </>
+            )}
+          </div>
+        </BottomSheet>
       )}
     </div>
   );

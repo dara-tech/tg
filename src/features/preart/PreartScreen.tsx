@@ -35,12 +35,12 @@ function PreartShell() {
   const { user, loading } = usePreartAuth();
   const [activeModule, setActiveModule] = useState<PreartModuleId>('dashboard');
   const [sites, setSites] = useState<SiteInfo[]>([]);
-  const [siteCode, setSiteCode] = useState<string>('');
+  const [siteCode, setSiteCode] = useState<string>(() => user?.siteCode || '');
   const [siteModalOpen, setSiteModalOpen] = useState(false);
   const [period, setPeriod] = useState<PreartPeriod>({
     type: 'quarter',
     year: 2026,
-    values: ['Q4 2026'],
+    values: ['Q3 2026'],
   });
   const [periodModalOpen, setPeriodModalOpen] = useState(false);
   const [patientSearchOpen, setPatientSearchOpen] = useState(false);
@@ -145,8 +145,7 @@ function PreartShell() {
         )}
       </header>
 
-      {activeModule !== 'dashboard' && (
-        <div className="shrink-0 px-4 pb-2.5 grid grid-cols-2 gap-2 bg-tg-bg w-full">
+      <div className="shrink-0 px-4 pb-2.5 grid grid-cols-2 gap-2 bg-tg-bg w-full">
           <button
             type="button"
             onClick={() => setSiteModalOpen(true)}
@@ -168,13 +167,15 @@ function PreartShell() {
             <ChevronDown className="w-3.5 h-3.5 text-tg-text-hint shrink-0" />
           </button>
         </div>
-      )}
 
-      <main className="flex-1 min-h-0 overflow-y-auto p-4 pb-[max(env(safe-area-inset-bottom),16px)]">
+      <main
+        className="flex-1 min-h-0 overflow-y-auto px-4 pb-[max(env(safe-area-inset-bottom),16px)] pt-0"
+      >
         <div className="max-w-3xl w-full mx-auto">
         {activeModule === 'dashboard' && (
           <PreartDashboardModule
             siteCode={siteCode}
+            period={period}
             onNavigateModule={setActiveModule}
             enabledModules={enabledModules}
           />

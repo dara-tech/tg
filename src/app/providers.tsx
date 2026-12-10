@@ -36,6 +36,7 @@ export function Providers({ children }: { children: React.ReactNode }) {
       safeTheme === 'clay' ? '#F1F5F9' :
       safeTheme === 'manga' ? '#FFFFFF' :
       safeTheme === 'bento' ? '#09090B' :
+      safeTheme === 'cyber' ? '#0A0B0D' :
       safeTheme === 'dark' ? '#0F172A' :
       '#000000';
 
@@ -71,6 +72,14 @@ export function Providers({ children }: { children: React.ReactNode }) {
       root.style.setProperty('--tg-blue-dark-rgb', '9 9 11');
       root.style.setProperty('--tg-bubble', '#18181B');
       root.style.setProperty('--tg-bubble-rgb', '24 24 27');
+    } else if (safeTheme === 'cyber') {
+      // Cyber Noir: single ice-blue accent, deep teal outgoing bubbles
+      root.style.setProperty('--tg-blue', '#7DD3FC');
+      root.style.setProperty('--tg-blue-rgb', '125 211 252');
+      root.style.setProperty('--tg-blue-dark', '#38BDF8');
+      root.style.setProperty('--tg-blue-dark-rgb', '56 189 248');
+      root.style.setProperty('--tg-bubble', '#0369A1');
+      root.style.setProperty('--tg-bubble-rgb', '3 105 161');
     } else {
       const colors = ACCENT_COLORS[accent] ?? ACCENT_COLORS.purple;
       root.style.setProperty('--tg-blue', colors.primary);

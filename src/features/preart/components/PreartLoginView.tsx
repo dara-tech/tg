@@ -39,7 +39,7 @@ export default function PreartLoginView() {
 
   return (
     <div className="h-full min-h-0 overflow-y-auto bg-tg-bg text-tg-text flex flex-col">
-      <header className="flex items-center gap-3 px-4 py-3 pt-[max(env(safe-area-inset-top),12px)] border-b border-tg-border/15 bg-tg-surface/90 backdrop-blur">
+      <header className="flex items-center gap-3 px-4 py-3 pt-[max(env(safe-area-inset-top),8px)] border-b border-tg-border/15 bg-tg-surface/90 backdrop-blur">
         <button
           type="button"
           onClick={() => navigate('/tools')}

@@ -437,7 +437,7 @@ function BookReader3D({
 
   return (
     <div className="fixed inset-0 z-50 bg-tg-bg text-tg-text flex flex-col">
-      <header className="px-3 pt-[max(0.75rem,env(safe-area-inset-top))] pb-2.5 border-b border-tg-border/20 flex items-center justify-between gap-2 shrink-0">
+      <header className="px-3 pt-[max(env(safe-area-inset-top),8px)] pb-2.5 border-b border-tg-border/20 flex items-center justify-between gap-2 shrink-0">
         <button
           type="button"
           onClick={onClose}

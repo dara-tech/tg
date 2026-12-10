@@ -100,16 +100,16 @@ export function StreakRoadmap({
     <>
       <div
         onClick={() => setShowFullMap(true)}
-        className="rounded-2xl bg-[#111216] border border-white/10 p-3.5 space-y-3 shadow-xl cursor-pointer active:scale-[0.99] transition-transform"
+        className="rounded-2xl bg-tg-surface border border-tg-border/20 p-3.5 space-y-3 shadow-sm cursor-pointer active:scale-[0.99] transition-transform"
       >
         {/* Minimal Header */}
         <div className="flex items-center justify-between">
-          <div className="flex items-center gap-1.5">
-            <span className="text-xs font-bold text-white/90 tracking-tight">Roadmap</span>
-            <ChevronRight className="w-3.5 h-3.5 text-white/40" />
+          <div className="flex items-center gap-1">
+            <span className="text-[11px] font-semibold uppercase tracking-[0.14em] text-tg-text-secondary">Roadmap</span>
+            <ChevronRight className="w-3 h-3 text-tg-text-hint" />
           </div>
-          <span className="text-[11px] font-mono font-bold text-emerald-400">
-            {currentHours}h / {nextMilestone.label}
+          <span className="text-[11px] font-mono font-semibold text-tg-text-hint">
+            <span className="text-tg-blue">{currentHours}h</span> / {nextMilestone.label}
           </span>
         </div>
 
@@ -140,12 +140,12 @@ export function StreakRoadmap({
                     }`}
                   />
                   {unlocked && (
-                    <span className="absolute -top-0.5 -right-0.5 w-3.5 h-3.5 rounded-full bg-emerald-500 text-black flex items-center justify-center shadow">
+                    <span className="absolute -top-0.5 -right-0.5 w-3.5 h-3.5 rounded-full bg-tg-blue text-white flex items-center justify-center shadow">
                       <Check className="w-2 h-2 stroke-[3]" />
                     </span>
                   )}
                 </div>
-                <span className={`text-[10px] font-mono font-bold ${unlocked ? 'text-emerald-400' : 'text-white/50'}`}>
+                <span className={`text-[10px] font-mono font-bold ${unlocked ? 'text-tg-blue' : 'text-tg-text-hint'}`}>
                   {m.label}
                 </span>
               </button>
@@ -153,20 +153,28 @@ export function StreakRoadmap({
           })}
         </div>
 
-        {/* Centered Quote Insight Bar */}
-        <div className="rounded-xl bg-white/[0.04] border border-white/10 px-3.5 py-2.5 text-center space-y-1">
-          <p className="text-[11px] text-white/80 italic leading-relaxed">
-            “<span className="font-bold not-italic text-white mr-1">{selected.title}:</span>
-            {selected.insight}”
-          </p>
-          <div className="text-[10px] font-mono font-bold text-emerald-400">{progressPct}%</div>
+        {/* Insight + quiet progress hairline */}
+        <div className="rounded-xl bg-tg-bg/60 border border-tg-border/15 px-3.5 py-2.5 space-y-2">
+          <div className="flex items-baseline justify-between gap-2">
+            <span className="text-[10px] font-semibold uppercase tracking-[0.14em] text-tg-text-hint">
+              {selected.title}
+            </span>
+            <span className="text-[10px] font-mono font-semibold text-tg-blue">{progressPct}%</span>
+          </div>
+          <p className="text-[11px] text-tg-text-secondary leading-relaxed">{selected.insight}</p>
+          <div className="h-[2px] rounded-full bg-tg-border/30 overflow-hidden">
+            <div
+              className="h-full rounded-full bg-tg-blue transition-all duration-500"
+              style={{ width: `${progressPct}%` }}
+            />
+          </div>
         </div>
       </div>
 
       {/* Full-Screen 90-Day Roadmap Modal */}
       {showFullMap && (
         <div className="fixed inset-0 z-[100] bg-tg-bg text-tg-text flex flex-col">
-          <header className="relative z-20 shrink-0 bg-transparent pt-[env(safe-area-inset-top)]">
+          <header className="relative z-20 shrink-0 bg-transparent pt-[max(env(safe-area-inset-top),8px)]">
             <div className="relative h-[52px] px-3 flex items-center justify-between">
               <button
                 type="button"
@@ -179,7 +187,7 @@ export function StreakRoadmap({
               <span className="absolute left-1/2 -translate-x-1/2 text-[15px] font-semibold text-tg-text pointer-events-none">
                 90-Day Roadmap
               </span>
-              <span className="px-2 text-xs font-mono font-semibold text-emerald-500">
+              <span className="px-2 text-xs font-mono font-semibold text-tg-blue">
                 Day {Math.min(90, bestStreak)} / 90
               </span>
             </div>
@@ -191,7 +199,7 @@ export function StreakRoadmap({
               <img
                 src="https://cdn.jsdelivr.net/gh/microsoft/fluentui-emoji@main/assets/Fire/3D/fire_3d.png"
                 alt="Streak Flame"
-                className="w-16 h-16 object-contain mix-blend-multiply"
+                className="w-16 h-16 object-contain"
               />
               <h2 className="text-xl font-bold text-tg-text">
                 {bestStreak} {bestStreak === 1 ? 'Day' : 'Days'} Streak
@@ -256,7 +264,7 @@ export function StreakRoadmap({
                             <img
                               src="https://cdn.jsdelivr.net/gh/microsoft/fluentui-emoji@main/assets/Fire/3D/fire_3d.png"
                               alt="Done"
-                              className="w-5 h-5 object-contain mix-blend-multiply"
+                              className="w-5 h-5 object-contain"
                             />
                           ) : isFuture ? (
                             <span className="text-[11px] opacity-35">🔒</span>
@@ -325,7 +333,7 @@ export function StreakRoadmap({
             <button
               type="button"
               onClick={() => setShowFullMap(false)}
-              className="w-full py-3.5 rounded-2xl bg-emerald-500 text-white font-semibold text-sm shadow-sm active:scale-[0.99] transition-transform"
+              className="w-full py-3.5 rounded-2xl bg-tg-blue text-white font-semibold text-sm shadow-sm active:scale-[0.99] transition-transform"
             >
               Back to Habit Tracker
             </button>

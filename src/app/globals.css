@@ -820,6 +820,54 @@ body:has([data-camera-screen]),
   --tg-bubble-rgb: var(--tg-blue-rgb);
 }
 
+[data-theme='cyber'] {
+  color-scheme: dark;
+
+  --tg-bg: #0A0B0D;
+  --tg-bg-rgb: 10 11 13;
+  --tg-bg-secondary: #121316;
+  --tg-bg-secondary-rgb: 18 19 22;
+  --tg-bg-tertiary: #070809;
+  --tg-bg-tertiary-rgb: 7 8 9;
+
+  --tg-surface: #16171B;
+  --tg-surface-rgb: 22 23 27;
+
+  --tg-text: #F5F6F8;
+  --tg-text-rgb: 245 246 248;
+  --tg-text-secondary: #9CA3AF;
+  --tg-text-secondary-rgb: 156 163 175;
+  --tg-text-hint: #6B7280;
+  --tg-text-hint-rgb: 107 114 128;
+
+  --tg-border: #262B36;
+  --tg-border-rgb: 38 43 54;
+  --tg-bubble: #0369A1;
+  --tg-bubble-rgb: 3 105 161;
+}
+
+/* Cyber Noir ambience: flat graphite with a single faint top light */
+[data-theme='cyber'] body,
+[data-theme='cyber'] #app,
+[data-theme='cyber'] main,
+[data-theme='cyber'] .bg-tg-bg {
+  background-color: #0A0B0D !important;
+  background-image: linear-gradient(180deg, rgba(255, 255, 255, 0.022) 0%, rgba(255, 255, 255, 0) 220px);
+}
+
+/* Quiet card elevation: hairline highlight + soft lift, no outlined look */
+[data-theme='cyber'] .rounded-2xl.bg-tg-surface,
+[data-theme='cyber'] .rounded-xl.bg-tg-surface {
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.03),
+    0 10px 26px -20px rgba(0, 0, 0, 0.85);
+}
+
+[data-theme='cyber'] ::selection {
+  background: rgba(125, 211, 252, 0.25);
+  color: #F5F6F8;
+}
+
 /* Hide scrollbars globally while preserving scrollability */
 * {
   scrollbar-width: none;
@@ -1005,7 +1053,7 @@ body > div {
    ========================================= */
 
 .safe-top {
-  padding-top: max(calc(env(safe-area-inset-top, 0px) + 12px), 16px) !important;
+  padding-top: max(env(safe-area-inset-top, 0px), 8px) !important;
 }
 
 .safe-bottom {

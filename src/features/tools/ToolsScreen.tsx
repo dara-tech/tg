@@ -9,7 +9,6 @@ interface ToolAppItem {
   name: string;
   khmerName: string;
   iconSrc: string;
-  hoverBorder: string;
   hoverColor: string;
   route: string;
 }
@@ -20,7 +19,6 @@ export const TOOLS_APPS: ToolAppItem[] = [
     name: 'Music',
     khmerName: 'តន្ត្រី',
     iconSrc: '/icons/music.svg',
-    hoverBorder: 'group-hover:border-rose-500/50',
     hoverColor: 'group-hover:text-rose-500',
     route: '/music',
   },
@@ -29,7 +27,6 @@ export const TOOLS_APPS: ToolAppItem[] = [
     name: 'Cloud Drive',
     khmerName: 'ថាសផ្ទុក Cloud',
     iconSrc: '/icons/cloud-drive.png',
-    hoverBorder: 'group-hover:border-amber-400/50',
     hoverColor: 'group-hover:text-amber-500',
     route: '/drive',
   },
@@ -38,7 +35,6 @@ export const TOOLS_APPS: ToolAppItem[] = [
     name: 'Habit & Saving',
     khmerName: 'ទម្លាប់ & សន្សំ',
     iconSrc: '/icons/habit-saving.jpg',
-    hoverBorder: 'group-hover:border-emerald-400/50',
     hoverColor: 'group-hover:text-emerald-500',
     route: '/habits',
   },
@@ -47,7 +43,6 @@ export const TOOLS_APPS: ToolAppItem[] = [
     name: 'Notes',
     khmerName: 'កំណត់ត្រា',
     iconSrc: '/icons/notes.jpg',
-    hoverBorder: 'group-hover:border-amber-400/50',
     hoverColor: 'group-hover:text-amber-500',
     route: '/notes',
   },
@@ -56,7 +51,6 @@ export const TOOLS_APPS: ToolAppItem[] = [
     name: 'My Book',
     khmerName: 'សៀវភៅខ្ញុំ',
     iconSrc: '/icons/books.jpg',
-    hoverBorder: 'group-hover:border-emerald-400/50',
     hoverColor: 'group-hover:text-emerald-500',
     route: '/books',
   },
@@ -65,7 +59,6 @@ export const TOOLS_APPS: ToolAppItem[] = [
     name: 'NCHADS',
     khmerName: 'លេខទំនាក់ទំនង',
     iconSrc: '/icons/nchads-contacts.jpg',
-    hoverBorder: 'group-hover:border-blue-400/50',
     hoverColor: 'group-hover:text-blue-500',
     route: '/nchads-contacts',
   },
@@ -74,7 +67,6 @@ export const TOOLS_APPS: ToolAppItem[] = [
     name: 'PreART',
     khmerName: 'ប្រព័ន្ធ PreART',
     iconSrc: 'https://img.icons8.com/3d-fluency/94/hospital.png',
-    hoverBorder: 'group-hover:border-orange-400/50',
     hoverColor: 'group-hover:text-orange-500',
     route: '/preart',
   },
@@ -83,7 +75,6 @@ export const TOOLS_APPS: ToolAppItem[] = [
     name: 'Ask AI',
     khmerName: 'សួរ AI',
     iconSrc: '/icons/ask-ai-clay.jpg',
-    hoverBorder: 'group-hover:border-blue-400/50',
     hoverColor: 'group-hover:text-blue-500',
     route: '/ask-ai',
   },
@@ -92,7 +83,6 @@ export const TOOLS_APPS: ToolAppItem[] = [
     name: 'Spending',
     khmerName: 'ចំណាយប្រចាំខែ',
     iconSrc: '/icons/spending.svg',
-    hoverBorder: 'group-hover:border-blue-400/50',
     hoverColor: 'group-hover:text-blue-500',
     route: '/spending',
   },
@@ -101,7 +91,6 @@ export const TOOLS_APPS: ToolAppItem[] = [
     name: 'Bank App',
     khmerName: 'ធនាគារ & ERP',
     iconSrc: '/icons/bank-app.svg',
-    hoverBorder: 'group-hover:border-emerald-500/50',
     hoverColor: 'group-hover:text-emerald-500',
     route: '/erp',
   },
@@ -110,7 +99,6 @@ export const TOOLS_APPS: ToolAppItem[] = [
     name: 'Antigravity',
     khmerName: 'Antigravity Remote',
     iconSrc: '/icons/antigravity.png',
-    hoverBorder: 'group-hover:border-purple-500/50',
     hoverColor: 'group-hover:text-purple-500',
     route: '/antigravity',
   },
@@ -119,7 +107,6 @@ export const TOOLS_APPS: ToolAppItem[] = [
     name: 'AI Camera',
     khmerName: 'ស្ទូឌីយោថតរូប AI',
     iconSrc: '/icons/ai-camera.png',
-    hoverBorder: 'group-hover:border-sky-500/50',
     hoverColor: 'group-hover:text-sky-500',
     route: '/camera',
   },
@@ -128,7 +115,6 @@ export const TOOLS_APPS: ToolAppItem[] = [
     name: 'YouTube',
     khmerName: 'យូធូប',
     iconSrc: '/icons/youtube.svg',
-    hoverBorder: 'group-hover:border-red-500/50',
     hoverColor: 'group-hover:text-red-500',
     route: '/youtube',
   },
@@ -137,7 +123,6 @@ export const TOOLS_APPS: ToolAppItem[] = [
     name: 'Dailymotion',
     khmerName: 'ដេលីម៉ូសិន',
     iconSrc: '/icons/dailymotion.svg',
-    hoverBorder: 'group-hover:border-[#0066dc]/50',
     hoverColor: 'group-hover:text-[#0066dc]',
     route: '/dailymotion',
   },
@@ -146,7 +131,6 @@ export const TOOLS_APPS: ToolAppItem[] = [
     name: 'Store',
     khmerName: 'ហាងទំនិញ',
     iconSrc: '/icons/store-app-clay.jpg',
-    hoverBorder: 'group-hover:border-tg-blue/50',
     hoverColor: 'group-hover:text-tg-blue',
     route: '/store',
   },
@@ -155,7 +139,6 @@ export const TOOLS_APPS: ToolAppItem[] = [
     name: 'Missions',
     khmerName: 'បេសកកម្ម',
     iconSrc: '/icons/missions-app-clay.jpg',
-    hoverBorder: 'group-hover:border-tg-blue/50',
     hoverColor: 'group-hover:text-tg-blue',
     route: '/missions',
   },
@@ -334,7 +317,7 @@ export default function ToolsScreen() {
             </div>
           </div>
         </div>
-        <div className="grid grid-cols-4 gap-y-4 gap-x-2">
+        <div className="grid grid-cols-4 gap-y-6 gap-x-2">
           {filteredApps.map((app) => (
             <button
               key={app.id}
@@ -344,22 +327,20 @@ export default function ToolsScreen() {
               }}
               className="flex flex-col items-center text-center group active:scale-95 transition-transform focus:outline-none"
             >
-              <div
-                className={`relative w-16 h-16 rounded-[22px] p-2.5 shadow-sm border border-tg-border/30 bg-tg-surface ${app.hoverBorder} transition-all flex items-center justify-center overflow-hidden`}
-              >
+              <div className="relative h-[74px] w-[74px] flex items-center justify-center rounded-[22px] bg-tg-surface p-3 shadow-[0_10px_24px_-16px_rgba(0,0,0,0.8)] transition-transform group-hover:scale-[1.04]">
                 <img
                   src={customIcons[app.id] || app.iconSrc}
                   alt={app.name}
-                  className="w-full h-full object-contain rounded-xl drop-shadow-xs group-hover:scale-105 transition-transform"
+                  className="h-full w-full rounded-[15px] object-contain"
                 />
               </div>
 
               <span
-                className={`text-xs font-semibold text-tg-text mt-1.5 ${app.hoverColor} transition-colors`}
+                className={`mt-2 text-[13px] font-semibold leading-tight text-tg-text ${app.hoverColor} transition-colors`}
               >
                 {app.name}
               </span>
-              <span className="text-[10px] text-tg-text-hint font-medium">
+              <span className="mt-0.5 text-[11px] font-medium leading-tight text-tg-text-hint">
                 {app.khmerName}
               </span>
             </button>

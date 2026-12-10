@@ -3,12 +3,20 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import * as XLSX from 'xlsx';
-import { ChevronLeft, Search, Phone, Copy, Mail, Upload, X, Users, Send, RefreshCw, Plus, UserPlus, Loader2, Pencil, UserCheck } from 'lucide-react';
+import { ChevronLeft, Search, Phone, Copy, Mail, Upload, X, Users, Send, RefreshCw, Plus, UserPlus, Loader2, Pencil, UserCheck, Share2, Link2, FileDown } from 'lucide-react';
 import { toast } from '@/components/ui/Toast';
 import { useDialogsStore } from '@/store/dialogs.store';
 import { call as mtprotoCall } from '@/core/telegram/mtproto.client';
 import { getPeerAvatarSync, downloadPeerAvatarUrl, fetchRealContacts, type RealContactItem } from '@/services/telegram.real';
 import initialContacts from './nchadsContacts.json';
+import {
+  buildContactsShareUrl,
+  contactsAsText,
+  copyText,
+  scopeLabel,
+  shareLink,
+  shareVCard,
+} from './nchadsShare';
 
 export interface NchadsContact {
   id: number;
@@ -94,6 +102,28 @@ export default function NchadsContactsScreen() {
   const [vvHeight, setVvHeight] = useState<number | null>(null);
   const [editingContact, setEditingContact] = useState<NchadsContact | null>(null);
   const [renamingAll, setRenamingAll] = useState(false);
+  const [shareOpen, setShareOpen] = useState(false);
+
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const sharedQuery = params.get('q');
+    const sharedFilter = params.get('filter');
+    const sharedProvince = params.get('province');
+    const sharedSite = params.get('site');
+    if (sharedQuery) setQuery(sharedQuery);
+    if (
+      sharedFilter &&
+      ['all', 'data-entry', 'pdmo', 'no-telegram', 'inactive'].includes(sharedFilter)
+    ) {
+      setFilter(sharedFilter as typeof filter);
+    }
+    if (sharedProvince && contacts.some((c) => c.province === sharedProvince)) {
+      setSelectedProvince(sharedProvince);
+    }
+    if (sharedSite) setSelectedSite(sharedSite);
+    // Run once on mount so shared links open pre-filtered.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   useEffect(() => {
     if ((!linkingContact && !addOpen && !editingContact) || typeof window === 'undefined' || !window.visualViewport) {
@@ -228,6 +258,59 @@ export default function NchadsContactsScreen() {
       () => toast(`Copied ${phone}`, 'success'),
       () => toast('Failed to copy', 'error')
     );
+  };
+
+  const currentScope = () =>
+    scopeLabel({ province: selectedProvince, site: selectedSite });
+
+  const handleShareLink = async () => {
+    if (filtered.length === 0) {
+      toast('No contacts to share', 'error');
+      return;
+    }
+    const url = buildContactsShareUrl({
+      query,
+      filter,
+      province: selectedProvince,
+      site: selectedSite,
+    });
+    const label = currentScope();
+    const result = await shareLink(
+      url,
+      `NCHADS contacts${label ? ` — ${label}` : ''} (${filtered.length})`
+    );
+    if (result === 'cancelled') return;
+    setShareOpen(false);
+    if (result === 'telegram' || result === 'shared') toast('Share opened', 'success');
+    else toast('Opening Telegram…', 'info');
+  };
+
+  const handleCopyList = async () => {
+    if (filtered.length === 0) {
+      toast('No contacts to share', 'error');
+      return;
+    }
+    const ok = await copyText(contactsAsText(filtered, currentScope()));
+    if (!ok) {
+      toast('Failed to copy', 'error');
+      return;
+    }
+    setShareOpen(false);
+    toast(`Copied ${filtered.length} contacts`, 'success');
+  };
+
+  const handleExportVCard = async () => {
+    if (filtered.length === 0) {
+      toast('No contacts to share', 'error');
+      return;
+    }
+    const fileName = `nchads-contacts-${new Date().toISOString().slice(0, 10)}.vcf`;
+    const result = await shareVCard(filtered, fileName);
+    if (result === 'cancelled') return;
+    setShareOpen(false);
+    if (result === 'shared') toast(`Shared ${filtered.length} contacts`, 'success');
+    else if (result === 'downloaded') toast(`Saved ${fileName}`, 'success');
+    else toast('Could not export contacts', 'error');
   };
 
   const renameInTelegram = async (c: NchadsContact): Promise<boolean> => {
@@ -594,27 +677,38 @@ export default function NchadsContactsScreen() {
           </select>
         </div>
 
-        <div className="flex gap-1.5 overflow-x-auto no-scrollbar">
-          {[
-            { id: 'all', label: 'All' },
-            { id: 'data-entry', label: 'Data Entry' },
-            { id: 'pdmo', label: 'PDMO' },
-            { id: 'no-telegram', label: 'No Telegram' },
-            { id: 'inactive', label: 'Inactive' },
-          ].map((tab) => (
-            <button
-              key={tab.id}
-              type="button"
-              onClick={() => setFilter(tab.id as any)}
-              className={`text-[11px] font-medium px-3 py-1 rounded-full border shrink-0 transition-colors ${
-                filter === tab.id
-                  ? 'bg-tg-blue text-white border-tg-blue'
-                  : 'bg-tg-surface text-tg-text-secondary border-tg-border/20'
-              }`}
-            >
-              {tab.label}
-            </button>
-          ))}
+        <div className="flex items-center gap-1.5">
+          <div className="flex min-w-0 flex-1 gap-1.5 overflow-x-auto no-scrollbar">
+            {[
+              { id: 'all', label: 'All' },
+              { id: 'data-entry', label: 'Data Entry' },
+              { id: 'pdmo', label: 'PDMO' },
+              { id: 'no-telegram', label: 'No Telegram' },
+              { id: 'inactive', label: 'Inactive' },
+            ].map((tab) => (
+              <button
+                key={tab.id}
+                type="button"
+                onClick={() => setFilter(tab.id as any)}
+                className={`text-[11px] font-medium px-3 py-1 rounded-full border shrink-0 transition-colors ${
+                  filter === tab.id
+                    ? 'bg-tg-blue text-white border-tg-blue'
+                    : 'bg-tg-surface text-tg-text-secondary border-tg-border/20'
+                }`}
+              >
+                {tab.label}
+              </button>
+            ))}
+          </div>
+          <button
+            type="button"
+            onClick={() => setShareOpen(true)}
+            className="w-7 h-7 shrink-0 rounded-full bg-tg-blue/10 border border-tg-blue/25 text-tg-blue flex items-center justify-center active:scale-95 transition-transform"
+            title="Share contacts"
+            aria-label="Share contacts"
+          >
+            <Share2 className="w-3.5 h-3.5" />
+          </button>
         </div>
       </div>
 
@@ -1055,6 +1149,80 @@ export default function NchadsContactsScreen() {
               Save Contact
             </button>
           </form>
+        </div>
+      )}
+      {shareOpen && (
+        <div
+          className="fixed inset-0 z-50 flex items-end justify-center bg-black/50 backdrop-blur-xs sm:items-center"
+          onClick={() => setShareOpen(false)}
+        >
+          <div
+            className="w-full rounded-t-3xl border-t border-tg-border/15 bg-tg-surface pb-[env(safe-area-inset-bottom)] sm:max-w-md sm:rounded-2xl sm:border"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-start justify-between px-4 pb-1 pt-3.5">
+              <div className="min-w-0">
+                <span className="text-sm font-bold">Share contacts</span>
+                <p className="mt-0.5 text-[11px] text-tg-text-hint">
+                  {filtered.length} of {contacts.length}
+                  {currentScope() ? ` · ${currentScope()}` : ''}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShareOpen(false)}
+                className="rounded-full p-1.5 text-tg-text-secondary hover:bg-tg-bg"
+                aria-label="Close"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+            <div className="space-y-0.5 px-2 pb-1">
+              {[
+                {
+                  icon: <Link2 className="h-4 w-4" />,
+                  label: 'Share link in Telegram',
+                  desc: 'Opens pre-filtered and stays up to date',
+                  onClick: handleShareLink,
+                },
+                {
+                  icon: <Copy className="h-4 w-4" />,
+                  label: 'Copy as text',
+                  desc: 'Paste into any chat',
+                  onClick: handleCopyList,
+                },
+                {
+                  icon: <FileDown className="h-4 w-4" />,
+                  label: 'Export vCard (.vcf)',
+                  desc: 'Import into phone Contacts',
+                  onClick: handleExportVCard,
+                },
+              ].map((opt) => (
+                <button
+                  key={opt.label}
+                  type="button"
+                  onClick={() => void opt.onClick()}
+                  className="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left transition-colors hover:bg-tg-bg active:scale-[0.99]"
+                >
+                  <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-tg-bg text-tg-blue">
+                    {opt.icon}
+                  </span>
+                  <span className="min-w-0">
+                    <span className="block text-[13px] font-medium text-tg-text">
+                      {opt.label}
+                    </span>
+                    <span className="block text-[10px] text-tg-text-hint">
+                      {opt.desc}
+                    </span>
+                  </span>
+                </button>
+              ))}
+            </div>
+            <p className="px-4 pb-3 pt-1 text-[10px] leading-relaxed text-tg-text-hint">
+              Only people you choose will see these phone numbers. Shared links open the live
+              list, so updates stay current.
+            </p>
+          </div>
         </div>
       )}
     </div>

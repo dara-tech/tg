@@ -561,7 +561,7 @@ function BookReader3D({
               )}
             </div>
             <div
-              className={`flex items-center justify-between ${book.hasPdfBlob ? 'px-4 py-3' : '-mx-5 -mb-5 px-4 pt-2 pb-2'} border-t rounded-b-3xl bg-stone-100/90 border-stone-200 text-stone-800`}
+              className={`flex items-center justify-between ${book.hasPdfBlob ? 'px-4 py-3' : '-mx-5 -mb-5 px-4 pt-2 pb-3'} text-stone-800`}
             >
               <button
                 type="button"

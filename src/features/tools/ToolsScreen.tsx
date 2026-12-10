@@ -1,8 +1,10 @@
 'use client';
-import { useState, useMemo } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Search, X, SlidersHorizontal } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { useAppManagerStore } from '@/store/appManager.store';
+import { useHabitSavingStore } from '@/store/habitSaving.store';
+import { useNotesStore } from '@/store/notes.store';
 
 interface ToolAppItem {
   id: string;
@@ -161,6 +163,52 @@ export default function ToolsScreen() {
   const disabledApps = useAppManagerStore((s) => s.disabledApps);
   const customIcons = useAppManagerStore((s) => s.customIcons);
 
+  const habits = useHabitSavingStore((s) => s.habits);
+  const notes = useNotesStore((s) => s.notes);
+  const [missions, setMissions] = useState<{ createdAt?: number }[]>([]);
+
+  useEffect(() => {
+    try {
+      const raw = localStorage.getItem('tg_missions_v1');
+      const parsed: unknown = raw ? JSON.parse(raw) : [];
+      setMissions(Array.isArray(parsed) ? (parsed as { createdAt?: number }[]) : []);
+    } catch {
+      // ignore
+    }
+  }, []);
+
+  const weekActivity = useMemo(() => {
+    const dayMs = 86_400_000;
+    const base = new Date();
+    base.setHours(0, 0, 0, 0);
+    const keyOf = (d: Date) =>
+      `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+    const days = Array.from({ length: 7 }, (_, i) => {
+      const d = new Date(base.getTime() - (6 - i) * dayMs);
+      const key = keyOf(d);
+      const start = d.getTime();
+      const end = start + dayMs;
+      const notesCount = notes.filter((n) => {
+        const t = Date.parse(n.createdAt);
+        return t >= start && t < end;
+      }).length;
+      const habitCount = habits.reduce(
+        (sum, h) => sum + h.completedDates.filter((k) => k === key).length,
+        0
+      );
+      const missionCount = missions.filter(
+        (m) => typeof m.createdAt === 'number' && m.createdAt >= start && m.createdAt < end
+      ).length;
+      return {
+        key,
+        label: d.toLocaleDateString('en-US', { weekday: 'narrow' }),
+        value: notesCount + habitCount + missionCount,
+        isToday: i === 6,
+      };
+    });
+    return { days, max: Math.max(1, ...days.map((d) => d.value)) };
+  }, [notes, habits, missions]);
+
   const filteredApps = useMemo(() => {
     const visible = TOOLS_APPS.filter((a) => !disabledApps.includes(a.id));
     if (!searchQuery.trim()) return visible;
@@ -244,77 +292,58 @@ export default function ToolsScreen() {
               {new Date().toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' })}
             </span>
           </div>
-          <p className="text-[11px] italic text-tg-text-secondary bg-tg-bg/60 rounded-xl px-3 py-2 border border-tg-border/10">
+          <p className="text-[11px] italic leading-relaxed text-tg-text-secondary border-l-2 border-tg-blue/40 pl-2.5">
             “{dailyQuote}”
           </p>
-          <div className="grid grid-cols-3 gap-2">
+          <div className="flex items-stretch">
             <button
               type="button"
               onClick={() => router.push('/missions')}
-              className="rounded-xl bg-tg-bg/70 border border-tg-border/10 p-2.5 text-left"
+              className="flex-1 text-left active:opacity-70 transition-opacity"
             >
               <p className="text-[10px] text-tg-text-secondary">Missions</p>
-              <p className="text-sm font-bold text-tg-blue">
-                {(() => {
-                  try {
-                    const raw = localStorage.getItem('tg_missions_v1');
-                    return raw ? (JSON.parse(raw) as unknown[]).length : 0;
-                  } catch {
-                    return 0;
-                  }
-                })()}
-              </p>
+              <p className="text-lg font-semibold leading-tight text-tg-text tabular-nums">{missions.length}</p>
             </button>
+            <div className="w-px bg-tg-border/15 mx-3" />
             <button
               type="button"
               onClick={() => router.push('/habits')}
-              className="rounded-xl bg-tg-bg/70 border border-tg-border/10 p-2.5 text-left"
+              className="flex-1 text-left active:opacity-70 transition-opacity"
             >
               <p className="text-[10px] text-tg-text-secondary">Habits</p>
-              <p className="text-sm font-bold text-amber-500">
-                {(() => {
-                  try {
-                    const raw = localStorage.getItem('tg_habit_saving_v1');
-                    const parsed = raw ? (JSON.parse(raw) as { state?: { habits?: unknown[] } }) : null;
-                    return parsed?.state?.habits?.length ?? 0;
-                  } catch {
-                    return 0;
-                  }
-                })()}
-              </p>
+              <p className="text-lg font-semibold leading-tight text-tg-text tabular-nums">{habits.length}</p>
             </button>
+            <div className="w-px bg-tg-border/15 mx-3" />
             <button
               type="button"
               onClick={() => router.push('/notes')}
-              className="rounded-xl bg-tg-bg/70 border border-tg-border/10 p-2.5 text-left"
+              className="flex-1 text-left active:opacity-70 transition-opacity"
             >
               <p className="text-[10px] text-tg-text-secondary">Notes</p>
-              <p className="text-sm font-bold text-emerald-500">
-                {(() => {
-                  try {
-                    const raw = localStorage.getItem('tg_notes_v1');
-                    return raw ? (JSON.parse(raw) as unknown[]).length : 0;
-                  } catch {
-                    return 0;
-                  }
-                })()}
+              <p className="text-lg font-semibold leading-tight text-tg-text tabular-nums">
+                {notes.filter((n) => !n.archived).length}
               </p>
             </button>
           </div>
-          <div className="space-y-1.5 pt-1">
-            <div className="flex items-end gap-1.5 h-12">
-              {[45, 70, 55, 85, 65, 90, 75].map((pct, i) => (
-                <div key={i} className="flex-1 flex flex-col items-center gap-1 h-full justify-end">
-                  <div
-                    className="w-full rounded-t-md bg-tg-blue/80"
-                    style={{ height: `${pct}%` }}
-                  />
-                </div>
-              ))}
-            </div>
-            <div className="flex justify-between text-[9px] text-tg-text-hint px-0.5">
-              <span>Mon</span><span>Tue</span><span>Wed</span><span>Thu</span><span>Fri</span><span>Sat</span><span>Sun</span>
-            </div>
+          <div aria-label="Activity in the last 7 days" className="flex items-end gap-1.5 h-12 pt-1">
+            {weekActivity.days.map((d) => (
+              <div key={d.key} className="flex-1 flex flex-col justify-end h-full" title={`${d.value} activities`}>
+                <div
+                  className={`w-full rounded-[3px] ${d.isToday ? 'bg-tg-blue' : 'bg-tg-blue/25'}`}
+                  style={{ height: `${Math.max(d.value ? 12 : 4, (d.value / weekActivity.max) * 100)}%` }}
+                />
+              </div>
+            ))}
+          </div>
+          <div className="flex gap-1.5 text-[9px] text-tg-text-hint">
+            {weekActivity.days.map((d) => (
+              <span
+                key={d.key}
+                className={`flex-1 text-center ${d.isToday ? 'font-semibold text-tg-text' : ''}`}
+              >
+                {d.label}
+              </span>
+            ))}
           </div>
         </div>
         <div className="grid grid-cols-4 gap-y-6 gap-x-2">

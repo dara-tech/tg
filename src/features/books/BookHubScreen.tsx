@@ -8,11 +8,13 @@ import {
   ChevronRight,
   Cloud,
   CloudUpload,
+  FileUp,
   Languages,
   ListChecks,
   Loader2,
   Moon,
   Search,
+  Send,
   Sun,
   Trash2,
   X,
@@ -25,6 +27,7 @@ import { loadPdfDocument, parsePdfBook, renderPdfPage } from '@/services/pdfPars
 import { getActiveDriveId, getConnectedDrives, uploadFileToDrive } from '@/features/drive/drive.service';
 import { toast } from '@/components/ui/Toast';
 import { NoteMarkdown } from '@/components/markdown/NoteMarkdown';
+import { TelegramBookImport } from './TelegramBookImport';
 
 function paginateText(raw: string): string[] {
   const cleaned = raw.replace(/\r\n/g, '\n').replace(/\n{3,}/g, '\n\n').trim();
@@ -673,6 +676,8 @@ export default function BookHubScreen() {
   const [uploading, setUploading] = useState(false);
   const [uploadPct, setUploadPct] = useState(0);
   const [readingBookId, setReadingBookId] = useState<string | null>(null);
+  const [sourceOpen, setSourceOpen] = useState(false);
+  const [importOpen, setImportOpen] = useState(false);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
   const readingBook = books.find((b) => b.id === readingBookId) || null;
@@ -683,11 +688,7 @@ export default function BookHubScreen() {
     return b.title.toLowerCase().includes(q) || b.fileName.toLowerCase().includes(q);
   });
 
-  const handleUploadFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    e.target.value = '';
-    if (!file) return;
-
+  const ingestFile = async (file: File): Promise<boolean> => {
     setUploading(true);
     setUploadPct(0);
 
@@ -751,12 +752,21 @@ export default function BookHubScreen() {
         toast(`"${cleanTitle}" uploaded to Cloud Storage`, 'success');
       }
       setReadingBookId(id);
+      return true;
     } catch (err) {
       toast(err instanceof Error ? err.message : 'Failed to read book file', 'error');
+      return false;
     } finally {
       setUploading(false);
       setUploadPct(0);
     }
+  };
+
+  const handleUploadFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    await ingestFile(file);
   };
 
   return (
@@ -781,7 +791,7 @@ export default function BookHubScreen() {
           <button
             type="button"
             disabled={uploading}
-            onClick={() => fileInputRef.current?.click()}
+            onClick={() => setSourceOpen(true)}
             className="px-3 py-1.5 rounded-full bg-tg-blue text-white text-xs font-medium flex items-center gap-1.5 disabled:opacity-60 shrink-0"
           >
             {uploading ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <CloudUpload className="w-3.5 h-3.5" />}
@@ -818,7 +828,7 @@ export default function BookHubScreen() {
             <button
               type="button"
               disabled={uploading}
-              onClick={() => fileInputRef.current?.click()}
+              onClick={() => setSourceOpen(true)}
               className="px-4 py-2 rounded-xl bg-tg-blue text-white text-xs font-semibold flex items-center gap-1.5"
             >
               <CloudUpload className="w-3.5 h-3.5" />
@@ -878,6 +888,67 @@ export default function BookHubScreen() {
           </div>
         )}
       </div>
+
+      {sourceOpen && (
+        <div
+          className="fixed inset-0 z-[60] flex items-end justify-center overflow-y-auto bg-black/60 p-4 backdrop-blur-sm sm:items-center"
+          onClick={() => setSourceOpen(false)}
+        >
+          <div
+            className="my-auto w-full max-w-md space-y-3 rounded-3xl border border-tg-border/20 bg-tg-surface p-4"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between">
+              <div>
+                <p className="text-[15px] font-semibold text-tg-text">Add a book</p>
+                <p className="text-[11px] text-tg-text-hint">PDF, TXT, or MD</p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setSourceOpen(false)}
+                className="flex h-9 w-9 items-center justify-center rounded-full bg-tg-bg text-tg-text-hint"
+                aria-label="Close add book"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+            <button
+              type="button"
+              onClick={() => {
+                setSourceOpen(false);
+                fileInputRef.current?.click();
+              }}
+              className="flex w-full items-center gap-3 rounded-2xl border border-tg-border/20 bg-tg-bg p-3 text-left"
+            >
+              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-tg-blue/10 text-tg-blue">
+                <FileUp className="h-5 w-5" />
+              </span>
+              <span className="min-w-0 flex-1">
+                <span className="block text-[13px] font-medium text-tg-text">Choose a file</span>
+                <span className="block text-[11px] text-tg-text-hint">From this device</span>
+              </span>
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setSourceOpen(false);
+                setImportOpen(true);
+              }}
+              className="flex w-full items-center gap-3 rounded-2xl border border-tg-border/20 bg-tg-bg p-3 text-left"
+            >
+              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-tg-blue/10 text-tg-blue">
+                <Send className="h-5 w-5" />
+              </span>
+              <span className="min-w-0 flex-1">
+                <span className="block text-[13px] font-medium text-tg-text">Import from Telegram</span>
+                <span className="block text-[11px] text-tg-text-hint">Saved Messages or any chat</span>
+              </span>
+            </button>
+          </div>
+        </div>
+      )}
+
+      <TelegramBookImport open={importOpen} onClose={() => setImportOpen(false)} onImport={ingestFile} />
 
       {readingBook && (
         <BookReader3D

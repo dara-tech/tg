@@ -1,6 +1,7 @@
 'use client';
 
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { createPortal } from 'react-dom';
 import { useRouter } from 'next/navigation';
 import {
   Archive,
@@ -10,16 +11,21 @@ import {
   ChevronDown,
   ChevronLeft,
   Copy,
+  Ellipsis,
+  Eye,
+  FileDown,
   FileText,
   Heading2,
   LayoutGrid,
   List,
   ListOrdered,
   Loader2,
+  PencilLine,
   Pin,
   Plus,
   Search,
   Sparkles,
+  Table2,
   Tag,
   Trash2,
   Wand2,
@@ -27,6 +33,7 @@ import {
 } from 'lucide-react';
 import { NoteColor, NoteItem, useNotesStore } from '@/store/notes.store';
 import { enhanceNoteWithAI } from '@/services/aiEnhance.service';
+import { NoteMarkdown, TABLE_SNIPPET } from './noteMarkdown';
 import { toast } from '@/components/ui/Toast';
 
 type FilterTab = 'all' | 'pinned' | 'checklists' | 'archived';
@@ -79,6 +86,37 @@ function formatRelativeTime(iso: string): string {
   return new Date(iso).toLocaleDateString();
 }
 
+function EditorActionRow({
+  icon,
+  label,
+  danger,
+  onClick,
+}: {
+  icon: ReactNode;
+  label: string;
+  danger?: boolean;
+  onClick: () => void;
+}) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      className={`flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left text-[13px] font-medium transition-colors ${
+        danger ? 'text-rose-500 hover:bg-rose-500/10' : 'text-tg-text hover:bg-tg-bg'
+      }`}
+    >
+      <span
+        className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full ${
+          danger ? 'bg-rose-500/10' : 'bg-tg-bg'
+        }`}
+      >
+        {icon}
+      </span>
+      {label}
+    </button>
+  );
+}
+
 export default function NotesScreen() {
   const router = useRouter();
   const {
@@ -106,6 +144,10 @@ export default function NotesScreen() {
   const [newTagInput, setNewTagInput] = useState('');
   const [newCheckItemInput, setNewCheckItemInput] = useState('');
   const [copiedId, setCopiedId] = useState<string | null>(null);
+  const [showMore, setShowMore] = useState(false);
+  const [showFormat, setShowFormat] = useState(false);
+  const [showColors, setShowColors] = useState(false);
+  const [preview, setPreview] = useState(false);
   const [visibleCount, setVisibleCount] = useState(100);
   const loadMoreRef = useRef<HTMLDivElement | null>(null);
 
@@ -252,174 +294,125 @@ export default function NotesScreen() {
     }
   };
 
+  useEffect(() => {
+    if (!activeNoteId) {
+      setPreview(false);
+      setShowMore(false);
+      setShowFormat(false);
+      setShowColors(false);
+      setShowAiMenu(false);
+    }
+  }, [activeNoteId]);
+
+  const handleExportPdf = () => {
+    setShowMore(false);
+    if (typeof window === 'undefined' || typeof window.print !== 'function') {
+      toast('PDF export is not supported in this app', 'error');
+      return;
+    }
+    window.setTimeout(() => window.print(), 150);
+  };
+
   if (activeNote) {
     const wordCount = activeNote.content.trim()
       ? activeNote.content.trim().split(/\s+/).length
       : 0;
+    const doneCount = activeNote.checklist.filter((c) => c.done).length;
+    const colorStyle = COLOR_STYLES[activeNote.color] ?? COLOR_STYLES.default;
+
     return (
-      <div className="flex-1 min-h-0 flex flex-col h-full bg-tg-bg text-tg-text overflow-hidden select-none">
+      <div className="flex h-full min-h-0 flex-1 select-none flex-col overflow-hidden bg-tg-bg text-tg-text">
         {/* Editor Header */}
-        <header className="sticky top-0 z-20 shrink-0 bg-tg-bg/95 backdrop-blur-2xl border-b border-tg-border/15 safe-top">
-          <div className="flex items-center justify-between px-3 h-12">
+        <header className="safe-top sticky top-0 z-20 shrink-0 border-b border-tg-border/10 bg-tg-bg/90 backdrop-blur-2xl">
+          <div className="flex h-12 items-center gap-1.5 px-3">
             <button
               type="button"
               onClick={() => setActiveNoteId(null)}
-              className="w-8 h-8 rounded-full bg-tg-bg-secondary hover:bg-tg-surface border border-tg-border/30 text-tg-text flex items-center justify-center active:scale-95 transition-all shadow-xs cursor-pointer"
+              className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-tg-border/20 bg-tg-bg-secondary text-tg-text transition-all active:scale-95"
               aria-label="Back to Notes"
             >
-              <ChevronLeft className="w-4 h-4 stroke-[2.5] -ml-0.5" />
+              <ChevronLeft className="h-4 w-4 stroke-[2.5] -ml-0.5" />
             </button>
-
-            <div className="flex items-center gap-1">
-              <button
-                type="button"
-                onClick={() => togglePin(activeNote.id)}
-                className={`p-2 rounded-full transition-colors ${
-                  activeNote.pinned
-                    ? 'bg-amber-500/15 text-amber-500'
-                    : 'hover:bg-tg-bg-secondary text-tg-text-secondary'
-                }`}
-                title={activeNote.pinned ? 'Unpin' : 'Pin'}
-              >
-                <Pin className="w-4 h-4" />
-              </button>
-              <button
-                type="button"
-                onClick={() =>
-                  updateNote(activeNote.id, { isChecklist: !activeNote.isChecklist })
-                }
-                className={`p-2 rounded-full transition-colors ${
-                  activeNote.isChecklist
-                    ? 'bg-tg-blue/15 text-tg-blue'
-                    : 'hover:bg-tg-bg-secondary text-tg-text-secondary'
-                }`}
-                title="Toggle Checklist Mode"
-              >
-                {activeNote.isChecklist ? (
-                  <FileText className="w-4 h-4" />
-                ) : (
-                  <CheckSquare className="w-4 h-4" />
-                )}
-              </button>
-              <button
-                type="button"
-                onClick={() => handleCopyNote(activeNote)}
-                className="p-2 rounded-full hover:bg-tg-bg-secondary text-tg-text-secondary transition-colors"
-                title="Copy note"
-              >
-                {copiedId === activeNote.id ? (
-                  <Check className="w-4 h-4 text-emerald-500" />
-                ) : (
-                  <Copy className="w-4 h-4" />
-                )}
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  toggleArchive(activeNote.id);
-                  setActiveNoteId(null);
-                }}
-                className="p-2 rounded-full hover:bg-tg-bg-secondary text-tg-text-secondary transition-colors"
-                title={activeNote.archived ? 'Unarchive' : 'Archive'}
-              >
-                <Archive className="w-4 h-4" />
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  deleteNote(activeNote.id);
-                  setActiveNoteId(null);
-                }}
-                className="p-2 rounded-full hover:bg-rose-500/15 text-rose-500 transition-colors"
-                title="Delete"
-              >
-                <Trash2 className="w-4 h-4" />
-              </button>
-              <button
-                type="button"
-                onClick={() => setActiveNoteId(null)}
-                className="ml-1 px-3 py-1.5 rounded-full bg-tg-blue text-white text-xs font-semibold active:scale-95 transition-all"
-              >
-                Done
-              </button>
+            <div className="flex min-w-0 flex-1 items-center justify-center gap-1.5 px-1">
+              {activeNote.pinned && (
+                <Pin className="h-3 w-3 shrink-0 fill-amber-500 text-amber-500" />
+              )}
+              <span className="truncate text-[12px] font-semibold text-tg-text-secondary">
+                {activeNote.title.trim() || (activeNote.isChecklist ? 'Checklist' : 'Note')}
+              </span>
             </div>
+            <button
+              type="button"
+              onClick={() => handleCopyNote(activeNote)}
+              className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-tg-text-secondary transition-colors hover:bg-tg-bg-secondary"
+              aria-label="Copy note"
+            >
+              {copiedId === activeNote.id ? (
+                <Check className="h-4 w-4 text-emerald-500" />
+              ) : (
+                <Copy className="h-4 w-4" />
+              )}
+            </button>
+            <button
+              type="button"
+              onClick={() => setShowMore(true)}
+              className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-tg-text-secondary transition-colors hover:bg-tg-bg-secondary"
+              aria-label="More actions"
+            >
+              <Ellipsis className="h-4 w-4" />
+            </button>
+            <button
+              type="button"
+              onClick={() => setActiveNoteId(null)}
+              className="ml-0.5 shrink-0 rounded-full bg-tg-blue px-3.5 py-1.5 text-[12px] font-semibold text-white transition-all active:scale-95"
+            >
+              Done
+            </button>
           </div>
         </header>
 
-        {/* Full-Page Editor Body */}
-        <main className="flex-1 min-h-0 overflow-y-auto px-4 py-4 select-text">
-          <div className="w-full space-y-4">
+        {/* Editor body */}
+        <main className="min-h-0 flex-1 select-text overflow-y-auto">
+          <div className="mx-auto w-full max-w-2xl px-5 pb-10 pt-5">
             <input
               type="text"
               value={activeNote.title}
               onChange={(e) => updateNote(activeNote.id, { title: e.target.value })}
-              placeholder="Title"
-              className="w-full bg-transparent text-xl font-bold text-tg-text focus:outline-none placeholder:text-tg-text-hint"
+              placeholder={activeNote.isChecklist ? 'Checklist title' : 'Title'}
+              className="w-full bg-transparent text-[26px] font-bold leading-tight tracking-tight text-tg-text outline-none placeholder:text-tg-text-hint/40"
             />
 
-            <div className="flex items-center justify-between text-[11px] text-tg-text-hint -mt-2">
+            <div className="mt-2 flex items-center gap-2 text-[11px] text-tg-text-hint">
               <span>Edited {formatRelativeTime(activeNote.updatedAt)}</span>
-              {!activeNote.isChecklist && (
-                <span>
-                  {wordCount} {wordCount === 1 ? 'word' : 'words'} · {activeNote.content.length} chars
-                </span>
-              )}
+              <span className="h-1 w-1 rounded-full bg-tg-text-hint/40" />
+              <span className="tabular-nums">
+                {activeNote.isChecklist
+                  ? `${doneCount}/${activeNote.checklist.length} completed`
+                  : `${wordCount} words · ${activeNote.content.length} chars`}
+              </span>
             </div>
 
-            {!activeNote.isChecklist && (
-              <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar py-1">
-                <button
-                  type="button"
-                  onClick={() => appendSnippet(activeNote, '## ')}
-                  className="px-3 py-1 rounded-full bg-tg-surface border border-tg-border/30 text-[11px] font-semibold text-tg-text-secondary hover:text-tg-text flex items-center gap-1 shrink-0"
-                >
-                  <Heading2 className="w-3.5 h-3.5" />
-                  <span>Heading</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => appendSnippet(activeNote, '- ')}
-                  className="px-3 py-1 rounded-full bg-tg-surface border border-tg-border/30 text-[11px] font-semibold text-tg-text-secondary hover:text-tg-text flex items-center gap-1 shrink-0"
-                >
-                  <List className="w-3.5 h-3.5" />
-                  <span>Bullet</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => appendSnippet(activeNote, '1. ')}
-                  className="px-3 py-1 rounded-full bg-tg-surface border border-tg-border/30 text-[11px] font-semibold text-tg-text-secondary hover:text-tg-text flex items-center gap-1 shrink-0"
-                >
-                  <ListOrdered className="w-3.5 h-3.5" />
-                  <span>Numbered</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() =>
-                    appendSnippet(
-                      activeNote,
-                      `${new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })} — `
-                    )
-                  }
-                  className="px-3 py-1 rounded-full bg-tg-surface border border-tg-border/30 text-[11px] font-semibold text-tg-text-secondary hover:text-tg-text shrink-0"
-                >
-                  + Time
-                </button>
-              </div>
-            )}
+            <div className="mt-4 h-px bg-gradient-to-r from-tg-border/25 via-tg-border/10 to-transparent" />
 
             {activeNote.isChecklist ? (
-              <div className="space-y-2.5">
+              <div className="mt-4 space-y-0.5">
                 {activeNote.checklist.map((item) => (
-                  <div key={item.id} className="flex items-center gap-2.5">
-                    <input
-                      type="checkbox"
-                      checked={item.done}
-                      onChange={() => toggleChecklistItem(activeNote.id, item.id)}
-                      className="rounded accent-tg-blue w-4 h-4"
-                    />
+                  <div key={item.id} className="group flex items-center gap-3 rounded-xl px-1 py-2">
+                    <button
+                      type="button"
+                      onClick={() => toggleChecklistItem(activeNote.id, item.id)}
+                      className={`flex h-[22px] w-[22px] shrink-0 items-center justify-center rounded-full border-2 transition-all active:scale-90 ${
+                        item.done
+                          ? 'border-tg-blue bg-tg-blue'
+                          : 'border-tg-border/60 hover:border-tg-blue/60'
+                      }`}
+                      aria-label={item.done ? 'Mark incomplete' : 'Mark complete'}
+                    >
+                      {item.done && <Check className="h-3 w-3 text-white" strokeWidth={3} />}
+                    </button>
                     <span
-                      className={`flex-1 text-sm ${
-                        item.done ? 'line-through text-tg-text-hint' : 'text-tg-text'
+                      className={`min-w-0 flex-1 text-[15px] leading-snug ${
+                        item.done ? 'text-tg-text-hint line-through' : 'text-tg-text'
                       }`}
                     >
                       {item.text}
@@ -427,13 +420,15 @@ export default function NotesScreen() {
                     <button
                       type="button"
                       onClick={() => removeChecklistItem(activeNote.id, item.id)}
-                      className="p-1 text-tg-text-hint hover:text-rose-500"
+                      className="p-1 text-tg-text-hint/40 opacity-60 transition-opacity hover:text-rose-500 hover:opacity-100 focus:opacity-100"
+                      aria-label="Remove item"
                     >
-                      <X className="w-4 h-4" />
+                      <X className="h-3.5 w-3.5" />
                     </button>
                   </div>
                 ))}
-                <div className="flex items-center gap-2 pt-1">
+                <div className="mt-2 flex items-center gap-2 rounded-2xl border border-tg-border/20 bg-tg-surface/60 px-3 py-2 transition-colors focus-within:border-tg-blue/50">
+                  <Plus className="h-4 w-4 shrink-0 text-tg-blue" />
                   <input
                     type="text"
                     value={newCheckItemInput}
@@ -444,55 +439,58 @@ export default function NotesScreen() {
                         handleAddChecklist(activeNote);
                       }
                     }}
-                    placeholder="Add checklist item..."
-                    className="flex-1 text-sm bg-tg-surface border border-tg-border/30 rounded-xl px-3 py-2 text-tg-text placeholder:text-tg-text-hint focus:outline-none focus:border-tg-blue"
+                    placeholder="Add an item…"
+                    className="min-w-0 flex-1 bg-transparent text-[14px] text-tg-text outline-none placeholder:text-tg-text-hint/60"
                   />
-                  <button
-                    type="button"
-                    onClick={() => handleAddChecklist(activeNote)}
-                    className="px-3.5 py-2 rounded-full bg-tg-blue text-white text-xs font-semibold"
-                  >
-                    Add
-                  </button>
+                  {newCheckItemInput.trim() && (
+                    <button
+                      type="button"
+                      onClick={() => handleAddChecklist(activeNote)}
+                      className="shrink-0 rounded-full bg-tg-blue px-2.5 py-1 text-[11px] font-semibold text-white active:scale-95"
+                    >
+                      Add
+                    </button>
+                  )}
                 </div>
+              </div>
+            ) : preview ? (
+              <div className="mt-4 min-h-[46vh]">
+                <NoteMarkdown content={activeNote.content} />
               </div>
             ) : (
               <textarea
                 value={activeNote.content}
                 onChange={(e) => updateNote(activeNote.id, { content: e.target.value })}
-                placeholder="Write your note..."
-                rows={14}
-                className="w-full bg-transparent text-[15px] text-tg-text leading-relaxed resize-none focus:outline-none placeholder:text-tg-text-hint"
+                placeholder="Start writing… Markdown and tables supported."
+                rows={1}
+                className="mt-4 min-h-[46vh] w-full resize-none bg-transparent text-[16px] leading-[1.75] text-tg-text outline-none placeholder:text-tg-text-hint/50"
               />
             )}
 
             {/* Tags */}
-            <div className="pt-3 border-t border-tg-border/15 space-y-2.5">
-              {activeNote.tags.length > 0 && (
-                <div className="flex items-center gap-1.5 flex-wrap">
-                  {activeNote.tags.map((t) => (
-                    <span
-                      key={t}
-                      className="inline-flex items-center gap-1 text-xs px-2.5 py-0.5 rounded-full bg-tg-surface border border-tg-border/30 text-tg-text-secondary"
-                    >
-                      #{t}
-                      <button
-                        type="button"
-                        onClick={() =>
-                          updateNote(activeNote.id, {
-                            tags: activeNote.tags.filter((x) => x !== t),
-                          })
-                        }
-                        className="hover:text-rose-500"
-                      >
-                        <X className="w-3 h-3" />
-                      </button>
-                    </span>
-                  ))}
-                </div>
-              )}
-              <div className="flex items-center gap-2">
-                <Tag className="w-3.5 h-3.5 text-tg-text-hint" />
+            <div className="mt-8 flex flex-wrap items-center gap-1.5 border-t border-tg-border/10 pt-4">
+              {activeNote.tags.map((t) => (
+                <span
+                  key={t}
+                  className="inline-flex items-center gap-1 rounded-full border border-tg-border/15 bg-tg-surface/70 px-2.5 py-1 text-[11px] font-medium text-tg-text-secondary"
+                >
+                  #{t}
+                  <button
+                    type="button"
+                    onClick={() =>
+                      updateNote(activeNote.id, {
+                        tags: activeNote.tags.filter((x) => x !== t),
+                      })
+                    }
+                    className="text-tg-text-hint transition-colors hover:text-rose-500"
+                    aria-label={`Remove tag ${t}`}
+                  >
+                    <X className="h-3 w-3" />
+                  </button>
+                </span>
+              ))}
+              <label className="inline-flex items-center gap-1.5 rounded-full border border-dashed border-tg-border/30 px-2.5 py-1 transition-colors focus-within:border-tg-blue/50">
+                <Tag className="h-3 w-3 text-tg-text-hint" />
                 <input
                   type="text"
                   value={newTagInput}
@@ -503,19 +501,80 @@ export default function NotesScreen() {
                       handleAddTag(activeNote);
                     }
                   }}
-                  placeholder="Add tag (press Enter)"
-                  className="flex-1 text-xs bg-transparent text-tg-text focus:outline-none placeholder:text-tg-text-hint"
+                  placeholder="Add tag"
+                  className="w-20 bg-transparent text-[11px] text-tg-text outline-none transition-all placeholder:text-tg-text-hint/60 focus:w-32"
                 />
-              </div>
+              </label>
             </div>
           </div>
         </main>
 
+        {/* Composer bar */}
+        <footer className="shrink-0 border-t border-tg-border/10 bg-tg-bg/90 px-3 pb-[max(10px,env(safe-area-inset-bottom,0px))] pt-2 backdrop-blur-md">
+          {showFormat && !activeNote.isChecklist && (
+            <div className="flex items-center gap-1.5 overflow-x-auto scrollbar-hide pb-2">
+              {[
+                { icon: <Heading2 className="h-3.5 w-3.5" />, label: 'Heading', snippet: '## ' },
+                { icon: <List className="h-3.5 w-3.5" />, label: 'Bullet', snippet: '- ' },
+                { icon: <ListOrdered className="h-3.5 w-3.5" />, label: 'Numbered', snippet: '1. ' },
+                { icon: <Table2 className="h-3.5 w-3.5" />, label: 'Table', snippet: TABLE_SNIPPET },
+              ].map((tool) => (
+                <button
+                  key={tool.label}
+                  type="button"
+                  onClick={() => {
+                    appendSnippet(activeNote, tool.snippet);
+                    setShowFormat(false);
+                  }}
+                  className="inline-flex shrink-0 items-center gap-1.5 rounded-xl border border-tg-border/20 bg-tg-surface px-3 py-1.5 text-[11px] font-semibold text-tg-text-secondary active:scale-95"
+                >
+                  {tool.icon}
+                  {tool.label}
+                </button>
+              ))}
+              <button
+                type="button"
+                onClick={() => {
+                  appendSnippet(
+                    activeNote,
+                    `${new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })} — `
+                  );
+                  setShowFormat(false);
+                }}
+                className="inline-flex shrink-0 items-center gap-1.5 rounded-xl border border-tg-border/20 bg-tg-surface px-3 py-1.5 text-[11px] font-semibold text-tg-text-secondary active:scale-95"
+              >
+                + Time
+              </button>
+            </div>
+          )}
 
-        {/* Bottom Color Picker & AI Footer (stays above keyboard) */}
-        <div className="shrink-0 px-4 py-2.5 pb-[max(12px,env(safe-area-inset-bottom,0px))] border-t border-tg-border/20 bg-tg-bg/95 backdrop-blur-md space-y-2">
+          {showColors && (
+            <div className="flex items-center justify-between gap-2 pb-2 pl-1 pr-2">
+              <div className="flex items-center gap-3">
+                {(Object.keys(COLOR_STYLES) as NoteColor[]).map((c) => (
+                  <button
+                    key={c}
+                    type="button"
+                    onClick={() => {
+                      updateNote(activeNote.id, { color: c });
+                      setShowColors(false);
+                    }}
+                    className={`h-6 w-6 rounded-full transition-transform ${COLOR_STYLES[c].dot} ${
+                      activeNote.color === c
+                        ? 'scale-110 ring-2 ring-tg-blue ring-offset-2 ring-offset-tg-bg'
+                        : 'opacity-80 hover:opacity-100 active:scale-95'
+                    }`}
+                    title={COLOR_STYLES[c].label}
+                    aria-label={COLOR_STYLES[c].label}
+                  />
+                ))}
+              </div>
+              <span className="text-[10px] font-medium text-tg-text-hint">{colorStyle.label}</span>
+            </div>
+          )}
+
           {showAiMenu && (
-            <div className="flex items-center gap-1.5 overflow-x-auto scrollbar-hide pb-1">
+            <div className="flex items-center gap-1.5 overflow-x-auto scrollbar-hide pb-2">
               {(
                 [
                   { id: 'polish', label: 'Polish' },
@@ -529,65 +588,193 @@ export default function NotesScreen() {
                   type="button"
                   disabled={isAiLoading}
                   onClick={() => handleAiEnhance(item.id)}
-                  className="px-3 py-1.5 rounded-xl bg-white/10 hover:bg-white/15 text-xs font-semibold text-white shrink-0 disabled:opacity-50"
+                  className="inline-flex shrink-0 items-center rounded-xl border border-tg-border/20 bg-tg-surface px-3 py-1.5 text-[11px] font-semibold text-tg-text-secondary active:scale-95 disabled:opacity-50"
                 >
                   {item.label}
                 </button>
               ))}
             </div>
           )}
-          <div className="flex items-center justify-between gap-3">
-            <div className="flex items-center gap-3">
-              {(Object.keys(COLOR_STYLES) as NoteColor[]).map((c) => (
+
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex items-center gap-1">
+              {!activeNote.isChecklist && !preview && (
                 <button
-                  key={c}
                   type="button"
-                  onClick={() => updateNote(activeNote.id, { color: c })}
-                  className={`w-6 h-6 rounded-full transition-transform ${COLOR_STYLES[c].dot} ${
-                    activeNote.color === c
-                      ? 'ring-2 ring-offset-2 ring-tg-blue ring-offset-tg-bg scale-110'
-                      : 'opacity-80 hover:opacity-100'
+                  onClick={() => {
+                    setShowFormat((v) => !v);
+                    setShowColors(false);
+                    setShowAiMenu(false);
+                  }}
+                  className={`flex h-9 items-center rounded-full px-3 text-[13px] font-bold transition-colors ${
+                    showFormat
+                      ? 'bg-tg-blue/15 text-tg-blue'
+                      : 'text-tg-text-secondary hover:bg-tg-bg-secondary'
                   }`}
-                  title={COLOR_STYLES[c].label}
+                  aria-label="Formatting"
+                >
+                  Aa
+                </button>
+              )}
+              {!activeNote.isChecklist && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setPreview((v) => !v);
+                    setShowFormat(false);
+                    setShowColors(false);
+                    setShowAiMenu(false);
+                  }}
+                  className={`flex h-9 w-9 items-center justify-center rounded-full transition-colors ${
+                    preview
+                      ? 'bg-tg-blue/15 text-tg-blue'
+                      : 'text-tg-text-secondary hover:bg-tg-bg-secondary'
+                  }`}
+                  aria-label={preview ? 'Edit note' : 'Preview markdown'}
+                >
+                  {preview ? (
+                    <PencilLine className="h-4 w-4" />
+                  ) : (
+                    <Eye className="h-4 w-4" />
+                  )}
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={() => {
+                  setShowColors((v) => !v);
+                  setShowFormat(false);
+                  setShowAiMenu(false);
+                }}
+                className="flex h-9 w-9 items-center justify-center rounded-full transition-colors hover:bg-tg-bg-secondary"
+                aria-label="Note color"
+              >
+                <span
+                  className={`h-[18px] w-[18px] rounded-full ring-1 ring-black/20 ${colorStyle.dot} ${
+                    showColors ? 'ring-2 ring-tg-blue ring-offset-2 ring-offset-tg-bg' : ''
+                  }`}
                 />
-              ))}
+              </button>
             </div>
             <button
               type="button"
-              onClick={() => setShowAiMenu((v) => !v)}
+              onClick={() => {
+                setShowAiMenu((v) => !v);
+                setShowFormat(false);
+                setShowColors(false);
+              }}
               disabled={isAiLoading}
-              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold transition-colors ${
-                showAiMenu ? 'bg-tg-blue text-white' : 'bg-white/10 text-white/85 hover:bg-white/15'
-              }`}
+              className={`flex h-9 items-center gap-1.5 rounded-full px-3.5 text-[12px] font-semibold transition-colors ${
+                showAiMenu
+                  ? 'bg-tg-blue text-white'
+                  : 'border border-tg-border/20 bg-tg-surface text-tg-text-secondary'
+              } disabled:opacity-50`}
             >
-              {isAiLoading ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Wand2 className="w-3.5 h-3.5" />}
-              <span>AI</span>
+              {isAiLoading ? (
+                <Loader2 className="h-3.5 w-3.5 animate-spin" />
+              ) : (
+                <Wand2 className="h-3.5 w-3.5" />
+              )}
+              AI
             </button>
           </div>
-        </div>
+        </footer>
+
+        {/* Note actions sheet */}
+        {showMore && (
+          <div
+            className="fixed inset-0 z-50 flex items-end justify-center bg-black/50 backdrop-blur-xs sm:items-center"
+            onClick={() => setShowMore(false)}
+          >
+            <div
+              className="w-full rounded-t-3xl border-t border-tg-border/15 bg-tg-surface pb-[env(safe-area-inset-bottom)] sm:max-w-md sm:rounded-2xl sm:border"
+              onClick={(e) => e.stopPropagation()}
+            >
+              <div className="flex items-center justify-between px-4 pb-1 pt-3.5">
+                <span className="text-[11px] font-semibold text-tg-text-hint">Note actions</span>
+                <button
+                  type="button"
+                  onClick={() => setShowMore(false)}
+                  className="rounded-full p-1.5 hover:bg-tg-bg"
+                  aria-label="Close"
+                >
+                  <X className="h-4 w-4" />
+                </button>
+              </div>
+              <div className="space-y-0.5 px-2 pb-3">
+                <EditorActionRow
+                  icon={<Pin className="h-4 w-4" />}
+                  label={activeNote.pinned ? 'Unpin note' : 'Pin note'}
+                  onClick={() => {
+                    togglePin(activeNote.id);
+                    setShowMore(false);
+                  }}
+                />
+                <EditorActionRow
+                  icon={
+                    activeNote.isChecklist ? (
+                      <FileText className="h-4 w-4" />
+                    ) : (
+                      <CheckSquare className="h-4 w-4" />
+                    )
+                  }
+                  label={activeNote.isChecklist ? 'Convert to note' : 'Convert to checklist'}
+                  onClick={() => {
+                    updateNote(activeNote.id, { isChecklist: !activeNote.isChecklist });
+                    setShowMore(false);
+                  }}
+                />
+                <EditorActionRow
+                  icon={<FileDown className="h-4 w-4" />}
+                  label="Export as PDF"
+                  onClick={handleExportPdf}
+                />
+                <EditorActionRow
+                  icon={<Archive className="h-4 w-4" />}
+                  label={activeNote.archived ? 'Unarchive note' : 'Archive note'}
+                  onClick={() => {
+                    toggleArchive(activeNote.id);
+                    setShowMore(false);
+                    setActiveNoteId(null);
+                  }}
+                />
+                <EditorActionRow
+                  icon={<Trash2 className="h-4 w-4" />}
+                  label="Delete note"
+                  danger
+                  onClick={() => {
+                    deleteNote(activeNote.id);
+                    setShowMore(false);
+                    setActiveNoteId(null);
+                  }}
+                />
+              </div>
+            </div>
+          </div>
+        )}
 
         {/* AI Preview Modal */}
         {aiPreview && (
-          <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/60 backdrop-blur-sm p-4">
-            <div className="w-full max-w-md rounded-3xl bg-tg-bg-secondary border border-tg-border/25 shadow-2xl p-5 space-y-4">
+          <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/60 p-4 backdrop-blur-sm sm:items-center">
+            <div className="w-full max-w-md space-y-4 rounded-3xl border border-tg-border/25 bg-tg-bg-secondary p-5 shadow-2xl">
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-2">
-                  <Sparkles className="w-4 h-4 text-[#2481cc]" />
-                  <h3 className="text-sm font-bold text-tg-text capitalize">
-                    AI {aiPreview.mode} Preview
+                  <Sparkles className="h-4 w-4 text-tg-blue" />
+                  <h3 className="text-sm font-bold capitalize text-tg-text">
+                    AI {aiPreview.mode} preview
                   </h3>
                 </div>
                 <button
                   type="button"
                   onClick={() => setAiPreview(null)}
-                  className="w-8 h-8 rounded-full bg-tg-surface text-tg-text-hint flex items-center justify-center active:scale-95 transition-all"
+                  className="flex h-8 w-8 items-center justify-center rounded-full bg-tg-surface text-tg-text-hint transition-all active:scale-95"
                   aria-label="Close preview"
                 >
-                  <X className="w-4 h-4" />
+                  <X className="h-4 w-4" />
                 </button>
               </div>
 
-              <div className="max-h-72 overflow-y-auto rounded-2xl bg-tg-bg border border-tg-border/20 p-3.5 text-xs text-tg-text whitespace-pre-wrap leading-relaxed select-text">
+              <div className="max-h-72 select-text overflow-y-auto whitespace-pre-wrap rounded-2xl border border-tg-border/20 bg-tg-bg p-3.5 text-xs leading-relaxed text-tg-text">
                 {aiPreview.text}
               </div>
 
@@ -595,7 +782,7 @@ export default function NotesScreen() {
                 <button
                   type="button"
                   onClick={() => setAiPreview(null)}
-                  className="flex-1 py-2.5 rounded-full bg-tg-surface border border-tg-border/25 text-tg-text text-xs font-bold active:scale-95 transition-all"
+                  className="flex-1 rounded-full border border-tg-border/25 bg-tg-surface py-2.5 text-xs font-bold text-tg-text transition-all active:scale-95"
                 >
                   Discard
                 </button>
@@ -606,7 +793,7 @@ export default function NotesScreen() {
                     setAiPreview(null);
                     toast('Note updated with AI', 'success');
                   }}
-                  className="flex-1 py-2.5 rounded-full bg-[#2481cc] text-white text-xs font-bold active:scale-95 transition-all"
+                  className="flex-1 rounded-full bg-tg-blue py-2.5 text-xs font-bold text-white transition-all active:scale-95"
                 >
                   Accept &amp; Replace
                 </button>
@@ -614,6 +801,40 @@ export default function NotesScreen() {
             </div>
           </div>
         )}
+
+        {/* Hidden print layout used for PDF export */}
+        {typeof document !== 'undefined' &&
+          createPortal(
+            <div className="note-print">
+              <h1>
+                {activeNote.title.trim() ||
+                  (activeNote.isChecklist ? 'Checklist' : 'Untitled note')}
+              </h1>
+              <p className="np-meta">
+                Edited {formatRelativeTime(activeNote.updatedAt)}
+                {activeNote.isChecklist
+                  ? ` · ${doneCount}/${activeNote.checklist.length} completed`
+                  : ` · ${wordCount} words`}
+              </p>
+              {activeNote.isChecklist ? (
+                <ul>
+                  {activeNote.checklist.map((item) => (
+                    <li key={item.id} className={item.done ? 'np-done' : undefined}>
+                      {item.done ? '☑' : '☐'} {item.text}
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                <NoteMarkdown content={activeNote.content} />
+              )}
+              {activeNote.tags.length > 0 && (
+                <p className="np-tags">
+                  {activeNote.tags.map((t) => `#${t}`).join('   ')}
+                </p>
+              )}
+            </div>,
+            document.body
+          )}
       </div>
     );
   }

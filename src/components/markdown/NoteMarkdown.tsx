@@ -168,6 +168,43 @@ export function NoteMarkdown({
       continue;
     }
 
+    const isPipeRow = (l?: string): boolean => {
+      const t = (l ?? '').trim();
+      return t.startsWith('|') && t.slice(1).includes('|');
+    };
+
+    if (isPipeRow(trimmed) && !isTableSeparator(lines[i + 1] ?? '')) {
+      const rows: string[][] = [];
+      while (i < lines.length && isPipeRow(lines[i]) && !isTableSeparator(lines[i])) {
+        rows.push(splitRow(lines[i]));
+        i += 1;
+      }
+      if (rows.length >= 2) {
+        blocks.push(
+          <div key={`b${key++}`} className={`overflow-x-auto rounded-xl border ${c.border}`}>
+            <table className="w-full border-collapse text-left text-[13px]">
+              <tbody>
+                {rows.map((row, ri) => (
+                  <tr key={ri} className={`border-b ${c.hairline} last:border-b-0`}>
+                    {row.map((cell, ci) => (
+                      <td
+                        key={ci}
+                        className={`px-3 py-2 align-top ${ci === 0 ? `font-semibold ${c.text}` : c.secondary}`}
+                      >
+                        {renderInline(cell, `pr${key}-${ri}-${ci}`, c.codeBg)}
+                      </td>
+                    ))}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        );
+        continue;
+      }
+      i -= rows.length;
+    }
+
     if (trimmed.startsWith('|') && isTableSeparator(lines[i + 1] ?? '')) {
       const header = splitRow(trimmed);
       i += 2;

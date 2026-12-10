@@ -511,7 +511,7 @@ function BookReader3D({
               </div>
             )}
             <div
-              className={`flex-1 overflow-y-auto ${zoom > 1.2 ? 'overflow-x-auto' : 'overflow-x-hidden'} overscroll-contain touch-pan-y ${book.hasPdfBlob ? 'p-0' : 'py-2'} text-sm leading-relaxed font-serif flex items-start ${zoom > 1.2 ? 'justify-start' : 'justify-center'}`}
+              className={`flex-1 overflow-y-auto ${zoom > 1.2 ? 'overflow-x-auto' : 'overflow-x-hidden'} overscroll-contain touch-pan-y ${book.hasPdfBlob ? 'p-0' : 'py-2'} text-sm leading-relaxed flex items-start ${zoom > 1.2 ? 'justify-start' : 'justify-center'}`}
             >
               {book.hasPdfBlob ? (
                 pdfDoc ? (

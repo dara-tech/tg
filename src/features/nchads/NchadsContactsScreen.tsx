@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import * as XLSX from 'xlsx';
-import { ChevronLeft, Search, Phone, Copy, Mail, Upload, X, Users, Send, RefreshCw, Plus, UserPlus, Loader2, Pencil, UserCheck, Share2, Link2, FileDown } from 'lucide-react';
+import { ChevronLeft, Search, Phone, Copy, Mail, Upload, X, Users, Send, RefreshCw, Plus, UserPlus, Loader2, Pencil, UserCheck, Share2, Link2, FileDown, FileSpreadsheet } from 'lucide-react';
 import { toast } from '@/components/ui/Toast';
 import { useDialogsStore } from '@/store/dialogs.store';
 import { call as mtprotoCall } from '@/core/telegram/mtproto.client';
@@ -13,6 +13,7 @@ import {
   buildContactsShareUrl,
   contactsAsText,
   copyText,
+  exportContactsExcel,
   scopeLabel,
   shareLink,
   shareVCard,
@@ -306,6 +307,20 @@ export default function NchadsContactsScreen() {
     }
     const fileName = `nchads-contacts-${new Date().toISOString().slice(0, 10)}.vcf`;
     const result = await shareVCard(filtered, fileName);
+    if (result === 'cancelled') return;
+    setShareOpen(false);
+    if (result === 'shared') toast(`Shared ${filtered.length} contacts`, 'success');
+    else if (result === 'downloaded') toast(`Saved ${fileName}`, 'success');
+    else toast('Could not export contacts', 'error');
+  };
+
+  const handleExportExcel = async () => {
+    if (filtered.length === 0) {
+      toast('No contacts to share', 'error');
+      return;
+    }
+    const fileName = `nchads-contacts-${new Date().toISOString().slice(0, 10)}.xlsx`;
+    const result = await exportContactsExcel(filtered, fileName, currentScope());
     if (result === 'cancelled') return;
     setShareOpen(false);
     if (result === 'shared') toast(`Shared ${filtered.length} contacts`, 'success');
@@ -1192,6 +1207,12 @@ export default function NchadsContactsScreen() {
                   onClick: handleCopyList,
                 },
                 {
+                  icon: <FileSpreadsheet className="h-4 w-4" />,
+                  label: 'Export Excel (.xlsx)',
+                  desc: 'Styled directory with province summary',
+                  onClick: handleExportExcel,
+                },
+                {
                   icon: <FileDown className="h-4 w-4" />,
                   label: 'Export vCard (.vcf)',
                   desc: 'Import into phone Contacts',
@@ -1220,7 +1241,7 @@ export default function NchadsContactsScreen() {
             </div>
             <p className="px-4 pb-3 pt-1 text-[10px] leading-relaxed text-tg-text-hint">
               Only people you choose will see these phone numbers. Shared links open the live
-              list, so updates stay current.
+              list; files are snapshots, so export again after updates.
             </p>
           </div>
         </div>

@@ -194,13 +194,13 @@ export type NoteEnhanceMode = 'polish' | 'summarize' | 'todo' | 'translate';
 
 const NOTE_MODE_INSTRUCTIONS: Record<NoteEnhanceMode, string> = {
   polish:
-    'Fix grammar, spelling, and punctuation. Improve clarity and structure using clean paragraphs or bullet points where appropriate. Preserve the original meaning and language.',
+    'Fix grammar, spelling, and punctuation. Improve clarity and structure using short paragraphs, bullets, and GitHub-flavored Markdown pipe tables when the content is tabular. Preserve the original meaning and language, and keep existing tables as tables.',
   summarize:
-    'Summarize the note into 3-6 clear, concise bullet points using "- " prefixes. Capture the key takeaways cleanly.',
+    'Summarize the note into 3-6 clear, concise bullet points using "- " prefixes. If the note contains tabular data, include one compact Markdown pipe table with the key columns.',
   todo:
-    'Extract all actionable tasks from the note as a clean markdown checklist using "- [ ] " for each item.',
+    'Extract all actionable tasks from the note as a clean Markdown checklist using "- [ ] " for each item. Keep any table from the original note intact.',
   translate:
-    'Translate the note naturally between Khmer and English (if in Khmer, translate to English; if in English, translate to Khmer; if mixed, translate cleanly). Preserve formatting and structure.',
+    'Translate the note naturally between Khmer and English (if in Khmer, translate to English; if in English, translate to Khmer; if mixed, translate cleanly). Preserve the Markdown structure exactly, including headings, lists, and pipe tables.',
 };
 
 /**
@@ -215,10 +215,20 @@ export async function enhanceNoteWithAI(content: string, mode: NoteEnhanceMode):
 
   const systemInstruction = `You are an expert note-taking and writing assistant.
 Format the user's note cleanly and professionally.
+The note editor renders GitHub-flavored Markdown. Supported syntax:
+- Headings: "## Heading"
+- Bold: "**text**", italic: "*text*", inline code: "\`code\`"
+- Bullets: "- item", numbered lists: "1. item"
+- Checklists: "- [ ] task" and "- [x] done"
+- Quotes: "> text"
+- Tables (pipe syntax, always with a separator row and no indentation):
+  | Column A | Column B |
+  | --- | --- |
+  | Cell | Cell |
 Rules:
 1. Return ONLY the formatted note content. Do NOT wrap the output in markdown code fences or quotes, and do NOT add introductory or closing remarks.
-2. Use clean spacing, line breaks, and markdown bullets ("- ") or checklists ("- [ ] ") when appropriate.
-3. Preserve all important details from the original note.`;
+2. Output valid Markdown that renders as-is. If the note contains structured or tabular data (lab results, schedules, comparisons, lists of records), format it as a pipe table.
+3. Use clean spacing and blank lines between blocks. Preserve all important details from the original note.`;
 
   const userPrompt = `Task: ${NOTE_MODE_INSTRUCTIONS[mode]}
 
@@ -257,8 +267,8 @@ Formatted Output:`;
             body: JSON.stringify({
               contents: [{ parts: [{ text: `${systemInstruction}\n\n${userPrompt}` }] }],
               generationConfig: {
-                temperature: tone === 'flirt' || tone === 'pitchy' ? 0.85 : 0.65,
-                maxOutputTokens: 600,
+                temperature: 0.4,
+                maxOutputTokens: 2048,
               },
             }),
           }

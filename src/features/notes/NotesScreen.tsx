@@ -5,6 +5,7 @@ import { createPortal } from 'react-dom';
 import { useRouter } from 'next/navigation';
 import {
   Archive,
+  Bot,
   CalendarDays,
   Check,
   CheckSquare,
@@ -24,11 +25,9 @@ import {
   Pin,
   Plus,
   Search,
-  Sparkles,
   Table2,
   Tag,
   Trash2,
-  Wand2,
   X,
 } from 'lucide-react';
 import { NoteColor, NoteItem, useNotesStore } from '@/store/notes.store';
@@ -270,12 +269,6 @@ export default function NotesScreen() {
       toast('Write something in your note first', 'info');
       return;
     }
-    const prompts: Record<typeof mode, string> = {
-      polish: 'Fix grammar, spelling, and formatting cleanly. Return only the improved text:',
-      summarize: 'Summarize this note into 3-5 concise bullet points:',
-      todo: 'Extract actionable tasks from this note as a markdown checklist (- [ ] task):',
-      translate: 'Translate this note between Khmer and English naturally. Return only the translation:',
-    };
     setIsAiLoading(true);
     try {
       const result = await enhanceNoteWithAI(activeNote.content, mode);
@@ -673,7 +666,7 @@ export default function NotesScreen() {
               {isAiLoading ? (
                 <Loader2 className="h-3.5 w-3.5 animate-spin" />
               ) : (
-                <Wand2 className="h-3.5 w-3.5" />
+                <Bot className="h-3.5 w-3.5" />
               )}
               AI
             </button>
@@ -755,15 +748,12 @@ export default function NotesScreen() {
 
         {/* AI Preview Modal */}
         {aiPreview && (
-          <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/60 p-4 backdrop-blur-sm sm:items-center">
-            <div className="w-full max-w-md space-y-4 rounded-3xl border border-tg-border/25 bg-tg-bg-secondary p-5 shadow-2xl">
+          <div className="fixed inset-0 z-50 flex items-end justify-center overflow-y-auto bg-black/60 p-4 backdrop-blur-sm sm:items-center">
+            <div className="my-auto max-h-[calc(100dvh-2rem)] w-full max-w-md space-y-4 overflow-y-auto rounded-3xl border border-tg-border/25 bg-tg-bg-secondary p-5 shadow-2xl">
               <div className="flex items-center justify-between">
-                <div className="flex items-center gap-2">
-                  <Sparkles className="h-4 w-4 text-tg-blue" />
-                  <h3 className="text-sm font-bold capitalize text-tg-text">
-                    AI {aiPreview.mode} preview
-                  </h3>
-                </div>
+                <h3 className="text-sm font-bold capitalize text-tg-text">
+                  AI {aiPreview.mode} preview
+                </h3>
                 <button
                   type="button"
                   onClick={() => setAiPreview(null)}
@@ -774,8 +764,8 @@ export default function NotesScreen() {
                 </button>
               </div>
 
-              <div className="max-h-72 select-text overflow-y-auto whitespace-pre-wrap rounded-2xl border border-tg-border/20 bg-tg-bg p-3.5 text-xs leading-relaxed text-tg-text">
-                {aiPreview.text}
+              <div className="max-h-[min(18rem,45dvh)] select-text overflow-y-auto rounded-2xl border border-tg-border/20 bg-tg-bg p-3.5">
+                <NoteMarkdown content={aiPreview.text} />
               </div>
 
               <div className="flex items-center gap-2.5">

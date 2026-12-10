@@ -522,7 +522,7 @@ function BookReader3D({
                 : readerTheme === 'sepia'
                   ? 'sepia-[0.28] brightness-[0.96]'
                   : ''
-            } ${book.hasPdfBlob ? 'p-0' : 'p-5'} rounded-3xl ${readerTheme === 'night' ? '' : 'shadow-2xl'} flex flex-col justify-between overflow-hidden relative`}
+            } ${book.hasPdfBlob ? 'p-0' : 'p-5'} rounded-[2.5rem] sm:rounded-3xl ${readerTheme === 'night' ? '' : 'shadow-2xl'} flex flex-col justify-between overflow-hidden relative`}
           >
             {!book.hasPdfBlob && (
               <div className={`text-[11px] font-medium flex justify-between ${readerTheme === 'night' ? 'text-stone-400' : 'text-stone-500'}`}>

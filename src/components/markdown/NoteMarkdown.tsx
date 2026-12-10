@@ -1,10 +1,49 @@
 import { type ReactNode } from 'react';
 import { Check } from 'lucide-react';
 
+export type MarkdownTone = 'app' | 'paper';
+
+interface ToneClasses {
+  text: string;
+  secondary: string;
+  hint: string;
+  border: string;
+  hairline: string;
+  codeBg: string;
+  headBg: string;
+  taskBorder: string;
+  dot: string;
+}
+
+const TONES: Record<MarkdownTone, ToneClasses> = {
+  app: {
+    text: 'text-tg-text',
+    secondary: 'text-tg-text-secondary',
+    hint: 'text-tg-text-hint',
+    border: 'border-tg-border/20',
+    hairline: 'border-tg-border/10',
+    codeBg: 'bg-tg-bg-secondary',
+    headBg: 'bg-tg-bg-secondary',
+    taskBorder: 'border-tg-border/50',
+    dot: 'bg-tg-text-hint',
+  },
+  paper: {
+    text: 'text-stone-800',
+    secondary: 'text-stone-600',
+    hint: 'text-stone-500',
+    border: 'border-stone-300',
+    hairline: 'border-stone-200',
+    codeBg: 'bg-stone-100',
+    headBg: 'bg-stone-100',
+    taskBorder: 'border-stone-400',
+    dot: 'bg-stone-400',
+  },
+};
+
 const INLINE_PATTERN =
   /(\*\*[^*]+\*\*|__[^_]+__|\*[^*\n]+\*|`[^`\n]+`|\[[^\]]+\]\((?:https?:\/\/|mailto:)[^\s)]+\))/g;
 
-function renderInline(text: string, keyPrefix: string): ReactNode[] {
+function renderInline(text: string, keyPrefix: string, codeClass: string): ReactNode[] {
   const nodes: ReactNode[] = [];
   let last = 0;
   let match: RegExpExecArray | null;
@@ -22,7 +61,7 @@ function renderInline(text: string, keyPrefix: string): ReactNode[] {
       );
     } else if (token.startsWith('`')) {
       nodes.push(
-        <code key={key} className="rounded-md bg-tg-bg-secondary px-1.5 py-0.5 font-mono text-[0.86em]">
+        <code key={key} className={`rounded-md ${codeClass} px-1.5 py-0.5 font-mono text-[0.86em]`}>
           {token.slice(1, -1)}
         </code>
       );
@@ -79,13 +118,21 @@ function isSpecialStart(line: string, next?: string): boolean {
   return false;
 }
 
-export function NoteMarkdown({ content, className = '' }: { content: string; className?: string }) {
+export function NoteMarkdown({
+  content,
+  className = '',
+  tone = 'app',
+  emptyText = 'Nothing to preview yet. Switch back to edit and start writing.',
+}: {
+  content: string;
+  className?: string;
+  tone?: MarkdownTone;
+  emptyText?: string;
+}) {
+  const c = TONES[tone];
+
   if (!content.trim()) {
-    return (
-      <p className={`text-[14px] text-tg-text-hint ${className}`}>
-        Nothing to preview yet. Switch back to edit and start writing.
-      </p>
-    );
+    return <p className={`text-[14px] ${c.hint} ${className}`}>{emptyText}</p>;
   }
 
   const blocks: ReactNode[] = [];
@@ -113,7 +160,7 @@ export function NoteMarkdown({ content, className = '' }: { content: string; cla
       blocks.push(
         <pre
           key={`b${key++}`}
-          className="overflow-x-auto rounded-xl border border-tg-border/15 bg-tg-bg-secondary p-3 font-mono text-[12.5px] leading-relaxed"
+          className={`overflow-x-auto rounded-xl border ${c.border} ${c.codeBg} p-3 font-mono text-[12.5px] leading-relaxed`}
         >
           <code>{code.join('\n')}</code>
         </pre>
@@ -130,32 +177,26 @@ export function NoteMarkdown({ content, className = '' }: { content: string; cla
         i += 1;
       }
       blocks.push(
-        <div
-          key={`b${key++}`}
-          className="overflow-x-auto rounded-xl border border-tg-border/20"
-        >
+        <div key={`b${key++}`} className={`overflow-x-auto rounded-xl border ${c.border}`}>
           <table className="w-full border-collapse text-left text-[13px]">
             <thead>
-              <tr className="bg-tg-bg-secondary">
+              <tr className={c.headBg}>
                 {header.map((cell, ci) => (
                   <th
                     key={ci}
-                    className="border-b border-tg-border/20 px-3 py-2 align-top font-semibold text-tg-text"
+                    className={`border-b ${c.border} px-3 py-2 align-top font-semibold ${c.text}`}
                   >
-                    {renderInline(cell, `th${key}-${ci}`)}
+                    {renderInline(cell, `th${key}-${ci}`, c.codeBg)}
                   </th>
                 ))}
               </tr>
             </thead>
             <tbody>
               {rows.map((row, ri) => (
-                <tr key={ri} className="border-b border-tg-border/10 last:border-b-0">
+                <tr key={ri} className={`border-b ${c.hairline} last:border-b-0`}>
                   {row.map((cell, ci) => (
-                    <td
-                      key={ci}
-                      className="px-3 py-2 align-top text-tg-text-secondary"
-                    >
-                      {renderInline(cell, `td${key}-${ri}-${ci}`)}
+                    <td key={ci} className={`px-3 py-2 align-top ${c.secondary}`}>
+                      {renderInline(cell, `td${key}-${ri}-${ci}`, c.codeBg)}
                     </td>
                   ))}
                 </tr>
@@ -177,8 +218,8 @@ export function NoteMarkdown({ content, className = '' }: { content: string; cla
           ? 'text-[19px] font-bold tracking-tight'
           : 'text-[16px] font-semibold';
       blocks.push(
-        <div key={`b${key++}`} className={`${cls} text-tg-text`}>
-          {renderInline(heading[2], `h${key}`)}
+        <div key={`b${key++}`} className={`${cls} ${c.text}`}>
+          {renderInline(heading[2], `h${key}`, c.codeBg)}
         </div>
       );
       i += 1;
@@ -194,10 +235,10 @@ export function NoteMarkdown({ content, className = '' }: { content: string; cla
       blocks.push(
         <blockquote
           key={`b${key++}`}
-          className="border-l-2 border-tg-blue/40 pl-3 text-[14px] italic text-tg-text-secondary"
+          className={`border-l-2 border-tg-blue/40 pl-3 text-[14px] italic ${c.secondary}`}
         >
           {quote.map((q, qi) => (
-            <p key={qi}>{renderInline(q, `q${key}-${qi}`)}</p>
+            <p key={qi}>{renderInline(q, `q${key}-${qi}`, c.codeBg)}</p>
           ))}
         </blockquote>
       );
@@ -226,16 +267,16 @@ export function NoteMarkdown({ content, className = '' }: { content: string; cla
               {item.task ? (
                 <span
                   className={`mt-0.5 flex h-[18px] w-[18px] shrink-0 items-center justify-center rounded-full border-2 ${
-                    item.done ? 'border-tg-blue bg-tg-blue' : 'border-tg-border/50'
+                    item.done ? 'border-tg-blue bg-tg-blue' : c.taskBorder
                   }`}
                 >
                   {item.done && <Check className="h-2.5 w-2.5 text-white" strokeWidth={3} />}
                 </span>
               ) : (
-                <span className="mt-[9px] h-1 w-1 shrink-0 rounded-full bg-tg-text-hint" />
+                <span className={`mt-[9px] h-1 w-1 shrink-0 rounded-full ${c.dot}`} />
               )}
-              <span className={item.done ? 'text-tg-text-hint line-through' : 'text-tg-text'}>
-                {renderInline(item.text, `li${key}-${ii}`)}
+              <span className={item.done ? `${c.hint} line-through` : c.text}>
+                {renderInline(item.text, `li${key}-${ii}`, c.codeBg)}
               </span>
             </li>
           ))}
@@ -251,10 +292,10 @@ export function NoteMarkdown({ content, className = '' }: { content: string; cla
         i += 1;
       }
       blocks.push(
-        <ol key={`b${key++}`} className="list-decimal space-y-1 pl-5">
+        <ol key={`b${key++}`} className={`list-decimal space-y-1 pl-5 ${c.text}`}>
           {items.map((item, ii) => (
             <li key={ii} className="text-[15px] leading-snug">
-              {renderInline(item, `ol${key}-${ii}`)}
+              {renderInline(item, `ol${key}-${ii}`, c.codeBg)}
             </li>
           ))}
         </ol>
@@ -263,7 +304,7 @@ export function NoteMarkdown({ content, className = '' }: { content: string; cla
     }
 
     if (/^(-{3,}|\*{3,}|_{3,})$/.test(trimmed)) {
-      blocks.push(<hr key={`b${key++}`} className="border-tg-border/20" />);
+      blocks.push(<hr key={`b${key++}`} className={`border-t ${c.border}`} />);
       i += 1;
       continue;
     }
@@ -278,11 +319,8 @@ export function NoteMarkdown({ content, className = '' }: { content: string; cla
       i += 1;
     }
     blocks.push(
-      <p
-        key={`b${key++}`}
-        className="whitespace-pre-line text-[16px] leading-[1.75] text-tg-text"
-      >
-        {renderInline(paragraph.join('\n'), `p${key}`)}
+      <p key={`b${key++}`} className={`whitespace-pre-line text-[16px] leading-[1.75] ${c.text}`}>
+        {renderInline(paragraph.join('\n'), `p${key}`, c.codeBg)}
       </p>
     );
   }

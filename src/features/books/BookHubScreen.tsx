@@ -24,23 +24,40 @@ import { speakText } from '@/services/tts.service';
 import { loadPdfDocument, parsePdfBook, renderPdfPage } from '@/services/pdfParser';
 import { getActiveDriveId, getConnectedDrives, uploadFileToDrive } from '@/features/drive/drive.service';
 import { toast } from '@/components/ui/Toast';
+import { NoteMarkdown } from '@/components/markdown/NoteMarkdown';
 
 function paginateText(raw: string): string[] {
   const cleaned = raw.replace(/\r\n/g, '\n').replace(/\n{3,}/g, '\n\n').trim();
   if (!cleaned) return ['Empty book file.'];
-  const words = cleaned.split(/\s+/);
+  const MAX_PAGE = 900;
   const pages: string[] = [];
   let current = '';
-  for (const w of words) {
-    if ((current + ' ' + w).length > 900) {
-      pages.push(current.trim());
-      current = w;
+  const flush = () => {
+    if (current.trim()) pages.push(current.trim());
+    current = '';
+  };
+  for (const line of cleaned.split('\n')) {
+    if (line.length > MAX_PAGE) {
+      flush();
+      for (const w of line.split(/\s+/)) {
+        if ((current + ' ' + w).length > MAX_PAGE) {
+          if (current.trim()) pages.push(current.trim());
+          current = w;
+        } else {
+          current += (current ? ' ' : '') + w;
+        }
+      }
+      continue;
+    }
+    if ((current + '\n' + line).length > MAX_PAGE) {
+      flush();
+      current = line;
     } else {
-      current += (current ? ' ' : '') + w;
+      current += (current ? '\n' : '') + line;
     }
   }
-  if (current.trim()) pages.push(current.trim());
-  return pages;
+  flush();
+  return pages.length ? pages : ['Empty book file.'];
 }
 
 function BookReader3D({
@@ -525,7 +542,7 @@ function BookReader3D({
               </div>
             )}
             <div
-              className={`flex-1 overflow-y-auto ${zoom > 1.2 ? 'overflow-x-auto' : 'overflow-x-hidden'} overscroll-contain touch-pan-y ${book.hasPdfBlob ? 'p-0' : 'py-2'} text-sm leading-relaxed font-serif whitespace-pre-wrap flex items-start ${zoom > 1.2 ? 'justify-start' : 'justify-center'}`}
+              className={`flex-1 overflow-y-auto ${zoom > 1.2 ? 'overflow-x-auto' : 'overflow-x-hidden'} overscroll-contain touch-pan-y ${book.hasPdfBlob ? 'p-0' : 'py-2'} text-sm leading-relaxed font-serif flex items-start ${zoom > 1.2 ? 'justify-start' : 'justify-center'}`}
             >
               {book.hasPdfBlob ? (
                 pdfDoc ? (
@@ -546,7 +563,12 @@ function BookReader3D({
                   </div>
                 )
               ) : (
-                currentText
+                <NoteMarkdown
+                  content={currentText}
+                  tone="paper"
+                  emptyText="This page has no text."
+                  className="w-full"
+                />
               )}
             </div>
             <div
@@ -634,7 +656,7 @@ function BookReader3D({
                 <span>AI is reading Page {pageIndex + 1}...</span>
               </div>
             ) : (
-              <p className="text-xs text-tg-text whitespace-pre-wrap leading-relaxed">{aiResult}</p>
+              <NoteMarkdown content={aiResult} className="text-[13px] leading-relaxed" />
             )}
           </div>
         </div>
@@ -752,6 +774,7 @@ export default function BookHubScreen() {
           <input
             ref={fileInputRef}
             type="file"
+            accept=".pdf,.txt,.md,.markdown,text/plain,text/markdown,application/pdf"
             onChange={handleUploadFile}
             className="hidden"
           />

@@ -32,7 +32,7 @@ import {
 } from 'lucide-react';
 import { NoteColor, NoteItem, useNotesStore } from '@/store/notes.store';
 import { enhanceNoteWithAI } from '@/services/aiEnhance.service';
-import { NoteMarkdown, TABLE_SNIPPET } from './noteMarkdown';
+import { NoteMarkdown, TABLE_SNIPPET } from '@/components/markdown/NoteMarkdown';
 import { toast } from '@/components/ui/Toast';
 
 type FilterTab = 'all' | 'pinned' | 'checklists' | 'archived';

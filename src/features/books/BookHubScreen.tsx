@@ -19,49 +19,15 @@ import {
   Trash2,
   X,
 } from 'lucide-react';
-import { getPdfBytes, savePdfBytes, useBooksStore, type UploadedBook } from '@/store/books.store';
+import { getPdfBytes, useBooksStore, type UploadedBook } from '@/store/books.store';
 import { useUIStore } from '@/store/ui.store';
 import { enhanceNoteWithAI, scanBookPageWithAI } from '@/services/aiEnhance.service';
 import { speakText } from '@/services/tts.service';
-import { loadPdfDocument, parsePdfBook, renderPdfPage } from '@/services/pdfParser';
-import { getActiveDriveId, getConnectedDrives, uploadFileToDrive } from '@/features/drive/drive.service';
+import { loadPdfDocument, renderPdfPage } from '@/services/pdfParser';
 import { toast } from '@/components/ui/Toast';
 import { NoteMarkdown } from '@/components/markdown/NoteMarkdown';
 import { TelegramBookImport } from './TelegramBookImport';
-
-function paginateText(raw: string): string[] {
-  const cleaned = raw.replace(/\r\n/g, '\n').replace(/\n{3,}/g, '\n\n').trim();
-  if (!cleaned) return ['Empty book file.'];
-  const MAX_PAGE = 900;
-  const pages: string[] = [];
-  let current = '';
-  const flush = () => {
-    if (current.trim()) pages.push(current.trim());
-    current = '';
-  };
-  for (const line of cleaned.split('\n')) {
-    if (line.length > MAX_PAGE) {
-      flush();
-      for (const w of line.split(/\s+/)) {
-        if ((current + ' ' + w).length > MAX_PAGE) {
-          if (current.trim()) pages.push(current.trim());
-          current = w;
-        } else {
-          current += (current ? ' ' : '') + w;
-        }
-      }
-      continue;
-    }
-    if ((current + '\n' + line).length > MAX_PAGE) {
-      flush();
-      current = line;
-    } else {
-      current += (current ? '\n' : '') + line;
-    }
-  }
-  flush();
-  return pages.length ? pages : ['Empty book file.'];
-}
+import { ingestBookFile } from './bookIngest';
 
 function BookReader3D({
   book,
@@ -670,7 +636,7 @@ function BookReader3D({
 
 export default function BookHubScreen() {
   const router = useRouter();
-  const { books, addBook, updateProgress, deleteBook } = useBooksStore();
+  const { books, updateProgress, deleteBook } = useBooksStore();
 
   const [query, setQuery] = useState('');
   const [uploading, setUploading] = useState(false);
@@ -693,65 +659,15 @@ export default function BookHubScreen() {
     setUploadPct(0);
 
     try {
-      const header = await file.slice(0, 5).text();
-      const isPdf =
-        file.type === 'application/pdf' ||
-        file.name.toLowerCase().endsWith('.pdf') ||
-        header === '%PDF-';
-
-      let pages: string[] = [];
-      let coverDataUrl: string | undefined;
-      let pdfBuffer: ArrayBuffer | undefined;
-
-      if (isPdf) {
-        pdfBuffer = await file.arrayBuffer();
-        const parsed = await parsePdfBook(file);
-        pages = parsed.pages;
-        coverDataUrl = parsed.coverDataUrl;
-      } else {
-        const text = await file.text();
-        pages = paginateText(text);
-      }
-
-      const cleanTitle = file.name.replace(/\.[^/.]+$/, '').replace(/[_-]+/g, ' ').trim() || file.name;
-
-      let uploadedToDrive = false;
-      const drives = getConnectedDrives();
-      const activeId = getActiveDriveId();
-      const activeDrive = drives.find((d) => d.id === activeId) || drives[0];
-
-      if (activeDrive) {
-        try {
-          await uploadFileToDrive(activeDrive, file, `📚 Book Hub: ${cleanTitle}`, (pct) => {
-            setUploadPct(pct);
-          });
-          uploadedToDrive = true;
-        } catch {
-          toast('Saved locally (Cloud Drive upload failed)', 'info');
-        }
-      } else {
+      const result = await ingestBookFile(file, { onProgress: setUploadPct });
+      if (result.driveFailed) {
+        toast('Saved locally (Cloud Drive upload failed)', 'info');
+      } else if (!result.uploadedToDrive) {
         toast('Saved locally (Connect a Drive channel for cloud backup)', 'info');
+      } else {
+        toast(`"${result.title}" uploaded to Cloud Storage`, 'success');
       }
-
-      const id = addBook({
-        title: cleanTitle,
-        author: isPdf ? 'PDF Book' : 'Uploaded Book',
-        fileName: file.name,
-        pages,
-        currentPage: 0,
-        coverDataUrl,
-        hasPdfBlob: Boolean(pdfBuffer),
-        uploadedToDrive,
-      });
-
-      if (pdfBuffer) {
-        await savePdfBytes(id, pdfBuffer);
-      }
-
-      if (uploadedToDrive) {
-        toast(`"${cleanTitle}" uploaded to Cloud Storage`, 'success');
-      }
-      setReadingBookId(id);
+      setReadingBookId(result.id);
       return true;
     } catch (err) {
       toast(err instanceof Error ? err.message : 'Failed to read book file', 'error');

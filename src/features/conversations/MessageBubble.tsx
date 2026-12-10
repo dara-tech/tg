@@ -1,6 +1,7 @@
 'use client';
 import { useState, useRef, useCallback, useEffect, useMemo } from 'react';
 import {
+  BookPlus,
   Check,
   CheckCircle2,
   Clock,
@@ -32,6 +33,7 @@ import { Avatar } from '@/components/ui/Avatar';
 import { toast } from '@/components/ui/Toast';
 import { downloadMediaUrl, getMediaUrlSync, type MediaAttachment, type MessageSenderInfo, type ReactionItem, type TextEntity } from '@/services/telegram.real';
 import { getCartoTileUrl, latLngToTile } from '@/lib/mapTiles';
+import { ingestBookFile, isSupportedBookFile } from '@/features/books/bookIngest';
 import { BG_THEMES, useUIStore } from '@/store/ui.store';
 import clsx from 'clsx';
 
@@ -772,6 +774,7 @@ function MediaContent({
   const [blobUrl, setBlobUrl] = useState<string | null>(() => media.localUrl ?? getMediaUrlSync(media, false));
   const [thumbUrl, setThumbUrl] = useState<string | null>(() => media.thumbUrl ?? getMediaUrlSync(media, true));
   const [loading, setLoading] = useState(false);
+  const [bookImporting, setBookImporting] = useState(false);
   const theme = useUIStore((s) => s.theme);
   const isDarkMap = BG_THEMES[theme]?.isDark ?? true;
 
@@ -1187,6 +1190,23 @@ function MediaContent({
     }
   };
 
+  const isBookFile =
+    media.kind === 'document' && isSupportedBookFile(media.fileName, media.mimeType);
+
+  const importBookFromUrl = async (url: string) => {
+    try {
+      const blob = await (await fetch(url)).blob();
+      const fallbackName = media.mimeType === 'application/pdf' ? 'telegram-book.pdf' : 'telegram-book.md';
+      const file = new File([blob], media.fileName || fallbackName, {
+        type: media.mimeType || blob.type || 'application/octet-stream',
+      });
+      const result = await ingestBookFile(file);
+      toast(`Added "${result.title}" to My Book`, 'success');
+    } catch (err) {
+      toast(err instanceof Error ? err.message : 'Failed to import to Book', 'error');
+    }
+  };
+
   return (
     <div className="w-full min-w-0 max-w-full">
       <button
@@ -1250,6 +1270,27 @@ function MediaContent({
         )}
       >
         Import to Bank
+      </button>
+    )}
+    {isBookFile && (
+      <button
+        type="button"
+        disabled={bookImporting}
+        onClick={async (e) => {
+          e.stopPropagation();
+          setBookImporting(true);
+          const url = await downloadMediaUrl(media);
+          if (url) await importBookFromUrl(url);
+          else toast('Download failed', 'error');
+          setBookImporting(false);
+        }}
+        className={clsx(
+          'mt-2 w-full py-1.5 px-3 rounded-xl text-[11.5px] font-semibold flex items-center justify-center gap-1.5 transition-colors disabled:opacity-60',
+          isOut ? 'bg-white/20 hover:bg-white/30 text-white' : 'bg-tg-blue/10 hover:bg-tg-blue/20 text-tg-blue'
+        )}
+      >
+        {bookImporting ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <BookPlus className="w-3.5 h-3.5" />}
+        Import to Book
       </button>
     )}
     </div>

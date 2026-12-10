@@ -10,8 +10,7 @@ import {
   type MediaAttachment,
 } from '@/services/telegram.real';
 import { toast } from '@/components/ui/Toast';
-
-const BOOK_EXTENSIONS = ['pdf', 'txt', 'md', 'markdown'];
+import { isSupportedBookFile } from './bookIngest';
 
 interface ChatOption {
   id: string;
@@ -41,11 +40,7 @@ function getExtension(name?: string, mimeType?: string): string {
 }
 
 function isBookFile(media: MediaAttachment): boolean {
-  if (media.kind !== 'document') return false;
-  const ext = getExtension(media.fileName, media.mimeType);
-  if (BOOK_EXTENSIONS.includes(ext)) return true;
-  const mime = media.mimeType || '';
-  return mime === 'application/pdf' || mime === 'text/plain' || mime === 'text/markdown';
+  return media.kind === 'document' && isSupportedBookFile(media.fileName, media.mimeType);
 }
 
 function formatSize(bytes?: number): string {

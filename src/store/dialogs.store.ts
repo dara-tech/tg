@@ -77,6 +77,7 @@ interface DialogsState {
   setContacts: (contacts: RealContactItem[]) => void;
   setCalls: (calls: RealCallItem[]) => void;
   appendDialogs: (dialogs: NormalizedDialog[], hasMore?: boolean) => void;
+  mergeDialogs: (dialogs: NormalizedDialog[]) => void;
   setLoading: (v: boolean) => void;
   setLoadingMore: (v: boolean) => void;
   setHasMore: (v: boolean) => void;
@@ -128,6 +129,18 @@ export const useDialogsStore = create<DialogsState>()(
         return {
           dialogs: sortDialogs([...s.dialogs, ...newItems]),
           hasMore,
+        };
+      }),
+
+      mergeDialogs: (fresh) => set(s => {
+        const map = new Map(s.dialogs.map(d => [d.id, d]));
+        for (const f of fresh) {
+          const existing = map.get(f.id);
+          map.set(f.id, existing ? { ...existing, ...f } : f);
+        }
+        return {
+          dialogs: sortDialogs([...map.values()]),
+          lastFetchedAt: Date.now(),
         };
       }),
 

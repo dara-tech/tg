@@ -764,6 +764,7 @@ async function _fetchRealDialogs(
       read_inbox_max_id?: number;
       read_outbox_max_id?: number;
       unread_count?: number;
+      unread_mark?: boolean;
       pinned?: boolean;
       notify_settings?: { mute_until?: number };
     }>;
@@ -861,7 +862,7 @@ async function _fetchRealDialogs(
         lastMessageOut: isOut,
         lastMessageRead: isRead,
         lastMessageDate: topMsg?.date || Math.floor(Date.now() / 1000),
-        unreadCount: d.unread_count ?? 0,
+        unreadCount: d.unread_mark ? Math.max(1, d.unread_count ?? 0) : (d.unread_count ?? 0),
         isPinned: Boolean(d.pinned),
         isMuted,
         isOnline: isSelf ? false : u?.status?._ === 'userStatusOnline',
@@ -908,7 +909,7 @@ async function _fetchRealDialogs(
       lastMessageOut: isOut,
       lastMessageRead: isRead,
       lastMessageDate: topMsg?.date || Math.floor(Date.now() / 1000),
-      unreadCount: d.unread_count ?? 0,
+      unreadCount: d.unread_mark ? Math.max(1, d.unread_count ?? 0) : (d.unread_count ?? 0),
       isPinned: Boolean(d.pinned),
       isMuted,
       isOnline: false,
@@ -1107,11 +1108,31 @@ export async function blockRealUser(userId: number, accessHash = '0', block = tr
   });
 }
 
-export async function clearRealHistory(chatId: string, accessHash = '0') {
+export async function clearRealHistory(chatId: string, accessHash = '0', revoke = false) {
+  if (chatId.startsWith('c_')) {
+    return call('channels.deleteHistory', {
+      channel: { _: 'inputChannel', channel_id: chatId.split('_')[1] || '0', access_hash: accessHash },
+      max_id: 0,
+    });
+  }
   return call('messages.deleteHistory', {
     peer: buildInputPeer(chatId, accessHash),
     max_id: 0,
-    revoke: false,
+    revoke,
+  });
+}
+
+export async function markDialogUnread(chatId: string, unread: boolean, accessHash = '0') {
+  return call('messages.markDialogUnread', {
+    peer: { _: 'inputDialogPeer', peer: buildInputPeer(chatId, accessHash) },
+    unread,
+  });
+}
+
+export async function toggleDialogPin(chatId: string, pinned: boolean, accessHash = '0') {
+  return call('messages.toggleDialogPin', {
+    pinned,
+    peer: { _: 'inputDialogPeer', peer: buildInputPeer(chatId, accessHash) },
   });
 }
 
@@ -1304,7 +1325,9 @@ export async function fetchRealHistory(
     })
     .map((m) => {
       const media = parseMedia(m.media, m.id, chatId, accessHash);
-      const isOut = Boolean(m.out);
+      const myId = useAuthStore.getState().userId;
+      const isSavedMessagesChat = Boolean(myId && chatId === `u_${myId}`);
+      const isOut = isSavedMessagesChat ? true : Boolean(m.out);
       const isService = m._ === 'messageService' || Boolean(m.action);
       const serviceText = isService ? formatServiceAction(m.action) : '';
       const safeDate = (typeof m.date === 'number' && !isNaN(m.date) && m.date > 0)
@@ -1381,7 +1404,6 @@ export async function fetchRealHistory(
 }
 
 export async function markHistoryRead(chatId: string, maxId: number, accessHash = '0') {
-  if (!maxId) return;
   if (chatId.startsWith('c_')) {
     const channelId = chatId.split('_')[1] || '0';
     return call('channels.readHistory', {
@@ -1606,7 +1628,17 @@ export async function downloadMediaUrl(media: MediaAttachment, thumbOnly = false
   return p;
 }
 
-export async function sendRealTextMessage(chatId: string, text: string, accessHash = '0', replyToMsgId?: number): Promise<number | undefined> {
+export function extractSentMessageId(res: unknown): number | undefined {
+  const r = res as {
+    id?: number;
+    updates?: Array<{ _?: string; id?: number; message?: { id?: number } }>;
+  } | null;
+  if (res && typeof r?.id === 'number') return r.id;
+  const msgIdUpdate = r?.updates?.find((u) => u._ === 'updateMessageID' || u.message?.id);
+  return msgIdUpdate?.id ?? msgIdUpdate?.message?.id;
+}
+
+export async function sendRealTextMessage(chatId: string, text: string, accessHash = '0', replyToMsgId?: number, topMsgId?: number): Promise<number | undefined> {
   const res = await call<{
     id?: number;
     updates?: Array<{ _: string; id?: number; message?: { id?: number } }>;
@@ -1615,10 +1647,9 @@ export async function sendRealTextMessage(chatId: string, text: string, accessHa
     message: text,
     random_id: Math.floor(Math.random() * Number.MAX_SAFE_INTEGER),
     ...(replyToMsgId ? { reply_to_msg_id: replyToMsgId } : {}),
+    ...(topMsgId ? { top_msg_id: topMsgId } : {}),
   });
-  if (res?.id) return res.id;
-  const msgIdUpdate = res?.updates?.find((u) => u._ === 'updateMessageID' || u.message?.id);
-  return msgIdUpdate?.id ?? msgIdUpdate?.message?.id;
+  return extractSentMessageId(res);
 }
 
 export async function fetchPeerReadOutboxMaxId(chatId: string, accessHash = '0'): Promise<number> {
@@ -1695,6 +1726,22 @@ export async function sendTyping(chatId: string, accessHash = '0', action: Typin
 
 export async function deleteRealMessages(ids: number[]) {
   return call('messages.deleteMessages', { id: ids, revoke: true });
+}
+
+export async function searchPeerMessages(chatId: string, accessHash = '0', query = '', limit = 50) {
+  return call('messages.search', {
+    peer: buildInputPeer(chatId, accessHash),
+    q: query,
+    filter: { _: 'inputMessagesFilterEmpty' },
+    min_date: 0,
+    max_date: 0,
+    offset_id: 0,
+    add_offset: 0,
+    limit,
+    max_id: 0,
+    min_id: 0,
+    hash: 0,
+  });
 }
 
 export async function createRealGroup(title: string, userIds: (number | string)[]) {
@@ -1848,7 +1895,7 @@ export async function fetchRealStickers(): Promise<StickerItem[]> {
   return sets[0]?.stickers ?? [];
 }
 
-export async function sendRealSticker(chatId: string, sticker: StickerItem, accessHash = '0') {
+export async function sendRealSticker(chatId: string, sticker: StickerItem, accessHash = '0', topMsgId?: number) {
   return call('messages.sendMedia', {
     peer: buildInputPeer(chatId, accessHash),
     media: {
@@ -1862,10 +1909,11 @@ export async function sendRealSticker(chatId: string, sticker: StickerItem, acce
     },
     message: '',
     random_id: Math.floor(Math.random() * Number.MAX_SAFE_INTEGER),
+    ...(topMsgId ? { top_msg_id: topMsgId } : {}),
   });
 }
 
-export async function sendRealPoll(chatId: string, question: string, options: string[], accessHash = '0') {
+export async function sendRealPoll(chatId: string, question: string, options: string[], accessHash = '0', topMsgId?: number) {
   return call('messages.sendMedia', {
     peer: buildInputPeer(chatId, accessHash),
     media: {
@@ -1883,6 +1931,7 @@ export async function sendRealPoll(chatId: string, question: string, options: st
     },
     message: '',
     random_id: Math.floor(Math.random() * Number.MAX_SAFE_INTEGER),
+    ...(topMsgId ? { top_msg_id: topMsgId } : {}),
   });
 }
 
@@ -2406,7 +2455,8 @@ export async function uploadAndSendMedia(
   accessHash = '0',
   caption = '',
   asDocument = false,
-  onProgress?: (pct: number) => void
+  onProgress?: (pct: number) => void,
+  topMsgId?: number
 ) {
   const fileId = Math.floor(Math.random() * Number.MAX_SAFE_INTEGER);
   const chunkSize = 512 * 1024;
@@ -2449,6 +2499,7 @@ export async function uploadAndSendMedia(
     media,
     message: caption,
     random_id: Math.floor(Math.random() * Number.MAX_SAFE_INTEGER),
+    ...(topMsgId ? { top_msg_id: topMsgId } : {}),
   });
   onProgress?.(100);
   return result;

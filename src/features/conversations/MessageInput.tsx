@@ -102,7 +102,7 @@ export function MessageInput({
         inputRef.current.value = initialDraft;
       }
     }
-  }, [initialDraft, editing]);
+  }, [initialDraft, editing?.id]);
 
   useEffect(() => {
     if (editing) {
@@ -112,7 +112,9 @@ export function MessageInput({
         inputRef.current.focus();
       }
     }
-  }, [editing]);
+    // Re-seed only when the target message changes — not on every parent re-render
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [editing?.id]);
 
   useEffect(() => {
     return () => {

@@ -47,7 +47,7 @@ import { useAuthStore } from '@/store/auth.store';
 import { useDialogsStore, type DialogMediaMeta } from '@/store/dialogs.store';
 import { getCachedMessages, setCachedMessages } from '@/core/storage/messages';
 import { onMTProtoUpdate } from '@/core/telegram/mtproto.client';
-import { createRealChannel, createRealGroup, downloadMediaUrl, fetchRealDialogs, fetchRealHistory, fetchRealStories, getMediaPreviewLabel, getMediaUrlSync, isMTProtoConfigured, parseMedia, toDialogMediaMeta, toggleMuteRealChat, type MediaAttachment, type RawMedia, type RealDialogItem, type RealMessageItem, type RealStoryItem } from '@/services/telegram.real';
+import { createRealChannel, createRealGroup, clearRealHistory, downloadMediaUrl, fetchRealDialogs, fetchRealHistory, fetchRealStories, getMediaPreviewLabel, getMediaUrlSync, isMTProtoConfigured, markDialogUnread, markHistoryRead, parseMedia, toDialogMediaMeta, toggleDialogPin, toggleMuteRealChat, type MediaAttachment, type RawMedia, type RealDialogItem, type RealMessageItem, type RealStoryItem } from '@/services/telegram.real';
 import { format, isToday, differenceInCalendarDays } from 'date-fns';
 
 type Tab = 'all' | 'personal' | 'groups' | 'channels' | 'unread';
@@ -263,6 +263,11 @@ export default function ChatListScreen() {
   const [error, setError] = useState('');
   const [newChatOpen, setNewChatOpen] = useState(false);
   const [previewDialog, setPreviewDialog] = useState<RealDialogItem | null>(null);
+  const previewOpenedAtRef = useRef(0);
+  const openPreview = useCallback((dialog: RealDialogItem) => {
+    previewOpenedAtRef.current = Date.now();
+    setPreviewDialog(dialog);
+  }, []);
   const [chatHighlights, setChatHighlights] = useState<Record<string, string>>(() => {
     try {
       const raw = localStorage.getItem('tg_chat_highlights_v1');
@@ -311,6 +316,7 @@ export default function ChatListScreen() {
     lastFetchedAt,
     setDialogs,
     appendDialogs,
+    mergeDialogs,
     setLoading,
     setLoadingMore,
     setHasMore,
@@ -419,11 +425,18 @@ export default function ChatListScreen() {
     fetchingRef.current = true;
 
     // Show spinner only when we have no cached data to display
-    if (dialogs.length === 0) setLoading(true);
+    if (useDialogsStore.getState().dialogs.length === 0) setLoading(true);
     setError('');
 
     fetchRealDialogs(40, 0)
-      .then((real) => setDialogs(real, real.length >= 40))
+      .then((real) => {
+        if (useDialogsStore.getState().dialogs.length === 0) {
+          setDialogs(real, real.length >= 40);
+        } else {
+          // Merge so paginated-in dialogs and local extras survive the 30 s refresh
+          mergeDialogs(real);
+        }
+      })
       .catch((e: unknown) => {
         const errObj = e as { error_message?: string; message?: string; type?: string };
         const rawMsg = e instanceof Error
@@ -440,7 +453,7 @@ export default function ChatListScreen() {
           return;
         }
         // Don't show error if we already have cached dialogs
-        if (dialogs.length === 0) setError(rawMsg);
+        if (useDialogsStore.getState().dialogs.length === 0) setError(rawMsg);
       })
       .finally(() => {
         fetchingRef.current = false;
@@ -842,7 +855,7 @@ export default function ChatListScreen() {
                         .catch(() => {});
                     }
                   }}
-                  onLongPress={() => { if (!editMode) setPreviewDialog(dialog); }}
+                  onLongPress={() => { if (!editMode) openPreview(dialog); }}
                   highlightColor={chatHighlights[dialog.id]}
                 />
                 {idx < filtered.length - 1 && (
@@ -934,7 +947,11 @@ export default function ChatListScreen() {
       {/* Chat Preview + Context Menu Modal */}
       {previewDialog && (
         <div
-          onClick={() => setPreviewDialog(null)}
+          onClick={() => {
+            // Ignore the synthetic click produced when the long-press finger is released
+            if (Date.now() - previewOpenedAtRef.current < 350) return;
+            setPreviewDialog(null);
+          }}
           className="fixed inset-0 z-50 bg-black/60 backdrop-blur-md flex items-center justify-center p-4 animate-fade-in"
         >
           <div
@@ -1082,9 +1099,22 @@ export default function ChatListScreen() {
             {/* Context Actions Card */}
             <div className="w-full bg-tg-bg-secondary border border-tg-border/40 rounded-2xl overflow-hidden shadow-2xl divide-y divide-tg-border/35">
               <button
-                onClick={() => {
-                  updateUnread(previewDialog.id, previewDialog.unreadCount > 0 ? 0 : 1);
+                onClick={async () => {
+                  const d = previewDialog;
+                  const markRead = d.unreadCount > 0;
                   setPreviewDialog(null);
+                  updateUnread(d.id, markRead ? 0 : 1);
+                  if (isMTProtoConfigured()) {
+                    try {
+                      if (markRead) {
+                        await markHistoryRead(d.id, d.topMessageId || 0, d.accessHash || '0');
+                      } else {
+                        await markDialogUnread(d.id, true, d.accessHash || '0');
+                      }
+                    } catch {
+                      toast('Could not update read state', 'error');
+                    }
+                  }
                 }}
                 className="w-full flex items-center gap-3 px-4 py-3 text-sm text-tg-text hover:bg-tg-surface active:bg-tg-surface transition-colors text-left"
               >
@@ -1092,9 +1122,19 @@ export default function ChatListScreen() {
                 <span>{previewDialog.unreadCount > 0 ? 'Mark as Read' : 'Mark as Unread'}</span>
               </button>
               <button
-                onClick={() => {
-                  setDialogs(dialogs.map((d) => (d.id === previewDialog.id ? { ...d, isPinned: !d.isPinned } : d)));
+                onClick={async () => {
+                  const d = previewDialog;
+                  const nextPinned = !d.isPinned;
                   setPreviewDialog(null);
+                  useDialogsStore.getState().updateDialogMeta(d.id, { isPinned: nextPinned });
+                  if (isMTProtoConfigured()) {
+                    try {
+                      await toggleDialogPin(d.id, nextPinned, d.accessHash || '0');
+                    } catch {
+                      useDialogsStore.getState().updateDialogMeta(d.id, { isPinned: !nextPinned });
+                      toast('Could not update pin', 'error');
+                    }
+                  }
                 }}
                 className="w-full flex items-center gap-3 px-4 py-3 text-sm text-tg-text hover:bg-tg-surface active:bg-tg-surface transition-colors text-left"
               >
@@ -1202,8 +1242,17 @@ export default function ChatListScreen() {
                 </div>
               </div>
               <button
-                onClick={() => {
-                  setDialogs(dialogs.filter((d) => d.id !== previewDialog.id));
+                onClick={async () => {
+                  const d = previewDialog;
+                  if (isMTProtoConfigured()) {
+                    try {
+                      await clearRealHistory(d.id, d.accessHash || '0', true);
+                    } catch {
+                      toast('Could not delete chat', 'error');
+                      return;
+                    }
+                  }
+                  setDialogs(useDialogsStore.getState().dialogs.filter((x) => x.id !== d.id));
                   setPreviewDialog(null);
                   toast('Chat removed from list', 'info');
                 }}

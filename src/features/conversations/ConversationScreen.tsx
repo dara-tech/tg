@@ -26,8 +26,10 @@ import { cfChat, type ChatMessage } from '@/services/cloudflare';
 import type { AIPersona } from '@/services/aiCall/types';
 import { unlockAudioPlayback } from '@/services/aiCall/sharedAudio';
 import {
+  clearRealHistory,
   deleteRealMessages,
   editRealMessage,
+  extractSentMessageId,
   fetchChatPermissions,
   fetchPeerReadOutboxMaxId,
   fetchPinnedMessage,
@@ -44,6 +46,7 @@ import {
   sendRealSticker,
   sendRealTextMessage,
   sendTyping,
+  searchPeerMessages,
   toUint8Array,
   toggleMuteRealChat,
   uploadAndSendMedia,
@@ -75,8 +78,7 @@ function dateSeparator(date?: number): string {
   }
 }
 
-function mergeAlbumMessages(msgs: Msg[]): Msg[] {
-  if (!Array.isArray(msgs) || msgs.length === 0) return [];
+function mergeAlbumMessages(msgs: Msg[]): Msg[] {  if (!Array.isArray(msgs) || msgs.length === 0) return [];
   const result: Msg[] = [];
   for (const raw of msgs) {
     if (!raw || typeof raw !== 'object' || typeof raw.id !== 'number') continue;
@@ -129,6 +131,86 @@ function groupByDateAndSender(msgs: Msg[]) {
     }
   }
   return dateGroups;
+}
+
+// Map raw messages.search output into bubbles so in-chat search can reach server history
+function mapSearchResults(res: unknown, chatId: string): Msg[] {
+  const r = res as {
+    messages?: any[];
+    users?: any[];
+    chats?: any[];
+  } | null;
+  const users = new Map((r?.users ?? []).map((u: any) => [String(u.id), u]));
+  const chats = new Map((r?.chats ?? []).map((c: any) => [String(c.id), c]));
+  return (r?.messages ?? [])
+    .filter((m) => m && m._ !== 'messageEmpty' && Number(m.id))
+    .map((m) => {
+      const media = parseMedia(m.media, m.id, chatId, '0');
+      const isOut = Boolean(m.out);
+      let sender: Msg['sender'];
+      if (m.from_id?.user_id !== undefined) {
+        const uid = String(m.from_id.user_id);
+        const u = users.get(uid);
+        const name = u ? [u.first_name, u.last_name].filter(Boolean).join(' ') : `User ${uid}`;
+        sender = {
+          name,
+          letters: getInitials(name) || 'U',
+          color: getAvatarColor(Number(uid) || 0),
+          peerType: 'user',
+          peerId: Number(uid) || 0,
+        };
+      } else if (m.from_id?.channel_id !== undefined || m.from_id?.chat_id !== undefined) {
+        const cid = String(m.from_id.channel_id ?? m.from_id.chat_id);
+        const c = chats.get(cid);
+        const name = c?.title || `Chat ${cid}`;
+        sender = {
+          name,
+          letters: getInitials(name) || 'C',
+          color: getAvatarColor(Number(cid) || 0),
+          peerType: 'chat',
+          peerId: Number(cid) || 0,
+        };
+      }
+      return {
+        id: Number(m.id),
+        text: m.message || (media ? '' : 'Message'),
+        out: isOut,
+        date: Number(m.date) || 0,
+        status: 'read',
+        media,
+        replyTo: m.reply_to?.reply_to_msg_id,
+        ...(sender ? { sender } : {}),
+      } as Msg;
+    })
+    .reverse();
+}
+
+const HIDDEN_MSGS_PREFIX = 'tg-hidden-msgs-v1:';
+
+function loadHiddenMsgIds(chatId: string): Set<number> {
+  try {
+    const raw = localStorage.getItem(HIDDEN_MSGS_PREFIX + chatId);
+    const arr: unknown = raw ? JSON.parse(raw) : [];
+    return new Set(
+      Array.isArray(arr) ? arr.filter((n): n is number => typeof n === 'number') : []
+    );
+  } catch {
+    return new Set();
+  }
+}
+
+function persistHiddenMsgIds(chatId: string, ids: Set<number>) {
+  try {
+    if (ids.size === 0) localStorage.removeItem(HIDDEN_MSGS_PREFIX + chatId);
+    else localStorage.setItem(HIDDEN_MSGS_PREFIX + chatId, JSON.stringify([...ids]));
+  } catch {}
+}
+
+// Swap an optimistic bubble for the server message id; drop the optimistic one if the
+// poll already merged the real message.
+function replaceTempMessage(prev: Msg[], tempId: number, serverId: number): Msg[] {
+  if (prev.some((m) => m.id === serverId)) return prev.filter((m) => m.id !== tempId);
+  return prev.map((m) => (m.id === tempId ? { ...m, id: serverId, status: 'sent' as const } : m));
 }
 
 function describeTypingAction(action?: { _?: string }): string | null {
@@ -228,6 +310,7 @@ export default function ConversationScreen() {
   const [messages, setMessages] = useState<Msg[]>(() => (id ? getCachedMessages(id) : []));
   const messagesRef = useRef<Msg[]>(messages);
   useEffect(() => { messagesRef.current = messages; }, [messages]);
+  const initialScrolledRef = useRef(false);
 
   const prevChatIdRef = useRef(id);
   if (prevChatIdRef.current !== id) {
@@ -273,6 +356,7 @@ export default function ConversationScreen() {
     typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('search') === '1'
   );
   const [searchQuery, setSearchQuery] = useState('');
+  const [remoteSearchResults, setRemoteSearchResults] = useState<Msg[] | null>(null);
   const [menuOpen, setMenuOpen] = useState(false);
   const [muted, setMuted] = useState(chatMeta.isMuted);
   const handleToggleMute = async () => {
@@ -355,7 +439,21 @@ export default function ConversationScreen() {
     };
   }, [activeTopic, chatMeta?.peerId, accessHash]);
   accessHashRef.current = accessHash;
-  const initialScrolledRef = useRef(false);
+  const hiddenIdsRef = useRef<Set<number>>(new Set());
+  const hideMessages = useCallback((chatId: string, ids: number[]) => {
+    const set = hiddenIdsRef.current;
+    ids.forEach((msgId) => set.add(msgId));
+    persistHiddenMsgIds(chatId, set);
+  }, []);
+  const registerSentInTopic = useCallback((sentId?: number) => {
+    if (!sentId || !activeTopic) return;
+    setTopicMsgIds((prev) => {
+      const next = new Set(prev ?? []);
+      next.add(activeTopic.id);
+      next.add(sentId);
+      return next;
+    });
+  }, [activeTopic]);
   const loadingOlderRef = useRef(false);
   const hasMoreOlderRef = useRef(true);
   const anchorRef = useRef<{ id: number; top: number } | null>(null);
@@ -459,9 +557,10 @@ export default function ConversationScreen() {
       return;
     }
     let cancelled = false;
+    hiddenIdsRef.current = loadHiddenMsgIds(id);
 
     // Fast memory + localStorage cache (stale-while-revalidate): display immediately if already loaded
-    const cached = getCachedMessages(id);
+    const cached = getCachedMessages(id).filter((m) => !hiddenIdsRef.current.has(m.id));
     if (cached.length > 0) {
       setMessages(cached);
       setLoading(false);
@@ -479,20 +578,40 @@ export default function ConversationScreen() {
     fetchRealHistory(id, hash, PAGE_SIZE, 0)
       .then((real) => {
         if (cancelled) return;
-        setCachedMessages(id, real);
+        const visibleReal = real.filter((m) => !hiddenIdsRef.current.has(m.id));
+        setCachedMessages(id, visibleReal);
+        const el = scrollRef.current;
+        const stickToBottom = el ? el.scrollHeight - el.scrollTop - el.clientHeight < 150 : true;
         setMessages((prev) => {
-          // If prev already matches real, avoid triggering an unnecessary full list re-render
-          if (prev.length === real.length && prev.length > 0) {
-            const hasChange = real.some((rm, idx) => {
+          // Keep optimistic messages that the fetch raced ahead of
+          const pending = prev.filter(
+            (m) => m.status === 'sending' && !visibleReal.some((r) => r.id === m.id)
+          );
+          const merged = pending.length
+            ? [...visibleReal, ...pending].sort((a, b) => a.id - b.id)
+            : visibleReal;
+          // If prev already matches, avoid triggering an unnecessary full list re-render
+          if (prev.length === merged.length && prev.length > 0) {
+            const hasChange = merged.some((rm, idx) => {
               const pm = prev[idx];
               return !pm || pm.id !== rm.id || pm.status !== rm.status || pm.editDate !== rm.editDate;
             });
             if (!hasChange) return prev;
           }
-          return real;
+          return merged;
         });
-        setHasMoreOlder(real.length >= PAGE_SIZE);
-        const latestId = real.at(-1)?.id;
+        // Cache paint showed only ~10 messages; re-pin the view if the user was at the bottom
+        if (stickToBottom) {
+          requestAnimationFrame(() => {
+            const el2 = scrollRef.current;
+            if (el2) {
+              el2.scrollTop = el2.scrollHeight;
+              initialScrolledRef.current = true;
+            }
+          });
+        }
+        setHasMoreOlder(visibleReal.length >= PAGE_SIZE);
+        const latestId = visibleReal.at(-1)?.id;
         if (latestId) {
           markHistoryRead(id, latestId, hash).catch(() => {});
           updateUnread(id, 0);
@@ -553,7 +672,7 @@ export default function ConversationScreen() {
     try {
       const older = await fetchRealHistory(id, hash, PAGE_SIZE, 0, oldestId);
       const existingIds = new Set(messagesRef.current.map((m) => m.id));
-      const newOlder = older.filter((m) => !existingIds.has(m.id));
+      const newOlder = older.filter((m) => !existingIds.has(m.id) && !hiddenIdsRef.current.has(m.id));
 
       if (older.length < PAGE_SIZE || newOlder.length === 0) {
         hasMoreOlderRef.current = false;
@@ -764,7 +883,7 @@ export default function ConversationScreen() {
         if (cancelled || fresh.length === 0) return;
         setMessages((prev) => {
           const existingIds = new Set(prev.map((m) => m.id));
-          const newOnes = fresh.filter((m) => !existingIds.has(m.id));
+          const newOnes = fresh.filter((m) => !existingIds.has(m.id) && !hiddenIdsRef.current.has(m.id));
           if (newOnes.length === 0) return prev;
           const merged = [...prev, ...newOnes].sort((a, b) => a.id - b.id);
           conversationMessagesCache.set(id, merged);
@@ -783,11 +902,36 @@ export default function ConversationScreen() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [id]);
 
+  // ── Server-backed in-chat search (falls back to loaded messages while empty/unavailable) ──
+  useEffect(() => {
+    const q = searchQuery.trim();
+    if (!searchOpen || q.length < 2 || !id || id.startsWith('ai_') || !isMTProtoConfigured()) {
+      setRemoteSearchResults(null);
+      return;
+    }
+    let cancelled = false;
+    const timer = setTimeout(() => {
+      const hash = accessHashRef.current && accessHashRef.current !== '0' ? accessHashRef.current : '0';
+      searchPeerMessages(id, hash, q, 50)
+        .then((res) => {
+          if (!cancelled) setRemoteSearchResults(mapSearchResults(res, id));
+        })
+        .catch(() => {
+          if (!cancelled) setRemoteSearchResults(null);
+        });
+    }, 300);
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
+  }, [searchQuery, searchOpen, id]);
+
   const visibleMessages = useMemo(() => {
     if (!searchQuery.trim()) return messages;
+    if (remoteSearchResults) return remoteSearchResults;
     const q = searchQuery.toLowerCase();
     return messages.filter((m) => m.text.toLowerCase().includes(q));
-  }, [messages, searchQuery]);
+  }, [messages, searchQuery, remoteSearchResults]);
 
   const topicFilteredMessages = useMemo(() => {
     if (!activeTopic) return visibleMessages;
@@ -918,10 +1062,16 @@ export default function ConversationScreen() {
     }
 
     try {
-      const serverMsgId = await sendRealTextMessage(id, text, accessHash, currentReply);
-      setMessages(m => m.map(x => x.id === msg.id ? { ...x, id: serverMsgId ?? x.id, status: 'sent' } : x));
+      const serverMsgId = await sendRealTextMessage(id, text, accessHash, currentReply, activeTopic?.id);
+      if (serverMsgId) {
+        setMessages((m) => replaceTempMessage(m, msg.id, serverMsgId));
+        registerSentInTopic(serverMsgId);
+      } else {
+        setMessages((m) => m.map((x) => (x.id === msg.id ? { ...x, status: 'sent' } : x)));
+      }
       updateLastMessage(id, text, Math.floor(Date.now() / 1000), true, false);
     } catch (e: unknown) {
+      setMessages((m) => m.filter((x) => x.id !== msg.id));
       const err = e as { error_message?: string; message?: string };
       toast(err?.error_message || err?.message || 'Failed to send message', 'error');
     }
@@ -976,8 +1126,14 @@ export default function ConversationScreen() {
         },
       ]);
       try {
-        await uploadAndSendMedia(id, file, accessHash, '', asDocument);
-        setMessages(m => m.map(x => x.id === tempId ? { ...x, status: 'sent' } : x));
+        const res = await uploadAndSendMedia(id, file, accessHash, '', asDocument, undefined, activeTopic?.id);
+        const sentId = extractSentMessageId(res);
+        if (sentId) {
+          setMessages((m) => replaceTempMessage(m, tempId, sentId));
+          registerSentInTopic(sentId);
+        } else {
+          setMessages((m) => m.map((x) => (x.id === tempId ? { ...x, status: 'sent' } : x)));
+        }
         const label = kind === 'voice' ? 'Voice message' : kind === 'photo' ? 'Photo' : kind === 'video' ? 'Video' : file.name;
         updateLastMessage(id, label, Math.floor(Date.now() / 1000), true, false, {
           kind,
@@ -987,6 +1143,8 @@ export default function ConversationScreen() {
           fileName: file.name,
         });
       } catch (e: unknown) {
+        setMessages((m) => m.filter((x) => x.id !== tempId));
+        URL.revokeObjectURL(localUrl);
         const err = e as { error_message?: string; message?: string };
         toast(err?.error_message || err?.message || `Failed to send ${file.name}`, 'error');
       }
@@ -1019,17 +1177,22 @@ export default function ConversationScreen() {
     ]);
     setTimeout(() => scrollToBottom('smooth'), 50);
     try {
-      await sendRealSticker(id, s, accessHash);
-      setMessages((m) => {
-        const hasRealDuplicate = m.some(
-          (x) => x.id !== tempId && x.out && x.media?.id === s.id && Math.abs(x.date - tempId / 1000) < 15
-        );
-        if (hasRealDuplicate) {
-          return m.filter((x) => x.id !== tempId);
-        }
-        return m.map((x) => (x.id === tempId ? { ...x, status: 'sent' } : x));
-      });
+      const res = await sendRealSticker(id, s, accessHash, activeTopic?.id);
+      const sentId = extractSentMessageId(res);
+      if (sentId) {
+        setMessages((m) => replaceTempMessage(m, tempId, sentId));
+        registerSentInTopic(sentId);
+      } else {
+        setMessages((m) => {
+          const hasRealDuplicate = m.some(
+            (x) => x.id !== tempId && x.out && x.media?.id === s.id && Math.abs(x.date - tempId / 1000) < 15
+          );
+          if (hasRealDuplicate) return m.filter((x) => x.id !== tempId);
+          return m.map((x) => (x.id === tempId ? { ...x, status: 'sent' } : x));
+        });
+      }
     } catch {
+      setMessages((m) => m.filter((x) => x.id !== tempId));
       toast('Failed to send sticker', 'error');
     }
   };
@@ -1096,9 +1259,16 @@ export default function ConversationScreen() {
     ]);
     setTimeout(() => scrollToBottom('smooth'), 50);
     try {
-      await sendRealPoll(id, question, options, accessHash);
-      setMessages((m) => m.map((x) => (x.id === tempId ? { ...x, status: 'sent' } : x)));
+      const res = await sendRealPoll(id, question, options, accessHash, activeTopic?.id);
+      const sentId = extractSentMessageId(res);
+      if (sentId) {
+        setMessages((m) => replaceTempMessage(m, tempId, sentId));
+        registerSentInTopic(sentId);
+      } else {
+        setMessages((m) => m.map((x) => (x.id === tempId ? { ...x, status: 'sent' } : x)));
+      }
     } catch {
+      setMessages((m) => m.filter((x) => x.id !== tempId));
       toast('Failed to create poll', 'error');
     }
   };
@@ -1122,12 +1292,36 @@ export default function ConversationScreen() {
     setDeleteTargetIds(null);
     setSelectMode(false);
     setSelectedIds([]);
-    setMessages(m => m.filter(x => !ids.includes(x.id)));
+    if (id) hideMessages(id, ids);
+    setMessages((m) => m.filter((x) => !ids.includes(x.id)));
     if (revoke && isMTProtoConfigured()) {
-      deleteRealMessages(ids).catch(() => {});
+      try {
+        await deleteRealMessages(ids);
+      } catch {
+        toast('Could not delete for everyone', 'error');
+        return;
+      }
     }
     toast(revoke ? 'Deleted for everyone' : 'Deleted for you', 'success');
   };
+
+  const handleClearChat = useCallback(async () => {
+    if (!id) return;
+    if (isMTProtoConfigured() && !id.startsWith('ai_')) {
+      const hash = accessHashRef.current && accessHashRef.current !== '0' ? accessHashRef.current : '0';
+      try {
+        await clearRealHistory(id, hash, false);
+      } catch {
+        toast('Could not clear chat', 'error');
+        return;
+      }
+    }
+    hiddenIdsRef.current = new Set();
+    persistHiddenMsgIds(id, hiddenIdsRef.current);
+    setMessages([]);
+    setCachedMessages(id, []);
+    toast('Chat cleared', 'success');
+  }, [id]);
 
   const toggleSelect = (msgId: number) => {
     setSelectedIds((prev) => (prev.includes(msgId) ? prev.filter((x) => x !== msgId) : [...prev, msgId]));
@@ -1197,7 +1391,7 @@ export default function ConversationScreen() {
       {selectMode ? (
         <div className="flex items-center justify-between px-4 pb-3 pt-2 bg-tg-bg safe-top border-b border-tg-border/20 [data-theme='manga']_&:border-b-0 [data-theme='zen']_&:border-b-0 shrink-0">
           <button
-            onClick={() => { setMessages([]); setSelectMode(false); setSelectedIds([]); }}
+            onClick={() => { setSelectMode(false); setSelectedIds([]); handleClearChat(); }}
             className="text-rose-500 text-sm font-medium"
           >
             Clear Chat
@@ -1364,17 +1558,17 @@ export default function ConversationScreen() {
           <p className="text-tg-text-hint text-sm text-center mt-12">No messages yet</p>
         )}
         {groups.map((group, gIdx) => (
-          <div key={`group-${gIdx}-${group.label}`}>
+          <div key={`group-${group.runs[0]?.messages[0]?.id ?? gIdx}`}>
             <div className="flex items-center justify-center my-3">
               <span data-date-divider="true" className="bg-tg-bg-secondary/90 border border-tg-border/35 shadow-sm text-tg-text-hint text-xs px-3 py-1 rounded-full">
                 {group.label}
               </span>
             </div>
             {group.runs.map((run, rIdx) => (
-              <BubbleGroup key={`run-${rIdx}`} align={run.out ? 'end' : 'start'}>
+              <BubbleGroup key={`run-${run.messages[0]?.id ?? rIdx}`} align={run.out ? 'end' : 'start'}>
                 {run.messages.map((msg, mIdx) => (
                   <MessageBubble
-                    key={`msg-${msg.id}-${mIdx}`}
+                    key={`msg-${msg.id}`}
                     message={msg}
                     hasTail={mIdx === run.messages.length - 1}
                     replyPreviewText={msg.replyTo ? messages.find((x) => x.id === msg.replyTo)?.text : undefined}
@@ -1654,10 +1848,10 @@ export default function ConversationScreen() {
             <span>{muted ? 'Unmute Notifications' : 'Mute Notifications'}</span>
           </button>
           <button
-            onClick={() => { setMessages([]); setMenuOpen(false); toast('Cleared'); }}
+            onClick={() => { setMenuOpen(false); handleClearChat(); }}
             className="w-full flex items-center gap-3 px-3 py-3 rounded-xl text-tg-red active:bg-tg-surface text-left"
           >
-            <Trash2 className="w-4 h-4" /><span>Clear View</span>
+            <Trash2 className="w-4 h-4" /><span>Clear Chat</span>
           </button>
         </div>
       </BottomSheet>

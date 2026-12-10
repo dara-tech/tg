@@ -13,6 +13,7 @@ import {
   ListChecks,
   Loader2,
   Moon,
+  NotebookPen,
   Search,
   Send,
   Sun,
@@ -21,6 +22,7 @@ import {
 } from 'lucide-react';
 import { getPdfBytes, useBooksStore, type UploadedBook } from '@/store/books.store';
 import { useUIStore } from '@/store/ui.store';
+import { useNotesStore } from '@/store/notes.store';
 import { enhanceNoteWithAI, scanBookPageWithAI } from '@/services/aiEnhance.service';
 import { speakText } from '@/services/tts.service';
 import { loadPdfDocument, renderPdfPage } from '@/services/pdfParser';
@@ -454,6 +456,24 @@ function BookReader3D({
             aria-label={`Theme: ${readerTheme}`}
           >
             {readerTheme === 'night' ? <Moon className="w-3.5 h-3.5 text-tg-blue" /> : <Sun className="w-3.5 h-3.5 text-tg-blue" />}
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              const pageText = currentText.trim();
+              useNotesStore.getState().addNote({
+                title: `${book.title} · p. ${pageIndex + 1}`,
+                content: pageText || `From “${book.title}”, page ${pageIndex + 1}.`,
+                tags: ['book'],
+                color: 'violet',
+              });
+              toast('Saved page to Notes', 'success');
+            }}
+            className="w-8 h-8 rounded-full bg-tg-surface text-tg-text flex items-center justify-center"
+            title="Share page to Notes"
+            aria-label="Share page to Notes"
+          >
+            <NotebookPen className="w-3.5 h-3.5 text-tg-blue" />
           </button>
           <button
             type="button"

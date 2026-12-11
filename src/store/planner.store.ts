@@ -6,6 +6,8 @@ export interface PlannerGoal {
   title: string;
   why?: string;
   deadline: string; // YYYY-MM-DD
+  people?: string[];
+  context?: string;
   createdAt: number;
 }
 
@@ -49,8 +51,11 @@ interface PlannerState {
   sessions: PlannerSession[];
   settings: PlannerSettings;
 
-  addGoal: (goal: { title: string; why?: string; deadline: string }) => PlannerGoal;
-  updateGoal: (id: string, patch: Partial<Pick<PlannerGoal, 'title' | 'why' | 'deadline'>>) => void;
+  addGoal: (goal: { title: string; why?: string; deadline: string; people?: string[] }) => PlannerGoal;
+  updateGoal: (
+    id: string,
+    patch: Partial<Pick<PlannerGoal, 'title' | 'why' | 'deadline' | 'people' | 'context'>>
+  ) => void;
   removeGoal: (id: string) => void;
 
   addTask: (goalId: string, title: string, estMinutes: number) => PlannerTask;
@@ -71,12 +76,13 @@ export const usePlannerStore = create<PlannerState>()(
       sessions: [],
       settings: { ...DEFAULT_PLANNER_SETTINGS },
 
-      addGoal: ({ title, why, deadline }) => {
+      addGoal: ({ title, why, deadline, people }) => {
         const goal: PlannerGoal = {
           id: uid('goal'),
           title: title.trim(),
           why: why?.trim() || undefined,
           deadline,
+          people: people?.map((p) => p.trim()).filter(Boolean) || undefined,
           createdAt: Date.now(),
         };
         set((s) => ({ goals: [goal, ...s.goals] }));

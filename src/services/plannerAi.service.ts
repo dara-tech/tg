@@ -5,10 +5,16 @@ export interface BreakdownItem {
   estMinutes: number;
 }
 
+export interface BreakdownResult {
+  context: string;
+  tasks: BreakdownItem[];
+}
+
 export interface BreakdownInput {
   title: string;
   why?: string;
   deadline: string; // YYYY-MM-DD
+  people?: string[];
 }
 
 function getClientGeminiKey(): string {
@@ -24,18 +30,9 @@ function getClientGeminiKey(): string {
   return '';
 }
 
-function parseBreakdown(raw: string): BreakdownItem[] {
-  let text = raw.trim();
-  const fence = text.match(/```(?:json)?\s*([\s\S]*?)```/i);
-  if (fence) text = fence[1].trim();
-  const start = text.indexOf('[');
-  const end = text.lastIndexOf(']');
-  if (start === -1 || end === -1) throw new Error('AI did not return a JSON task list.');
-  const parsed = JSON.parse(text.slice(start, end + 1));
-  if (!Array.isArray(parsed) || parsed.length === 0) {
-    throw new Error('AI returned an empty task list.');
-  }
-  return parsed
+function normalizeTasks(raw: unknown): BreakdownItem[] {
+  if (!Array.isArray(raw)) return [];
+  return raw
     .map((item: { title?: unknown; estMinutes?: unknown }) => ({
       title: String(item?.title ?? '').trim(),
       estMinutes: Number(item?.estMinutes ?? 45),
@@ -48,7 +45,39 @@ function parseBreakdown(raw: string): BreakdownItem[] {
     }));
 }
 
-export async function breakdownGoalWithAI(input: BreakdownInput): Promise<BreakdownItem[]> {
+function parseBreakdown(raw: string): BreakdownResult {
+  let text = raw.trim();
+  const fence = text.match(/```(?:json)?\s*([\s\S]*?)```/i);
+  if (fence) text = fence[1].trim();
+
+  const objStart = text.indexOf('{');
+  const objEnd = text.lastIndexOf('}');
+  if (objStart !== -1 && objEnd > objStart) {
+    try {
+      const parsed = JSON.parse(text.slice(objStart, objEnd + 1)) as {
+        context?: unknown;
+        tasks?: unknown;
+      };
+      const tasks = normalizeTasks(parsed?.tasks);
+      if (tasks.length > 0) {
+        return { context: String(parsed?.context ?? '').trim(), tasks };
+      }
+    } catch {
+      // fall through to array parsing
+    }
+  }
+
+  const arrStart = text.indexOf('[');
+  const arrEnd = text.lastIndexOf(']');
+  if (arrStart !== -1 && arrEnd > arrStart) {
+    const tasks = normalizeTasks(JSON.parse(text.slice(arrStart, arrEnd + 1)));
+    if (tasks.length === 0) throw new Error('AI returned an empty task list.');
+    return { context: '', tasks };
+  }
+  throw new Error('AI did not return a usable plan.');
+}
+
+export async function breakdownGoalWithAI(input: BreakdownInput): Promise<BreakdownResult> {
   let apiKey = getClientGeminiKey();
   if (!apiKey) {
     throw new Error('Gemini API key missing. Add a key in Settings → AI keys, then try again.');
@@ -61,22 +90,33 @@ export async function breakdownGoalWithAI(input: BreakdownInput): Promise<Breakd
     )
   );
 
+  const peopleLine =
+    input.people && input.people.length > 0
+      ? `People involved: ${input.people.join(', ')} (assign them in where it makes sense)`
+      : '';
+
   const prompt = `You are a pragmatic project planner inside a personal planning app.
 
-Break this goal into an ordered, actionable task list.
+Turn this goal into a short strategy and an ordered task list that both align with the goal.
 
 Goal: ${input.title}
 ${input.why ? `Why it matters: ${input.why}` : ''}
+${peopleLine}
 Deadline: ${input.deadline} (${daysLeft} day(s) from today)
 
-Rules:
+Return ONLY a JSON object with this shape:
+{
+  "context": "2-4 sentences: the practical approach to reach this goal within the deadline. Reference the goal and the people involved. Same language as the goal. No lists, no markdown.",
+  "tasks": [{"title": "Concrete task", "estMinutes": 30}]
+}
+
+Rules for tasks:
 - 5 to 12 tasks, ordered from first action to finish.
-- Each task must be concrete and completable in one sitting (15–120 minutes).
-- estMinutes must be a number between 15 and 180.
-- Vary effort types; include a small first task (15–30 min) to build momentum.
-- Write task titles in the same language as the goal text.
-- Return ONLY a JSON array, no explanations. Example format:
-[{"title":"Draft outline","estMinutes":30},{"title":"Write section 1","estMinutes":60}]`;
+- Each task completable in one sitting (15–120 minutes); estMinutes is a number 15–180.
+- Start with one small task (15–30 min) to build momentum.
+- When people are involved, name the owner inside the task title where it fits (e.g., "Send draft to Dara for review").
+- Every task must clearly serve the goal — no generic filler.
+- Write in the same language as the goal text.`;
 
   const call = (key: string) =>
     fetch(
@@ -88,7 +128,7 @@ Rules:
           contents: [{ parts: [{ text: prompt }] }],
           generationConfig: {
             temperature: 0.6,
-            maxOutputTokens: 2000,
+            maxOutputTokens: 2200,
             responseMimeType: 'application/json',
           },
         }),

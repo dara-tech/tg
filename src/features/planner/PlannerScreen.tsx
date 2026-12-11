@@ -1,8 +1,9 @@
 'use client';
 
-import { useEffect, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
+  Bot,
   CalendarDays,
   CalendarPlus,
   Check,
@@ -11,9 +12,10 @@ import {
   Clock,
   Copy,
   Plus,
-  Sparkles,
   Target,
   Trash2,
+  Users,
+  X,
 } from 'lucide-react';
 import { toast } from '@/components/ui/Toast';
 import {
@@ -66,7 +68,37 @@ function formatDuration(minutes: number): string {
   return m ? `${h}h ${m}m` : `${h}h`;
 }
 
+function ProgressRing({ pct, size = 44 }: { pct: number; size?: number }) {
+  const r = 16;
+  const c = 2 * Math.PI * r;
+  return (
+    <div className="relative shrink-0" style={{ width: size, height: size }}>
+      <svg viewBox="0 0 40 40" className="w-full h-full -rotate-90">
+        <circle cx="20" cy="20" r={r} fill="none" strokeWidth="3.5" className="stroke-tg-border/25" />
+        <circle
+          cx="20"
+          cy="20"
+          r={r}
+          fill="none"
+          strokeWidth="3.5"
+          strokeLinecap="round"
+          className="stroke-tg-blue"
+          strokeDasharray={c}
+          strokeDashoffset={c * (1 - Math.min(100, Math.max(0, pct)) / 100)}
+        />
+      </svg>
+      <span
+        className="absolute inset-0 flex items-center justify-center font-bold text-tg-text tabular-nums"
+        style={{ fontSize: size <= 44 ? 10 : 12 }}
+      >
+        {pct}%
+      </span>
+    </div>
+  );
+}
+
 const EST_OPTIONS = [15, 30, 45, 60, 90, 120];
+const QUICK_DAYS = [3, 7, 14, 30];
 
 export default function PlannerScreen() {
   const navigate = useNavigate();
@@ -76,6 +108,7 @@ export default function PlannerScreen() {
   const sessions = usePlannerStore((s) => s.sessions);
   const settings = usePlannerStore((s) => s.settings);
   const addGoal = usePlannerStore((s) => s.addGoal);
+  const updateGoal = usePlannerStore((s) => s.updateGoal);
   const removeGoal = usePlannerStore((s) => s.removeGoal);
   const addTask = usePlannerStore((s) => s.addTask);
   const toggleTask = usePlannerStore((s) => s.toggleTask);
@@ -86,7 +119,8 @@ export default function PlannerScreen() {
   const updateSettings = usePlannerStore((s) => s.updateSettings);
 
   const [selectedId, setSelectedId] = useState<string | null>(null);
-  const [newGoalOpen, setNewGoalOpen] = useState(false);
+  const [creating, setCreating] = useState(false);
+
   const [goalTitle, setGoalTitle] = useState('');
   const [goalWhy, setGoalWhy] = useState('');
   const [goalDeadline, setGoalDeadline] = useState(() => {
@@ -94,31 +128,13 @@ export default function PlannerScreen() {
     d.setDate(d.getDate() + 7);
     return toDateKey(d);
   });
+  const [people, setPeople] = useState<string[]>([]);
+  const [peopleDraft, setPeopleDraft] = useState('');
 
   const [taskDraft, setTaskDraft] = useState('');
   const [taskEst, setTaskEst] = useState(30);
   const [aiBusy, setAiBusy] = useState(false);
   const [aiError, setAiError] = useState<string | null>(null);
-  const [keyboardInset, setKeyboardInset] = useState(0);
-
-  useEffect(() => {
-    if (!newGoalOpen) {
-      setKeyboardInset(0);
-      return;
-    }
-    const vv = window.visualViewport;
-    if (!vv) return;
-    const update = () => {
-      setKeyboardInset(Math.max(0, window.innerHeight - vv.height - vv.offsetTop));
-    };
-    update();
-    vv.addEventListener('resize', update);
-    vv.addEventListener('scroll', update);
-    return () => {
-      vv.removeEventListener('resize', update);
-      vv.removeEventListener('scroll', update);
-    };
-  }, [newGoalOpen]);
 
   const selectedGoal = useMemo(
     () => goals.find((g) => g.id === selectedId) ?? null,
@@ -154,6 +170,22 @@ export default function PlannerScreen() {
     };
   }, [selectedTasks, selectedSessions]);
 
+  const overview = useMemo(() => {
+    const done = tasks.filter((t) => t.done).length;
+    const scheduledMinutes = sessions.reduce((acc, s) => acc + s.minutes, 0);
+    return { done, total: tasks.length, scheduledMinutes };
+  }, [tasks, sessions]);
+
+  const resetCreateForm = () => {
+    setGoalTitle('');
+    setGoalWhy('');
+    setPeople([]);
+    setPeopleDraft('');
+    const d = new Date();
+    d.setDate(d.getDate() + 7);
+    setGoalDeadline(toDateKey(d));
+  };
+
   const handleCreateGoal = () => {
     if (!goalTitle.trim()) {
       toast('Enter a goal title first', 'error');
@@ -163,30 +195,48 @@ export default function PlannerScreen() {
       toast('Pick a deadline for this goal', 'error');
       return;
     }
-    const goal = addGoal({ title: goalTitle, why: goalWhy, deadline: goalDeadline });
-    setGoalTitle('');
-    setGoalWhy('');
-    setNewGoalOpen(false);
+    const goal = addGoal({ title: goalTitle, why: goalWhy, deadline: goalDeadline, people });
+    resetCreateForm();
+    setCreating(false);
     setSelectedId(goal.id);
     toast('Goal created', 'success');
   };
 
+  const addPerson = () => {
+    const name = peopleDraft.trim();
+    if (!name) return;
+    if (people.some((p) => p.toLowerCase() === name.toLowerCase())) {
+      setPeopleDraft('');
+      return;
+    }
+    setPeople((prev) => [...prev, name]);
+    setPeopleDraft('');
+  };
+
+  const applyQuickDeadline = (days: number) => {
+    const d = new Date();
+    d.setDate(d.getDate() + days);
+    setGoalDeadline(toDateKey(d));
+  };
+
   const handleBreakdown = async (goal: PlannerGoal) => {
     const existing = tasks.filter((t) => t.goalId === goal.id);
-    if (existing.length > 0 && !window.confirm('Replace the current task list with an AI breakdown?')) {
+    if (existing.length > 0 && !window.confirm('Replace the current task list with an AI plan?')) {
       return;
     }
     setAiBusy(true);
     setAiError(null);
     try {
-      const items = await breakdownGoalWithAI({
+      const result = await breakdownGoalWithAI({
         title: goal.title,
         why: goal.why,
         deadline: goal.deadline,
+        people: goal.people,
       });
       removePlannerEventsForTasks(existing.map((t) => t.id));
-      replaceTasksForGoal(goal.id, items);
-      toast(`${items.length} tasks generated`, 'success');
+      replaceTasksForGoal(goal.id, result.tasks);
+      if (result.context) updateGoal(goal.id, { context: result.context });
+      toast(`${result.tasks.length} tasks${result.context ? ' + context' : ''} generated`, 'success');
     } catch (err) {
       setAiError(err instanceof Error ? err.message : String(err));
     } finally {
@@ -211,14 +261,14 @@ export default function PlannerScreen() {
   };
 
   const handleSchedule = (goal: PlannerGoal) => {
-    const pending = tasks.filter((t) => t.goalId === goal.id);
-    if (pending.length === 0) {
+    const goalTasks = tasks.filter((t) => t.goalId === goal.id);
+    if (goalTasks.length === 0) {
       toast('Add or generate tasks first', 'error');
       return;
     }
-    const { sessions: planned, overflowMinutes } = buildSchedule(pending, goal.deadline, settings);
+    const { sessions: planned, overflowMinutes } = buildSchedule(goalTasks, goal.deadline, settings);
     setGoalSessions(goal.id, planned);
-    syncPlannerGoalToCalendar(goal, pending, planned);
+    syncPlannerGoalToCalendar(goal, goalTasks, planned);
     if (overflowMinutes > 0) {
       toast(
         `${planned.length} sessions added to Calendar · ${formatDuration(overflowMinutes)} falls after the deadline`,
@@ -253,7 +303,7 @@ export default function PlannerScreen() {
     }
   };
 
-  const renderGoalChip = (goal: PlannerGoal) => {
+  const deadlineChip = (goal: PlannerGoal) => {
     const left = daysUntil(goal.deadline);
     const urgent = left <= 2;
     return (
@@ -270,6 +320,23 @@ export default function PlannerScreen() {
     );
   };
 
+  const peopleChips = (list?: string[]) =>
+    list && list.length > 0 ? (
+      <div className="flex flex-wrap gap-1.5">
+        {list.map((p) => (
+          <span
+            key={p}
+            className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-tg-blue/10 text-tg-blue text-[10px] font-semibold"
+          >
+            <Users className="w-3 h-3" />
+            {p}
+          </span>
+        ))}
+      </div>
+    ) : null;
+
+  const headerTitle = creating ? 'New goal' : selectedGoal ? selectedGoal.title : 'Planner';
+
   return (
     <div className="flex-1 flex flex-col h-full bg-tg-bg text-tg-text overflow-hidden">
       <div className="px-4 pt-3 pb-2.5 safe-top border-b border-tg-border/15 bg-tg-bg/95 backdrop-blur-xl grid grid-cols-3 items-center shrink-0">
@@ -277,65 +344,203 @@ export default function PlannerScreen() {
           <button
             type="button"
             onClick={() => {
-              if (selectedGoal) setSelectedId(null);
+              if (creating) setCreating(false);
+              else if (selectedGoal) setSelectedId(null);
               else navigate('/tools');
             }}
             className="w-9 h-9 rounded-full bg-tg-surface border border-tg-border/15 flex items-center justify-center active:scale-95 transition-transform"
-            aria-label={selectedGoal ? 'Back to goals' : 'Back to Tools'}
+            aria-label={creating ? 'Cancel new goal' : selectedGoal ? 'Back to goals' : 'Back to Tools'}
           >
             <ChevronLeft className="w-5 h-5" />
           </button>
         </div>
-        <h1 className="text-[17px] font-bold text-center truncate">
-          {selectedGoal ? selectedGoal.title : 'Planner'}
-        </h1>
+        <h1 className="text-[17px] font-bold text-center truncate">{headerTitle}</h1>
         <div className="flex items-center justify-end">
-          <button
-            type="button"
-            onClick={() => setNewGoalOpen(true)}
-            className="w-9 h-9 rounded-full bg-tg-blue text-white flex items-center justify-center active:scale-95 transition-transform shadow-sm"
-            aria-label="New goal"
-          >
-            <Plus className="w-5 h-5" />
-          </button>
+          {creating ? (
+            <button
+              type="button"
+              onClick={handleCreateGoal}
+              className="px-3 py-1.5 rounded-full bg-tg-blue text-white text-xs font-semibold active:scale-95 transition-transform"
+            >
+              Create
+            </button>
+          ) : (
+            <button
+              type="button"
+              onClick={() => {
+                resetCreateForm();
+                setCreating(true);
+              }}
+              className="w-9 h-9 rounded-full bg-tg-blue text-white flex items-center justify-center active:scale-95 transition-transform shadow-sm"
+              aria-label="New goal"
+            >
+              <Plus className="w-5 h-5" />
+            </button>
+          )}
         </div>
       </div>
 
-      <div className="flex-1 overflow-y-auto scrollbar-hide p-4 pb-24 md:pb-6">
-        {!selectedGoal ? (
-          <div className="space-y-4">
-            <div className="rounded-2xl bg-tg-surface border border-tg-border/15 p-4 flex items-center gap-3">
-              <div className="w-10 h-10 rounded-2xl bg-tg-blue/10 text-tg-blue flex items-center justify-center shrink-0">
-                <Target className="w-5 h-5" />
+      <div className="flex-1 overflow-y-auto scrollbar-hide">
+        {creating ? (
+          <div className="max-w-lg mx-auto p-4 pb-24 md:pb-8 space-y-6">
+            <div className="space-y-2">
+              <label className="text-[11px] font-bold uppercase tracking-wider text-tg-text-secondary">
+                Goal
+              </label>
+              <input
+                type="text"
+                value={goalTitle}
+                onChange={(e) => setGoalTitle(e.target.value)}
+                placeholder="What do you want to achieve?"
+                className="w-full bg-tg-surface border border-tg-border/25 rounded-2xl px-4 py-3.5 text-[15px] text-tg-text placeholder:text-tg-text-hint focus:outline-none focus:border-tg-blue scroll-mt-24"
+              />
+              <textarea
+                value={goalWhy}
+                onChange={(e) => setGoalWhy(e.target.value)}
+                placeholder="Why does it matter? (optional — the AI uses it)"
+                rows={3}
+                className="w-full resize-none bg-tg-surface border border-tg-border/25 rounded-2xl px-4 py-3 text-sm text-tg-text placeholder:text-tg-text-hint focus:outline-none focus:border-tg-blue scroll-mt-24"
+              />
+            </div>
+
+            <div className="space-y-2">
+              <label className="text-[11px] font-bold uppercase tracking-wider text-tg-text-secondary flex items-center gap-1.5">
+                <Users className="w-3.5 h-3.5" />
+                Plan with
+              </label>
+              <div className="flex items-center gap-2">
+                <input
+                  type="text"
+                  value={peopleDraft}
+                  onChange={(e) => setPeopleDraft(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter') {
+                      e.preventDefault();
+                      addPerson();
+                    }
+                  }}
+                  placeholder="Add a person — partner, friend, colleague"
+                  className="flex-1 bg-tg-surface border border-tg-border/25 rounded-2xl px-4 py-3 text-sm text-tg-text placeholder:text-tg-text-hint focus:outline-none focus:border-tg-blue"
+                />
+                <button
+                  type="button"
+                  onClick={addPerson}
+                  className="px-4 py-3 rounded-2xl bg-tg-blue/10 text-tg-blue text-xs font-semibold active:scale-95 transition-transform"
+                >
+                  Add
+                </button>
               </div>
-              <div className="min-w-0">
+              {people.length > 0 && (
+                <div className="flex flex-wrap gap-1.5 pt-1">
+                  {people.map((p) => (
+                    <span
+                      key={p}
+                      className="inline-flex items-center gap-1 pl-2.5 pr-1.5 py-1 rounded-full bg-tg-blue/10 text-tg-blue text-[11px] font-semibold"
+                    >
+                      {p}
+                      <button
+                        type="button"
+                        onClick={() => setPeople((prev) => prev.filter((x) => x !== p))}
+                        className="w-4 h-4 rounded-full bg-tg-blue/15 flex items-center justify-center"
+                        aria-label={`Remove ${p}`}
+                      >
+                        <X className="w-2.5 h-2.5" />
+                      </button>
+                    </span>
+                  ))}
+                </div>
+              )}
+            </div>
+
+            <div className="space-y-2">
+              <label className="text-[11px] font-bold uppercase tracking-wider text-tg-text-secondary">
+                Deadline
+              </label>
+              <input
+                type="date"
+                value={goalDeadline}
+                min={toDateKey(new Date())}
+                onChange={(e) => setGoalDeadline(e.target.value)}
+                className="w-full bg-tg-surface border border-tg-border/25 rounded-2xl px-4 py-3 text-sm text-tg-text focus:outline-none focus:border-tg-blue"
+              />
+              <div className="flex gap-1.5">
+                {QUICK_DAYS.map((d) => {
+                  const target = new Date();
+                  target.setDate(target.getDate() + d);
+                  const key = toDateKey(target);
+                  const active = key === goalDeadline;
+                  return (
+                    <button
+                      key={d}
+                      type="button"
+                      onClick={() => applyQuickDeadline(d)}
+                      className={`px-3 py-1.5 rounded-full text-[11px] font-semibold border transition-colors ${
+                        active
+                          ? 'bg-tg-blue text-white border-tg-blue'
+                          : 'bg-tg-surface text-tg-text-secondary border-tg-border/25'
+                      }`}
+                    >
+                      +{d}d
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            <div className="rounded-2xl bg-tg-blue/5 border border-tg-blue/15 p-3.5 flex gap-2.5">
+              <Bot className="w-4 h-4 text-tg-blue shrink-0 mt-0.5" />
+              <p className="text-[11px] leading-relaxed text-tg-text-secondary">
+                After creating, tap <span className="font-semibold text-tg-text">AI plan</span> — the
+                AI writes a strategy context aligned with this goal and the people involved, then
+                splits it into scheduleable tasks.
+              </p>
+            </div>
+
+            <button
+              type="button"
+              onClick={handleCreateGoal}
+              className="w-full py-3.5 rounded-2xl bg-tg-blue text-white text-sm font-semibold active:scale-[0.99] transition-transform"
+            >
+              Create goal
+            </button>
+          </div>
+        ) : !selectedGoal ? (
+          <div className="p-4 space-y-4">
+            <div className="rounded-[26px] bg-tg-surface border border-tg-border/15 p-4 flex items-center gap-4">
+              <ProgressRing
+                pct={overview.total ? Math.round((overview.done / overview.total) * 100) : 0}
+                size={52}
+              />
+              <div className="min-w-0 flex-1">
                 <p className="text-sm font-semibold">
                   {goals.length} active goal{goals.length === 1 ? '' : 's'}
                 </p>
-                <p className="text-[11px] text-tg-text-secondary">
-                  Break goals into tasks, then auto-schedule them into your Calendar.
+                <p className="text-[11px] text-tg-text-secondary mt-0.5">
+                  {overview.done}/{overview.total} tasks done ·{' '}
+                  {formatDuration(overview.scheduledMinutes)} scheduled
                 </p>
               </div>
               <button
                 type="button"
                 onClick={() => navigate('/calendar')}
-                className="ml-auto shrink-0 text-[11px] font-semibold text-tg-blue flex items-center gap-0.5"
+                className="shrink-0 w-9 h-9 rounded-full bg-tg-bg/70 border border-tg-border/20 flex items-center justify-center text-tg-text-secondary active:scale-95 transition-transform"
+                aria-label="Open Calendar"
               >
-                Calendar
-                <ChevronRight className="w-3.5 h-3.5" />
+                <CalendarDays className="w-4 h-4" />
               </button>
             </div>
 
             {goals.length === 0 ? (
-              <div className="rounded-2xl bg-tg-surface border border-dashed border-tg-border/30 p-8 text-center space-y-3">
+              <div className="rounded-[26px] bg-tg-surface border border-dashed border-tg-border/30 p-8 text-center space-y-3">
                 <Target className="w-8 h-8 text-tg-text-hint mx-auto" />
                 <p className="text-sm font-semibold">No goals yet</p>
                 <p className="text-xs text-tg-text-secondary max-w-xs mx-auto">
-                  Create a goal with a deadline — AI breaks it into tasks and the planner fills your calendar.
+                  Create a goal with a deadline — AI plans the context and tasks, and the planner
+                  fills your calendar.
                 </p>
                 <button
                   type="button"
-                  onClick={() => setNewGoalOpen(true)}
+                  onClick={() => setCreating(true)}
                   className="px-4 py-2 rounded-xl bg-tg-blue text-white text-xs font-semibold active:scale-95 transition-transform"
                 >
                   Create your first goal
@@ -353,28 +558,29 @@ export default function PlannerScreen() {
                       key={goal.id}
                       type="button"
                       onClick={() => setSelectedId(goal.id)}
-                      className="w-full text-left rounded-2xl bg-tg-surface border border-tg-border/15 p-4 space-y-3 hover:border-tg-blue/40 transition-colors active:scale-[0.99]"
+                      className="w-full text-left rounded-[26px] bg-tg-surface border border-tg-border/15 p-4 hover:border-tg-blue/40 transition-colors active:scale-[0.99]"
                     >
-                      <div className="flex items-start justify-between gap-3">
-                        <div className="min-w-0">
-                          <p className="text-sm font-semibold truncate">{goal.title}</p>
+                      <div className="flex items-center gap-3">
+                        <div className="min-w-0 flex-1 space-y-1.5">
+                          <div className="flex items-center gap-2">
+                            <p className="text-sm font-semibold truncate flex-1">{goal.title}</p>
+                            {deadlineChip(goal)}
+                          </div>
                           {goal.why && (
-                            <p className="text-[11px] text-tg-text-secondary truncate mt-0.5">{goal.why}</p>
+                            <p className="text-[11px] text-tg-text-secondary truncate">{goal.why}</p>
                           )}
+                          {peopleChips(goal.people)}
+                          <div className="flex items-center gap-3 text-[11px] text-tg-text-secondary pt-0.5">
+                            <span>
+                              {done}/{goalTasks.length} tasks
+                            </span>
+                            <span className="flex items-center gap-1">
+                              <CalendarDays className="w-3.5 h-3.5" />
+                              {scheduled} session{scheduled === 1 ? '' : 's'}
+                            </span>
+                          </div>
                         </div>
-                        {renderGoalChip(goal)}
-                      </div>
-                      <div className="h-1.5 rounded-full bg-tg-border/20 overflow-hidden">
-                        <div className="h-full rounded-full bg-tg-blue" style={{ width: `${pct}%` }} />
-                      </div>
-                      <div className="flex items-center justify-between text-[11px] text-tg-text-secondary">
-                        <span>
-                          {done}/{goalTasks.length} tasks · {pct}%
-                        </span>
-                        <span className="flex items-center gap-1">
-                          <CalendarDays className="w-3.5 h-3.5" />
-                          {scheduled} session{scheduled === 1 ? '' : 's'}
-                        </span>
+                        <ProgressRing pct={pct} />
                       </div>
                     </button>
                   );
@@ -383,38 +589,35 @@ export default function PlannerScreen() {
             )}
           </div>
         ) : (
-          <div className="space-y-4">
-            <div className="rounded-2xl bg-tg-surface border border-tg-border/15 p-4 space-y-3">
-              <div className="flex items-start justify-between gap-3">
-                <div className="min-w-0">
-                  <p className="text-sm font-semibold">{selectedGoal.title}</p>
+          <div className="max-w-lg mx-auto p-4 space-y-3.5 pb-24 md:pb-8">
+            <div className="rounded-[26px] bg-tg-surface border border-tg-border/15 p-4 space-y-3">
+              <div className="flex items-start gap-3">
+                <div className="min-w-0 flex-1 space-y-1">
+                  <p className="text-[15px] font-bold leading-snug">{selectedGoal.title}</p>
                   {selectedGoal.why && (
-                    <p className="text-[11px] text-tg-text-secondary mt-0.5">{selectedGoal.why}</p>
+                    <p className="text-[11px] text-tg-text-secondary leading-relaxed">
+                      {selectedGoal.why}
+                    </p>
                   )}
+                  {peopleChips(selectedGoal.people)}
                 </div>
-                {renderGoalChip(selectedGoal)}
+                <ProgressRing pct={stats.pct} size={52} />
               </div>
-              <div className="h-1.5 rounded-full bg-tg-border/20 overflow-hidden">
-                <div className="h-full rounded-full bg-tg-blue" style={{ width: `${stats.pct}%` }} />
-              </div>
-              <div className="flex items-center justify-between text-[11px] text-tg-text-secondary">
-                <span>
-                  {stats.done}/{stats.total} tasks done · {formatDuration(stats.totalMinutes)} total
-                </span>
-                <span className="flex items-center gap-1">
-                  <Clock className="w-3.5 h-3.5" />
-                  {formatDuration(stats.scheduledMinutes)} scheduled
+              <div className="flex items-center justify-between">
+                {deadlineChip(selectedGoal)}
+                <span className="text-[11px] text-tg-text-secondary">
+                  {formatDuration(stats.scheduledMinutes)} scheduled · {formatDuration(stats.totalMinutes)} total
                 </span>
               </div>
-              <div className="flex flex-wrap gap-2 pt-1">
+              <div className="flex flex-wrap items-center gap-2 pt-0.5">
                 <button
                   type="button"
                   onClick={() => handleBreakdown(selectedGoal)}
                   disabled={aiBusy}
                   className="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-tg-blue text-white text-xs font-semibold active:scale-95 transition-transform disabled:opacity-50"
                 >
-                  <Sparkles className="w-3.5 h-3.5" />
-                  {aiBusy ? 'Breaking down…' : 'AI breakdown'}
+                  <Bot className="w-3.5 h-3.5" />
+                  {aiBusy ? 'Planning…' : 'AI plan'}
                 </button>
                 <button
                   type="button"
@@ -444,10 +647,24 @@ export default function PlannerScreen() {
               </div>
             </div>
 
+            {selectedGoal.context && (
+              <div className="rounded-[26px] bg-tg-surface border border-tg-border/15 p-4 space-y-2">
+                <div className="flex items-center gap-1.5">
+                  <Bot className="w-3.5 h-3.5 text-tg-blue" />
+                  <span className="text-[10px] font-bold uppercase tracking-wider text-tg-blue">
+                    AI context
+                  </span>
+                </div>
+                <p className="text-xs leading-relaxed text-tg-text-secondary whitespace-pre-wrap">
+                  {selectedGoal.context}
+                </p>
+              </div>
+            )}
+
             {aiError && (
-              <div className="rounded-2xl border border-rose-500/30 bg-rose-500/5 p-3 space-y-2">
+              <div className="rounded-[26px] border border-rose-500/30 bg-rose-500/5 p-3.5 space-y-2">
                 <div className="flex items-center justify-between">
-                  <p className="text-xs font-semibold text-rose-500">AI breakdown failed</p>
+                  <p className="text-xs font-semibold text-rose-500">AI plan failed</p>
                   <button
                     type="button"
                     onClick={copyAiError}
@@ -463,7 +680,7 @@ export default function PlannerScreen() {
               </div>
             )}
 
-            <div className="rounded-2xl bg-tg-surface border border-tg-border/15 p-4 space-y-3">
+            <div className="rounded-[26px] bg-tg-surface border border-tg-border/15 p-4 space-y-3">
               <div className="flex items-center justify-between">
                 <h2 className="text-xs font-bold uppercase tracking-wider text-tg-text-secondary">
                   Tasks
@@ -475,8 +692,8 @@ export default function PlannerScreen() {
               </div>
 
               {selectedTasks.length === 0 ? (
-                <p className="text-xs text-tg-text-secondary py-2">
-                  No tasks yet. Let AI break this goal down, or add one below.
+                <p className="text-xs text-tg-text-secondary py-1">
+                  No tasks yet. Run AI plan for a context-aligned breakdown, or add one below.
                 </p>
               ) : (
                 <div className="space-y-1.5">
@@ -566,7 +783,7 @@ export default function PlannerScreen() {
               </div>
             </div>
 
-            <div className="rounded-2xl bg-tg-surface border border-tg-border/15 p-4 space-y-3">
+            <div className="rounded-[26px] bg-tg-surface border border-tg-border/15 p-4 space-y-3">
               <div className="flex items-center justify-between">
                 <h2 className="text-xs font-bold uppercase tracking-wider text-tg-text-secondary">
                   Schedule window
@@ -626,7 +843,7 @@ export default function PlannerScreen() {
             </div>
 
             {selectedSessions.length > 0 && (
-              <div className="rounded-2xl bg-tg-surface border border-tg-border/15 p-4 space-y-2">
+              <div className="rounded-[26px] bg-tg-surface border border-tg-border/15 p-4 space-y-2">
                 <div className="flex items-center justify-between">
                   <h2 className="text-xs font-bold uppercase tracking-wider text-tg-text-secondary">
                     Scheduled sessions
@@ -672,73 +889,6 @@ export default function PlannerScreen() {
           </div>
         )}
       </div>
-
-      {newGoalOpen && (
-        <div
-          className="fixed inset-0 z-50 bg-black/50 backdrop-blur-sm flex items-end sm:items-center justify-center p-4 overflow-y-auto"
-          style={{ paddingBottom: keyboardInset > 0 ? keyboardInset + 12 : undefined }}
-          onClick={() => setNewGoalOpen(false)}
-        >
-          <div
-            className="w-full max-w-md max-h-[min(80dvh,640px)] overflow-y-auto rounded-3xl bg-tg-bg border border-tg-border/20 p-5 pb-[calc(1.25rem+env(safe-area-inset-bottom))] space-y-4 shadow-2xl scrollbar-hide"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div className="flex items-center justify-between">
-              <h2 className="text-sm font-bold">New goal</h2>
-              <button
-                type="button"
-                onClick={() => setNewGoalOpen(false)}
-                className="w-8 h-8 rounded-full bg-tg-surface border border-tg-border/20 flex items-center justify-center text-tg-text-secondary"
-                aria-label="Close"
-              >
-                <Plus className="w-4 h-4 rotate-45" />
-              </button>
-            </div>
-            <div className="space-y-2.5">
-              <input
-                type="text"
-                value={goalTitle}
-                onChange={(e) => setGoalTitle(e.target.value)}
-                placeholder="Goal title (e.g., Finish thesis chapter)"
-                className="w-full bg-tg-surface border border-tg-border/30 rounded-xl px-3 py-2.5 text-sm text-tg-text placeholder:text-tg-text-hint focus:outline-none focus:border-tg-blue scroll-mt-4"
-              />
-              <textarea
-                value={goalWhy}
-                onChange={(e) => setGoalWhy(e.target.value)}
-                placeholder="Why does it matter? (optional — helps the AI)"
-                rows={2}
-                className="w-full resize-none bg-tg-surface border border-tg-border/30 rounded-xl px-3 py-2.5 text-sm text-tg-text placeholder:text-tg-text-hint focus:outline-none focus:border-tg-blue"
-              />
-              <div className="space-y-1">
-                <span className="text-[11px] text-tg-text-secondary">Deadline</span>
-                <input
-                  type="date"
-                  value={goalDeadline}
-                  min={toDateKey(new Date())}
-                  onChange={(e) => setGoalDeadline(e.target.value)}
-                  className="w-full bg-tg-surface border border-tg-border/30 rounded-xl px-3 py-2.5 text-sm text-tg-text focus:outline-none focus:border-tg-blue"
-                />
-              </div>
-            </div>
-            <div className="flex gap-2">
-              <button
-                type="button"
-                onClick={() => setNewGoalOpen(false)}
-                className="flex-1 py-2.5 rounded-xl bg-tg-surface border border-tg-border/20 text-sm font-semibold text-tg-text-secondary"
-              >
-                Cancel
-              </button>
-              <button
-                type="button"
-                onClick={handleCreateGoal}
-                className="flex-1 py-2.5 rounded-xl bg-tg-blue text-white text-sm font-semibold active:scale-95 transition-transform"
-              >
-                Create goal
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
     </div>
   );
 }

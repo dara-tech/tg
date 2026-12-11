@@ -1,6 +1,6 @@
 'use client';
 
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
   CalendarDays,
@@ -99,6 +99,26 @@ export default function PlannerScreen() {
   const [taskEst, setTaskEst] = useState(30);
   const [aiBusy, setAiBusy] = useState(false);
   const [aiError, setAiError] = useState<string | null>(null);
+  const [keyboardInset, setKeyboardInset] = useState(0);
+
+  useEffect(() => {
+    if (!newGoalOpen) {
+      setKeyboardInset(0);
+      return;
+    }
+    const vv = window.visualViewport;
+    if (!vv) return;
+    const update = () => {
+      setKeyboardInset(Math.max(0, window.innerHeight - vv.height - vv.offsetTop));
+    };
+    update();
+    vv.addEventListener('resize', update);
+    vv.addEventListener('scroll', update);
+    return () => {
+      vv.removeEventListener('resize', update);
+      vv.removeEventListener('scroll', update);
+    };
+  }, [newGoalOpen]);
 
   const selectedGoal = useMemo(
     () => goals.find((g) => g.id === selectedId) ?? null,
@@ -655,11 +675,12 @@ export default function PlannerScreen() {
 
       {newGoalOpen && (
         <div
-          className="fixed inset-0 z-50 bg-black/50 backdrop-blur-sm flex items-end sm:items-center justify-center p-4"
+          className="fixed inset-0 z-50 bg-black/50 backdrop-blur-sm flex items-end sm:items-center justify-center p-4 overflow-y-auto"
+          style={{ paddingBottom: keyboardInset > 0 ? keyboardInset + 12 : undefined }}
           onClick={() => setNewGoalOpen(false)}
         >
           <div
-            className="w-full max-w-md rounded-3xl bg-tg-bg border border-tg-border/20 p-5 space-y-4 shadow-2xl"
+            className="w-full max-w-md max-h-[min(80dvh,640px)] overflow-y-auto rounded-3xl bg-tg-bg border border-tg-border/20 p-5 pb-[calc(1.25rem+env(safe-area-inset-bottom))] space-y-4 shadow-2xl scrollbar-hide"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex items-center justify-between">
@@ -679,8 +700,7 @@ export default function PlannerScreen() {
                 value={goalTitle}
                 onChange={(e) => setGoalTitle(e.target.value)}
                 placeholder="Goal title (e.g., Finish thesis chapter)"
-                className="w-full bg-tg-surface border border-tg-border/30 rounded-xl px-3 py-2.5 text-sm text-tg-text placeholder:text-tg-text-hint focus:outline-none focus:border-tg-blue"
-                autoFocus
+                className="w-full bg-tg-surface border border-tg-border/30 rounded-xl px-3 py-2.5 text-sm text-tg-text placeholder:text-tg-text-hint focus:outline-none focus:border-tg-blue scroll-mt-4"
               />
               <textarea
                 value={goalWhy}

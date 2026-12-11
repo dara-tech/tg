@@ -20,8 +20,10 @@ import {
 import { toast } from '@/components/ui/Toast';
 import { Avatar } from '@/components/ui/Avatar';
 import {
+  AUTO_CHAT_REPEATS,
   AUTO_CHAT_TONES,
   useAutoChatStore,
+  type AutoChatRepeat,
   type AutoChatSchedule,
   type AutoChatStatus,
   type AutoChatTarget,
@@ -69,6 +71,27 @@ const STATUS_META: Record<AutoChatStatus, { label: string; chip: string }> = {
 
 const STATUS_RANK: Record<AutoChatStatus, number> = { active: 0, saved: 1, stopped: 2, sent: 3 };
 
+const REPEAT_LABEL: Record<AutoChatRepeat, string> = {
+  once: 'Once',
+  daily: 'Daily',
+  '2h': 'Every 2h',
+  '3h': 'Every 3h',
+  '4h': 'Every 4h',
+  '6h': 'Every 6h',
+};
+
+function targetsLabel(targets: AutoChatTarget[]): string {
+  if (targets.length === 0) return 'Pick chats from your Telegram';
+  if (targets.length === 1) {
+    return targets[0].isSavedMessages ? 'Saved Messages' : targets[0].title;
+  }
+  if (targets.length === 2) return targets.map((t) => t.title).join(' & ');
+  return `${targets
+    .slice(0, 2)
+    .map((t) => t.title)
+    .join(', ')} +${targets.length - 2}`;
+}
+
 function TargetAvatar({ target, size = 'sm' }: { target: AutoChatTarget; size?: 'sm' | 'md' }) {
   return (
     <Avatar
@@ -87,24 +110,53 @@ function TargetAvatar({ target, size = 'sm' }: { target: AutoChatTarget; size?: 
   );
 }
 
+function TargetsStack({ targets, size = 'md' }: { targets: AutoChatTarget[]; size?: 'sm' | 'md' }) {
+  const shown = targets.slice(0, 3);
+  const extra = targets.length - shown.length;
+  return (
+    <div className="flex items-center -space-x-2 shrink-0">
+      {shown.map((t, i) => (
+        <div
+          key={t.id}
+          className="relative rounded-full ring-2 ring-tg-surface"
+          style={{ zIndex: shown.length - i }}
+        >
+          <TargetAvatar target={t} size={size} />
+        </div>
+      ))}
+      {extra > 0 && (
+        <div
+          className={`relative flex items-center justify-center rounded-full bg-tg-bg-secondary border border-tg-border/30 ring-2 ring-tg-surface text-[10px] font-bold text-tg-text-secondary ${
+            size === 'md' ? 'w-11 h-11' : 'w-9 h-9'
+          }`}
+        >
+          +{extra}
+        </div>
+      )}
+    </div>
+  );
+}
+
 function ScheduleSheet({
   open,
   editing,
-  target,
+  targets,
   topic,
   tone,
   message,
   date,
   time,
+  repeat,
   aiBusy,
   aiError,
   onClose,
-  onPickTarget,
+  onPickTargets,
   onTopicChange,
   onToneChange,
   onMessageChange,
   onDateChange,
   onTimeChange,
+  onRepeatChange,
   onQuickTime,
   onGenerate,
   onErrorCopy,
@@ -113,21 +165,23 @@ function ScheduleSheet({
 }: {
   open: boolean;
   editing: boolean;
-  target: AutoChatTarget | null;
+  targets: AutoChatTarget[];
   topic: string;
   tone: string;
   message: string;
   date: string;
   time: string;
+  repeat: AutoChatRepeat;
   aiBusy: boolean;
   aiError: string | null;
   onClose: () => void;
-  onPickTarget: () => void;
+  onPickTargets: () => void;
   onTopicChange: (v: string) => void;
   onToneChange: (v: string) => void;
   onMessageChange: (v: string) => void;
   onDateChange: (v: string) => void;
   onTimeChange: (v: string) => void;
+  onRepeatChange: (v: AutoChatRepeat) => void;
   onQuickTime: (offsetMinutes: number | 'tonight' | 'tomorrowMorning') => void;
   onGenerate: () => void;
   onErrorCopy: () => void;
@@ -135,6 +189,7 @@ function ScheduleSheet({
   onExecute: () => void;
 }) {
   if (!open) return null;
+  const repeatHint = AUTO_CHAT_REPEATS.find((r) => r.id === repeat)?.hint ?? '';
 
   return (
     <div
@@ -165,7 +220,7 @@ function ScheduleSheet({
           <button
             type="button"
             onClick={onSave}
-            disabled={!target || !message.trim()}
+            disabled={targets.length === 0 || !message.trim()}
             className="text-tg-blue font-semibold text-sm disabled:opacity-40 active:opacity-70 transition-opacity"
           >
             Save
@@ -175,26 +230,27 @@ function ScheduleSheet({
         <div className="flex-1 overflow-y-auto scrollbar-hide p-4 space-y-3">
           <button
             type="button"
-            onClick={onPickTarget}
-            aria-label="Pick target"
+            onClick={onPickTargets}
+            aria-label="Pick targets"
             className="w-full bg-tg-surface rounded-2xl border border-tg-border/40 px-4 py-3 flex items-center gap-3 active:bg-tg-bg-secondary/80 transition-colors shadow-sm text-left"
           >
-            {target ? (
-              <TargetAvatar target={target} size="md" />
+            {targets.length > 0 ? (
+              <TargetsStack targets={targets} size="md" />
             ) : (
               <div className="w-11 h-11 rounded-full bg-tg-blue/10 text-tg-blue flex items-center justify-center shrink-0">
                 <Bot className="w-5 h-5" />
               </div>
             )}
             <div className="flex-1 min-w-0">
-              <p className="text-sm font-medium text-tg-text">Send to</p>
-              <p className="text-xs text-tg-text-secondary truncate">
-                {target
-                  ? target.isSavedMessages
-                    ? 'Saved Messages'
-                    : target.title
-                  : 'Pick a chat from your Telegram'}
+              <p className="text-sm font-medium text-tg-text">
+                Send to
+                {targets.length > 1 ? (
+                  <span className="ml-1 text-[11px] font-semibold text-tg-blue">
+                    {targets.length} chats
+                  </span>
+                ) : null}
               </p>
+              <p className="text-xs text-tg-text-secondary truncate">{targetsLabel(targets)}</p>
             </div>
             <ChevronRight className="w-4 h-4 text-tg-text-hint shrink-0" />
           </button>
@@ -267,6 +323,30 @@ function ScheduleSheet({
           </div>
 
           <div className="bg-tg-surface rounded-2xl border border-tg-border/40 px-4 py-3 space-y-2">
+            <p className="text-[11px] font-medium text-tg-text-secondary">Repeat</p>
+            <div className="flex flex-wrap gap-1.5">
+              {AUTO_CHAT_REPEATS.map((r) => {
+                const active = r.id === repeat;
+                return (
+                  <button
+                    key={r.id}
+                    type="button"
+                    onClick={() => onRepeatChange(r.id)}
+                    className={`px-2.5 py-1 rounded-full text-[11px] font-semibold border transition-colors ${
+                      active
+                        ? 'bg-tg-blue text-white border-tg-blue'
+                        : 'bg-tg-bg-secondary text-tg-text-secondary border-tg-border/30'
+                    }`}
+                  >
+                    {r.label}
+                  </button>
+                );
+              })}
+            </div>
+            {repeatHint && <p className="text-[10.5px] text-tg-text-hint leading-relaxed">{repeatHint}</p>}
+          </div>
+
+          <div className="bg-tg-surface rounded-2xl border border-tg-border/40 px-4 py-3 space-y-2">
             <div className="flex items-center justify-between">
               <p className="text-[11px] font-medium text-tg-text-secondary">Message</p>
               <button
@@ -318,7 +398,7 @@ function ScheduleSheet({
           <button
             type="button"
             onClick={onExecute}
-            disabled={!target || !message.trim()}
+            disabled={targets.length === 0 || !message.trim()}
             aria-label="Save and execute schedule"
             className="w-full flex items-center justify-center gap-2 px-4 py-3 rounded-2xl bg-tg-blue text-white text-sm font-semibold active:scale-[0.99] transition-transform disabled:opacity-40"
           >
@@ -326,8 +406,8 @@ function ScheduleSheet({
             Save &amp; execute
           </button>
           <p className="px-1 pb-1 text-[10.5px] text-tg-text-hint leading-relaxed">
-            Execute arms the schedule — the message is sent from your account once the time
-            arrives while the app is open. Stop cancels it before it sends.
+            The message is sent from your account to every selected chat once the time arrives while
+            the app is open. Repeating schedules keep sending until you tap Stop.
           </p>
         </div>
       </div>
@@ -346,13 +426,14 @@ export default function AutoChatScreen() {
   const [sheetOpen, setSheetOpen] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [pickerOpen, setPickerOpen] = useState(false);
-  const [target, setTarget] = useState<AutoChatTarget | null>(null);
+  const [targets, setTargets] = useState<AutoChatTarget[]>([]);
   const [topic, setTopic] = useState('');
   const [tone, setTone] = useState('Friendly');
   const [message, setMessage] = useState('');
   const initial = defaultSendTime();
   const [date, setDate] = useState(toDateKey(initial));
   const [time, setTime] = useState(toTimeKey(initial));
+  const [repeat, setRepeat] = useState<AutoChatRepeat>('once');
   const [aiBusy, setAiBusy] = useState(false);
   const [aiError, setAiError] = useState<string | null>(null);
 
@@ -380,10 +461,11 @@ export default function AutoChatScreen() {
   const resetDraft = () => {
     const d = defaultSendTime();
     setEditingId(null);
-    setTarget(null);
+    setTargets([]);
     setTopic('');
     setTone('Friendly');
     setMessage('');
+    setRepeat('once');
     setDate(toDateKey(d));
     setTime(toTimeKey(d));
     setAiError(null);
@@ -397,10 +479,11 @@ export default function AutoChatScreen() {
   const openEdit = (schedule: AutoChatSchedule) => {
     const d = new Date(schedule.scheduledAt);
     setEditingId(schedule.id);
-    setTarget(schedule.target);
+    setTargets(schedule.targets ?? []);
     setTopic(schedule.topic);
     setTone(schedule.tone);
     setMessage(schedule.message);
+    setRepeat(schedule.repeat ?? 'once');
     setDate(toDateKey(d));
     setTime(toTimeKey(d));
     setAiError(null);
@@ -428,8 +511,8 @@ export default function AutoChatScreen() {
   };
 
   const handleGenerate = async () => {
-    if (!target) {
-      toast('Pick a chat first', 'error');
+    if (targets.length === 0) {
+      toast('Pick at least one chat first', 'error');
       return;
     }
     if (!topic.trim()) {
@@ -440,8 +523,13 @@ export default function AutoChatScreen() {
     setAiBusy(true);
     setAiError(null);
     try {
+      const names = targets
+        .slice(0, 3)
+        .map((t) => (t.isSavedMessages ? 'myself (Saved Messages)' : t.title))
+        .join(', ');
       const text = await generateAutoChatMessage({
-        targetName: target.isSavedMessages ? 'myself (Saved Messages)' : target.title,
+        targetName:
+          targets.length > 3 ? `${names} and ${targets.length - 3} more chats` : names,
         instruction: topic.trim(),
         tone,
         scheduledAt: Number.isNaN(ts) ? Date.now() : ts,
@@ -456,8 +544,8 @@ export default function AutoChatScreen() {
   };
 
   const persistDraft = (execute: boolean): boolean => {
-    if (!target) {
-      toast('Pick a chat first', 'error');
+    if (targets.length === 0) {
+      toast('Pick at least one chat first', 'error');
       return false;
     }
     const text = message.trim();
@@ -482,17 +570,26 @@ export default function AutoChatScreen() {
 
     if (existing) {
       updateSchedule(existing.id, {
-        target,
+        targets,
         topic: topic.trim(),
         tone,
         message: text,
         scheduledAt: ts,
+        repeat,
         status,
         lastError: undefined,
         sentAt: execute ? undefined : existing.sentAt,
       });
     } else {
-      addSchedule({ target, topic: topic.trim(), tone, message: text, scheduledAt: ts, status });
+      addSchedule({
+        targets,
+        topic: topic.trim(),
+        tone,
+        message: text,
+        scheduledAt: ts,
+        repeat,
+        status,
+      });
     }
 
     setSheetOpen(false);
@@ -506,7 +603,12 @@ export default function AutoChatScreen() {
 
   const handleExecute = (schedule: AutoChatSchedule) => {
     updateSchedule(schedule.id, { status: 'active', lastError: undefined });
-    toast(schedule.scheduledAt <= Date.now() ? 'Sending now…' : `Will send ${formatWhen(schedule.scheduledAt)}`, 'info');
+    toast(
+      schedule.scheduledAt <= Date.now()
+        ? 'Sending now…'
+        : `Will send ${formatWhen(schedule.scheduledAt)}`,
+      'info'
+    );
     void runDueAutoChats();
   };
 
@@ -516,7 +618,7 @@ export default function AutoChatScreen() {
   };
 
   const handleDelete = (schedule: AutoChatSchedule) => {
-    if (!window.confirm(`Delete the auto chat to ${schedule.target.title}?`)) return;
+    if (!window.confirm(`Delete the auto chat to ${targetsLabel(schedule.targets)}?`)) return;
     removeSchedule(schedule.id);
     toast('Schedule deleted');
   };
@@ -565,13 +667,11 @@ export default function AutoChatScreen() {
             </div>
             <div className="min-w-0 flex-1">
               <p className="text-sm font-semibold">
-                {activeSchedules.length > 0
-                  ? `${activeSchedules.length} armed`
-                  : 'Nothing armed'}
+                {activeSchedules.length > 0 ? `${activeSchedules.length} armed` : 'Nothing armed'}
               </p>
               <p className="text-[11px] text-tg-text-secondary mt-0.5 truncate">
                 {nextActive
-                  ? `Next: ${nextActive.target.title} · ${formatWhen(nextActive.scheduledAt)}`
+                  ? `Next: ${targetsLabel(nextActive.targets)} · ${formatWhen(nextActive.scheduledAt)}`
                   : 'Schedule a message and let AI write it'}
               </p>
             </div>
@@ -582,7 +682,8 @@ export default function AutoChatScreen() {
               <Bot className="w-8 h-8 text-tg-text-hint mx-auto" />
               <p className="text-sm font-semibold">No auto chats yet</p>
               <p className="text-xs text-tg-text-secondary max-w-xs mx-auto">
-                Pick a chat, describe what to say, let AI draft it, then schedule the send.
+                Pick chats, describe what to say, let AI draft it, then schedule the send — once or
+                repeating all day.
               </p>
               <button
                 type="button"
@@ -596,17 +697,18 @@ export default function AutoChatScreen() {
             <div className="space-y-2.5">
               {ordered.map((schedule) => {
                 const meta = STATUS_META[schedule.status];
+                const scheduleTargets = schedule.targets ?? [];
                 return (
                   <div
                     key={schedule.id}
                     className="rounded-[26px] bg-tg-surface border border-tg-border/15 p-4 space-y-3"
                   >
                     <div className="flex items-start gap-3">
-                      <TargetAvatar target={schedule.target} size="md" />
+                      <TargetsStack targets={scheduleTargets} size="md" />
                       <div className="min-w-0 flex-1">
                         <div className="flex items-center gap-1.5">
                           <p className="text-[14px] font-semibold truncate">
-                            {schedule.target.title}
+                            {targetsLabel(scheduleTargets)}
                           </p>
                           <span
                             className={`shrink-0 px-1.5 py-0.5 rounded-full text-[9.5px] font-bold uppercase tracking-wide ${meta.chip}`}
@@ -620,6 +722,12 @@ export default function AutoChatScreen() {
                             schedule.status === 'sent' && schedule.sentAt
                               ? schedule.sentAt
                               : schedule.scheduledAt
+                          )}
+                          {schedule.repeat !== 'once' && (
+                            <>
+                              <span className="text-tg-text-hint">·</span>
+                              <span>{REPEAT_LABEL[schedule.repeat ?? 'once']}</span>
+                            </>
                           )}
                         </p>
                       </div>
@@ -685,21 +793,23 @@ export default function AutoChatScreen() {
       <ScheduleSheet
         open={sheetOpen}
         editing={Boolean(editingId)}
-        target={target}
+        targets={targets}
         topic={topic}
         tone={tone}
         message={message}
         date={date}
         time={time}
+        repeat={repeat}
         aiBusy={aiBusy}
         aiError={aiError}
         onClose={() => setSheetOpen(false)}
-        onPickTarget={() => setPickerOpen(true)}
+        onPickTargets={() => setPickerOpen(true)}
         onTopicChange={setTopic}
         onToneChange={setTone}
         onMessageChange={setMessage}
         onDateChange={setDate}
         onTimeChange={setTime}
+        onRepeatChange={setRepeat}
         onQuickTime={applyQuickTime}
         onGenerate={() => void handleGenerate()}
         onErrorCopy={() => void copyAiError()}
@@ -709,10 +819,10 @@ export default function AutoChatScreen() {
 
       <TargetPicker
         open={pickerOpen}
-        selectedId={target?.id}
+        selectedTargets={targets}
         onClose={() => setPickerOpen(false)}
-        onApply={(t) => {
-          setTarget(t);
+        onApply={(list) => {
+          setTargets(list);
           setPickerOpen(false);
         }}
       />

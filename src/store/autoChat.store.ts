@@ -3,6 +3,17 @@ import { persist } from 'zustand/middleware';
 
 export type AutoChatStatus = 'saved' | 'active' | 'sent' | 'stopped';
 
+export type AutoChatRepeat = 'once' | 'daily' | '2h' | '3h' | '4h' | '6h';
+
+export const AUTO_CHAT_REPEATS: Array<{ id: AutoChatRepeat; label: string; hint: string }> = [
+  { id: 'once', label: 'Once', hint: '' },
+  { id: 'daily', label: 'Daily', hint: 'Sends every day at this time until you stop it.' },
+  { id: '2h', label: 'Every 2h', hint: 'Sends every 2 hours, all day, until you stop it.' },
+  { id: '3h', label: 'Every 3h', hint: 'Sends every 3 hours, all day, until you stop it.' },
+  { id: '4h', label: 'Every 4h', hint: 'Sends every 4 hours, all day, until you stop it.' },
+  { id: '6h', label: 'Every 6h', hint: 'Sends every 6 hours, all day, until you stop it.' },
+];
+
 export interface AutoChatTarget {
   id: string; // dialog id, e.g. u_123 / c_456 / g_789
   title: string;
@@ -19,14 +30,16 @@ export interface AutoChatTarget {
 
 export interface AutoChatSchedule {
   id: string;
-  target: AutoChatTarget;
+  targets: AutoChatTarget[];
   topic: string;
   tone: string;
   message: string;
-  scheduledAt: number; // epoch ms
+  scheduledAt: number; // next send, epoch ms
+  repeat: AutoChatRepeat;
   status: AutoChatStatus;
   createdAt: number;
   sentAt?: number;
+  lastSentAt?: number;
   lastError?: string;
 }
 
@@ -39,11 +52,12 @@ function uid() {
 interface AutoChatState {
   schedules: AutoChatSchedule[];
   addSchedule: (input: {
-    target: AutoChatTarget;
+    targets: AutoChatTarget[];
     topic: string;
     tone: string;
     message: string;
     scheduledAt: number;
+    repeat: AutoChatRepeat;
     status?: AutoChatStatus;
   }) => AutoChatSchedule;
   updateSchedule: (
@@ -51,7 +65,16 @@ interface AutoChatState {
     patch: Partial<
       Pick<
         AutoChatSchedule,
-        'target' | 'topic' | 'tone' | 'message' | 'scheduledAt' | 'status' | 'sentAt' | 'lastError'
+        | 'targets'
+        | 'topic'
+        | 'tone'
+        | 'message'
+        | 'scheduledAt'
+        | 'repeat'
+        | 'status'
+        | 'sentAt'
+        | 'lastSentAt'
+        | 'lastError'
       >
     >
   ) => void;
@@ -63,14 +86,15 @@ export const useAutoChatStore = create<AutoChatState>()(
     (set) => ({
       schedules: [],
 
-      addSchedule: ({ target, topic, tone, message, scheduledAt, status }) => {
+      addSchedule: ({ targets, topic, tone, message, scheduledAt, repeat, status }) => {
         const schedule: AutoChatSchedule = {
           id: uid(),
-          target,
+          targets,
           topic: topic.trim(),
           tone,
           message: message.trim(),
           scheduledAt,
+          repeat,
           status: status ?? 'saved',
           createdAt: Date.now(),
         };
@@ -86,6 +110,21 @@ export const useAutoChatStore = create<AutoChatState>()(
       removeSchedule: (id) =>
         set((s) => ({ schedules: s.schedules.filter((x) => x.id !== id) })),
     }),
-    { name: 'tg-autochat-v1' }
+    {
+      name: 'tg-autochat-v1',
+      version: 1,
+      migrate: (persisted) => {
+        const state = persisted as { schedules?: Array<AutoChatSchedule & { target?: AutoChatTarget }> };
+        if (!state?.schedules) return persisted as AutoChatState;
+        return {
+          ...state,
+          schedules: state.schedules.map((s) => ({
+            ...s,
+            targets: s.targets ?? (s.target ? [s.target] : []),
+            repeat: s.repeat ?? 'once',
+          })),
+        } as AutoChatState;
+      },
+    }
   )
 );

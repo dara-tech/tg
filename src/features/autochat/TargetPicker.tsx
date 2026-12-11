@@ -8,21 +8,25 @@ import type { AutoChatTarget } from '@/store/autoChat.store';
 
 export function TargetPicker({
   open,
-  selectedId,
+  selectedTargets,
   onClose,
   onApply,
 }: {
   open: boolean;
-  selectedId?: string;
+  selectedTargets: AutoChatTarget[];
   onClose: () => void;
-  onApply: (target: AutoChatTarget) => void;
+  onApply: (targets: AutoChatTarget[]) => void;
 }) {
   const dialogs = useDialogsStore((s) => s.dialogs);
   const contacts = useDialogsStore((s) => s.contacts);
   const [query, setQuery] = useState('');
+  const [selected, setSelected] = useState<AutoChatTarget[]>([]);
 
   useEffect(() => {
-    if (open) setQuery('');
+    if (!open) return;
+    setQuery('');
+    setSelected(selectedTargets);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open]);
 
   const items = useMemo<AutoChatTarget[]>(() => {
@@ -61,6 +65,13 @@ export function TargetPicker({
   const ql = query.trim().toLowerCase();
   const filtered = items.filter((t) => !ql || t.title.toLowerCase().includes(ql));
 
+  const toggle = (target: AutoChatTarget) =>
+    setSelected((prev) =>
+      prev.some((t) => t.id === target.id)
+        ? prev.filter((t) => t.id !== target.id)
+        : [...prev, target]
+    );
+
   return (
     <div
       className="fixed inset-0 z-[60] flex flex-col justify-end sm:justify-center sm:items-center pt-[max(env(safe-area-inset-top),10px)] sm:pt-4 px-0 sm:px-4"
@@ -84,11 +95,18 @@ export function TargetPicker({
           >
             Cancel
           </button>
-          <h2 className="text-tg-text font-semibold text-base">Send to chat</h2>
-          <span className="w-12" />
+          <h2 className="text-tg-text font-semibold text-base">Send to chats</h2>
+          <button
+            type="button"
+            onClick={() => onApply(selected)}
+            disabled={selected.length === 0}
+            className="text-tg-blue font-semibold text-sm disabled:opacity-40 active:opacity-70 transition-opacity"
+          >
+            Done{selected.length > 0 ? ` (${selected.length})` : ''}
+          </button>
         </div>
 
-        <div className="p-3 border-b border-tg-border/20 shrink-0">
+        <div className="p-3 border-b border-tg-border/20 shrink-0 space-y-2">
           <div className="flex items-center gap-2.5 px-3 py-2 rounded-xl bg-tg-surface text-tg-text border border-tg-border/30">
             <Search className="w-4 h-4 text-tg-text-secondary shrink-0" />
             <input
@@ -104,6 +122,26 @@ export function TargetPicker({
               </button>
             )}
           </div>
+          {selected.length > 0 && (
+            <div className="flex flex-wrap gap-1.5">
+              {selected.map((t) => (
+                <span
+                  key={t.id}
+                  className="inline-flex items-center gap-1 pl-2.5 pr-1.5 py-1 rounded-full bg-tg-blue/10 text-tg-blue text-[11px] font-semibold max-w-[60%]"
+                >
+                  <span className="truncate">{t.title}</span>
+                  <button
+                    type="button"
+                    onClick={() => toggle(t)}
+                    className="w-4 h-4 rounded-full bg-tg-blue/15 flex items-center justify-center shrink-0"
+                    aria-label={`Remove ${t.title}`}
+                  >
+                    <X className="w-2.5 h-2.5" />
+                  </button>
+                </span>
+              ))}
+            </div>
+          )}
         </div>
 
         <div className="flex-1 overflow-y-auto scrollbar-hide">
@@ -122,12 +160,12 @@ export function TargetPicker({
           ) : (
             <div className="divide-y divide-tg-border/15">
               {filtered.map((t) => {
-                const isSel = selectedId === t.id;
+                const isSel = selected.some((x) => x.id === t.id);
                 return (
                   <button
                     key={t.id}
                     type="button"
-                    onClick={() => onApply(t)}
+                    onClick={() => toggle(t)}
                     className="w-full flex items-center gap-3 px-4 py-2.5 hover:bg-tg-surface active:bg-tg-surface/80 transition-colors text-left"
                   >
                     <Avatar

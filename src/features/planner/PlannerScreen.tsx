@@ -33,6 +33,8 @@ import {
   syncPlannerGoalToCalendar,
 } from '@/services/plannerCalendar.service';
 import { fetchRealContacts, type RealContactItem } from '@/services/telegram.real';
+import { Avatar } from '@/components/ui/Avatar';
+import { useDialogsStore } from '@/store/dialogs.store';
 
 function pad(n: number) {
   return String(n).padStart(2, '0');
@@ -126,19 +128,34 @@ function PeoplePicker({
     setQuery('');
     setLoadFailed(false);
     let alive = true;
+    let settled = false;
     setLoading(true);
+    const timer = setTimeout(() => {
+      if (alive && !settled) {
+        setLoading(false);
+        setLoadFailed(true);
+      }
+    }, 12000);
     fetchRealContacts()
       .then((list) => {
-        if (alive) setContacts(list);
+        settled = true;
+        clearTimeout(timer);
+        if (!alive) return;
+        setContacts(list);
+        setLoadFailed(false);
+        setLoading(false);
       })
       .catch(() => {
-        if (alive) setLoadFailed(true);
-      })
-      .finally(() => {
-        if (alive) setLoading(false);
+        settled = true;
+        clearTimeout(timer);
+        if (alive) {
+          setLoadFailed(true);
+          setLoading(false);
+        }
       });
     return () => {
       alive = false;
+      clearTimeout(timer);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open]);
@@ -174,7 +191,7 @@ function PeoplePicker({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex flex-col justify-end sm:justify-center sm:items-center sm:p-4"
+      className="fixed inset-0 z-50 flex flex-col justify-end sm:justify-center sm:items-center pt-[max(env(safe-area-inset-top),10px)] sm:pt-4 px-0 sm:px-4"
       style={{ paddingBottom: 'var(--keyboard-height, 0px)' }}
     >
       <div
@@ -182,7 +199,7 @@ function PeoplePicker({
         onClick={onClose}
         aria-hidden="true"
       />
-      <div className="relative w-full sm:max-w-md bg-tg-bg-secondary border-t sm:border border-tg-border/40 rounded-t-[28px] sm:rounded-3xl shadow-2xl z-10 overflow-hidden flex flex-col max-h-[92vh] sm:max-h-[85vh] animate-slide-up sm:animate-fade-in safe-bottom sm:pb-0">
+      <div className="relative w-full sm:max-w-md bg-tg-bg-secondary border-t sm:border border-tg-border/40 rounded-t-[28px] sm:rounded-3xl shadow-2xl z-10 overflow-hidden flex flex-col max-h-full sm:max-h-[85vh] animate-slide-up sm:animate-fade-in safe-bottom sm:pb-0">
         <div className="sm:hidden flex items-center justify-center pt-2.5 pb-1">
           <div className="w-10 h-1 rounded-full bg-tg-text-hint/30" />
         </div>
@@ -287,6 +304,13 @@ function PeoplePicker({
             <div className="divide-y divide-tg-border/15">
               {filtered.map((c) => {
                 const isSel = selected.includes(c.name);
+                const dlg = useDialogsStore
+                  .getState()
+                  .dialogs.find(
+                    (d) =>
+                      d.peerType === 'user' &&
+                      String(d.peerId) === String(c.id)
+                  );
                 return (
                   <button
                     key={c.id}
@@ -294,12 +318,18 @@ function PeoplePicker({
                     onClick={() => toggle(c.name)}
                     className="w-full flex items-center gap-3 px-4 py-2.5 hover:bg-tg-surface active:bg-tg-surface/80 transition-colors text-left"
                   >
-                    <div
-                      className="w-9 h-9 rounded-full flex items-center justify-center text-white font-semibold text-xs shrink-0 shadow-sm"
-                      style={{ backgroundColor: c.color || '#3390EC' }}
-                    >
-                      {c.letters || c.name.charAt(0).toUpperCase()}
-                    </div>
+                    <Avatar
+                      size="sm"
+                      peerType="user"
+                      peerId={c.id}
+                      accessHash={c.accessHash}
+                      hasPhoto={c.hasPhoto || Boolean(dlg?.hasPhoto)}
+                      photoId={c.photoId || dlg?.photoId}
+                      dcId={dlg?.dcId}
+                      chatId={`u_${c.id}`}
+                      letters={c.letters || c.name.charAt(0).toUpperCase()}
+                      color={c.color}
+                    />
                     <div className="flex-1 min-w-0">
                       <p className="text-sm font-medium text-tg-text truncate">{c.name}</p>
                       <p className="text-xs text-tg-text-secondary truncate">

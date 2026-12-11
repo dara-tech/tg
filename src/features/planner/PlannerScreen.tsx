@@ -12,6 +12,7 @@ import {
   Clock,
   Copy,
   Flame,
+  Heart,
   Loader2,
   Pencil,
   Plus,
@@ -1241,10 +1242,26 @@ export default function PlannerScreen() {
                 </div>
                 <ProgressRing pct={stats.pct} size={52} />
               </div>
-              <div className="flex items-center gap-2.5">
-                <AvatarStack members={selectedGoal.members} size="sm" />
-                <p className="text-xs text-tg-text-secondary truncate">{partnerLine(selectedGoal)}</p>
-              </div>
+              {goalMemberNames(selectedGoal).length > 0 ? (
+                <div className="flex items-center gap-3">
+                  <div className="relative shrink-0">
+                    <AvatarStack members={selectedGoal.members} size="sm" />
+                    <span className="absolute -bottom-1 left-1/2 z-[4] flex h-4 w-4 -translate-x-1/2 items-center justify-center rounded-full bg-rose-500 ring-2 ring-tg-surface">
+                      <Heart className="h-2 w-2 fill-white text-white" />
+                    </span>
+                  </div>
+                  <div className="min-w-0">
+                    <p className="text-[13px] font-semibold leading-snug truncate">
+                      You &amp; {goalMemberNames(selectedGoal).join(' & ')}
+                    </p>
+                    <p className="mt-0.5 text-[10.5px] text-rose-400/90">
+                      Planning this together
+                    </p>
+                  </div>
+                </div>
+              ) : (
+                <p className="text-[11px] text-tg-text-secondary">{partnerLine(selectedGoal)}</p>
+              )}
               <div className="flex items-center flex-wrap gap-1.5 text-[11px] text-tg-text-secondary tabular-nums">
                 <span>Started {formatDeadline(goalStartKey(selectedGoal))}</span>
                 <span className="text-tg-text-hint">·</span>

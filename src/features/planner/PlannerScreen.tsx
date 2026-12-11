@@ -36,7 +36,7 @@ import {
   setPlannerTaskEventsCompleted,
   syncPlannerGoalToCalendar,
 } from '@/services/plannerCalendar.service';
-import { fetchRealContacts, type RealContactItem } from '@/services/telegram.real';
+import { fetchRealContacts, fetchRealProfile, getSelfProfileSync, isMTProtoConfigured, type RealContactItem } from '@/services/telegram.real';
 import { Avatar } from '@/components/ui/Avatar';
 import { useDialogsStore } from '@/store/dialogs.store';
 import { useAuthStore } from '@/store/auth.store';
@@ -134,6 +134,73 @@ function goalMemberNames(goal: PlannerGoal): string[] {
   return goal.people ?? [];
 }
 
+interface SelfProfileSummary {
+  id: number;
+  name: string;
+  accessHash: string;
+  hasPhoto?: boolean;
+  photoId?: string;
+  dcId?: number;
+  letters: string;
+  color: string;
+}
+
+let selfProfilePromise: Promise<SelfProfileSummary | null> | null = null;
+
+function readCachedSelfProfile(): SelfProfileSummary | null {
+  try {
+    const raw = localStorage.getItem('tg-my-profile');
+    if (!raw) return null;
+    const p = JSON.parse(raw) as {
+      id?: number;
+      accessHash?: string;
+      name?: string;
+      hasPhoto?: boolean;
+      photoId?: string;
+      color?: string;
+    };
+    if (!p?.id || !p?.name) return null;
+    const letters = p.name
+      .split(/\s+/)
+      .map((w) => w.charAt(0))
+      .join('')
+      .slice(0, 2)
+      .toUpperCase();
+    return {
+      id: Number(p.id),
+      name: p.name,
+      accessHash: p.accessHash || '0',
+      hasPhoto: Boolean(p.hasPhoto && p.photoId),
+      photoId: p.photoId || undefined,
+      letters: letters || 'ME',
+      color: p.color || '#3390EC',
+    };
+  } catch {
+    return null;
+  }
+}
+
+function loadSelfProfile(): Promise<SelfProfileSummary | null> {
+  if (selfProfilePromise) return selfProfilePromise;
+  const cached = readCachedSelfProfile();
+  if (cached?.hasPhoto || !isMTProtoConfigured()) {
+    selfProfilePromise = Promise.resolve(cached);
+    return selfProfilePromise;
+  }
+  selfProfilePromise = fetchRealProfile('me')
+    .then((p) => ({
+      id: p.id,
+      name: p.name,
+      accessHash: p.accessHash || '0',
+      hasPhoto: p.hasPhoto,
+      photoId: p.photoId,
+      letters: p.letters || 'ME',
+      color: p.color || '#3390EC',
+    }))
+    .catch(() => cached);
+  return selfProfilePromise;
+}
+
 function AvatarStack({
   members,
   size = 'xs',
@@ -145,6 +212,20 @@ function AvatarStack({
 }) {
   const myUserId = useAuthStore((s) => s.userId);
   const dialogs = useDialogsStore((s) => s.dialogs);
+  const [selfProfile, setSelfProfile] = useState<SelfProfileSummary | null>(null);
+
+  useEffect(() => {
+    if (!myUserId) return;
+    let alive = true;
+    loadSelfProfile()
+      .then((p) => {
+        if (alive && p) setSelfProfile(p);
+      })
+      .catch(() => {});
+    return () => {
+      alive = false;
+    };
+  }, [myUserId]);
 
   const self = useMemo(
     () =>
@@ -153,6 +234,9 @@ function AvatarStack({
         : undefined,
     [dialogs, myUserId]
   );
+
+  const syncedSelf = getSelfProfileSync();
+  const selfSource = syncedSelf?.hasPhoto ? syncedSelf : selfProfile ?? syncedSelf;
 
   const list = members ?? [];
   const shown = list.slice(0, 3);
@@ -167,13 +251,13 @@ function AvatarStack({
             size={size}
             peerType="user"
             peerId={myUserId}
-            accessHash={self?.accessHash}
-            hasPhoto={self?.hasPhoto}
-            photoId={self?.photoId}
-            dcId={self?.dcId}
+            accessHash={selfSource?.accessHash || self?.accessHash}
+            hasPhoto={selfSource?.hasPhoto || self?.hasPhoto}
+            photoId={selfSource?.photoId || self?.photoId}
+            dcId={selfSource?.dcId || self?.dcId}
             chatId={`u_${myUserId}`}
-            letters={(self?.avatarLetters || 'ME').slice(0, 2)}
-            color={self?.avatarColor || '#3390EC'}
+            letters={(selfSource?.letters || self?.avatarLetters || 'ME').slice(0, 2)}
+            color={selfSource?.color || self?.avatarColor || '#3390EC'}
           />
         ) : (
           <div
@@ -1308,7 +1392,7 @@ export default function PlannerScreen() {
                         </button>
                         <div className="min-w-0 flex-1">
                           <p
-                            className={`text-xs font-medium truncate ${
+                            className={`text-xs font-medium leading-snug break-words ${
                               task.done ? 'line-through text-tg-text-hint' : ''
                             }`}
                           >

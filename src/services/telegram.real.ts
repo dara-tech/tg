@@ -11,6 +11,23 @@ export function isMTProtoConfigured(): boolean {
   return Boolean(apiId && apiHash && apiHash !== 'placeholder');
 }
 
+export interface SelfProfileInfo {
+  id: number;
+  name: string;
+  accessHash: string;
+  hasPhoto: boolean;
+  photoId?: string;
+  dcId?: number;
+  letters: string;
+  color: string;
+}
+
+let selfProfileInfo: SelfProfileInfo | null = null;
+
+export function getSelfProfileSync(): SelfProfileInfo | null {
+  return selfProfileInfo;
+}
+
 export interface TextEntity {
   type: 'bold' | 'italic' | 'code' | 'pre' | 'url' | 'textUrl' | 'mention';
   offset: number;
@@ -843,6 +860,20 @@ async function _fetchRealDialogs(
       const u = userMap.get(uid);
       const numId = Number(uid) || 0;
       const isSelf = Boolean(u?.self) || (myUserId !== null && numId === myUserId);
+      if (isSelf && u) {
+        const selfName = [u.first_name, u.last_name].filter(Boolean).join(' ') || 'Me';
+        const selfPhotoId = u.photo?.photo_id ?? (u.photo as any)?.id;
+        selfProfileInfo = {
+          id: numId,
+          name: selfName,
+          accessHash: u.access_hash ? String(u.access_hash) : '0',
+          hasPhoto: Boolean(selfPhotoId),
+          photoId: selfPhotoId ? String(selfPhotoId) : undefined,
+          dcId: (u.photo as { dc_id?: number } | undefined)?.dc_id,
+          letters: getInitials(selfName) || 'ME',
+          color: getAvatarColor(numId),
+        };
+      }
       const title = isSelf
         ? 'Saved Messages'
         : [u?.first_name, u?.last_name].filter(Boolean).join(' ') || `User ${uid}`;

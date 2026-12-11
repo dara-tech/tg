@@ -91,7 +91,7 @@ function normalizeTasks(raw: unknown): BreakdownItem[] {
       estMinutes: Number(item?.estMinutes ?? 45),
     }))
     .filter((item) => item.title.length > 0)
-    .slice(0, 16)
+    .slice(0, 24)
     .map((item) => ({
       title: item.title,
       estMinutes: Math.min(180, Math.max(15, Math.round(item.estMinutes / 15) * 15 || 45)),
@@ -143,23 +143,32 @@ export async function breakdownGoalWithAI(input: BreakdownInput): Promise<Breakd
       ? `People involved: ${input.people.join(', ')} (assign them in where it makes sense)`
       : '';
 
+  const longHorizon = daysLeft > 60;
+  const midHorizon = daysLeft > 21 && daysLeft <= 60;
+
+  const taskCountRule = longHorizon
+    ? `- 12 to 20 tasks that span the whole ${daysLeft}-day timeline: an early setup phase, recurring weekly checkpoint/milestone tasks across the middle weeks (name the week, e.g. "Week 4 milestone: ..."), and a final-week wrap-up. The app spreads tasks evenly from today to the deadline, so each task is one milestone step.`
+    : midHorizon
+    ? `- 8 to 16 tasks paced across the ${daysLeft}-day timeline: start with setup, add checkpoints in the middle, finish with the last big push before the deadline. The app spreads them evenly across the timeline.`
+    : '- 5 to 12 tasks, ordered from first action to finish.';
+
   const prompt = `You are a pragmatic project planner inside a personal planning app.
 
-Turn this goal into a short strategy and an ordered task list that both align with the goal.
+Turn this goal into a short strategy and an ordered task list that both align with the goal and the full timeline.
 
 Goal: ${input.title}
 ${input.why ? `Why it matters: ${input.why}` : ''}
 ${peopleLine}
-Deadline: ${input.deadline} (${daysLeft} day(s) from today)
+Deadline: ${input.deadline} (${daysLeft} day(s) from today — plan for this whole horizon, not just the next few days)
 
 Return ONLY a JSON object with this shape:
 {
-  "context": "2-4 sentences: the practical approach to reach this goal within the deadline. Reference the goal and the people involved. Same language as the goal. No lists, no markdown.",
+  "context": "2-4 sentences: the practical approach to reach this goal across the whole ${daysLeft}-day timeline${longHorizon || midHorizon ? ' (mention the cadence, e.g. weekly milestones)' : ''}. Reference the goal and the people involved. Same language as the goal. No lists, no markdown.",
   "tasks": [{"title": "Concrete task", "estMinutes": 30}]
 }
 
 Rules for tasks:
-- 5 to 12 tasks, ordered from first action to finish.
+${taskCountRule}
 - Each task completable in one sitting (15–120 minutes); estMinutes is a number 15–180.
 - Start with one small task (15–30 min) to build momentum.
 - When people are involved, name the owner inside the task title where it fits (e.g., "Send draft to Dara for review").

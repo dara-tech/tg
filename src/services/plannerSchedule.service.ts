@@ -22,6 +22,8 @@ export interface ScheduleResult {
  * Schedules pending tasks in order into daily windows
  * (workStartHour–workEndHour, capped by dailyCapMinutes) starting from now.
  * Tasks longer than 90 minutes are split into chunks.
+ * When the deadline is far away, tasks are spread evenly across the days
+ * from today to the deadline instead of being packed into the first days.
  * Minutes that land after the goal deadline are reported as overflow.
  */
 export function buildSchedule(
@@ -46,27 +48,41 @@ export function buildSchedule(
   const deadlineDay = new Date(`${deadline}T23:59:59`);
   const hasDeadline = !Number.isNaN(deadlineDay.getTime());
 
-  let dayIndex = 0;
-  let cursor = 0;
-  let used = 0;
+  const deadlineStart = new Date(`${deadline}T00:00:00`);
+  const horizonDays = hasDeadline
+    ? Math.max(1, Math.round((deadlineStart.getTime() - baseDay.getTime()) / DAY_MS) + 1)
+    : 0;
 
-  const currentDay = () => new Date(baseDay.getTime() + dayIndex * DAY_MS);
-
-  const startDay = () => {
+  const startCursorForDay = (dayIndex: number) => {
     let start = windowStart;
     if (dayIndex === 0) {
       const nowMin = now.getHours() * 60 + now.getMinutes();
       start = Math.max(start, Math.ceil((nowMin + 5) / 15) * 15);
     }
-    cursor = start;
-    used = 0;
+    return start;
   };
-  startDay();
+
+  const dayState = new Map<number, { cursor: number; used: number }>();
+  const getDayState = (dayIndex: number) => {
+    let state = dayState.get(dayIndex);
+    if (!state) {
+      state = { cursor: startCursorForDay(dayIndex), used: 0 };
+      dayState.set(dayIndex, state);
+    }
+    return state;
+  };
 
   const sessions: PlannerSession[] = [];
   let overflowMinutes = 0;
+  const totalTasks = pending.length;
 
-  for (const task of pending) {
+  pending.forEach((task, taskIdx) => {
+    let dayIndex =
+      horizonDays > 1 && totalTasks > 1
+        ? Math.round((taskIdx * (horizonDays - 1)) / (totalTasks - 1))
+        : 0;
+    let state = getDayState(dayIndex);
+
     let remaining = task.estMinutes;
     let chunkIdx = 0;
 
@@ -74,25 +90,25 @@ export function buildSchedule(
       let guard = 0;
       while (
         guard++ < 400 &&
-        (effectiveWindowEnd - cursor < MIN_CHUNK_MIN || cap - used < MIN_CHUNK_MIN)
+        (effectiveWindowEnd - state.cursor < MIN_CHUNK_MIN || cap - state.used < MIN_CHUNK_MIN)
       ) {
         dayIndex += 1;
-        startDay();
+        state = getDayState(dayIndex);
       }
 
       const available = Math.min(
         remaining,
         MAX_CHUNK_MIN,
-        cap - used,
-        effectiveWindowEnd - cursor
+        cap - state.used,
+        effectiveWindowEnd - state.cursor
       );
       if (available < MIN_CHUNK_MIN) {
         dayIndex += 1;
-        startDay();
+        state = getDayState(dayIndex);
         continue;
       }
 
-      const day = currentDay();
+      const day = new Date(baseDay.getTime() + dayIndex * DAY_MS);
       if (hasDeadline && day.getTime() > deadlineDay.getTime()) {
         overflowMinutes += available;
       }
@@ -102,16 +118,16 @@ export function buildSchedule(
         goalId: task.goalId,
         taskId: task.id,
         date: dayKey(day),
-        time: `${pad(Math.floor(cursor / 60))}:${pad(cursor % 60)}`,
+        time: `${pad(Math.floor(state.cursor / 60))}:${pad(state.cursor % 60)}`,
         minutes: available,
       });
 
       remaining -= available;
-      used += available;
-      cursor += available + BREAK_MIN;
+      state.used += available;
+      state.cursor += available + BREAK_MIN;
       chunkIdx += 1;
     }
-  }
+  });
 
   return { sessions, overflowMinutes };
 }

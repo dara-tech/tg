@@ -41,6 +41,14 @@ export const TOOLS_APPS: ToolAppItem[] = [
     route: '/planner',
   },
   {
+    id: 'autochat',
+    name: 'Auto Chat',
+    khmerName: 'ផ្ញើសារស្វ័យប្រវត្តិ',
+    iconSrc: '/icons/auto-chat.svg',
+    hoverColor: 'group-hover:text-sky-500',
+    route: '/autochat',
+  },
+  {
     id: 'habits',
     name: 'Habit & Saving',
     khmerName: 'ទម្លាប់ & សន្សំ',
@@ -229,7 +237,8 @@ export default function ToolsScreen() {
         (app.id === 'bank' && ('erp'.includes(q) || 'finance'.includes(q) || 'ledger'.includes(q))) ||
         (app.id === 'music' && ('song'.includes(q) || 'audio'.includes(q) || 'player'.includes(q) || 'podcast'.includes(q))) ||
         (app.id === 'drive' && ('cloud'.includes(q) || 'storage'.includes(q) || 'channel'.includes(q) || 'file'.includes(q))) ||
-        (app.id === 'planner' && ('goal'.includes(q) || 'task'.includes(q) || 'plan'.includes(q) || 'schedule'.includes(q) || 'calendar'.includes(q)))
+        (app.id === 'planner' && ('goal'.includes(q) || 'task'.includes(q) || 'plan'.includes(q) || 'schedule'.includes(q) || 'calendar'.includes(q))) ||
+        (app.id === 'autochat' && ('message'.includes(q) || 'send'.includes(q) || 'schedule'.includes(q) || 'chat'.includes(q) || 'auto'.includes(q)))
     );
   }, [searchQuery, disabledApps]);
 

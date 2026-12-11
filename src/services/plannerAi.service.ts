@@ -38,7 +38,7 @@ function getClientGeminiKey(): string {
   return '';
 }
 
-async function callGeminiText(prompt: string, maxOutputTokens: number): Promise<string> {
+export async function callGeminiText(prompt: string, maxOutputTokens: number): Promise<string> {
   let apiKey = getClientGeminiKey();
   if (!apiKey) {
     throw new Error('Gemini API key missing. Add a key in Settings → AI keys, then try again.');

@@ -28,6 +28,8 @@ import ToolsScreen from './features/tools/ToolsScreen';
 import AiScreen from './features/ai/AiScreen';
 import CalendarScreen from './features/calendar/CalendarScreen';
 import PlannerScreen from './features/planner/PlannerScreen';
+import AutoChatScreen from './features/autochat/AutoChatScreen';
+import { AutoChatRunner } from './features/autochat/AutoChatRunner';
 import SettingsScreen from './features/settings/SettingsScreen';
 const ProfileScreen = lazy(() => import('./features/profile/ProfileScreen'));
 const QrScannerScreen = lazy(() => import('./features/qr-scanner/QrScannerScreen'));
@@ -325,6 +327,7 @@ export default function App() {
                 <Route path="/ai" element={<AiScreen />} />
                 <Route path="/calendar" element={<CalendarScreen />} />
                 <Route path="/planner" element={<PlannerScreen />} />
+                <Route path="/autochat" element={<AutoChatScreen />} />
                 <Route path="/calls" element={<Navigate to="/calendar" replace />} />
                 <Route path="/settings" element={<SettingsScreen />} />
                 <Route path="/chat/:id" element={<ChatRoute />} />
@@ -360,6 +363,9 @@ export default function App() {
 
         {/* Global floating Picture-in-Picture & background YouTube player */}
         <GlobalYouTubePlayer />
+
+        {/* Sends due AI-scheduled messages while the app is open */}
+        <AutoChatRunner />
 
         {/* Global bottom navigation (mobile only; desktop uses DesktopSidebarRail) */}
         <div className="md:hidden">

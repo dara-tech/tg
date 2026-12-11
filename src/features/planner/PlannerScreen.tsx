@@ -11,8 +11,11 @@ import {
   ChevronRight,
   Clock,
   Copy,
+  Flame,
   Loader2,
+  Pencil,
   Plus,
+  RefreshCw,
   Search,
   Target,
   Trash2,
@@ -23,9 +26,10 @@ import { toast } from '@/components/ui/Toast';
 import {
   usePlannerStore,
   type PlannerGoal,
+  type PlannerMember,
   type PlannerTask,
 } from '@/store/planner.store';
-import { breakdownGoalWithAI } from '@/services/plannerAi.service';
+import { breakdownGoalWithAI, regenerateGoalTitle } from '@/services/plannerAi.service';
 import { buildSchedule, sessionEndTime } from '@/services/plannerSchedule.service';
 import {
   removePlannerEventsForTasks,
@@ -35,6 +39,7 @@ import {
 import { fetchRealContacts, type RealContactItem } from '@/services/telegram.real';
 import { Avatar } from '@/components/ui/Avatar';
 import { useDialogsStore } from '@/store/dialogs.store';
+import { useAuthStore } from '@/store/auth.store';
 
 function pad(n: number) {
   return String(n).padStart(2, '0');
@@ -105,16 +110,129 @@ function ProgressRing({ pct, size = 44 }: { pct: number; size?: number }) {
 const EST_OPTIONS = [15, 30, 45, 60, 90, 120];
 const QUICK_DAYS = [3, 7, 14, 30];
 
+function goalStartKey(goal: PlannerGoal): string {
+  return goal.startDate || toDateKey(new Date(goal.createdAt));
+}
+
+function computeStreak(list: PlannerTask[]): number {
+  const days = new Set(
+    list.filter((t) => t.completedAt).map((t) => toDateKey(new Date(t.completedAt!)))
+  );
+  if (days.size === 0) return 0;
+  const cursor = new Date();
+  if (!days.has(toDateKey(cursor))) cursor.setDate(cursor.getDate() - 1);
+  let streak = 0;
+  while (days.has(toDateKey(cursor))) {
+    streak += 1;
+    cursor.setDate(cursor.getDate() - 1);
+  }
+  return streak;
+}
+
+function goalMemberNames(goal: PlannerGoal): string[] {
+  if (goal.members && goal.members.length > 0) return goal.members.map((m) => m.name);
+  return goal.people ?? [];
+}
+
+function AvatarStack({
+  members,
+  size = 'xs',
+  ringClass = 'ring-tg-surface',
+}: {
+  members?: PlannerMember[];
+  size?: 'xs' | 'sm';
+  ringClass?: string;
+}) {
+  const myUserId = useAuthStore((s) => s.userId);
+  const dialogs = useDialogsStore((s) => s.dialogs);
+
+  const self = useMemo(
+    () =>
+      myUserId
+        ? dialogs.find((d) => d.peerType === 'user' && String(d.peerId) === String(myUserId))
+        : undefined,
+    [dialogs, myUserId]
+  );
+
+  const list = members ?? [];
+  const shown = list.slice(0, 3);
+  const extra = list.length - shown.length;
+  const fallbackSize = size === 'sm' ? 'w-9 h-9 text-xs' : 'w-7 h-7 text-[10px]';
+
+  return (
+    <div className="flex items-center -space-x-1.5 shrink-0">
+      <div className={`rounded-full ring-2 ${ringClass} z-[3]`}>
+        {myUserId ? (
+          <Avatar
+            size={size}
+            peerType="user"
+            peerId={myUserId}
+            accessHash={self?.accessHash}
+            hasPhoto={self?.hasPhoto}
+            photoId={self?.photoId}
+            dcId={self?.dcId}
+            chatId={`u_${myUserId}`}
+            letters={(self?.avatarLetters || 'ME').slice(0, 2)}
+            color={self?.avatarColor || '#3390EC'}
+          />
+        ) : (
+          <div
+            className={`${fallbackSize} rounded-full bg-[#3390EC] text-white font-bold flex items-center justify-center`}
+          >
+            ME
+          </div>
+        )}
+      </div>
+      {shown.map((m, idx) => {
+        const dlg = m.userId
+          ? dialogs.find((d) => d.peerType === 'user' && String(d.peerId) === String(m.userId))
+          : undefined;
+        return (
+          <div key={`${m.name}-${idx}`} className={`rounded-full ring-2 ${ringClass}`}>
+            {m.userId ? (
+              <Avatar
+                size={size}
+                peerType="user"
+                peerId={m.userId}
+                accessHash={m.accessHash}
+                hasPhoto={m.hasPhoto || Boolean(dlg?.hasPhoto)}
+                photoId={m.photoId || dlg?.photoId}
+                dcId={dlg?.dcId}
+                chatId={`u_${m.userId}`}
+                letters={m.name.charAt(0).toUpperCase()}
+                color="#7C6BF0"
+              />
+            ) : (
+              <div
+                className={`${fallbackSize} rounded-full bg-[#7C6BF0] text-white font-bold flex items-center justify-center`}
+              >
+                {m.name.charAt(0).toUpperCase()}
+              </div>
+            )}
+          </div>
+        );
+      })}
+      {extra > 0 && (
+        <div
+          className={`${fallbackSize} rounded-full ring-2 ${ringClass} bg-tg-bg-secondary text-tg-text-secondary font-bold flex items-center justify-center`}
+        >
+          +{extra}
+        </div>
+      )}
+    </div>
+  );
+}
+
 function PeoplePicker({
   open,
-  people,
+  members,
   onClose,
   onApply,
 }: {
   open: boolean;
-  people: string[];
+  members: PlannerMember[];
   onClose: () => void;
-  onApply: (names: string[]) => void;
+  onApply: (members: PlannerMember[]) => void;
 }) {
   const [contacts, setContacts] = useState<RealContactItem[]>([]);
   const [loading, setLoading] = useState(false);
@@ -124,7 +242,7 @@ function PeoplePicker({
 
   useEffect(() => {
     if (!open) return;
-    setSelected(people);
+    setSelected(members.map((m) => m.name));
     setQuery('');
     setLoadFailed(false);
     let alive = true;
@@ -189,6 +307,22 @@ function PeoplePicker({
     setQuery('');
   };
 
+  const toMember = (name: string): PlannerMember => {
+    const known = members.find((m) => m.name === name);
+    if (known) return known;
+    const c = contacts.find((x) => x.name === name);
+    if (c) {
+      return {
+        name: c.name,
+        userId: c.id,
+        accessHash: c.accessHash,
+        photoId: c.photoId,
+        hasPhoto: c.hasPhoto,
+      };
+    }
+    return { name };
+  };
+
   return (
     <div
       className="fixed inset-0 z-50 flex flex-col justify-end sm:justify-center sm:items-center pt-[max(env(safe-area-inset-top),10px)] sm:pt-4 px-0 sm:px-4"
@@ -215,7 +349,7 @@ function PeoplePicker({
           <h2 className="text-tg-text font-semibold text-base">Plan with</h2>
           <button
             type="button"
-            onClick={() => onApply(selected)}
+            onClick={() => onApply(selected.map(toMember))}
             className="text-tg-blue font-semibold text-sm active:opacity-70 transition-opacity"
           >
             Done
@@ -356,6 +490,162 @@ function PeoplePicker({
   );
 }
 
+function EditGoalSheet({
+  open,
+  title,
+  why,
+  deadline,
+  busy,
+  error,
+  onTitleChange,
+  onWhyChange,
+  onDeadlineChange,
+  onRegenerate,
+  onErrorCopy,
+  onClose,
+  onSave,
+}: {
+  open: boolean;
+  title: string;
+  why: string;
+  deadline: string;
+  busy: boolean;
+  error: string | null;
+  onTitleChange: (v: string) => void;
+  onWhyChange: (v: string) => void;
+  onDeadlineChange: (v: string) => void;
+  onRegenerate: () => void;
+  onErrorCopy: () => void;
+  onClose: () => void;
+  onSave: () => void;
+}) {
+  if (!open) return null;
+
+  return (
+    <div
+      className="fixed inset-0 z-50 flex flex-col justify-end sm:justify-center sm:items-center pt-[max(env(safe-area-inset-top),10px)] sm:pt-4 px-0 sm:px-4"
+      style={{ paddingBottom: 'var(--keyboard-height, 0px)' }}
+    >
+      <div
+        className="absolute inset-0 bg-black/60 backdrop-blur-md animate-fade-in cursor-pointer"
+        onClick={onClose}
+        aria-hidden="true"
+      />
+      <div className="relative w-full sm:max-w-md bg-tg-bg-secondary border-t sm:border border-tg-border/40 rounded-t-[28px] sm:rounded-3xl shadow-2xl z-10 overflow-hidden flex flex-col max-h-full sm:max-h-[85vh] animate-slide-up sm:animate-fade-in safe-bottom sm:pb-0">
+        <div className="sm:hidden flex items-center justify-center pt-2.5 pb-1">
+          <div className="w-10 h-1 rounded-full bg-tg-text-hint/30" />
+        </div>
+
+        <div className="flex items-center justify-between px-4 py-3 border-b border-tg-border/30 shrink-0">
+          <button
+            type="button"
+            onClick={onClose}
+            className="text-tg-blue text-sm font-normal active:opacity-70 transition-opacity"
+          >
+            Cancel
+          </button>
+          <h2 className="text-tg-text font-semibold text-base">Edit goal</h2>
+          <button
+            type="button"
+            onClick={onSave}
+            disabled={!title.trim()}
+            className="text-tg-blue font-semibold text-sm disabled:opacity-40 active:opacity-70 transition-opacity"
+          >
+            Save
+          </button>
+        </div>
+
+        <div className="flex-1 overflow-y-auto scrollbar-hide p-4 space-y-3">
+          <div className="bg-tg-surface rounded-2xl border border-tg-border/40 overflow-hidden divide-y divide-tg-border/30">
+            <div className="px-3 py-2.5 flex items-center gap-2">
+              <input
+                type="text"
+                value={title}
+                onChange={(e) => onTitleChange(e.target.value)}
+                placeholder="Goal name"
+                className="flex-1 min-w-0 bg-transparent px-1 text-base font-medium text-tg-text placeholder:text-tg-text-secondary outline-none scroll-mt-24"
+              />
+              <button
+                type="button"
+                onClick={onRegenerate}
+                disabled={busy}
+                className="shrink-0 flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-tg-blue/10 text-tg-blue text-[11px] font-semibold active:scale-95 transition-transform disabled:opacity-50"
+              >
+                {busy ? (
+                  <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                ) : (
+                  <RefreshCw className="w-3.5 h-3.5" />
+                )}
+                {busy ? 'Writing…' : 'Regenerate'}
+              </button>
+            </div>
+            <div className="px-4 py-3">
+              <textarea
+                value={why}
+                onChange={(e) => onWhyChange(e.target.value)}
+                placeholder="Description — why it matters (optional)"
+                rows={3}
+                className="w-full resize-none bg-transparent text-sm text-tg-text placeholder:text-tg-text-secondary outline-none scroll-mt-24"
+              />
+            </div>
+            <div className="px-4 py-2.5 flex items-center gap-3">
+              <CalendarDays className="w-4 h-4 text-tg-text-secondary shrink-0" />
+              <input
+                type="date"
+                value={deadline}
+                min={toDateKey(new Date())}
+                onChange={(e) => onDeadlineChange(e.target.value)}
+                className="flex-1 bg-transparent text-sm text-tg-text outline-none"
+              />
+            </div>
+            <div className="px-3 py-2 flex gap-1.5">
+              {QUICK_DAYS.map((d) => {
+                const target = new Date();
+                target.setDate(target.getDate() + d);
+                const key = toDateKey(target);
+                const active = key === deadline;
+                return (
+                  <button
+                    key={d}
+                    type="button"
+                    onClick={() => onDeadlineChange(key)}
+                    className={`px-2.5 py-1 rounded-full text-[11px] font-semibold border transition-colors ${
+                      active
+                        ? 'bg-tg-blue text-white border-tg-blue'
+                        : 'bg-tg-bg-secondary text-tg-text-secondary border-tg-border/30'
+                    }`}
+                  >
+                    +{d}d
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          {error && (
+            <div className="rounded-2xl border border-rose-500/30 bg-rose-500/5 p-3 space-y-2">
+              <div className="flex items-center justify-between">
+                <p className="text-xs font-semibold text-rose-500">Title regeneration failed</p>
+                <button
+                  type="button"
+                  onClick={onErrorCopy}
+                  className="flex items-center gap-1 text-[11px] font-semibold text-rose-500"
+                >
+                  <Copy className="w-3.5 h-3.5" />
+                  Copy
+                </button>
+              </div>
+              <pre className="text-[11px] leading-relaxed text-rose-500/90 whitespace-pre-wrap break-words font-mono">
+                {error}
+              </pre>
+            </div>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}
+
 export default function PlannerScreen() {
   const navigate = useNavigate();
 
@@ -384,8 +674,15 @@ export default function PlannerScreen() {
     d.setDate(d.getDate() + 7);
     return toDateKey(d);
   });
-  const [people, setPeople] = useState<string[]>([]);
+  const [members, setMembers] = useState<PlannerMember[]>([]);
   const [pickerOpen, setPickerOpen] = useState(false);
+
+  const [editing, setEditing] = useState(false);
+  const [editTitle, setEditTitle] = useState('');
+  const [editWhy, setEditWhy] = useState('');
+  const [editDeadline, setEditDeadline] = useState('');
+  const [titleBusy, setTitleBusy] = useState(false);
+  const [titleError, setTitleError] = useState<string | null>(null);
 
   const [taskDraft, setTaskDraft] = useState('');
   const [taskEst, setTaskEst] = useState(30);
@@ -435,7 +732,7 @@ export default function PlannerScreen() {
   const resetCreateForm = () => {
     setGoalTitle('');
     setGoalWhy('');
-    setPeople([]);
+    setMembers([]);
     setPickerOpen(false);
     const d = new Date();
     d.setDate(d.getDate() + 7);
@@ -451,11 +748,59 @@ export default function PlannerScreen() {
       toast('Pick a deadline for this goal', 'error');
       return;
     }
-    const goal = addGoal({ title: goalTitle, why: goalWhy, deadline: goalDeadline, people });
+    const goal = addGoal({
+      title: goalTitle,
+      why: goalWhy,
+      deadline: goalDeadline,
+      members,
+      people: members.map((m) => m.name),
+    });
     resetCreateForm();
     setCreating(false);
     setSelectedId(goal.id);
     toast('Goal created', 'success');
+  };
+
+  const openEdit = (goal: PlannerGoal) => {
+    setEditTitle(goal.title);
+    setEditWhy(goal.why ?? '');
+    setEditDeadline(goal.deadline);
+    setTitleError(null);
+    setEditing(true);
+  };
+
+  const handleSaveEdit = (goal: PlannerGoal) => {
+    if (!editTitle.trim()) {
+      toast('Title cannot be empty', 'error');
+      return;
+    }
+    updateGoal(goal.id, {
+      title: editTitle.trim(),
+      why: editWhy.trim() || undefined,
+      deadline: editDeadline || goal.deadline,
+    });
+    setEditing(false);
+    toast('Goal updated', 'success');
+  };
+
+  const handleRegenerateTitle = async (goal: PlannerGoal) => {
+    setTitleBusy(true);
+    setTitleError(null);
+    try {
+      const title = await regenerateGoalTitle({
+        title: editTitle.trim() || goal.title,
+        why: editWhy.trim() || goal.why,
+        context: goal.context,
+        deadline: editDeadline || goal.deadline,
+        people: goalMemberNames(goal),
+      });
+      setEditTitle(title);
+      toast('New title suggested', 'success');
+    } catch (err) {
+      setTitleError(err instanceof Error ? err.message : String(err));
+    } finally {
+      setTitleBusy(false);
+    }
   };
 
   const applyQuickDeadline = (days: number) => {
@@ -476,7 +821,7 @@ export default function PlannerScreen() {
         title: goal.title,
         why: goal.why,
         deadline: goal.deadline,
-        people: goal.people,
+        people: goalMemberNames(goal),
       });
       removePlannerEventsForTasks(existing.map((t) => t.id));
       replaceTasksForGoal(goal.id, result.tasks);
@@ -538,14 +883,17 @@ export default function PlannerScreen() {
     toast('Goal deleted');
   };
 
-  const copyAiError = async () => {
-    if (!aiError) return;
+  const copyText = async (text: string) => {
     try {
-      await navigator.clipboard.writeText(aiError);
-      toast('Error copied', 'success');
+      await navigator.clipboard.writeText(text);
+      toast('Copied', 'success');
     } catch {
       toast('Copy failed — select the text manually', 'error');
     }
+  };
+
+  const copyAiError = () => {
+    if (aiError) void copyText(aiError);
   };
 
   const deadlineChip = (goal: PlannerGoal) => {
@@ -565,20 +913,10 @@ export default function PlannerScreen() {
     );
   };
 
-  const peopleChips = (list?: string[]) =>
-    list && list.length > 0 ? (
-      <div className="flex flex-wrap gap-1.5">
-        {list.map((p) => (
-          <span
-            key={p}
-            className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-tg-blue/10 text-tg-blue text-[10px] font-semibold"
-          >
-            <Users className="w-3 h-3" />
-            {p}
-          </span>
-        ))}
-      </div>
-    ) : null;
+  const partnerLine = (goal: PlannerGoal) => {
+    const names = goalMemberNames(goal);
+    return names.length > 0 ? `with ${names.join(', ')}` : 'Just you';
+  };
 
   const headerTitle = creating ? 'New goal' : selectedGoal ? selectedGoal.title : 'Planner';
 
@@ -702,8 +1040,8 @@ export default function PlannerScreen() {
               <div className="flex-1 min-w-0">
                 <p className="text-sm font-medium text-tg-text">Plan with</p>
                 <p className="text-xs text-tg-text-secondary truncate">
-                  {people.length > 0
-                    ? people.join(', ')
+                  {members.length > 0
+                    ? members.map((m) => m.name).join(', ')
                     : 'Select Telegram contacts or type a name'}
                 </p>
               </div>
@@ -765,34 +1103,43 @@ export default function PlannerScreen() {
                   const done = goalTasks.filter((t) => t.done).length;
                   const pct = goalTasks.length ? Math.round((done / goalTasks.length) * 100) : 0;
                   const scheduled = sessions.filter((s) => s.goalId === goal.id).length;
+                  const streak = computeStreak(goalTasks);
                   return (
                     <button
                       key={goal.id}
                       type="button"
                       onClick={() => setSelectedId(goal.id)}
-                      className="w-full text-left rounded-[26px] bg-tg-surface border border-tg-border/15 p-4 hover:border-tg-blue/40 transition-colors active:scale-[0.99]"
+                      className="w-full text-left rounded-[26px] bg-tg-surface border border-tg-border/15 p-4 space-y-2.5 hover:border-tg-blue/40 transition-colors active:scale-[0.99]"
                     >
                       <div className="flex items-center gap-3">
-                        <div className="min-w-0 flex-1 space-y-1.5">
-                          <div className="flex items-center gap-2">
-                            <p className="text-sm font-semibold truncate flex-1">{goal.title}</p>
-                            {deadlineChip(goal)}
-                          </div>
-                          {goal.why && (
-                            <p className="text-[11px] text-tg-text-secondary truncate">{goal.why}</p>
-                          )}
-                          {peopleChips(goal.people)}
-                          <div className="flex items-center gap-3 text-[11px] text-tg-text-secondary pt-0.5">
-                            <span>
-                              {done}/{goalTasks.length} tasks
-                            </span>
-                            <span className="flex items-center gap-1">
-                              <CalendarDays className="w-3.5 h-3.5" />
-                              {scheduled} session{scheduled === 1 ? '' : 's'}
-                            </span>
-                          </div>
+                        <AvatarStack members={goal.members} />
+                        <div className="min-w-0 flex-1">
+                          <p className="text-sm font-semibold truncate">{goal.title}</p>
+                          <p className="text-[11px] text-tg-text-secondary truncate">
+                            {partnerLine(goal)}
+                          </p>
                         </div>
-                        <ProgressRing pct={pct} />
+                        <ProgressRing pct={pct} size={40} />
+                      </div>
+                      {goal.why && (
+                        <p className="text-[11px] text-tg-text-secondary line-clamp-2">{goal.why}</p>
+                      )}
+                      <div className="flex items-center flex-wrap gap-1.5">
+                        <span className="inline-flex items-center gap-1 text-[10px] font-medium text-tg-text-secondary">
+                          <CalendarDays className="w-3 h-3" />
+                          {formatDeadline(goalStartKey(goal))} → {formatDeadline(goal.deadline)}
+                        </span>
+                        {deadlineChip(goal)}
+                        {streak > 0 && (
+                          <span className="inline-flex items-center gap-0.5 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-orange-500/10 text-orange-500 border border-orange-500/20">
+                            <Flame className="w-3 h-3" />
+                            {streak}d streak
+                          </span>
+                        )}
+                        <span className="text-[10px] text-tg-text-hint">
+                          {done}/{goalTasks.length} tasks · {scheduled} session
+                          {scheduled === 1 ? '' : 's'}
+                        </span>
                       </div>
                     </button>
                   );
@@ -811,12 +1158,32 @@ export default function PlannerScreen() {
                       {selectedGoal.why}
                     </p>
                   )}
-                  {peopleChips(selectedGoal.people)}
                 </div>
                 <ProgressRing pct={stats.pct} size={52} />
               </div>
-              <div className="flex items-center justify-between">
+              <div className="flex items-center gap-2.5">
+                <AvatarStack members={selectedGoal.members} size="sm" />
+                <div className="min-w-0">
+                  <p className="text-xs font-semibold truncate">{partnerLine(selectedGoal)}</p>
+                  <p className="text-[10px] text-tg-text-secondary">
+                    {goalMemberNames(selectedGoal).length > 0 ? 'Goal partners' : 'Solo goal'}
+                  </p>
+                </div>
+              </div>
+              <div className="flex items-center flex-wrap gap-1.5">
+                <span className="inline-flex items-center gap-1 text-[10px] font-medium text-tg-text-secondary">
+                  <CalendarDays className="w-3 h-3" />
+                  Started {formatDeadline(goalStartKey(selectedGoal))}
+                </span>
                 {deadlineChip(selectedGoal)}
+                {computeStreak(selectedTasks) > 0 && (
+                  <span className="inline-flex items-center gap-0.5 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-orange-500/10 text-orange-500 border border-orange-500/20">
+                    <Flame className="w-3 h-3" />
+                    {computeStreak(selectedTasks)}d streak
+                  </span>
+                )}
+              </div>
+              <div className="flex items-center justify-between">
                 <span className="text-[11px] text-tg-text-secondary">
                   {formatDuration(stats.scheduledMinutes)} scheduled · {formatDuration(stats.totalMinutes)} total
                 </span>
@@ -848,14 +1215,24 @@ export default function PlannerScreen() {
                     Clear schedule
                   </button>
                 )}
-                <button
-                  type="button"
-                  onClick={() => handleDeleteGoal(selectedGoal)}
-                  className="ml-auto w-9 h-9 rounded-xl bg-rose-500/10 text-rose-500 flex items-center justify-center active:scale-95 transition-transform"
-                  aria-label="Delete goal"
-                >
-                  <Trash2 className="w-4 h-4" />
-                </button>
+                <div className="ml-auto flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => openEdit(selectedGoal)}
+                    className="w-9 h-9 rounded-xl bg-tg-bg/60 border border-tg-border/20 text-tg-text-secondary flex items-center justify-center active:scale-95 transition-transform"
+                    aria-label="Edit goal"
+                  >
+                    <Pencil className="w-4 h-4" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handleDeleteGoal(selectedGoal)}
+                    className="w-9 h-9 rounded-xl bg-rose-500/10 text-rose-500 flex items-center justify-center active:scale-95 transition-transform"
+                    aria-label="Delete goal"
+                  >
+                    <Trash2 className="w-4 h-4" />
+                  </button>
+                </div>
               </div>
             </div>
 
@@ -1104,13 +1481,33 @@ export default function PlannerScreen() {
 
       <PeoplePicker
         open={pickerOpen}
-        people={people}
+        members={members}
         onClose={() => setPickerOpen(false)}
-        onApply={(names) => {
-          setPeople(names);
+        onApply={(list) => {
+          setMembers(list);
           setPickerOpen(false);
         }}
       />
+
+      {selectedGoal && (
+        <EditGoalSheet
+          open={editing}
+          title={editTitle}
+          why={editWhy}
+          deadline={editDeadline}
+          busy={titleBusy}
+          error={titleError}
+          onTitleChange={setEditTitle}
+          onWhyChange={setEditWhy}
+          onDeadlineChange={setEditDeadline}
+          onRegenerate={() => void handleRegenerateTitle(selectedGoal)}
+          onErrorCopy={() => {
+            if (titleError) void copyText(titleError);
+          }}
+          onClose={() => setEditing(false)}
+          onSave={() => handleSaveEdit(selectedGoal)}
+        />
+      )}
     </div>
   );
 }

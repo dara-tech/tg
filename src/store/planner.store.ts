@@ -1,12 +1,22 @@
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 
+export interface PlannerMember {
+  name: string;
+  userId?: number;
+  accessHash?: string;
+  photoId?: string;
+  hasPhoto?: boolean;
+}
+
 export interface PlannerGoal {
   id: string;
   title: string;
   why?: string;
   deadline: string; // YYYY-MM-DD
+  startDate?: string; // YYYY-MM-DD
   people?: string[];
+  members?: PlannerMember[];
   context?: string;
   createdAt: number;
 }
@@ -17,6 +27,7 @@ export interface PlannerTask {
   title: string;
   estMinutes: number;
   done: boolean;
+  completedAt?: number;
   order: number;
 }
 
@@ -45,16 +56,30 @@ function uid(prefix: string) {
   return `${prefix}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`;
 }
 
+function dateKey(d = new Date()) {
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(
+    d.getDate()
+  ).padStart(2, '0')}`;
+}
+
 interface PlannerState {
   goals: PlannerGoal[];
   tasks: PlannerTask[];
   sessions: PlannerSession[];
   settings: PlannerSettings;
 
-  addGoal: (goal: { title: string; why?: string; deadline: string; people?: string[] }) => PlannerGoal;
+  addGoal: (goal: {
+    title: string;
+    why?: string;
+    deadline: string;
+    people?: string[];
+    members?: PlannerMember[];
+  }) => PlannerGoal;
   updateGoal: (
     id: string,
-    patch: Partial<Pick<PlannerGoal, 'title' | 'why' | 'deadline' | 'people' | 'context'>>
+    patch: Partial<
+      Pick<PlannerGoal, 'title' | 'why' | 'deadline' | 'people' | 'members' | 'context' | 'startDate'>
+    >
   ) => void;
   removeGoal: (id: string) => void;
 
@@ -76,13 +101,22 @@ export const usePlannerStore = create<PlannerState>()(
       sessions: [],
       settings: { ...DEFAULT_PLANNER_SETTINGS },
 
-      addGoal: ({ title, why, deadline, people }) => {
+      addGoal: ({ title, why, deadline, people, members }) => {
+        const cleanMembers = members
+          ?.map((m) => ({ ...m, name: m.name.trim() }))
+          .filter((m) => m.name.length > 0);
         const goal: PlannerGoal = {
           id: uid('goal'),
           title: title.trim(),
           why: why?.trim() || undefined,
           deadline,
-          people: people?.map((p) => p.trim()).filter(Boolean) || undefined,
+          startDate: dateKey(),
+          people:
+            people?.map((p) => p.trim()).filter(Boolean) ||
+            (cleanMembers && cleanMembers.length > 0
+              ? cleanMembers.map((m) => m.name)
+              : undefined),
+          members: cleanMembers && cleanMembers.length > 0 ? cleanMembers : undefined,
           createdAt: Date.now(),
         };
         set((s) => ({ goals: [goal, ...s.goals] }));
@@ -116,7 +150,11 @@ export const usePlannerStore = create<PlannerState>()(
 
       toggleTask: (id) =>
         set((s) => ({
-          tasks: s.tasks.map((t) => (t.id === id ? { ...t, done: !t.done } : t)),
+          tasks: s.tasks.map((t) =>
+            t.id === id
+              ? { ...t, done: !t.done, completedAt: t.done ? undefined : Date.now() }
+              : t
+          ),
         })),
 
       removeTask: (id) =>

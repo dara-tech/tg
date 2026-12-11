@@ -17,6 +17,14 @@ export interface BreakdownInput {
   people?: string[];
 }
 
+export interface TitleInput {
+  title: string;
+  why?: string;
+  context?: string;
+  deadline: string;
+  people?: string[];
+}
+
 function getClientGeminiKey(): string {
   const storeKey = useUIStore.getState().aiApiKey?.trim();
   if (storeKey) return storeKey;
@@ -28,6 +36,51 @@ function getClientGeminiKey(): string {
     // ignore
   }
   return '';
+}
+
+async function callGeminiText(prompt: string, maxOutputTokens: number): Promise<string> {
+  let apiKey = getClientGeminiKey();
+  if (!apiKey) {
+    throw new Error('Gemini API key missing. Add a key in Settings → AI keys, then try again.');
+  }
+
+  const call = (key: string) =>
+    fetch(
+      `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${key}`,
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          contents: [{ parts: [{ text: prompt }] }],
+          generationConfig: {
+            temperature: 0.6,
+            maxOutputTokens,
+            responseMimeType: 'application/json',
+          },
+        }),
+      }
+    );
+
+  let res = await call(apiKey);
+  if (res.status === 429) {
+    const nextKey = useUIStore.getState().rotateGeminiKey();
+    if (nextKey && nextKey !== apiKey) {
+      apiKey = nextKey;
+      res = await call(apiKey);
+    }
+  }
+
+  if (!res.ok) {
+    const bodyText = await res.text().catch(() => '');
+    throw new Error(
+      `Gemini API error ${res.status}${res.statusText ? ` ${res.statusText}` : ''}${
+        bodyText ? `\n${bodyText.slice(0, 400)}` : ''
+      }`
+    );
+  }
+
+  const data = await res.json();
+  return data.candidates?.[0]?.content?.parts?.[0]?.text ?? '';
 }
 
 function normalizeTasks(raw: unknown): BreakdownItem[] {
@@ -78,11 +131,6 @@ function parseBreakdown(raw: string): BreakdownResult {
 }
 
 export async function breakdownGoalWithAI(input: BreakdownInput): Promise<BreakdownResult> {
-  let apiKey = getClientGeminiKey();
-  if (!apiKey) {
-    throw new Error('Gemini API key missing. Add a key in Settings → AI keys, then try again.');
-  }
-
   const daysLeft = Math.max(
     1,
     Math.ceil(
@@ -118,42 +166,44 @@ Rules for tasks:
 - Every task must clearly serve the goal — no generic filler.
 - Write in the same language as the goal text.`;
 
-  const call = (key: string) =>
-    fetch(
-      `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${key}`,
-      {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          contents: [{ parts: [{ text: prompt }] }],
-          generationConfig: {
-            temperature: 0.6,
-            maxOutputTokens: 2200,
-            responseMimeType: 'application/json',
-          },
-        }),
-      }
-    );
+  const text = await callGeminiText(prompt, 2200);
+  return parseBreakdown(text);
+}
 
-  let res = await call(apiKey);
-  if (res.status === 429) {
-    const nextKey = useUIStore.getState().rotateGeminiKey();
-    if (nextKey && nextKey !== apiKey) {
-      apiKey = nextKey;
-      res = await call(apiKey);
+export async function regenerateGoalTitle(input: TitleInput): Promise<string> {
+  const prompt = `You are an editor naming a personal goal inside a planning app.
+
+Current title: ${input.title}
+${input.why ? `Description: ${input.why}` : ''}
+${input.context ? `Strategy context: ${input.context}` : ''}
+Deadline: ${input.deadline}
+${input.people && input.people.length > 0 ? `People involved: ${input.people.join(', ')}` : ''}
+
+Return ONLY a JSON object: {"title": "..."}
+
+Rules:
+- Write a sharper title: concrete, specific, motivating.
+- Keep the original meaning and the same language as the current title.
+- Maximum 12 words or 70 characters, no emoji, no quotes inside, no trailing period.`;
+
+  const raw = await callGeminiText(prompt, 200);
+  let text = raw.trim();
+  const fence = text.match(/```(?:json)?\s*([\s\S]*?)```/i);
+  if (fence) text = fence[1].trim();
+
+  const objStart = text.indexOf('{');
+  const objEnd = text.lastIndexOf('}');
+  if (objStart !== -1 && objEnd > objStart) {
+    try {
+      const parsed = JSON.parse(text.slice(objStart, objEnd + 1)) as { title?: unknown };
+      const title = String(parsed?.title ?? '').trim();
+      if (title) return title.replace(/^["'“”]+|["'“”]+$/g, '').trim();
+    } catch {
+      // fall through to raw text
     }
   }
 
-  if (!res.ok) {
-    const bodyText = await res.text().catch(() => '');
-    throw new Error(
-      `Gemini API error ${res.status}${res.statusText ? ` ${res.statusText}` : ''}${
-        bodyText ? `\n${bodyText.slice(0, 400)}` : ''
-      }`
-    );
-  }
-
-  const data = await res.json();
-  const text: string = data.candidates?.[0]?.content?.parts?.[0]?.text ?? '';
-  return parseBreakdown(text);
+  const fallback = text.replace(/^["'“”]+|["'“”]+$/g, '').trim();
+  if (!fallback) throw new Error('AI did not return a title.');
+  return fallback.split('\n')[0].slice(0, 120);
 }

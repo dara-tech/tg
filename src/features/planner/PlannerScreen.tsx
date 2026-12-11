@@ -26,6 +26,7 @@ import {
 import { toast } from '@/components/ui/Toast';
 import {
   usePlannerStore,
+  type PlannerCardTone,
   type PlannerGoal,
   type PlannerMember,
   type PlannerTask,
@@ -110,6 +111,19 @@ function ProgressRing({ pct, size = 44 }: { pct: number; size?: number }) {
 
 const EST_OPTIONS = [15, 30, 45, 60, 90, 120];
 const QUICK_DAYS = [3, 7, 14, 30];
+
+const CARD_TONES: Array<{ id: PlannerCardTone; label: string; classes: string; dot: string }> = [
+  { id: 'default', label: 'Surface', classes: 'bg-tg-surface border-tg-border/15', dot: 'bg-tg-surface border border-tg-border/60' },
+  { id: 'blue', label: 'Ocean', classes: 'bg-tg-blue/[0.08] border-tg-blue/25', dot: 'bg-tg-blue' },
+  { id: 'rose', label: 'Rose', classes: 'bg-rose-500/[0.08] border-rose-500/25', dot: 'bg-rose-500' },
+  { id: 'mint', label: 'Mint', classes: 'bg-emerald-500/[0.08] border-emerald-500/25', dot: 'bg-emerald-500' },
+  { id: 'amber', label: 'Amber', classes: 'bg-amber-500/[0.09] border-amber-500/25', dot: 'bg-amber-500' },
+  { id: 'graphite', label: 'Graphite', classes: 'bg-tg-bg-secondary border-tg-border/25', dot: 'bg-tg-bg-secondary border border-tg-border/60' },
+];
+
+function goalCardToneClasses(tone?: PlannerCardTone): string {
+  return (CARD_TONES.find((t) => t.id === tone) ?? CARD_TONES[0]).classes;
+}
 
 function goalStartKey(goal: PlannerGoal): string {
   return goal.startDate || toDateKey(new Date(goal.createdAt));
@@ -580,11 +594,13 @@ function EditGoalSheet({
   title,
   why,
   deadline,
+  tone,
   busy,
   error,
   onTitleChange,
   onWhyChange,
   onDeadlineChange,
+  onToneChange,
   onRegenerate,
   onErrorCopy,
   onClose,
@@ -594,11 +610,13 @@ function EditGoalSheet({
   title: string;
   why: string;
   deadline: string;
+  tone: PlannerCardTone;
   busy: boolean;
   error: string | null;
   onTitleChange: (v: string) => void;
   onWhyChange: (v: string) => void;
   onDeadlineChange: (v: string) => void;
+  onToneChange: (v: PlannerCardTone) => void;
   onRegenerate: () => void;
   onErrorCopy: () => void;
   onClose: () => void;
@@ -707,6 +725,35 @@ function EditGoalSheet({
             </div>
           </div>
 
+          <div className="bg-tg-surface rounded-2xl border border-tg-border/40 p-3 space-y-2.5">
+            <p className="px-1 text-[11px] font-medium text-tg-text-secondary">Card background</p>
+            <div className="grid grid-cols-6 gap-2 px-1">
+              {CARD_TONES.map((t) => {
+                const active = t.id === tone;
+                return (
+                  <button
+                    key={t.id}
+                    type="button"
+                    onClick={() => onToneChange(t.id)}
+                    aria-label={t.label}
+                    title={t.label}
+                    className={`relative h-9 rounded-xl border flex items-center justify-center transition-transform active:scale-90 ${t.classes} ${
+                      active ? 'ring-2 ring-tg-blue ring-offset-2 ring-offset-tg-surface' : ''
+                    }`}
+                  >
+                    {active && (
+                      <Check
+                        className={`w-3.5 h-3.5 stroke-[3] ${
+                          t.id === 'default' || t.id === 'graphite' ? 'text-tg-text' : 'text-white'
+                        }`}
+                      />
+                    )}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
           {error && (
             <div className="rounded-2xl border border-rose-500/30 bg-rose-500/5 p-3 space-y-2">
               <div className="flex items-center justify-between">
@@ -766,6 +813,7 @@ export default function PlannerScreen() {
   const [editTitle, setEditTitle] = useState('');
   const [editWhy, setEditWhy] = useState('');
   const [editDeadline, setEditDeadline] = useState('');
+  const [editTone, setEditTone] = useState<PlannerCardTone>('default');
   const [titleBusy, setTitleBusy] = useState(false);
   const [titleError, setTitleError] = useState<string | null>(null);
 
@@ -858,6 +906,7 @@ export default function PlannerScreen() {
     setEditTitle(goal.title);
     setEditWhy(goal.why ?? '');
     setEditDeadline(goal.deadline);
+    setEditTone(goal.cardTone ?? 'default');
     setTitleError(null);
     setEditing(true);
   };
@@ -871,6 +920,7 @@ export default function PlannerScreen() {
       title: editTitle.trim(),
       why: editWhy.trim() || undefined,
       deadline: editDeadline || goal.deadline,
+      cardTone: editTone,
     });
     setEditing(false);
     toast('Goal updated', 'success');
@@ -1184,7 +1234,9 @@ export default function PlannerScreen() {
                       key={goal.id}
                       type="button"
                       onClick={() => setSelectedId(goal.id)}
-                      className="w-full text-left rounded-[26px] bg-tg-surface border border-tg-border/10 p-4 hover:border-tg-border/25 transition-colors active:scale-[0.995]"
+                      className={`w-full text-left rounded-[26px] border p-4 hover:border-tg-border/40 transition-colors active:scale-[0.995] ${goalCardToneClasses(
+                        goal.cardTone
+                      )}`}
                     >
                       <div className="flex items-start gap-3">
                         <div className="min-w-0 flex-1">
@@ -1230,7 +1282,11 @@ export default function PlannerScreen() {
           </div>
         ) : (
           <div className="max-w-lg mx-auto p-4 space-y-3.5 pb-24 md:pb-8">
-            <div className="rounded-[26px] bg-tg-surface border border-tg-border/15 p-4 space-y-3">
+            <div
+              className={`rounded-[26px] border p-4 space-y-3 ${goalCardToneClasses(
+                selectedGoal.cardTone
+              )}`}
+            >
               <div className="flex items-start gap-3">
                 <div className="min-w-0 flex-1 space-y-1">
                   <p className="text-[15px] font-bold leading-snug">{selectedGoal.title}</p>
@@ -1600,11 +1656,13 @@ export default function PlannerScreen() {
           title={editTitle}
           why={editWhy}
           deadline={editDeadline}
+          tone={editTone}
           busy={titleBusy}
           error={titleError}
           onTitleChange={setEditTitle}
           onWhyChange={setEditWhy}
           onDeadlineChange={setEditDeadline}
+          onToneChange={setEditTone}
           onRegenerate={() => void handleRegenerateTitle(selectedGoal)}
           onErrorCopy={() => {
             if (titleError) void copyText(titleError);

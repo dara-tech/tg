@@ -9,6 +9,8 @@ export interface PlannerMember {
   hasPhoto?: boolean;
 }
 
+export type PlannerCardTone = 'default' | 'blue' | 'rose' | 'mint' | 'amber' | 'graphite';
+
 export interface PlannerGoal {
   id: string;
   title: string;
@@ -18,6 +20,7 @@ export interface PlannerGoal {
   people?: string[];
   members?: PlannerMember[];
   context?: string;
+  cardTone?: PlannerCardTone;
   createdAt: number;
 }
 
@@ -78,7 +81,10 @@ interface PlannerState {
   updateGoal: (
     id: string,
     patch: Partial<
-      Pick<PlannerGoal, 'title' | 'why' | 'deadline' | 'people' | 'members' | 'context' | 'startDate'>
+      Pick<
+        PlannerGoal,
+        'title' | 'why' | 'deadline' | 'people' | 'members' | 'context' | 'startDate' | 'cardTone'
+      >
     >
   ) => void;
   removeGoal: (id: string) => void;

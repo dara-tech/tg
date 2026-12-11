@@ -275,6 +275,22 @@ export default function CalendarScreen() {
     } catch {}
   }, [events]);
 
+  useEffect(() => {
+    const reloadFromStorage = () => {
+      try {
+        const stored = localStorage.getItem(STORAGE_KEY);
+        const parsed = stored ? JSON.parse(stored) : [];
+        if (Array.isArray(parsed)) setEvents(parsed as CalendarEvent[]);
+      } catch {}
+    };
+    window.addEventListener('tg-calendar-sync', reloadFromStorage);
+    window.addEventListener('storage', reloadFromStorage);
+    return () => {
+      window.removeEventListener('tg-calendar-sync', reloadFromStorage);
+      window.removeEventListener('storage', reloadFromStorage);
+    };
+  }, []);
+
   const selectedKey = format(selectedDate, 'yyyy-MM-dd');
   const todayKey = format(new Date(), 'yyyy-MM-dd');
 

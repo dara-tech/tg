@@ -33,6 +33,14 @@ export const TOOLS_APPS: ToolAppItem[] = [
     route: '/drive',
   },
   {
+    id: 'planner',
+    name: 'Planner',
+    khmerName: 'ផែនការគោលដៅ',
+    iconSrc: '/icons/planner.svg',
+    hoverColor: 'group-hover:text-tg-blue',
+    route: '/planner',
+  },
+  {
     id: 'habits',
     name: 'Habit & Saving',
     khmerName: 'ទម្លាប់ & សន្សំ',
@@ -220,7 +228,8 @@ export default function ToolsScreen() {
         app.id.toLowerCase().includes(q) ||
         (app.id === 'bank' && ('erp'.includes(q) || 'finance'.includes(q) || 'ledger'.includes(q))) ||
         (app.id === 'music' && ('song'.includes(q) || 'audio'.includes(q) || 'player'.includes(q) || 'podcast'.includes(q))) ||
-        (app.id === 'drive' && ('cloud'.includes(q) || 'storage'.includes(q) || 'channel'.includes(q) || 'file'.includes(q)))
+        (app.id === 'drive' && ('cloud'.includes(q) || 'storage'.includes(q) || 'channel'.includes(q) || 'file'.includes(q))) ||
+        (app.id === 'planner' && ('goal'.includes(q) || 'task'.includes(q) || 'plan'.includes(q) || 'schedule'.includes(q) || 'calendar'.includes(q)))
     );
   }, [searchQuery, disabledApps]);
 

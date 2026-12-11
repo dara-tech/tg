@@ -27,6 +27,7 @@ const PreartScreen = lazy(() => import('./features/preart/PreartScreen'));
 import ToolsScreen from './features/tools/ToolsScreen';
 import AiScreen from './features/ai/AiScreen';
 import CalendarScreen from './features/calendar/CalendarScreen';
+import PlannerScreen from './features/planner/PlannerScreen';
 import SettingsScreen from './features/settings/SettingsScreen';
 const ProfileScreen = lazy(() => import('./features/profile/ProfileScreen'));
 const QrScannerScreen = lazy(() => import('./features/qr-scanner/QrScannerScreen'));
@@ -323,6 +324,7 @@ export default function App() {
                 <Route path="/contacts" element={<Navigate to="/tools" replace />} />
                 <Route path="/ai" element={<AiScreen />} />
                 <Route path="/calendar" element={<CalendarScreen />} />
+                <Route path="/planner" element={<PlannerScreen />} />
                 <Route path="/calls" element={<Navigate to="/calendar" replace />} />
                 <Route path="/settings" element={<SettingsScreen />} />
                 <Route path="/chat/:id" element={<ChatRoute />} />

@@ -1,6 +1,6 @@
 'use client';
 
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
   Bot,
@@ -11,7 +11,9 @@ import {
   ChevronRight,
   Clock,
   Copy,
+  Loader2,
   Plus,
+  Search,
   Target,
   Trash2,
   Users,
@@ -30,6 +32,7 @@ import {
   setPlannerTaskEventsCompleted,
   syncPlannerGoalToCalendar,
 } from '@/services/plannerCalendar.service';
+import { fetchRealContacts, type RealContactItem } from '@/services/telegram.real';
 
 function pad(n: number) {
   return String(n).padStart(2, '0');
@@ -100,6 +103,229 @@ function ProgressRing({ pct, size = 44 }: { pct: number; size?: number }) {
 const EST_OPTIONS = [15, 30, 45, 60, 90, 120];
 const QUICK_DAYS = [3, 7, 14, 30];
 
+function PeoplePicker({
+  open,
+  people,
+  onClose,
+  onApply,
+}: {
+  open: boolean;
+  people: string[];
+  onClose: () => void;
+  onApply: (names: string[]) => void;
+}) {
+  const [contacts, setContacts] = useState<RealContactItem[]>([]);
+  const [loading, setLoading] = useState(false);
+  const [loadFailed, setLoadFailed] = useState(false);
+  const [query, setQuery] = useState('');
+  const [selected, setSelected] = useState<string[]>([]);
+
+  useEffect(() => {
+    if (!open) return;
+    setSelected(people);
+    setQuery('');
+    setLoadFailed(false);
+    let alive = true;
+    setLoading(true);
+    fetchRealContacts()
+      .then((list) => {
+        if (alive) setContacts(list);
+      })
+      .catch(() => {
+        if (alive) setLoadFailed(true);
+      })
+      .finally(() => {
+        if (alive) setLoading(false);
+      });
+    return () => {
+      alive = false;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open]);
+
+  if (!open) return null;
+
+  const q = query.trim();
+  const ql = q.toLowerCase();
+  const filtered = contacts.filter(
+    (c) =>
+      !ql ||
+      c.name.toLowerCase().includes(ql) ||
+      (c.phone || '').includes(ql) ||
+      (c.username || '').toLowerCase().includes(ql)
+  );
+  const isExact =
+    ql.length > 0 &&
+    (contacts.some((c) => c.name.toLowerCase() === ql) ||
+      selected.some((n) => n.toLowerCase() === ql));
+
+  const toggle = (name: string) =>
+    setSelected((prev) =>
+      prev.includes(name) ? prev.filter((n) => n !== name) : [...prev, name]
+    );
+
+  const addCustom = () => {
+    if (!q) return;
+    if (!selected.some((n) => n.toLowerCase() === ql)) {
+      setSelected((prev) => [...prev, q]);
+    }
+    setQuery('');
+  };
+
+  return (
+    <div
+      className="fixed inset-0 z-50 flex flex-col justify-end sm:justify-center sm:items-center sm:p-4"
+      style={{ paddingBottom: 'var(--keyboard-height, 0px)' }}
+    >
+      <div
+        className="absolute inset-0 bg-black/60 backdrop-blur-md animate-fade-in cursor-pointer"
+        onClick={onClose}
+        aria-hidden="true"
+      />
+      <div className="relative w-full sm:max-w-md bg-tg-bg-secondary border-t sm:border border-tg-border/40 rounded-t-[28px] sm:rounded-3xl shadow-2xl z-10 overflow-hidden flex flex-col max-h-[92vh] sm:max-h-[85vh] animate-slide-up sm:animate-fade-in safe-bottom sm:pb-0">
+        <div className="sm:hidden flex items-center justify-center pt-2.5 pb-1">
+          <div className="w-10 h-1 rounded-full bg-tg-text-hint/30" />
+        </div>
+
+        <div className="flex items-center justify-between px-4 py-3 border-b border-tg-border/30 shrink-0">
+          <button
+            type="button"
+            onClick={onClose}
+            className="text-tg-blue text-sm font-normal active:opacity-70 transition-opacity"
+          >
+            Cancel
+          </button>
+          <h2 className="text-tg-text font-semibold text-base">Plan with</h2>
+          <button
+            type="button"
+            onClick={() => onApply(selected)}
+            className="text-tg-blue font-semibold text-sm active:opacity-70 transition-opacity"
+          >
+            Done
+          </button>
+        </div>
+
+        <div className="p-3 border-b border-tg-border/20 shrink-0">
+          <div className="flex items-center gap-2.5 px-3 py-2 rounded-xl bg-tg-surface text-tg-text border border-tg-border/30">
+            <Search className="w-4 h-4 text-tg-text-secondary shrink-0" />
+            <input
+              type="text"
+              placeholder="Search contacts or type a name"
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter' && q && !isExact) {
+                  e.preventDefault();
+                  addCustom();
+                }
+              }}
+              className="w-full bg-transparent text-sm text-tg-text placeholder:text-tg-text-secondary outline-none"
+            />
+            {query && (
+              <button type="button" onClick={() => setQuery('')} className="text-tg-text-secondary">
+                <X className="w-3.5 h-3.5" />
+              </button>
+            )}
+          </div>
+          {selected.length > 0 && (
+            <div className="flex flex-wrap gap-1.5 pt-2">
+              {selected.map((name) => (
+                <span
+                  key={name}
+                  className="inline-flex items-center gap-1 pl-2.5 pr-1.5 py-1 rounded-full bg-tg-blue/10 text-tg-blue text-[11px] font-semibold"
+                >
+                  {name}
+                  <button
+                    type="button"
+                    onClick={() => toggle(name)}
+                    className="w-4 h-4 rounded-full bg-tg-blue/15 flex items-center justify-center"
+                    aria-label={`Remove ${name}`}
+                  >
+                    <X className="w-2.5 h-2.5" />
+                  </button>
+                </span>
+              ))}
+            </div>
+          )}
+        </div>
+
+        <div className="flex-1 overflow-y-auto scrollbar-hide">
+          {q && !isExact && (
+            <button
+              type="button"
+              onClick={addCustom}
+              className="w-full flex items-center gap-3.5 px-4 py-3 border-b border-tg-border/20 hover:bg-tg-surface active:bg-tg-surface/80 transition-colors text-left"
+            >
+              <div className="w-9 h-9 rounded-full bg-tg-blue/10 text-tg-blue flex items-center justify-center shrink-0">
+                <Plus className="w-4 h-4" />
+              </div>
+              <div className="min-w-0">
+                <p className="text-sm font-medium truncate">Add &ldquo;{q}&rdquo;</p>
+                <p className="text-xs text-tg-text-secondary">Not on Telegram? Add as a name</p>
+              </div>
+            </button>
+          )}
+
+          <div className="px-4 pt-3 pb-1">
+            <span className="text-[11px] font-semibold uppercase tracking-wider text-tg-text-secondary">
+              Contacts
+            </span>
+          </div>
+
+          {loading ? (
+            <div className="flex items-center justify-center py-8 text-tg-text-secondary gap-2 text-xs">
+              <Loader2 className="w-4 h-4 animate-spin" />
+              Loading contacts…
+            </div>
+          ) : filtered.length === 0 ? (
+            <div className="text-center py-8 text-tg-text-secondary text-xs px-6">
+              {loadFailed
+                ? 'Contacts unavailable — type a name above to add someone.'
+                : 'No contacts found'}
+            </div>
+          ) : (
+            <div className="divide-y divide-tg-border/15">
+              {filtered.map((c) => {
+                const isSel = selected.includes(c.name);
+                return (
+                  <button
+                    key={c.id}
+                    type="button"
+                    onClick={() => toggle(c.name)}
+                    className="w-full flex items-center gap-3 px-4 py-2.5 hover:bg-tg-surface active:bg-tg-surface/80 transition-colors text-left"
+                  >
+                    <div
+                      className="w-9 h-9 rounded-full flex items-center justify-center text-white font-semibold text-xs shrink-0 shadow-sm"
+                      style={{ backgroundColor: c.color || '#3390EC' }}
+                    >
+                      {c.letters || c.name.charAt(0).toUpperCase()}
+                    </div>
+                    <div className="flex-1 min-w-0">
+                      <p className="text-sm font-medium text-tg-text truncate">{c.name}</p>
+                      <p className="text-xs text-tg-text-secondary truncate">
+                        {c.phone || c.username || 'last seen recently'}
+                      </p>
+                    </div>
+                    <div
+                      className={`w-5 h-5 rounded-full border flex items-center justify-center transition-colors ${
+                        isSel
+                          ? 'bg-tg-blue border-tg-blue text-white'
+                          : 'border-tg-border/70 bg-transparent'
+                      }`}
+                    >
+                      {isSel && <Check className="w-3 h-3 stroke-[3]" />}
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}
+
 export default function PlannerScreen() {
   const navigate = useNavigate();
 
@@ -129,7 +355,7 @@ export default function PlannerScreen() {
     return toDateKey(d);
   });
   const [people, setPeople] = useState<string[]>([]);
-  const [peopleDraft, setPeopleDraft] = useState('');
+  const [pickerOpen, setPickerOpen] = useState(false);
 
   const [taskDraft, setTaskDraft] = useState('');
   const [taskEst, setTaskEst] = useState(30);
@@ -180,7 +406,7 @@ export default function PlannerScreen() {
     setGoalTitle('');
     setGoalWhy('');
     setPeople([]);
-    setPeopleDraft('');
+    setPickerOpen(false);
     const d = new Date();
     d.setDate(d.getDate() + 7);
     setGoalDeadline(toDateKey(d));
@@ -200,17 +426,6 @@ export default function PlannerScreen() {
     setCreating(false);
     setSelectedId(goal.id);
     toast('Goal created', 'success');
-  };
-
-  const addPerson = () => {
-    const name = peopleDraft.trim();
-    if (!name) return;
-    if (people.some((p) => p.toLowerCase() === name.toLowerCase())) {
-      setPeopleDraft('');
-      return;
-    }
-    setPeople((prev) => [...prev, name]);
-    setPeopleDraft('');
   };
 
   const applyQuickDeadline = (days: number) => {
@@ -341,18 +556,27 @@ export default function PlannerScreen() {
     <div className="flex-1 flex flex-col h-full bg-tg-bg text-tg-text overflow-hidden">
       <div className="px-4 pt-3 pb-2.5 safe-top border-b border-tg-border/15 bg-tg-bg/95 backdrop-blur-xl grid grid-cols-3 items-center shrink-0">
         <div className="flex items-center">
-          <button
-            type="button"
-            onClick={() => {
-              if (creating) setCreating(false);
-              else if (selectedGoal) setSelectedId(null);
-              else navigate('/tools');
-            }}
-            className="w-9 h-9 rounded-full bg-tg-surface border border-tg-border/15 flex items-center justify-center active:scale-95 transition-transform"
-            aria-label={creating ? 'Cancel new goal' : selectedGoal ? 'Back to goals' : 'Back to Tools'}
-          >
-            <ChevronLeft className="w-5 h-5" />
-          </button>
+          {creating ? (
+            <button
+              type="button"
+              onClick={() => setCreating(false)}
+              className="text-tg-blue text-sm font-normal active:opacity-70 transition-opacity"
+            >
+              Cancel
+            </button>
+          ) : (
+            <button
+              type="button"
+              onClick={() => {
+                if (selectedGoal) setSelectedId(null);
+                else navigate('/tools');
+              }}
+              className="w-9 h-9 rounded-full bg-tg-surface border border-tg-border/15 flex items-center justify-center active:scale-95 transition-transform"
+              aria-label={selectedGoal ? 'Back to goals' : 'Back to Tools'}
+            >
+              <ChevronLeft className="w-5 h-5" />
+            </button>
+          )}
         </div>
         <h1 className="text-[17px] font-bold text-center truncate">{headerTitle}</h1>
         <div className="flex items-center justify-end">
@@ -360,7 +584,8 @@ export default function PlannerScreen() {
             <button
               type="button"
               onClick={handleCreateGoal}
-              className="px-3 py-1.5 rounded-full bg-tg-blue text-white text-xs font-semibold active:scale-95 transition-transform"
+              disabled={!goalTitle.trim()}
+              className="text-tg-blue font-semibold text-sm disabled:opacity-40 active:opacity-70 transition-opacity"
             >
               Create
             </button>
@@ -382,88 +607,37 @@ export default function PlannerScreen() {
 
       <div className="flex-1 overflow-y-auto scrollbar-hide">
         {creating ? (
-          <div className="max-w-lg mx-auto p-4 pb-24 md:pb-8 space-y-6">
-            <div className="space-y-2">
-              <label className="text-[11px] font-bold uppercase tracking-wider text-tg-text-secondary">
-                Goal
-              </label>
-              <input
-                type="text"
-                value={goalTitle}
-                onChange={(e) => setGoalTitle(e.target.value)}
-                placeholder="What do you want to achieve?"
-                className="w-full bg-tg-surface border border-tg-border/25 rounded-2xl px-4 py-3.5 text-[15px] text-tg-text placeholder:text-tg-text-hint focus:outline-none focus:border-tg-blue scroll-mt-24"
-              />
-              <textarea
-                value={goalWhy}
-                onChange={(e) => setGoalWhy(e.target.value)}
-                placeholder="Why does it matter? (optional — the AI uses it)"
-                rows={3}
-                className="w-full resize-none bg-tg-surface border border-tg-border/25 rounded-2xl px-4 py-3 text-sm text-tg-text placeholder:text-tg-text-hint focus:outline-none focus:border-tg-blue scroll-mt-24"
-              />
-            </div>
-
-            <div className="space-y-2">
-              <label className="text-[11px] font-bold uppercase tracking-wider text-tg-text-secondary flex items-center gap-1.5">
-                <Users className="w-3.5 h-3.5" />
-                Plan with
-              </label>
-              <div className="flex items-center gap-2">
+          <div className="max-w-md mx-auto w-full px-4 py-4 space-y-3">
+            <div className="bg-tg-surface rounded-2xl border border-tg-border/40 overflow-hidden divide-y divide-tg-border/30 shadow-sm">
+              <div className="px-4 py-3">
                 <input
                   type="text"
-                  value={peopleDraft}
-                  onChange={(e) => setPeopleDraft(e.target.value)}
-                  onKeyDown={(e) => {
-                    if (e.key === 'Enter') {
-                      e.preventDefault();
-                      addPerson();
-                    }
-                  }}
-                  placeholder="Add a person — partner, friend, colleague"
-                  className="flex-1 bg-tg-surface border border-tg-border/25 rounded-2xl px-4 py-3 text-sm text-tg-text placeholder:text-tg-text-hint focus:outline-none focus:border-tg-blue"
+                  value={goalTitle}
+                  onChange={(e) => setGoalTitle(e.target.value)}
+                  placeholder="Goal name"
+                  className="w-full bg-transparent text-base font-medium text-tg-text placeholder:text-tg-text-secondary outline-none scroll-mt-24"
                 />
-                <button
-                  type="button"
-                  onClick={addPerson}
-                  className="px-4 py-3 rounded-2xl bg-tg-blue/10 text-tg-blue text-xs font-semibold active:scale-95 transition-transform"
-                >
-                  Add
-                </button>
               </div>
-              {people.length > 0 && (
-                <div className="flex flex-wrap gap-1.5 pt-1">
-                  {people.map((p) => (
-                    <span
-                      key={p}
-                      className="inline-flex items-center gap-1 pl-2.5 pr-1.5 py-1 rounded-full bg-tg-blue/10 text-tg-blue text-[11px] font-semibold"
-                    >
-                      {p}
-                      <button
-                        type="button"
-                        onClick={() => setPeople((prev) => prev.filter((x) => x !== p))}
-                        className="w-4 h-4 rounded-full bg-tg-blue/15 flex items-center justify-center"
-                        aria-label={`Remove ${p}`}
-                      >
-                        <X className="w-2.5 h-2.5" />
-                      </button>
-                    </span>
-                  ))}
-                </div>
-              )}
-            </div>
-
-            <div className="space-y-2">
-              <label className="text-[11px] font-bold uppercase tracking-wider text-tg-text-secondary">
-                Deadline
-              </label>
-              <input
-                type="date"
-                value={goalDeadline}
-                min={toDateKey(new Date())}
-                onChange={(e) => setGoalDeadline(e.target.value)}
-                className="w-full bg-tg-surface border border-tg-border/25 rounded-2xl px-4 py-3 text-sm text-tg-text focus:outline-none focus:border-tg-blue"
-              />
-              <div className="flex gap-1.5">
+              <div className="px-4 py-3">
+                <textarea
+                  value={goalWhy}
+                  onChange={(e) => setGoalWhy(e.target.value)}
+                  placeholder="Why it matters (optional — the AI uses it)"
+                  rows={2}
+                  className="w-full resize-none bg-transparent text-sm text-tg-text placeholder:text-tg-text-secondary outline-none scroll-mt-24"
+                />
+              </div>
+              <div className="px-4 py-2.5 flex items-center gap-3">
+                <CalendarDays className="w-4 h-4 text-tg-text-secondary shrink-0" />
+                <input
+                  type="date"
+                  value={goalDeadline}
+                  min={toDateKey(new Date())}
+                  onChange={(e) => setGoalDeadline(e.target.value)}
+                  className="flex-1 bg-transparent text-sm text-tg-text outline-none"
+                />
+              </div>
+              <div className="px-3 py-2 flex gap-1.5">
                 {QUICK_DAYS.map((d) => {
                   const target = new Date();
                   target.setDate(target.getDate() + d);
@@ -474,10 +648,10 @@ export default function PlannerScreen() {
                       key={d}
                       type="button"
                       onClick={() => applyQuickDeadline(d)}
-                      className={`px-3 py-1.5 rounded-full text-[11px] font-semibold border transition-colors ${
+                      className={`px-2.5 py-1 rounded-full text-[11px] font-semibold border transition-colors ${
                         active
                           ? 'bg-tg-blue text-white border-tg-blue'
-                          : 'bg-tg-surface text-tg-text-secondary border-tg-border/25'
+                          : 'bg-tg-bg-secondary text-tg-text-secondary border-tg-border/30'
                       }`}
                     >
                       +{d}d
@@ -487,22 +661,30 @@ export default function PlannerScreen() {
               </div>
             </div>
 
-            <div className="rounded-2xl bg-tg-blue/5 border border-tg-blue/15 p-3.5 flex gap-2.5">
-              <Bot className="w-4 h-4 text-tg-blue shrink-0 mt-0.5" />
-              <p className="text-[11px] leading-relaxed text-tg-text-secondary">
-                After creating, tap <span className="font-semibold text-tg-text">AI plan</span> — the
-                AI writes a strategy context aligned with this goal and the people involved, then
-                splits it into scheduleable tasks.
-              </p>
-            </div>
-
             <button
               type="button"
-              onClick={handleCreateGoal}
-              className="w-full py-3.5 rounded-2xl bg-tg-blue text-white text-sm font-semibold active:scale-[0.99] transition-transform"
+              onClick={() => setPickerOpen(true)}
+              className="w-full bg-tg-surface rounded-2xl border border-tg-border/40 px-4 py-3 flex items-center gap-3 active:bg-tg-bg-secondary/80 transition-colors shadow-sm text-left"
             >
-              Create goal
+              <div className="w-8 h-8 rounded-full bg-tg-blue/10 text-tg-blue flex items-center justify-center shrink-0">
+                <Users className="w-4 h-4" />
+              </div>
+              <div className="flex-1 min-w-0">
+                <p className="text-sm font-medium text-tg-text">Plan with</p>
+                <p className="text-xs text-tg-text-secondary truncate">
+                  {people.length > 0
+                    ? people.join(', ')
+                    : 'Select Telegram contacts or type a name'}
+                </p>
+              </div>
+              <ChevronRight className="w-4 h-4 text-tg-text-hint shrink-0" />
             </button>
+
+            <p className="px-1 text-[11px] text-tg-text-hint leading-relaxed">
+              After creating, tap <span className="font-semibold text-tg-text-secondary">AI plan</span> — it
+              writes a strategy context aligned with this goal and the people involved, then splits it
+              into tasks.
+            </p>
           </div>
         ) : !selectedGoal ? (
           <div className="p-4 space-y-4">
@@ -889,6 +1071,16 @@ export default function PlannerScreen() {
           </div>
         )}
       </div>
+
+      <PeoplePicker
+        open={pickerOpen}
+        people={people}
+        onClose={() => setPickerOpen(false)}
+        onApply={(names) => {
+          setPeople(names);
+          setPickerOpen(false);
+        }}
+      />
     </div>
   );
 }

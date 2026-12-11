@@ -807,6 +807,14 @@ export default function PlannerScreen() {
     };
   }, [selectedTasks, selectedSessions]);
 
+  const detailMeta = useMemo(() => {
+    if (!selectedGoal) return null;
+    return {
+      left: daysUntil(selectedGoal.deadline),
+      streak: computeStreak(selectedTasks),
+    };
+  }, [selectedGoal, selectedTasks]);
+
   const overview = useMemo(() => {
     const done = tasks.filter((t) => t.done).length;
     const scheduledMinutes = sessions.reduce((acc, s) => acc + s.minutes, 0);
@@ -978,23 +986,6 @@ export default function PlannerScreen() {
 
   const copyAiError = () => {
     if (aiError) void copyText(aiError);
-  };
-
-  const deadlineChip = (goal: PlannerGoal) => {
-    const left = daysUntil(goal.deadline);
-    const urgent = left <= 2;
-    return (
-      <span
-        className={`px-2 py-0.5 rounded-full text-[10px] font-semibold border ${
-          urgent
-            ? 'bg-rose-500/10 text-rose-500 border-rose-500/25'
-            : 'bg-tg-blue/10 text-tg-blue border-tg-blue/20'
-        }`}
-      >
-        {formatDeadline(goal.deadline)}
-        {left >= 0 ? ` · ${left === 0 ? 'today' : `${left}d left`}` : ' · overdue'}
-      </span>
-    );
   };
 
   const partnerLine = (goal: PlannerGoal) => {
@@ -1185,44 +1176,49 @@ export default function PlannerScreen() {
                 {goals.map((goal) => {
                   const goalTasks = tasks.filter((t) => t.goalId === goal.id);
                   const done = goalTasks.filter((t) => t.done).length;
-                  const pct = goalTasks.length ? Math.round((done / goalTasks.length) * 100) : 0;
-                  const scheduled = sessions.filter((s) => s.goalId === goal.id).length;
                   const streak = computeStreak(goalTasks);
+                  const left = daysUntil(goal.deadline);
                   return (
                     <button
                       key={goal.id}
                       type="button"
                       onClick={() => setSelectedId(goal.id)}
-                      className="w-full text-left rounded-[26px] bg-tg-surface border border-tg-border/15 p-4 space-y-2.5 hover:border-tg-blue/40 transition-colors active:scale-[0.99]"
+                      className="w-full text-left rounded-[26px] bg-tg-surface border border-tg-border/10 p-4 hover:border-tg-border/25 transition-colors active:scale-[0.995]"
                     >
-                      <div className="flex items-center gap-3">
-                        <AvatarStack members={goal.members} />
+                      <div className="flex items-start gap-3">
                         <div className="min-w-0 flex-1">
-                          <p className="text-sm font-semibold truncate">{goal.title}</p>
-                          <p className="text-[11px] text-tg-text-secondary truncate">
-                            {partnerLine(goal)}
+                          <p className="text-[15px] font-semibold leading-snug truncate">
+                            {goal.title}
                           </p>
+                          {goal.why && (
+                            <p className="mt-1 text-[11.5px] leading-relaxed text-tg-text-secondary line-clamp-1">
+                              {goal.why}
+                            </p>
+                          )}
                         </div>
-                        <ProgressRing pct={pct} size={40} />
+                        <div className="pt-0.5 shrink-0" title={partnerLine(goal)}>
+                          <AvatarStack members={goal.members} />
+                        </div>
                       </div>
-                      {goal.why && (
-                        <p className="text-[11px] text-tg-text-secondary line-clamp-2">{goal.why}</p>
-                      )}
-                      <div className="flex items-center flex-wrap gap-1.5">
-                        <span className="inline-flex items-center gap-1 text-[10px] font-medium text-tg-text-secondary">
-                          <CalendarDays className="w-3 h-3" />
-                          {formatDeadline(goalStartKey(goal))} → {formatDeadline(goal.deadline)}
+                      <div className="mt-3 flex items-center gap-1.5 text-[11px] text-tg-text-secondary tabular-nums">
+                        <span>
+                          {formatDeadline(goalStartKey(goal))} – {formatDeadline(goal.deadline)}
                         </span>
-                        {deadlineChip(goal)}
+                        <span className="text-tg-text-hint">·</span>
+                        <span className={left < 0 || left <= 2 ? 'font-medium text-rose-500' : ''}>
+                          {left === 0 ? 'today' : left < 0 ? 'overdue' : `${left}d left`}
+                        </span>
                         {streak > 0 && (
-                          <span className="inline-flex items-center gap-0.5 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-orange-500/10 text-orange-500 border border-orange-500/20">
-                            <Flame className="w-3 h-3" />
-                            {streak}d streak
-                          </span>
+                          <>
+                            <span className="text-tg-text-hint">·</span>
+                            <span className="inline-flex items-center gap-0.5">
+                              <Flame className="w-3 h-3 text-orange-500" />
+                              {streak}d
+                            </span>
+                          </>
                         )}
-                        <span className="text-[10px] text-tg-text-hint">
-                          {done}/{goalTasks.length} tasks · {scheduled} session
-                          {scheduled === 1 ? '' : 's'}
+                        <span className="ml-auto text-tg-text-hint">
+                          {done}/{goalTasks.length}
                         </span>
                       </div>
                     </button>
@@ -1247,24 +1243,32 @@ export default function PlannerScreen() {
               </div>
               <div className="flex items-center gap-2.5">
                 <AvatarStack members={selectedGoal.members} size="sm" />
-                <div className="min-w-0">
-                  <p className="text-xs font-semibold truncate">{partnerLine(selectedGoal)}</p>
-                  <p className="text-[10px] text-tg-text-secondary">
-                    {goalMemberNames(selectedGoal).length > 0 ? 'Goal partners' : 'Solo goal'}
-                  </p>
-                </div>
+                <p className="text-xs text-tg-text-secondary truncate">{partnerLine(selectedGoal)}</p>
               </div>
-              <div className="flex items-center flex-wrap gap-1.5">
-                <span className="inline-flex items-center gap-1 text-[10px] font-medium text-tg-text-secondary">
-                  <CalendarDays className="w-3 h-3" />
-                  Started {formatDeadline(goalStartKey(selectedGoal))}
+              <div className="flex items-center flex-wrap gap-1.5 text-[11px] text-tg-text-secondary tabular-nums">
+                <span>Started {formatDeadline(goalStartKey(selectedGoal))}</span>
+                <span className="text-tg-text-hint">·</span>
+                <span
+                  className={
+                    detailMeta && (detailMeta.left < 0 || detailMeta.left <= 2)
+                      ? 'font-medium text-rose-500'
+                      : ''
+                  }
+                >
+                  {detailMeta?.left === 0
+                    ? 'today'
+                    : detailMeta && detailMeta.left < 0
+                    ? 'overdue'
+                    : `${detailMeta?.left ?? 0}d left`}
                 </span>
-                {deadlineChip(selectedGoal)}
-                {computeStreak(selectedTasks) > 0 && (
-                  <span className="inline-flex items-center gap-0.5 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-orange-500/10 text-orange-500 border border-orange-500/20">
-                    <Flame className="w-3 h-3" />
-                    {computeStreak(selectedTasks)}d streak
-                  </span>
+                {detailMeta && detailMeta.streak > 0 && (
+                  <>
+                    <span className="text-tg-text-hint">·</span>
+                    <span className="inline-flex items-center gap-0.5">
+                      <Flame className="w-3 h-3 text-orange-500" />
+                      {detailMeta.streak}d
+                    </span>
+                  </>
                 )}
               </div>
               <div className="flex items-center justify-between">

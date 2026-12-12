@@ -10,10 +10,20 @@ export interface BreakdownResult {
   tasks: BreakdownItem[];
 }
 
+export type BreakdownGranularity = 'standard' | 'micro';
+
 export interface BreakdownInput {
   title: string;
   why?: string;
   deadline: string; // YYYY-MM-DD
+  people?: string[];
+  granularity?: BreakdownGranularity;
+}
+
+export interface TaskBreakdownInput {
+  goalTitle: string;
+  taskTitle: string;
+  why?: string;
   people?: string[];
 }
 
@@ -83,22 +93,31 @@ export async function callGeminiText(prompt: string, maxOutputTokens: number): P
   return data.candidates?.[0]?.content?.parts?.[0]?.text ?? '';
 }
 
-function normalizeTasks(raw: unknown): BreakdownItem[] {
+function normalizeTasks(
+  raw: unknown,
+  granularity: BreakdownGranularity = 'standard'
+): BreakdownItem[] {
   if (!Array.isArray(raw)) return [];
+  const micro = granularity === 'micro';
+  const min = micro ? 5 : 15;
+  const max = micro ? 30 : 180;
   return raw
     .map((item: { title?: unknown; estMinutes?: unknown }) => ({
       title: String(item?.title ?? '').trim(),
-      estMinutes: Number(item?.estMinutes ?? 45),
+      estMinutes: Number(item?.estMinutes ?? (micro ? 10 : 45)),
     }))
     .filter((item) => item.title.length > 0)
-    .slice(0, 24)
+    .slice(0, micro ? 30 : 24)
     .map((item) => ({
       title: item.title,
-      estMinutes: Math.min(180, Math.max(15, Math.round(item.estMinutes / 15) * 15 || 45)),
+      estMinutes: Math.min(
+        max,
+        Math.max(min, Math.round(item.estMinutes / 5) * 5 || (micro ? 10 : 45))
+      ),
     }));
 }
 
-function parseBreakdown(raw: string): BreakdownResult {
+function parseBreakdown(raw: string, granularity: BreakdownGranularity = 'standard'): BreakdownResult {
   let text = raw.trim();
   const fence = text.match(/```(?:json)?\s*([\s\S]*?)```/i);
   if (fence) text = fence[1].trim();
@@ -111,7 +130,7 @@ function parseBreakdown(raw: string): BreakdownResult {
         context?: unknown;
         tasks?: unknown;
       };
-      const tasks = normalizeTasks(parsed?.tasks);
+      const tasks = normalizeTasks(parsed?.tasks, granularity);
       if (tasks.length > 0) {
         return { context: String(parsed?.context ?? '').trim(), tasks };
       }
@@ -123,7 +142,7 @@ function parseBreakdown(raw: string): BreakdownResult {
   const arrStart = text.indexOf('[');
   const arrEnd = text.lastIndexOf(']');
   if (arrStart !== -1 && arrEnd > arrStart) {
-    const tasks = normalizeTasks(JSON.parse(text.slice(arrStart, arrEnd + 1)));
+    const tasks = normalizeTasks(JSON.parse(text.slice(arrStart, arrEnd + 1)), granularity);
     if (tasks.length === 0) throw new Error('AI returned an empty task list.');
     return { context: '', tasks };
   }
@@ -145,16 +164,26 @@ export async function breakdownGoalWithAI(input: BreakdownInput): Promise<Breakd
 
   const longHorizon = daysLeft > 60;
   const midHorizon = daysLeft > 21 && daysLeft <= 60;
+  const micro = input.granularity === 'micro';
 
-  const taskCountRule = longHorizon
+  const taskCountRule = micro
+    ? `- 18 to 30 micro-steps that span the whole ${daysLeft}-day timeline. Each step must be one tiny, atomic action a person can start immediately without thinking, 5–20 minutes long. Start with a 5-minute first step. Break big milestones into several consecutive small steps.`
+    : longHorizon
     ? `- 12 to 20 tasks that span the whole ${daysLeft}-day timeline: an early setup phase, recurring weekly checkpoint/milestone tasks across the middle weeks (name the week, e.g. "Week 4 milestone: ..."), and a final-week wrap-up. The app spreads tasks evenly from today to the deadline, so each task is one milestone step.`
     : midHorizon
     ? `- 8 to 16 tasks paced across the ${daysLeft}-day timeline: start with setup, add checkpoints in the middle, finish with the last big push before the deadline. The app spreads them evenly across the timeline.`
     : '- 5 to 12 tasks, ordered from first action to finish.';
 
+  const sizeRule = micro
+    ? '- Each step takes 5–20 minutes; estMinutes is a number 5–30, in multiples of 5.'
+    : '- Each task completable in one sitting (15–120 minutes); estMinutes is a number 15–180.';
+  const momentumRule = micro
+    ? '- The very first step should take under 10 minutes (e.g., "Open the app and pick 5 phrases").'
+    : '- Start with one small task (15–30 min) to build momentum.';
+
   const prompt = `You are a pragmatic project planner inside a personal planning app.
 
-Turn this goal into a short strategy and an ordered task list that both align with the goal and the full timeline.
+Turn this goal into a short strategy and an ordered ${micro ? 'list of micro-steps' : 'task list'} that both align with the goal and the full timeline.
 
 Goal: ${input.title}
 ${input.why ? `Why it matters: ${input.why}` : ''}
@@ -164,19 +193,73 @@ Deadline: ${input.deadline} (${daysLeft} day(s) from today — plan for this who
 Return ONLY a JSON object with this shape:
 {
   "context": "2-4 sentences: the practical approach to reach this goal across the whole ${daysLeft}-day timeline${longHorizon || midHorizon ? ' (mention the cadence, e.g. weekly milestones)' : ''}. Reference the goal and the people involved. Same language as the goal. No lists, no markdown.",
-  "tasks": [{"title": "Concrete task", "estMinutes": 30}]
+  "tasks": [{"title": "${micro ? 'Tiny concrete step' : 'Concrete task'}", "estMinutes": ${micro ? 10 : 30}}]
 }
 
 Rules for tasks:
 ${taskCountRule}
-- Each task completable in one sitting (15–120 minutes); estMinutes is a number 15–180.
-- Start with one small task (15–30 min) to build momentum.
+${sizeRule}
+${momentumRule}
 - When people are involved, name the owner inside the task title where it fits (e.g., "Send draft to Dara for review").
-- Every task must clearly serve the goal — no generic filler.
+- Every step must clearly serve the goal — no generic filler.
 - Write in the same language as the goal text.`;
 
-  const text = await callGeminiText(prompt, 2200);
-  return parseBreakdown(text);
+  const text = await callGeminiText(prompt, micro ? 3200 : 2200);
+  return parseBreakdown(text, input.granularity);
+}
+
+function parseSteps(raw: string): BreakdownItem[] {
+  let text = raw.trim();
+  const fence = text.match(/```(?:json)?\s*([\s\S]*?)```/i);
+  if (fence) text = fence[1].trim();
+
+  const objStart = text.indexOf('{');
+  const objEnd = text.lastIndexOf('}');
+  if (objStart !== -1 && objEnd > objStart) {
+    try {
+      const parsed = JSON.parse(text.slice(objStart, objEnd + 1)) as { steps?: unknown };
+      const steps = normalizeTasks(parsed?.steps, 'micro').slice(0, 5);
+      if (steps.length > 0) return steps;
+    } catch {
+      // fall through to array parsing
+    }
+  }
+
+  const arrStart = text.indexOf('[');
+  const arrEnd = text.lastIndexOf(']');
+  if (arrStart !== -1 && arrEnd > arrStart) {
+    const steps = normalizeTasks(JSON.parse(text.slice(arrStart, arrEnd + 1)), 'micro').slice(0, 5);
+    if (steps.length === 0) throw new Error('AI returned an empty step list.');
+    return steps;
+  }
+  throw new Error('AI did not return usable steps.');
+}
+
+export async function breakdownTaskWithAI(input: TaskBreakdownInput): Promise<BreakdownItem[]> {
+  const peopleLine =
+    input.people && input.people.length > 0 ? `People involved: ${input.people.join(', ')}` : '';
+  const prompt = `You are a pragmatic project planner inside a personal planning app.
+
+Split ONE task into a short ordered list of micro-steps so it becomes easy to start and finish.
+
+Goal: ${input.goalTitle}
+${input.why ? `Why it matters: ${input.why}` : ''}
+${peopleLine}
+Task to split: ${input.taskTitle}
+
+Return ONLY a JSON object with this shape:
+{"steps": [{"title": "Tiny concrete step", "estMinutes": 10}]}
+
+Rules:
+- 3 to 5 steps, ordered from first action to done.
+- Each step takes 5–20 minutes; estMinutes is a number 5–30, in multiples of 5.
+- Steps must be atomic actions (open a file, draft one section, send one message), not vague phases.
+- The first step should take under 10 minutes.
+- Keep the original meaning of the task; do not add unrelated work.
+- Write in the same language as the task text.`;
+
+  const text = await callGeminiText(prompt, 800);
+  return parseSteps(text);
 }
 
 export async function regenerateGoalTitle(input: TitleInput): Promise<string> {

@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
   AlertCircle,
@@ -13,6 +13,7 @@ import {
   ChevronRight,
   Clock,
   Copy,
+  FileSpreadsheet,
   Flame,
   Heart,
   Loader2,
@@ -34,13 +35,21 @@ import {
   type PlannerMember,
   type PlannerTask,
 } from '@/store/planner.store';
-import { breakdownGoalWithAI, regenerateGoalTitle } from '@/services/plannerAi.service';
+import {
+  breakdownGoalWithAI,
+  breakdownTaskWithAI,
+  regenerateGoalTitle,
+  type BreakdownGranularity,
+  type BreakdownItem,
+  type BreakdownResult,
+} from '@/services/plannerAi.service';
 import { buildSchedule, sessionEndTime } from '@/services/plannerSchedule.service';
 import {
   removePlannerEventsForTasks,
   setPlannerTaskEventsCompleted,
   syncPlannerGoalToCalendar,
 } from '@/services/plannerCalendar.service';
+import { copyPlannerTsv, exportPlannerXlsx } from '@/services/plannerExport.service';
 import { fetchRealContacts, fetchRealProfile, getSelfProfileSync, isMTProtoConfigured, type RealContactItem } from '@/services/telegram.real';
 import { Avatar } from '@/components/ui/Avatar';
 import { useDialogsStore } from '@/store/dialogs.store';
@@ -802,6 +811,430 @@ function EditGoalSheet({
   );
 }
 
+const SHEET_WRAP_CLASS =
+  'fixed inset-0 z-50 flex flex-col justify-end sm:justify-center sm:items-center pt-[max(env(safe-area-inset-top),10px)] sm:pt-4 px-0 sm:px-4';
+const SHEET_PANEL_CLASS =
+  'relative w-full sm:max-w-md bg-tg-bg-secondary border-t sm:border border-tg-border/40 rounded-t-[28px] sm:rounded-3xl shadow-2xl z-10 overflow-hidden flex flex-col max-h-full sm:max-h-[85vh] animate-slide-up sm:animate-fade-in safe-bottom sm:pb-0';
+
+function SheetBackdrop({ onClose }: { onClose: () => void }) {
+  return (
+    <div
+      className="absolute inset-0 bg-black/60 backdrop-blur-md animate-fade-in cursor-pointer"
+      onClick={onClose}
+      aria-hidden="true"
+    />
+  );
+}
+
+function StepCheckbox({ checked }: { checked: boolean }) {
+  return (
+    <span
+      className={`w-5 h-5 rounded-full border flex items-center justify-center shrink-0 transition-colors ${
+        checked ? 'bg-tg-blue border-tg-blue text-white' : 'border-tg-border/70 bg-transparent'
+      }`}
+    >
+      {checked && <Check className="w-3 h-3 stroke-[3]" />}
+    </span>
+  );
+}
+
+function AiPlanSheet({
+  open,
+  goal,
+  existingCount,
+  onClose,
+  onApply,
+  onCopyError,
+}: {
+  open: boolean;
+  goal: PlannerGoal | null;
+  existingCount: number;
+  onClose: () => void;
+  onApply: (items: BreakdownItem[], context: string) => void;
+  onCopyError: (text: string) => void;
+}) {
+  const [granularity, setGranularity] = useState<BreakdownGranularity>('standard');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [result, setResult] = useState<BreakdownResult | null>(null);
+  const [checked, setChecked] = useState<boolean[]>([]);
+  const runRef = useRef(0);
+
+  const generate = async (g: BreakdownGranularity) => {
+    if (!goal) return;
+    const runId = ++runRef.current;
+    setGranularity(g);
+    setBusy(true);
+    setError(null);
+    setResult(null);
+    setChecked([]);
+    try {
+      const res = await breakdownGoalWithAI({
+        title: goal.title,
+        why: goal.why,
+        deadline: goal.deadline,
+        people: goalMemberNames(goal),
+        granularity: g,
+      });
+      if (runRef.current !== runId) return;
+      setResult(res);
+      setChecked(res.tasks.map(() => true));
+    } catch (err) {
+      if (runRef.current !== runId) return;
+      setError(err instanceof Error ? err.message : String(err));
+    } finally {
+      if (runRef.current === runId) setBusy(false);
+    }
+  };
+
+  useEffect(() => {
+    if (open && goal) void generate('standard');
+    else runRef.current += 1;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open, goal?.id]);
+
+  if (!open || !goal) return null;
+
+  const picked = result ? result.tasks.filter((_, i) => checked[i]) : [];
+  const totalMinutes = picked.reduce((acc, t) => acc + t.estMinutes, 0);
+
+  return (
+    <div className={SHEET_WRAP_CLASS} style={{ paddingBottom: 'var(--keyboard-height, 0px)' }}>
+      <SheetBackdrop onClose={onClose} />
+      <div className={SHEET_PANEL_CLASS}>
+        <div className="sm:hidden flex items-center justify-center pt-2.5 pb-1">
+          <div className="w-10 h-1 rounded-full bg-tg-text-hint/30" />
+        </div>
+        <div className="grid grid-cols-3 items-center px-4 py-3 border-b border-tg-border/30 shrink-0">
+          <button
+            type="button"
+            onClick={onClose}
+            className="text-tg-blue text-sm font-normal active:opacity-70 transition-opacity text-left"
+          >
+            Cancel
+          </button>
+          <h2 className="text-tg-text font-semibold text-base text-center">AI plan</h2>
+          <span />
+        </div>
+
+        <div className="flex-1 overflow-y-auto scrollbar-hide p-4 space-y-3">
+          <div className="grid grid-cols-2 gap-1 rounded-xl bg-tg-bg/60 border border-tg-border/20 p-1">
+            {(['standard', 'micro'] as const).map((g) => (
+              <button
+                key={g}
+                type="button"
+                disabled={busy}
+                onClick={() => {
+                  if (g !== granularity || !result) void generate(g);
+                }}
+                className={`py-1.5 rounded-lg text-xs font-semibold transition-colors ${
+                  granularity === g
+                    ? 'bg-tg-surface text-tg-text shadow-sm'
+                    : 'text-tg-text-secondary active:opacity-70'
+                }`}
+              >
+                {g === 'standard' ? 'Standard' : 'Micro-steps'}
+              </button>
+            ))}
+          </div>
+
+          {busy && (
+            <div className="py-12 flex flex-col items-center gap-2 text-xs text-tg-text-secondary">
+              <Loader2 className="w-5 h-5 animate-spin" />
+              {granularity === 'micro' ? 'Writing micro-steps…' : 'Writing your plan…'}
+            </div>
+          )}
+
+          {!busy && error && (
+            <div className="rounded-2xl border border-rose-500/30 bg-rose-500/5 p-3 space-y-2">
+              <div className="flex items-center justify-between">
+                <p className="text-xs font-semibold text-rose-500">AI plan failed</p>
+                <button
+                  type="button"
+                  onClick={() => onCopyError(error)}
+                  className="flex items-center gap-1 text-[11px] font-semibold text-rose-500"
+                >
+                  <Copy className="w-3.5 h-3.5" />
+                  Copy
+                </button>
+              </div>
+              <pre className="text-[11px] leading-relaxed text-rose-500/90 whitespace-pre-wrap break-words font-mono max-h-40 overflow-y-auto">
+                {error}
+              </pre>
+              <button
+                type="button"
+                onClick={() => void generate(granularity)}
+                className="text-[11px] font-semibold text-tg-blue"
+              >
+                Try again
+              </button>
+            </div>
+          )}
+
+          {!busy && result && (
+            <>
+              {result.context && (
+                <p className="rounded-2xl bg-tg-surface border border-tg-border/25 p-3 text-[11.5px] leading-relaxed text-tg-text-secondary">
+                  {result.context}
+                </p>
+              )}
+              <div className="flex items-center justify-between px-1">
+                <span className="text-[10px] font-bold uppercase tracking-wider text-tg-text-secondary">
+                  Steps
+                </span>
+                <span className="text-[10.5px] text-tg-text-hint tabular-nums">
+                  {picked.length} selected · {formatDuration(totalMinutes)}
+                </span>
+              </div>
+              <div className="rounded-2xl bg-tg-surface border border-tg-border/40 divide-y divide-tg-border/20 overflow-hidden">
+                {result.tasks.map((step, i) => (
+                  <button
+                    key={`${step.title}-${i}`}
+                    type="button"
+                    onClick={() =>
+                      setChecked((prev) => prev.map((v, idx) => (idx === i ? !v : v)))
+                    }
+                    className="w-full flex items-center gap-3 px-3.5 py-2.5 text-left active:bg-tg-bg-secondary/60 transition-colors"
+                  >
+                    <StepCheckbox checked={Boolean(checked[i])} />
+                    <span
+                      className={`flex-1 min-w-0 text-[12.5px] leading-snug break-words ${
+                        checked[i] ? '' : 'text-tg-text-hint line-through'
+                      }`}
+                    >
+                      {step.title}
+                    </span>
+                    <span className="text-[10.5px] text-tg-text-hint tabular-nums shrink-0">
+                      {formatDuration(step.estMinutes)}
+                    </span>
+                  </button>
+                ))}
+              </div>
+              <div className="flex items-center justify-between px-1">
+                <button
+                  type="button"
+                  onClick={() => void generate(granularity)}
+                  className="flex items-center gap-1 text-[11px] font-semibold text-tg-blue active:opacity-70"
+                >
+                  <RefreshCw className="w-3.5 h-3.5" />
+                  Regenerate
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setChecked(result.tasks.map(() => true))}
+                  className="text-[11px] font-semibold text-tg-text-secondary active:opacity-70"
+                >
+                  Select all
+                </button>
+              </div>
+            </>
+          )}
+        </div>
+
+        <div className="border-t border-tg-border/25 p-3 shrink-0">
+          <button
+            type="button"
+            disabled={busy || picked.length === 0}
+            onClick={() => onApply(picked, result?.context ?? '')}
+            className="w-full h-11 rounded-2xl bg-tg-blue text-white text-sm font-semibold disabled:opacity-40 active:scale-[0.99] transition-transform"
+          >
+            {existingCount > 0 ? 'Replace with' : 'Add'} {picked.length} task
+            {picked.length === 1 ? '' : 's'}
+            {granularity === 'micro' && picked.length > 0
+              ? ` · ${formatDuration(totalMinutes)}`
+              : ''}
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function TaskSplitSheet({
+  open,
+  goal,
+  task,
+  onClose,
+  onApply,
+  onCopyError,
+}: {
+  open: boolean;
+  goal: PlannerGoal | null;
+  task: PlannerTask | null;
+  onClose: () => void;
+  onApply: (items: BreakdownItem[]) => void;
+  onCopyError: (text: string) => void;
+}) {
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [steps, setSteps] = useState<BreakdownItem[]>([]);
+  const [checked, setChecked] = useState<boolean[]>([]);
+  const runRef = useRef(0);
+
+  const generate = async () => {
+    if (!goal || !task) return;
+    const runId = ++runRef.current;
+    setBusy(true);
+    setError(null);
+    setSteps([]);
+    setChecked([]);
+    try {
+      const res = await breakdownTaskWithAI({
+        goalTitle: goal.title,
+        taskTitle: task.title,
+        why: goal.why,
+        people: goalMemberNames(goal),
+      });
+      if (runRef.current !== runId) return;
+      setSteps(res);
+      setChecked(res.map(() => true));
+    } catch (err) {
+      if (runRef.current !== runId) return;
+      setError(err instanceof Error ? err.message : String(err));
+    } finally {
+      if (runRef.current === runId) setBusy(false);
+    }
+  };
+
+  useEffect(() => {
+    if (open && task) void generate();
+    else runRef.current += 1;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open, task?.id]);
+
+  if (!open || !goal || !task) return null;
+
+  const picked = steps.filter((_, i) => checked[i]);
+  const totalMinutes = picked.reduce((acc, t) => acc + t.estMinutes, 0);
+
+  return (
+    <div className={SHEET_WRAP_CLASS} style={{ paddingBottom: 'var(--keyboard-height, 0px)' }}>
+      <SheetBackdrop onClose={onClose} />
+      <div className={SHEET_PANEL_CLASS}>
+        <div className="sm:hidden flex items-center justify-center pt-2.5 pb-1">
+          <div className="w-10 h-1 rounded-full bg-tg-text-hint/30" />
+        </div>
+        <div className="grid grid-cols-3 items-center px-4 py-3 border-b border-tg-border/30 shrink-0">
+          <button
+            type="button"
+            onClick={onClose}
+            className="text-tg-blue text-sm font-normal active:opacity-70 transition-opacity text-left"
+          >
+            Cancel
+          </button>
+          <h2 className="text-tg-text font-semibold text-base text-center truncate">Break into steps</h2>
+          <span />
+        </div>
+
+        <div className="flex-1 overflow-y-auto scrollbar-hide p-4 space-y-3">
+          <p className="px-1 text-[11.5px] leading-relaxed text-tg-text-secondary">
+            <span className="font-semibold text-tg-text">{task.title}</span> — split into small,
+            startable steps.
+          </p>
+
+          {busy && (
+            <div className="py-10 flex flex-col items-center gap-2 text-xs text-tg-text-secondary">
+              <Loader2 className="w-5 h-5 animate-spin" />
+              Splitting the task…
+            </div>
+          )}
+
+          {!busy && error && (
+            <div className="rounded-2xl border border-rose-500/30 bg-rose-500/5 p-3 space-y-2">
+              <div className="flex items-center justify-between">
+                <p className="text-xs font-semibold text-rose-500">Could not split this task</p>
+                <button
+                  type="button"
+                  onClick={() => onCopyError(error)}
+                  className="flex items-center gap-1 text-[11px] font-semibold text-rose-500"
+                >
+                  <Copy className="w-3.5 h-3.5" />
+                  Copy
+                </button>
+              </div>
+              <pre className="text-[11px] leading-relaxed text-rose-500/90 whitespace-pre-wrap break-words font-mono max-h-40 overflow-y-auto">
+                {error}
+              </pre>
+              <button
+                type="button"
+                onClick={() => void generate()}
+                className="text-[11px] font-semibold text-tg-blue"
+              >
+                Try again
+              </button>
+            </div>
+          )}
+
+          {!busy && steps.length > 0 && (
+            <>
+              <div className="flex items-center justify-between px-1">
+                <span className="text-[10px] font-bold uppercase tracking-wider text-tg-text-secondary">
+                  Steps
+                </span>
+                <span className="text-[10.5px] text-tg-text-hint tabular-nums">
+                  {picked.length} selected · {formatDuration(totalMinutes)}
+                </span>
+              </div>
+              <div className="rounded-2xl bg-tg-surface border border-tg-border/40 divide-y divide-tg-border/20 overflow-hidden">
+                {steps.map((step, i) => (
+                  <button
+                    key={`${step.title}-${i}`}
+                    type="button"
+                    onClick={() =>
+                      setChecked((prev) => prev.map((v, idx) => (idx === i ? !v : v)))
+                    }
+                    className="w-full flex items-center gap-3 px-3.5 py-2.5 text-left active:bg-tg-bg-secondary/60 transition-colors"
+                  >
+                    <StepCheckbox checked={Boolean(checked[i])} />
+                    <span
+                      className={`flex-1 min-w-0 text-[12.5px] leading-snug break-words ${
+                        checked[i] ? '' : 'text-tg-text-hint line-through'
+                      }`}
+                    >
+                      {step.title}
+                    </span>
+                    <span className="text-[10.5px] text-tg-text-hint tabular-nums shrink-0">
+                      {formatDuration(step.estMinutes)}
+                    </span>
+                  </button>
+                ))}
+              </div>
+              <div className="flex items-center justify-between px-1">
+                <button
+                  type="button"
+                  onClick={() => void generate()}
+                  className="flex items-center gap-1 text-[11px] font-semibold text-tg-blue active:opacity-70"
+                >
+                  <RefreshCw className="w-3.5 h-3.5" />
+                  Regenerate
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setChecked(steps.map(() => true))}
+                  className="text-[11px] font-semibold text-tg-text-secondary active:opacity-70"
+                >
+                  Select all
+                </button>
+              </div>
+            </>
+          )}
+        </div>
+
+        <div className="border-t border-tg-border/25 p-3 shrink-0">
+          <button
+            type="button"
+            disabled={busy || picked.length === 0}
+            onClick={() => onApply(picked)}
+            className="w-full h-11 rounded-2xl bg-tg-blue text-white text-sm font-semibold disabled:opacity-40 active:scale-[0.99] transition-transform"
+          >
+            Add {picked.length} step{picked.length === 1 ? '' : 's'}
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 export default function PlannerScreen() {
   const navigate = useNavigate();
 
@@ -843,8 +1276,8 @@ export default function PlannerScreen() {
 
   const [taskDraft, setTaskDraft] = useState('');
   const [taskEst, setTaskEst] = useState(30);
-  const [aiBusy, setAiBusy] = useState(false);
-  const [aiError, setAiError] = useState<string | null>(null);
+  const [aiPlanOpen, setAiPlanOpen] = useState(false);
+  const [splitTaskId, setSplitTaskId] = useState<string | null>(null);
 
   const [detailMenuOpen, setDetailMenuOpen] = useState(false);
   const [taskComposerOpen, setTaskComposerOpen] = useState(false);
@@ -861,6 +1294,8 @@ export default function PlannerScreen() {
     setTaskComposerOpen(false);
     setUpcomingOpen(false);
     setDoneOpen(false);
+    setAiPlanOpen(false);
+    setSplitTaskId(null);
   }, [selectedId]);
   const selectedTasks = useMemo(
     () =>
@@ -877,6 +1312,21 @@ export default function PlannerScreen() {
             .sort((a, b) => `${a.date} ${a.time}`.localeCompare(`${b.date} ${b.time}`))
         : [],
     [sessions, selectedGoal]
+  );
+
+  const childrenByParent = useMemo(() => {
+    const map = new Map<string, PlannerTask[]>();
+    selectedTasks.forEach((t) => {
+      if (!t.parentId) return;
+      const arr = map.get(t.parentId) ?? [];
+      arr.push(t);
+      map.set(t.parentId, arr);
+    });
+    return map;
+  }, [selectedTasks]);
+  const splitTask = useMemo(
+    () => selectedTasks.find((t) => t.id === splitTaskId) ?? null,
+    [selectedTasks, splitTaskId]
   );
 
   const stats = useMemo(() => {
@@ -906,6 +1356,7 @@ export default function PlannerScreen() {
     const upcoming: PlannerTask[] = [];
     const done: PlannerTask[] = [];
     selectedTasks.forEach((task) => {
+      if (task.parentId) return;
       if (task.done) {
         done.push(task);
         return;
@@ -1045,29 +1496,20 @@ export default function PlannerScreen() {
     setGoalDeadline(toDateKey(d));
   };
 
-  const handleBreakdown = async (goal: PlannerGoal) => {
-    const existing = tasks.filter((t) => t.goalId === goal.id);
-    if (existing.length > 0 && !window.confirm('Replace the current task list with an AI plan?')) {
-      return;
-    }
-    setAiBusy(true);
-    setAiError(null);
-    try {
-      const result = await breakdownGoalWithAI({
-        title: goal.title,
-        why: goal.why,
-        deadline: goal.deadline,
-        people: goalMemberNames(goal),
-      });
-      removePlannerEventsForTasks(existing.map((t) => t.id));
-      replaceTasksForGoal(goal.id, result.tasks);
-      if (result.context) updateGoal(goal.id, { context: result.context });
-      toast(`${result.tasks.length} tasks${result.context ? ' + context' : ''} generated`, 'success');
-    } catch (err) {
-      setAiError(err instanceof Error ? err.message : String(err));
-    } finally {
-      setAiBusy(false);
-    }
+  const handleApplyAiPlan = (items: BreakdownItem[], context: string) => {
+    if (!selectedGoal) return;
+    const existing = tasks.filter((t) => t.goalId === selectedGoal.id);
+    removePlannerEventsForTasks(existing.map((t) => t.id));
+    replaceTasksForGoal(selectedGoal.id, items);
+    if (context) updateGoal(selectedGoal.id, { context });
+    setAiPlanOpen(false);
+    toast(`${items.length} tasks${context ? ' + context' : ''} generated`, 'success');
+  };
+
+  const handleApplySplit = (task: PlannerTask, items: BreakdownItem[]) => {
+    items.forEach((it) => addTask(task.goalId, it.title, it.estMinutes, task.id));
+    setSplitTaskId(null);
+    toast(`${items.length} step${items.length === 1 ? '' : 's'} added`, 'success');
   };
 
   const handleAddTask = (goal: PlannerGoal) => {
@@ -1128,8 +1570,30 @@ export default function PlannerScreen() {
     }
   };
 
-  const copyAiError = () => {
-    if (aiError) void copyText(aiError);
+  const handleExportSheets = async (goal: PlannerGoal) => {
+    const goalTasks = tasks.filter((t) => t.goalId === goal.id);
+    if (goalTasks.length === 0) {
+      toast('Add or generate tasks first', 'error');
+      return;
+    }
+    const goalSessions = sessions.filter((s) => s.goalId === goal.id);
+    const result = await exportPlannerXlsx(goal, goalTasks, goalSessions);
+    if (result === 'shared') toast('Plan shared', 'success');
+    else if (result === 'downloaded') toast('Saved — open the file in Google Sheets', 'success');
+    else if (result === 'failed') toast('Export failed — try copying the table instead', 'error');
+  };
+
+  const handleCopySheets = async (goal: PlannerGoal) => {
+    const goalTasks = tasks.filter((t) => t.goalId === goal.id);
+    if (goalTasks.length === 0) {
+      toast('Add or generate tasks first', 'error');
+      return;
+    }
+    const ok = await copyPlannerTsv(goalTasks, sessions.filter((s) => s.goalId === goal.id));
+    toast(
+      ok ? 'Table copied — paste into a Google Sheet' : 'Copy failed — try the file export',
+      ok ? 'success' : 'error'
+    );
   };
 
   const partnerLine = (goal: PlannerGoal) => {
@@ -1137,48 +1601,81 @@ export default function PlannerScreen() {
     return names.length > 0 ? `with ${names.join(', ')}` : 'Just you';
   };
 
-  const renderTaskRow = (task: PlannerTask) => {
+  const renderTaskRow = (task: PlannerTask, isChild = false) => {
     const taskSessions = selectedSessions.filter((s) => s.taskId === task.id);
     const next = taskSessions[0];
+    const children = isChild ? [] : childrenByParent.get(task.id) ?? [];
+    const openChildren = children.filter((c) => !c.done).length;
     return (
-      <div key={task.id} className="flex items-center gap-3 px-4 py-3">
-        <button
-          type="button"
-          onClick={() => handleToggleTask(task)}
-          aria-label={task.done ? 'Mark task not done' : 'Mark task done'}
-          className={`w-[22px] h-[22px] rounded-full border flex items-center justify-center shrink-0 transition-colors ${
-            task.done ? 'bg-tg-blue border-tg-blue text-white' : 'border-tg-border/50 text-transparent'
+      <div key={task.id}>
+        <div
+          className={`relative flex items-center gap-3 ${
+            isChild ? 'pl-10 pr-4 py-2.5' : 'px-4 py-3'
           }`}
         >
-          <Check className="w-3 h-3" />
-        </button>
-        <div className="min-w-0 flex-1">
-          <p
-            className={`text-[13px] font-medium leading-snug break-words ${
-              task.done ? 'line-through text-tg-text-hint' : ''
+          {isChild && (
+            <span
+              className="absolute left-[20px] top-0 bottom-0 w-px bg-tg-border/30"
+              aria-hidden="true"
+            />
+          )}
+          <button
+            type="button"
+            onClick={() => handleToggleTask(task)}
+            aria-label={task.done ? 'Mark task not done' : 'Mark task done'}
+            className={`w-[22px] h-[22px] rounded-full border flex items-center justify-center shrink-0 transition-colors ${
+              task.done ? 'bg-tg-blue border-tg-blue text-white' : 'border-tg-border/50 text-transparent'
             }`}
           >
-            {task.title}
-          </p>
-          <p className="mt-0.5 text-[10.5px] text-tg-text-hint flex items-center gap-2 flex-wrap">
-            <span>{formatDuration(task.estMinutes)}</span>
-            {next && (
-              <span className="flex items-center gap-0.5 text-tg-blue">
-                <Clock className="w-3 h-3" />
-                {formatSessionDate(next.date)} {next.time}
-                {taskSessions.length > 1 ? ` +${taskSessions.length - 1}` : ''}
+            <Check className="w-3 h-3" />
+          </button>
+          <div className="min-w-0 flex-1">
+            <p
+              className={`font-medium leading-snug break-words ${
+                isChild ? 'text-[12.5px]' : 'text-[13px]'
+              } ${task.done ? 'line-through text-tg-text-hint' : ''}`}
+            >
+              {task.title}
+            </p>
+            <p className="mt-0.5 text-[10.5px] text-tg-text-hint flex items-center gap-2 flex-wrap">
+              <span>{formatDuration(task.estMinutes)}</span>
+              {next && (
+                <span className="flex items-center gap-0.5 text-tg-blue">
+                  <Clock className="w-3 h-3" />
+                  {formatSessionDate(next.date)} {next.time}
+                  {taskSessions.length > 1 ? ` +${taskSessions.length - 1}` : ''}
+                </span>
+              )}
+            </p>
+            {!isChild && children.length > 0 && (
+              <span className="mt-1 inline-flex items-center gap-1 text-[10px] font-medium text-tg-blue">
+                <Bot className="w-3 h-3" />
+                {openChildren > 0
+                  ? `${openChildren} of ${children.length} steps open`
+                  : `${children.length} steps done`}
               </span>
             )}
-          </p>
+            {!isChild && !task.done && children.length === 0 && (
+              <button
+                type="button"
+                onClick={() => setSplitTaskId(task.id)}
+                className="mt-1 inline-flex items-center gap-1 text-[10px] font-medium text-tg-blue active:opacity-70"
+              >
+                <Bot className="w-3 h-3" />
+                Break into steps
+              </button>
+            )}
+          </div>
+          <button
+            type="button"
+            onClick={() => handleRemoveTask(task)}
+            className="w-7 h-7 rounded-lg text-tg-text-hint hover:text-rose-500 flex items-center justify-center shrink-0"
+            aria-label={isChild ? 'Remove step' : 'Remove task'}
+          >
+            <Trash2 className="w-3.5 h-3.5" />
+          </button>
         </div>
-        <button
-          type="button"
-          onClick={() => handleRemoveTask(task)}
-          className="w-7 h-7 rounded-lg text-tg-text-hint hover:text-rose-500 flex items-center justify-center shrink-0"
-          aria-label="Remove task"
-        >
-          <Trash2 className="w-3.5 h-3.5" />
-        </button>
+        {children.map((child) => renderTaskRow(child, true))}
       </div>
     );
   };
@@ -1594,12 +2091,11 @@ export default function PlannerScreen() {
             <div className="space-y-2">
               <button
                 type="button"
-                onClick={() => handleBreakdown(selectedGoal)}
-                disabled={aiBusy}
-                className="w-full h-11 rounded-2xl bg-tg-blue text-white text-sm font-semibold flex items-center justify-center gap-2 active:scale-[0.99] transition-transform disabled:opacity-50"
+                onClick={() => setAiPlanOpen(true)}
+                className="w-full h-11 rounded-2xl bg-tg-blue text-white text-sm font-semibold flex items-center justify-center gap-2 active:scale-[0.99] transition-transform"
               >
-                {aiBusy ? <Loader2 className="w-4 h-4 animate-spin" /> : <Bot className="w-4 h-4" />}
-                {aiBusy ? 'Planning…' : 'AI plan'}
+                <Bot className="w-4 h-4" />
+                AI plan
               </button>
               <div className="flex items-center gap-2">
                 <button
@@ -1632,25 +2128,6 @@ export default function PlannerScreen() {
                 <p className="text-xs leading-relaxed text-tg-text-secondary whitespace-pre-wrap">
                   {selectedGoal.context}
                 </p>
-              </div>
-            )}
-
-            {aiError && (
-              <div className="rounded-[26px] border border-rose-500/30 bg-rose-500/5 p-3.5 space-y-2">
-                <div className="flex items-center justify-between">
-                  <p className="text-xs font-semibold text-rose-500">AI plan failed</p>
-                  <button
-                    type="button"
-                    onClick={copyAiError}
-                    className="flex items-center gap-1 text-[11px] font-semibold text-rose-500"
-                  >
-                    <Copy className="w-3.5 h-3.5" />
-                    Copy
-                  </button>
-                </div>
-                <pre className="text-[11px] leading-relaxed text-rose-500/90 whitespace-pre-wrap break-words font-mono">
-                  {aiError}
-                </pre>
               </div>
             )}
 
@@ -1924,6 +2401,28 @@ export default function PlannerScreen() {
               <Pencil className="w-4 h-4 text-tg-text-secondary" />
               Edit goal
             </button>
+            <button
+              type="button"
+              onClick={() => {
+                setDetailMenuOpen(false);
+                void handleExportSheets(selectedGoal);
+              }}
+              className="w-full flex items-center gap-3 px-4 py-3.5 text-sm font-medium active:bg-tg-surface transition-colors border-t border-tg-border/20"
+            >
+              <FileSpreadsheet className="w-4 h-4 text-tg-text-secondary" />
+              Export to Google Sheets
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setDetailMenuOpen(false);
+                void handleCopySheets(selectedGoal);
+              }}
+              className="w-full flex items-center gap-3 px-4 py-3.5 text-sm font-medium active:bg-tg-surface transition-colors border-t border-tg-border/20"
+            >
+              <Copy className="w-4 h-4 text-tg-text-secondary" />
+              Copy table for Sheets
+            </button>
             {selectedSessions.length > 0 && (
               <button
                 type="button"
@@ -1980,6 +2479,26 @@ export default function PlannerScreen() {
           onSave={() => handleSaveEdit(selectedGoal)}
         />
       )}
+
+      <AiPlanSheet
+        open={aiPlanOpen}
+        goal={selectedGoal}
+        existingCount={selectedTasks.length}
+        onClose={() => setAiPlanOpen(false)}
+        onApply={handleApplyAiPlan}
+        onCopyError={(text) => void copyText(text)}
+      />
+
+      <TaskSplitSheet
+        open={Boolean(splitTask)}
+        goal={selectedGoal}
+        task={splitTask}
+        onClose={() => setSplitTaskId(null)}
+        onApply={(items) => {
+          if (splitTask) handleApplySplit(splitTask, items);
+        }}
+        onCopyError={(text) => void copyText(text)}
+      />
     </div>
   );
 }

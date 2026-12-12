@@ -32,6 +32,7 @@ export interface PlannerTask {
   done: boolean;
   completedAt?: number;
   order: number;
+  parentId?: string;
 }
 
 export interface PlannerSession {
@@ -89,7 +90,7 @@ interface PlannerState {
   ) => void;
   removeGoal: (id: string) => void;
 
-  addTask: (goalId: string, title: string, estMinutes: number) => PlannerTask;
+  addTask: (goalId: string, title: string, estMinutes: number, parentId?: string) => PlannerTask;
   toggleTask: (id: string) => void;
   removeTask: (id: string) => void;
   replaceTasksForGoal: (goalId: string, items: Array<{ title: string; estMinutes: number }>) => void;
@@ -141,7 +142,7 @@ export const usePlannerStore = create<PlannerState>()(
           sessions: s.sessions.filter((x) => x.goalId !== id),
         })),
 
-      addTask: (goalId, title, estMinutes) => {
+      addTask: (goalId, title, estMinutes, parentId) => {
         const task: PlannerTask = {
           id: uid('task'),
           goalId,
@@ -149,6 +150,7 @@ export const usePlannerStore = create<PlannerState>()(
           estMinutes,
           done: false,
           order: Date.now(),
+          parentId,
         };
         set((s) => ({ tasks: [...s.tasks, task] }));
         return task;
@@ -165,7 +167,7 @@ export const usePlannerStore = create<PlannerState>()(
 
       removeTask: (id) =>
         set((s) => ({
-          tasks: s.tasks.filter((t) => t.id !== id),
+          tasks: s.tasks.filter((t) => t.id !== id && t.parentId !== id),
           sessions: s.sessions.filter((x) => x.taskId !== id),
         })),
 

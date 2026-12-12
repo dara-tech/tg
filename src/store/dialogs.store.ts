@@ -104,6 +104,51 @@ function sortDialogs(dialogs: NormalizedDialog[]): NormalizedDialog[] {
   });
 }
 
+function sameRefValue(a: unknown, b: unknown): boolean {
+  if (a === b) return true;
+  if (a === undefined || b === undefined || a === null || b === null) return false;
+  return JSON.stringify(a) === JSON.stringify(b);
+}
+
+/** Compares every NormalizedDialog field so unchanged rows keep their object identity. */
+function sameDialog(a: NormalizedDialog, b: NormalizedDialog): boolean {
+  return (
+    a.id === b.id &&
+    a.title === b.title &&
+    a.avatarColor === b.avatarColor &&
+    a.avatarLetters === b.avatarLetters &&
+    a.lastMessage === b.lastMessage &&
+    a.lastMessageOut === b.lastMessageOut &&
+    a.lastMessageRead === b.lastMessageRead &&
+    a.lastMessageDate === b.lastMessageDate &&
+    a.unreadCount === b.unreadCount &&
+    a.isPinned === b.isPinned &&
+    a.isMuted === b.isMuted &&
+    a.isOnline === b.isOnline &&
+    a.peerType === b.peerType &&
+    a.isForum === b.isForum &&
+    a.peerId === b.peerId &&
+    a.accessHash === b.accessHash &&
+    a.readOutboxMaxId === b.readOutboxMaxId &&
+    a.readInboxMaxId === b.readInboxMaxId &&
+    a.hasPhoto === b.hasPhoto &&
+    a.photoId === b.photoId &&
+    a.dcId === b.dcId &&
+    a.topMessageId === b.topMessageId &&
+    a.isSavedMessages === b.isSavedMessages &&
+    a.isBroadcast === b.isBroadcast &&
+    a.isMegagroup === b.isMegagroup &&
+    a.isCreator === b.isCreator &&
+    a.isAdmin === b.isAdmin &&
+    a.isLeft === b.isLeft &&
+    a.avatarUrl === b.avatarUrl &&
+    a.isAiChat === b.isAiChat &&
+    a.aiPersonaId === b.aiPersonaId &&
+    sameRefValue(a.lastMessageMedia, b.lastMessageMedia) &&
+    sameRefValue(a.permissions, b.permissions)
+  );
+}
+
 export const useDialogsStore = create<DialogsState>()(
   persist(
     (set) => ({
@@ -134,10 +179,20 @@ export const useDialogsStore = create<DialogsState>()(
 
       mergeDialogs: (fresh) => set(s => {
         const map = new Map(s.dialogs.map(d => [d.id, d]));
+        let changed = false;
         for (const f of fresh) {
           const existing = map.get(f.id);
-          map.set(f.id, existing ? { ...existing, ...f } : f);
+          if (!existing) {
+            map.set(f.id, f);
+            changed = true;
+            continue;
+          }
+          if (sameDialog(existing, f)) continue;
+          map.set(f.id, { ...existing, ...f });
+          changed = true;
         }
+        // Nothing new: keep the same array reference so subscribers don't re-render.
+        if (!changed) return { lastFetchedAt: Date.now() };
         return {
           dialogs: sortDialogs([...map.values()]),
           lastFetchedAt: Date.now(),
@@ -148,22 +203,47 @@ export const useDialogsStore = create<DialogsState>()(
       setLoadingMore: (isLoadingMore) => set({ isLoadingMore }),
       setHasMore: (hasMore) => set({ hasMore }),
 
-      updateUnread: (id, count) => set(s => ({
-        dialogs: s.dialogs.map(d => d.id === id ? { ...d, unreadCount: count } : d),
-      })),
-
-      updateLastMessage: (id, msg, date, out = true, read = false, media) => set(s => {
-        const updated = s.dialogs.map(d =>
-          d.id === id
-            ? { ...d, lastMessage: msg, lastMessageDate: date, lastMessageOut: out, lastMessageRead: read, lastMessageMedia: media }
-            : d
-        );
-        return { dialogs: sortDialogs(updated) };
+      updateUnread: (id, count) => set(s => {
+        const idx = s.dialogs.findIndex(d => d.id === id);
+        if (idx === -1 || s.dialogs[idx].unreadCount === count) return s;
+        const dialogs = [...s.dialogs];
+        dialogs[idx] = { ...dialogs[idx], unreadCount: count };
+        return { dialogs };
       }),
 
-      updateDialogMeta: (id, patch) => set(s => ({
-        dialogs: s.dialogs.map(d => d.id === id ? { ...d, ...patch } : d),
-      })),
+      updateLastMessage: (id, msg, date, out = true, read = false, media) => set(s => {
+        const idx = s.dialogs.findIndex(d => d.id === id);
+        if (idx === -1) return s;
+        const d = s.dialogs[idx];
+        const unchanged =
+          d.lastMessage === msg &&
+          d.lastMessageDate === date &&
+          Boolean(d.lastMessageOut) === out &&
+          Boolean(d.lastMessageRead) === read &&
+          sameRefValue(d.lastMessageMedia, media);
+        if (unchanged) return s;
+        const dialogs = [...s.dialogs];
+        dialogs[idx] = {
+          ...d,
+          lastMessage: msg,
+          lastMessageDate: date,
+          lastMessageOut: out,
+          lastMessageRead: read,
+          lastMessageMedia: media,
+        };
+        return { dialogs: sortDialogs(dialogs) };
+      }),
+
+      updateDialogMeta: (id, patch) => set(s => {
+        const idx = s.dialogs.findIndex(d => d.id === id);
+        if (idx === -1) return s;
+        const d = s.dialogs[idx];
+        const keys = Object.keys(patch) as Array<keyof NormalizedDialog>;
+        if (keys.every(k => sameRefValue(d[k], patch[k]))) return s;
+        const dialogs = [...s.dialogs];
+        dialogs[idx] = { ...d, ...patch };
+        return { dialogs };
+      }),
 
       upsertDialog: (dialog) => set(s => {
         const idx = s.dialogs.findIndex(d => d.id === dialog.id);

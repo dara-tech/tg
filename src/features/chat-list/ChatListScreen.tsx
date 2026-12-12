@@ -3,7 +3,7 @@ import { ChannelsService } from '@/services/channels.service';
 import { call as mtprotoCall } from '@/core/telegram/mtproto.client';
 
 const forumPreviewCache = new Map<string, string[]>();
-import { useState, useEffect, useRef, useCallback, useMemo } from 'react';
+import { useState, useEffect, useRef, useCallback, useMemo, memo } from 'react';
 import { useRouter } from 'next/navigation';
 import clsx from 'clsx';
 import {
@@ -308,31 +308,34 @@ export default function ChatListScreen() {
   } | undefined>(undefined);
   const previewScrollRef = useRef<HTMLDivElement | null>(null);
   const myUserId = useAuthStore((s) => s.userId);
-  const {
-    dialogs,
-    isLoading,
-    isLoadingMore,
-    hasMore,
-    lastFetchedAt,
-    setDialogs,
-    appendDialogs,
-    mergeDialogs,
-    setLoading,
-    setLoadingMore,
-    setHasMore,
-    updateUnread,
-    updateLastMessage,
-  } = useDialogsStore();
-  const [initialized, setInitialized] = useState(() => dialogs.length > 0 || lastFetchedAt > 0);
+  const dialogs = useDialogsStore((s) => s.dialogs);
+  const isLoading = useDialogsStore((s) => s.isLoading);
+  const isLoadingMore = useDialogsStore((s) => s.isLoadingMore);
+  const hasMore = useDialogsStore((s) => s.hasMore);
+  const setDialogs = useDialogsStore((s) => s.setDialogs);
+  const appendDialogs = useDialogsStore((s) => s.appendDialogs);
+  const mergeDialogs = useDialogsStore((s) => s.mergeDialogs);
+  const setLoading = useDialogsStore((s) => s.setLoading);
+  const setLoadingMore = useDialogsStore((s) => s.setLoadingMore);
+  const setHasMore = useDialogsStore((s) => s.setHasMore);
+  const updateUnread = useDialogsStore((s) => s.updateUnread);
+  const updateLastMessage = useDialogsStore((s) => s.updateLastMessage);
+  const [initialized, setInitialized] = useState(() => {
+    const s = useDialogsStore.getState();
+    return s.dialogs.length > 0 || s.lastFetchedAt > 0;
+  });
   // Track whether a fresh fetch is in-flight (separate from isLoading to avoid skeleton flash on stale-while-revalidate)
   const fetchingRef = useRef(false);
   const loadingMoreRef = useRef(false);
   const sentinelRef = useRef<HTMLDivElement | null>(null);
 
+  const prefetchedKeyRef = useRef('');
   useEffect(() => {
-    dialogs.slice(0, 6).forEach((d) => {
-      router.prefetch(`/chat/${d.id}`);
-    });
+    const top = dialogs.slice(0, 6);
+    const key = top.map((d) => d.id).join(',');
+    if (!key || key === prefetchedKeyRef.current) return;
+    prefetchedKeyRef.current = key;
+    for (const d of top) router.prefetch(`/chat/${d.id}`);
   }, [dialogs, router]);
 
   useEffect(() => {
@@ -585,18 +588,20 @@ export default function ChatListScreen() {
     return () => clearInterval(iv);
   }, [loadDialogs]);
 
-  const filtered = dialogs.filter((d) => {
-    const matchesTab =
-      tab === 'all'      ? true :
-      tab === 'personal' ? d.peerType === 'user' :
-      tab === 'groups'   ? (d.peerType === 'chat' || Boolean(d.isMegagroup)) :
-      tab === 'channels' ? (d.peerType === 'channel' || Boolean(d.isBroadcast)) :
-      d.unreadCount > 0;
-    if (!matchesTab) return false;
-    if (!searchQuery.trim()) return true;
-    const q = searchQuery.toLowerCase();
-    return d.title.toLowerCase().includes(q) || d.lastMessage.toLowerCase().includes(q);
-  });
+  const filtered = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    return dialogs.filter((d) => {
+      const matchesTab =
+        tab === 'all'      ? true :
+        tab === 'personal' ? d.peerType === 'user' :
+        tab === 'groups'   ? (d.peerType === 'chat' || Boolean(d.isMegagroup)) :
+        tab === 'channels' ? (d.peerType === 'channel' || Boolean(d.isBroadcast)) :
+        d.unreadCount > 0;
+      if (!matchesTab) return false;
+      if (!q) return true;
+      return d.title.toLowerCase().includes(q) || d.lastMessage.toLowerCase().includes(q);
+    });
+  }, [dialogs, tab, searchQuery]);
 
   const tabCounts = useMemo(() => ({
     personal: dialogs.filter((d) => d.peerType === 'user' && d.unreadCount > 0).length,
@@ -610,9 +615,38 @@ export default function ChatListScreen() {
     [myStories, stories]
   );
 
-  const toggleSelect = (id: string) => {
+  const toggleSelect = useCallback((id: string) => {
     setSelectedIds((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]));
-  };
+  }, []);
+
+  const openDialogFromRow = useCallback(
+    (dialog: RealDialogItem) => {
+      if (editMode) toggleSelect(dialog.id);
+      else router.push(`/chat/${dialog.id}`);
+    },
+    [editMode, toggleSelect, router]
+  );
+
+  const prefetchFromRow = useCallback(
+    (dialog: RealDialogItem) => {
+      router.prefetch(`/chat/${dialog.id}`);
+      if (isMTProtoConfigured() && getCachedMessages(dialog.id).length === 0) {
+        fetchRealHistory(dialog.id, dialog.accessHash || '0', 10, dialog.readOutboxMaxId ?? 0)
+          .then((msgs) => {
+            if (msgs.length > 0) setCachedMessages(dialog.id, msgs);
+          })
+          .catch(() => {});
+      }
+    },
+    [router]
+  );
+
+  const longPressFromRow = useCallback(
+    (dialog: RealDialogItem) => {
+      if (!editMode) openPreview(dialog);
+    },
+    [editMode, openPreview]
+  );
 
   return (
     <div className="flex flex-col h-full min-h-0 bg-tg-bg relative">
@@ -841,21 +875,9 @@ export default function ChatListScreen() {
                   isSaved={Boolean(dialog.isSavedMessages || (myUserId && dialog.peerId === myUserId))}
                   editMode={editMode}
                   selected={selectedIds.includes(dialog.id)}
-                  onClick={() => {
-                    if (editMode) toggleSelect(dialog.id);
-                    else router.push(`/chat/${dialog.id}`);
-                  }}
-                  onPrefetch={() => {
-                    router.prefetch(`/chat/${dialog.id}`);
-                    if (isMTProtoConfigured() && getCachedMessages(dialog.id).length === 0) {
-                      fetchRealHistory(dialog.id, dialog.accessHash || '0', 10, dialog.readOutboxMaxId ?? 0)
-                        .then((msgs) => {
-                          if (msgs.length > 0) setCachedMessages(dialog.id, msgs);
-                        })
-                        .catch(() => {});
-                    }
-                  }}
-                  onLongPress={() => { if (!editMode) openPreview(dialog); }}
+                  onOpen={openDialogFromRow}
+                  onPrefetch={prefetchFromRow}
+                  onLongPress={longPressFromRow}
                   highlightColor={chatHighlights[dialog.id]}
                 />
                 {idx < filtered.length - 1 && (
@@ -1432,12 +1454,12 @@ function renderDialogLastMessage(text: string | null | undefined, unreadCount: n
   );
 }
 
-function DialogRow({
+const DialogRow = memo(function DialogRow({
   dialog,
   isSaved = false,
   editMode = false,
   selected = false,
-  onClick,
+  onOpen,
   onPrefetch,
   onLongPress,
   highlightColor,
@@ -1446,9 +1468,9 @@ function DialogRow({
   isSaved?: boolean;
   editMode?: boolean;
   selected?: boolean;
-  onClick: () => void;
-  onPrefetch?: () => void;
-  onLongPress: () => void;
+  onOpen: (dialog: RealDialogItem) => void;
+  onPrefetch?: (dialog: RealDialogItem) => void;
+  onLongPress: (dialog: RealDialogItem) => void;
   highlightColor?: string;
 }) {
   const [isExpanded, setIsExpanded] = useState(false);
@@ -1479,6 +1501,11 @@ function DialogRow({
   }, [dialog.id, dialog.isForum, dialog.peerId, dialog.accessHash]);
   const time = formatDialogTime(dialog.lastMessageDate);
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const prefetchTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const clearRowTimers = () => {
+    if (timerRef.current) clearTimeout(timerRef.current);
+    if (prefetchTimerRef.current) clearTimeout(prefetchTimerRef.current);
+  };
   const displayTitle = isSaved ? 'Saved Messages' : dialog.title;
   const lastMsgStr = typeof dialog.lastMessage === 'string' ? dialog.lastMessage : '';
   const hasExpandable = Boolean(lastMsgStr.trim()) || Boolean(dialog.lastMessageMedia);
@@ -1499,19 +1526,24 @@ function DialogRow({
             }
           : undefined
       }
-      onClick={onClick}
+      onClick={() => onOpen(dialog)}
       onKeyDown={(e) => {
         if (e.key === 'Enter' || e.key === ' ') {
           e.preventDefault();
-          onClick();
+          onOpen(dialog);
         }
       }}
-      onMouseEnter={onPrefetch}
-      onContextMenu={(e) => { e.preventDefault(); onLongPress(); }}
-      onTouchStart={() => { onPrefetch?.(); timerRef.current = setTimeout(onLongPress, 450); }}
-      onTouchEnd={() => { if (timerRef.current) clearTimeout(timerRef.current); }}
-      onTouchMove={() => { if (timerRef.current) clearTimeout(timerRef.current); }}
-      className="w-full flex items-start gap-3 px-4 py-2.5 active:bg-tg-surface/60 transition-colors relative overflow-hidden text-left cursor-pointer select-none"
+      onMouseEnter={() => onPrefetch?.(dialog)}
+      onContextMenu={(e) => { e.preventDefault(); onLongPress(dialog); }}
+      onTouchStart={() => {
+        clearRowTimers();
+        // Defer prefetch so scrolling gestures don't trigger route chunks + history RPCs.
+        prefetchTimerRef.current = setTimeout(() => onPrefetch?.(dialog), 250);
+        timerRef.current = setTimeout(() => onLongPress(dialog), 450);
+      }}
+      onTouchEnd={clearRowTimers}
+      onTouchMove={clearRowTimers}
+      className="dialog-row w-full flex items-start gap-3 px-4 py-2.5 active:bg-tg-surface/60 transition-colors relative overflow-hidden text-left cursor-pointer select-none"
     >
       {isImageHighlight && (
         <div
@@ -1646,4 +1678,4 @@ function DialogRow({
       </div>
     </div>
   );
-}
+});

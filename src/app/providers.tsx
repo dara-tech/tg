@@ -37,6 +37,7 @@ export function Providers({ children }: { children: React.ReactNode }) {
       safeTheme === 'manga' ? '#FFFFFF' :
       safeTheme === 'bento' ? '#09090B' :
       safeTheme === 'cyber' ? '#0A0B0D' :
+      safeTheme === 'liquid' ? '#06080B' :
       safeTheme === 'dark' ? '#0F172A' :
       '#000000';
 
@@ -80,6 +81,14 @@ export function Providers({ children }: { children: React.ReactNode }) {
       root.style.setProperty('--tg-blue-dark-rgb', '56 189 248');
       root.style.setProperty('--tg-bubble', '#0369A1');
       root.style.setProperty('--tg-bubble-rgb', '3 105 161');
+    } else if (safeTheme === 'liquid') {
+      // Liquid Glass: native iOS system tint, translucent bubble handled in CSS
+      root.style.setProperty('--tg-blue', '#0A84FF');
+      root.style.setProperty('--tg-blue-rgb', '10 132 255');
+      root.style.setProperty('--tg-blue-dark', '#0071E3');
+      root.style.setProperty('--tg-blue-dark-rgb', '0 113 227');
+      root.style.setProperty('--tg-bubble', '#0A84FF');
+      root.style.setProperty('--tg-bubble-rgb', '10 132 255');
     } else {
       const colors = ACCENT_COLORS[accent] ?? ACCENT_COLORS.purple;
       root.style.setProperty('--tg-blue', colors.primary);

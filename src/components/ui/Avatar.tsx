@@ -9,7 +9,7 @@ interface AvatarProps {
   src?: string;
   letters?: string;
   color?: string;
-  size?: 'xs' | 'sm' | 'md' | 'lg' | 'xl';
+  size?: 'xs' | 'sm' | 'md' | 'list' | 'lg' | 'xl';
   online?: boolean;
   isSavedMessages?: boolean;
   className?: string;
@@ -22,9 +22,9 @@ interface AvatarProps {
   dcId?: number;
 }
 
-const sizes = { xs: 'w-7 h-7 text-[11px]', sm: 'w-9 h-9 text-sm', md: 'w-11 h-11 text-base', lg: 'w-14 h-14 text-xl', xl: 'w-20 h-20 text-2xl' };
+const sizes = { xs: 'w-7 h-7 text-[11px]', sm: 'w-9 h-9 text-sm', md: 'w-11 h-11 text-base', list: 'w-[52px] h-[52px] text-[19px]', lg: 'w-14 h-14 text-xl', xl: 'w-20 h-20 text-2xl' };
 
-const bookmarkSizes = { xs: 'w-3.5 h-3.5', sm: 'w-4 h-4', md: 'w-5 h-5', lg: 'w-6 h-6', xl: 'w-9 h-9' };
+const bookmarkSizes = { xs: 'w-3.5 h-3.5', sm: 'w-4 h-4', md: 'w-5 h-5', list: 'w-5 h-5', lg: 'w-6 h-6', xl: 'w-9 h-9' };
 
 export function Avatar({
   chatId,

@@ -661,7 +661,7 @@ export default function ChatListScreen() {
         onLongPress={longPressFromRow}
         highlightColor={chatHighlights[dialog.id]}
       />
-      {showDivider && <div className="ml-[84px] border-b border-tg-border/60" />}
+      {showDivider && <div className="ml-20 border-b border-tg-border/60" />}
     </div>
   );
 
@@ -869,7 +869,7 @@ export default function ChatListScreen() {
                   {t.count > 0 && (
                     <span
                       className={`inline-flex items-center justify-center min-w-[18px] h-[18px] px-1.5 rounded-full text-[10px] font-bold leading-none tabular-nums transition-colors ${
-                        active ? 'bg-tg-blue text-white' : 'bg-tg-blue/15 text-tg-blue/90'
+                        active ? 'bg-tg-blue text-white' : 'bg-tg-surface text-tg-text-secondary'
                       }`}
                     >
                       {t.count > 99 ? '99+' : t.count}
@@ -1631,7 +1631,7 @@ const DialogRow = memo(function DialogRow({
           color={dialog.avatarColor}
           online={dialog.isOnline}
           isSavedMessages={isSaved}
-          size="lg"
+          size="list"
           roundedClass={dialog.isForum ? 'rounded-xl' : 'rounded-full'}
           peerType={dialog.peerType}
           peerId={dialog.peerId}

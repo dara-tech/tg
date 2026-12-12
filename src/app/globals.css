@@ -1092,7 +1092,7 @@ body > div {
 /* Skips layout/paint for chat rows far outside the viewport during scroll. */
 .dialog-row {
   content-visibility: auto;
-  contain-intrinsic-size: auto 80px;
+  contain-intrinsic-size: auto 72px;
 }
 
 * {

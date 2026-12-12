@@ -615,6 +615,56 @@ export default function ChatListScreen() {
     [myStories, stories]
   );
 
+  const sections = useMemo(() => {
+    if (searchQuery.trim()) return [];
+    const startOfDay = (date: Date) => {
+      const d = new Date(date);
+      d.setHours(0, 0, 0, 0);
+      return d.getTime();
+    };
+    const dayMs = 86_400_000;
+    const todayStart = startOfDay(new Date());
+    const nowYear = new Date().getFullYear();
+    const out: Array<{ key: string; label: string; items: RealDialogItem[] }> = [];
+    for (const d of filtered) {
+      let key: string;
+      let label: string;
+      if (d.isPinned) {
+        key = 'pinned';
+        label = 'Pinned';
+      } else {
+        const when = new Date(d.lastMessageDate * 1000);
+        const start = startOfDay(when);
+        const diffDays = Math.round((todayStart - start) / dayMs);
+        key = `day_${start}`;
+        if (diffDays <= 0) label = 'Today';
+        else if (diffDays === 1) label = 'Yesterday';
+        else if (diffDays < 7) label = format(when, 'EEEE');
+        else label = format(when, when.getFullYear() === nowYear ? 'MMM d' : 'MMM d, yyyy');
+      }
+      const last = out[out.length - 1];
+      if (last && last.key === key) last.items.push(d);
+      else out.push({ key, label, items: [d] });
+    }
+    return out;
+  }, [filtered, searchQuery]);
+
+  const renderDialogRow = (dialog: RealDialogItem, showDivider: boolean) => (
+    <div key={dialog.id}>
+      <DialogRow
+        dialog={dialog}
+        isSaved={Boolean(dialog.isSavedMessages || (myUserId && dialog.peerId === myUserId))}
+        editMode={editMode}
+        selected={selectedIds.includes(dialog.id)}
+        onOpen={openDialogFromRow}
+        onPrefetch={prefetchFromRow}
+        onLongPress={longPressFromRow}
+        highlightColor={chatHighlights[dialog.id]}
+      />
+      {showDivider && <div className="ml-[84px] border-b border-tg-border/60" />}
+    </div>
+  );
+
   const toggleSelect = useCallback((id: string) => {
     setSelectedIds((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]));
   }, []);
@@ -672,7 +722,7 @@ export default function ChatListScreen() {
               type="button"
               onClick={() => setStoriesExpanded((v) => !v)}
               className="pointer-events-auto flex items-center gap-2 px-2 py-1 rounded-full active:scale-95 transition-transform max-w-full truncate"
-              aria-label="Toggle stories and search"
+              aria-label="Toggle stories"
             >
               {!storiesExpanded && headerAvatars.length > 0 && (
                 <div className="flex items-center -space-x-2 shrink-0">
@@ -736,7 +786,35 @@ export default function ChatListScreen() {
           </div>
         </div>
 
-        {/* ── Expandable Stories + Search Drawer (toggled by tapping header) ── */}
+        {/* ── Always-visible search ── */}
+        <div className="relative flex items-center mb-2.5">
+          <div className="w-full h-9 rounded-full bg-tg-surface px-3.5 flex items-center gap-2 border border-tg-border/60">
+            <Search className="w-4 h-4 text-tg-text-hint shrink-0" />
+            <input
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter' && searchQuery.trim()) {
+                  router.push('/search');
+                }
+              }}
+              placeholder="Search"
+              className="w-full bg-transparent text-sm text-tg-text placeholder:text-tg-text-hint focus:outline-none"
+            />
+            {searchQuery && (
+              <button
+                type="button"
+                onClick={() => setSearchQuery('')}
+                className="text-tg-text-hint hover:text-tg-text p-0.5"
+                aria-label="Clear search"
+              >
+                <X className="w-3.5 h-3.5" />
+              </button>
+            )}
+          </div>
+        </div>
+
+        {/* ── Expandable Stories drawer (toggled by tapping the header title) ── */}
         <div
           className={`overflow-hidden transition-all duration-300 ease-out ${
             storiesExpanded ? 'max-h-[190px] opacity-100 mb-2.5' : 'max-h-0 opacity-0'
@@ -764,32 +842,6 @@ export default function ChatListScreen() {
               });
             }}
           />
-
-          <div className="mt-1 relative flex items-center">
-            <div className="w-full h-9 rounded-full bg-tg-surface px-3.5 flex items-center gap-2 border border-tg-border/60">
-              <Search className="w-4 h-4 text-tg-text-hint shrink-0" />
-              <input
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter' && searchQuery.trim()) {
-                    router.push('/search');
-                  }
-                }}
-                placeholder="Search"
-                className="w-full bg-transparent text-sm text-tg-text placeholder:text-tg-text-hint focus:outline-none"
-              />
-              {searchQuery && (
-                <button
-                  type="button"
-                  onClick={() => setSearchQuery('')}
-                  className="text-tg-text-hint hover:text-tg-text p-0.5"
-                >
-                  <X className="w-3.5 h-3.5" />
-                </button>
-              )}
-            </div>
-          </div>
         </div>
 
         {/* ── Folder Tabs Pill Bar ── */}
@@ -877,23 +929,20 @@ export default function ChatListScreen() {
         )}
         {filtered.length > 0 && (
           <div>
-            {filtered.map((dialog, idx) => (
-              <div key={dialog.id}>
-                <DialogRow
-                  dialog={dialog}
-                  isSaved={Boolean(dialog.isSavedMessages || (myUserId && dialog.peerId === myUserId))}
-                  editMode={editMode}
-                  selected={selectedIds.includes(dialog.id)}
-                  onOpen={openDialogFromRow}
-                  onPrefetch={prefetchFromRow}
-                  onLongPress={longPressFromRow}
-                  highlightColor={chatHighlights[dialog.id]}
-                />
-                {idx < filtered.length - 1 && (
-                  <div className="ml-[84px] border-b border-tg-border/60" />
-                )}
-              </div>
-            ))}
+            {searchQuery.trim()
+              ? filtered.map((dialog, idx) => renderDialogRow(dialog, idx < filtered.length - 1))
+              : sections.map((section) => (
+                  <div key={section.key}>
+                    <div className="px-4 pt-3 pb-1">
+                      <span className="text-[11px] font-semibold uppercase tracking-wider text-tg-text-hint">
+                        {section.label}
+                      </span>
+                    </div>
+                    {section.items.map((dialog, idx) =>
+                      renderDialogRow(dialog, idx < section.items.length - 1)
+                    )}
+                  </div>
+                ))}
           </div>
         )}
 
@@ -1517,8 +1566,8 @@ const DialogRow = memo(function DialogRow({
   };
   const displayTitle = isSaved ? 'Saved Messages' : dialog.title;
   const lastMsgStr = typeof dialog.lastMessage === 'string' ? dialog.lastMessage : '';
-  // Only surface the expand affordance when the preview is likely clamped to 2 lines.
-  const hasExpandable = lastMsgStr.trim().length > 70;
+  // Single-line previews clip early, so show the expand affordance for anything longer than a line.
+  const hasExpandable = lastMsgStr.trim().length > 40;
 
   const isImageHighlight =
     Boolean(highlightColor) &&
@@ -1553,7 +1602,7 @@ const DialogRow = memo(function DialogRow({
       }}
       onTouchEnd={clearRowTimers}
       onTouchMove={clearRowTimers}
-      className="dialog-row w-full flex items-start gap-3 px-4 py-2.5 active:bg-tg-surface/60 transition-colors relative overflow-hidden text-left cursor-pointer select-none"
+      className="dialog-row w-full flex items-start gap-3 px-4 py-2 active:bg-tg-surface/60 transition-colors relative overflow-hidden text-left cursor-pointer select-none"
     >
       {isImageHighlight && (
         <div
@@ -1633,7 +1682,7 @@ const DialogRow = memo(function DialogRow({
               dialog.unreadCount > 0 && !dialog.isMuted ? 'text-tg-text/90' : 'text-tg-text-secondary',
               isExpanded
                 ? 'line-clamp-none whitespace-pre-line leading-relaxed py-0.5'
-                : 'line-clamp-2 leading-[1.45] max-h-[2.9em] overflow-hidden'
+                : 'line-clamp-1 leading-[1.45]'
             )}
           >
             {dialog.lastMessageMedia?.kind === 'document' ? (

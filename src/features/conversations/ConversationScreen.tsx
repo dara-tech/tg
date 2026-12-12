@@ -248,7 +248,6 @@ function describeTypingAction(action?: { _?: string }): string | null {
 export default function ConversationScreen() {
   const { id } = useParams<{ id: string }>();
   const router  = useRouter();
-  const bottomRef = useRef<HTMLDivElement>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
   const contentRef = useRef<HTMLDivElement>(null);
   const myUserId = useAuthStore((s) => s.userId);
@@ -311,11 +310,13 @@ export default function ConversationScreen() {
   const messagesRef = useRef<Msg[]>(messages);
   useEffect(() => { messagesRef.current = messages; }, [messages]);
   const initialScrolledRef = useRef(false);
+  const stickToBottomRef = useRef(true);
 
   const prevChatIdRef = useRef(id);
   if (prevChatIdRef.current !== id) {
     prevChatIdRef.current = id;
     initialScrolledRef.current = false;
+    stickToBottomRef.current = true;
   }
 
   useEffect(() => {
@@ -324,6 +325,16 @@ export default function ConversationScreen() {
     }
   }, [id, messages]);
   const [loading, setLoading] = useState(() => Boolean(id && getCachedMessages(id).length === 0));
+
+  // Adjust-on-prop-change: reset the message list during render when the chat changes,
+  // so the previous chat's messages never paint or get cached under the new chat id.
+  const [messagesChatId, setMessagesChatId] = useState(id);
+  if (messagesChatId !== id) {
+    setMessagesChatId(id);
+    const cached = id ? getCachedMessages(id) : [];
+    setMessages(cached);
+    setLoading(Boolean(id && cached.length === 0));
+  }
   const [loadingOlder, setLoadingOlder] = useState(false);
   const [hasMoreOlder, setHasMoreOlder] = useState(true);
   const [initialDraft, setInitialDraft] = useState('');
@@ -489,15 +500,18 @@ export default function ConversationScreen() {
   }, [id]);
 
   const scrollToBottom = useCallback((behavior: ScrollBehavior = 'instant') => {
-    if (scrollRef.current) {
-      scrollRef.current.scrollTop = scrollRef.current.scrollHeight;
-    }
-    bottomRef.current?.scrollIntoView({ behavior });
+    const el = scrollRef.current;
+    if (!el) return;
+    stickToBottomRef.current = true;
+    initialScrolledRef.current = true;
+    if (behavior === 'smooth') el.scrollTo({ top: el.scrollHeight, behavior: 'smooth' });
+    else el.scrollTop = el.scrollHeight;
   }, []);
 
   useEffect(() => {
     const handleKeyboard = () => {
-      setTimeout(() => scrollToBottom('smooth'), 50);
+      // Mobile keyboards resize the viewport asynchronously; pin twice, no animation.
+      setTimeout(() => scrollToBottom('instant'), 50);
       setTimeout(() => scrollToBottom('instant'), 230);
     };
     window.addEventListener('appKeyboardShow', handleKeyboard);
@@ -579,38 +593,30 @@ export default function ConversationScreen() {
       .then((real) => {
         if (cancelled) return;
         const visibleReal = real.filter((m) => !hiddenIdsRef.current.has(m.id));
-        setCachedMessages(id, visibleReal);
-        const el = scrollRef.current;
-        const stickToBottom = el ? el.scrollHeight - el.scrollTop - el.clientHeight < 150 : true;
         setMessages((prev) => {
           // Keep optimistic messages that the fetch raced ahead of
           const pending = prev.filter(
             (m) => m.status === 'sending' && !visibleReal.some((r) => r.id === m.id)
           );
-          const merged = pending.length
-            ? [...visibleReal, ...pending].sort((a, b) => a.id - b.id)
-            : visibleReal;
+          // Keep pages already loaded above the fetched window so re-opening a chat
+          // never shrinks its history (and never jumps the scroll position).
+          const oldestFetched = visibleReal[0]?.id ?? Number.POSITIVE_INFINITY;
+          const olderKept = prev.filter((m) => m.id < oldestFetched && m.status !== 'sending');
+          const merged = [...olderKept, ...visibleReal, ...pending].sort((a, b) => a.id - b.id) as Msg[];
           // If prev already matches, avoid triggering an unnecessary full list re-render
           if (prev.length === merged.length && prev.length > 0) {
             const hasChange = merged.some((rm, idx) => {
               const pm = prev[idx];
-              return !pm || pm.id !== rm.id || pm.status !== rm.status || pm.editDate !== rm.editDate;
+              const pmEdit = (pm as Msg & { editDate?: number } | undefined)?.editDate;
+              const rmEdit = (rm as Msg & { editDate?: number }).editDate;
+              return !pm || pm.id !== rm.id || pm.status !== rm.status || pmEdit !== rmEdit;
             });
             if (!hasChange) return prev;
           }
           return merged;
         });
-        // Cache paint showed only ~10 messages; re-pin the view if the user was at the bottom
-        if (stickToBottom) {
-          requestAnimationFrame(() => {
-            const el2 = scrollRef.current;
-            if (el2) {
-              el2.scrollTop = el2.scrollHeight;
-              initialScrolledRef.current = true;
-            }
-          });
-        }
-        setHasMoreOlder(visibleReal.length >= PAGE_SIZE);
+        hasMoreOlderRef.current = visibleReal.length >= PAGE_SIZE;
+        setHasMoreOlder(hasMoreOlderRef.current);
         const latestId = visibleReal.at(-1)?.id;
         if (latestId) {
           markHistoryRead(id, latestId, hash).catch(() => {});
@@ -650,14 +656,21 @@ export default function ConversationScreen() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [id, updateUnread]);
 
-  // Scroll to the bottom synchronously before paint on initial load to avoid top-to-bottom flicker
+  // Single scroll driver: pin before paint whenever the newest message changes and
+  // the user is at the bottom (always for their own messages). Late content growth
+  // (media, fonts) is handled by the ResizeObserver below.
+  const lastMessage = messages[messages.length - 1];
+  const lastMessageId = lastMessage?.id ?? 0;
   useLayoutEffect(() => {
-    if (messages.length === 0 || initialScrolledRef.current) return;
-    if (scrollRef.current) {
-      scrollRef.current.scrollTop = scrollRef.current.scrollHeight;
-      initialScrolledRef.current = true;
-    }
-  }, [id, messages.length]);
+    if (!lastMessageId) return;
+    if (!stickToBottomRef.current && !lastMessage?.out) return;
+    const el = scrollRef.current;
+    if (!el) return;
+    stickToBottomRef.current = true;
+    el.scrollTop = el.scrollHeight;
+    initialScrolledRef.current = true;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [id, lastMessageId]);
 
   const loadOlderMessages = useCallback(async () => {
     if (!isMTProtoConfigured() || !id || loadingOlderRef.current || !hasMoreOlderRef.current || messagesRef.current.length === 0) return;
@@ -737,12 +750,10 @@ export default function ConversationScreen() {
     if (!contentEl || !el || typeof ResizeObserver === 'undefined') return;
 
     const observer = new ResizeObserver(() => {
-      const distance = el.scrollHeight - el.scrollTop - el.clientHeight;
-      if (distance < 100) {
-        requestAnimationFrame(() => {
-          el.scrollTop = el.scrollHeight;
-        });
-      }
+      if (!stickToBottomRef.current) return;
+      // Pin synchronously inside the resize callback so growth (media, fonts) never
+      // paints one frame above the bottom.
+      if (el) el.scrollTop = el.scrollHeight;
     });
 
     observer.observe(contentEl);
@@ -753,6 +764,7 @@ export default function ConversationScreen() {
     const el = scrollRef.current;
     if (!el) return;
     const distFromBottom = el.scrollHeight - el.scrollTop - el.clientHeight;
+    stickToBottomRef.current = distFromBottom < 120;
     setShowScrollBottom(distFromBottom > 240);
 
     // Only allow older message loading AFTER initial scroll to bottom has completed!
@@ -762,12 +774,8 @@ export default function ConversationScreen() {
   };
 
   useEffect(() => {
-    if (!partnerAction) return;
-    const el = scrollRef.current;
-    const nearBottom = !el || (el.scrollHeight - el.scrollTop - el.clientHeight < 220);
-    if (nearBottom) {
-      scrollToBottom('smooth');
-    }
+    if (!partnerAction || !stickToBottomRef.current) return;
+    scrollToBottom('instant');
   }, [partnerAction, scrollToBottom]);
 
   // Real-time incoming messages, typing indicators & outbox read receipts
@@ -828,7 +836,7 @@ export default function ConversationScreen() {
                   new Notification(chatMeta.title, { body: u.message.message || 'New message' });
                 }
               }
-              setTimeout(() => scrollToBottom('smooth'), 50);
+              // Scroll pinning for incoming messages is handled by the lastMessage effect
             }
           }
           if (u._ === 'updateEditMessage' && u.message) {
@@ -973,7 +981,6 @@ export default function ConversationScreen() {
     setMessages(m => [...m, msg]);
     const currentReply = replyTo ?? undefined;
     setReplyTo(null);
-    setTimeout(() => bottomRef.current?.scrollIntoView({ behavior: 'smooth' }), 50);
 
     // AI Companion Chat via Cloudflare Workers AI (Llama 3.3 70B Fast)
     if (id?.startsWith('ai_') || (chatMeta as any).isAiChat) {
@@ -1044,7 +1051,6 @@ export default function ConversationScreen() {
           };
           setMessages((prev) => [...prev, aiMsg]);
           updateLastMessage(id, reply, Math.floor(Date.now() / 1000), false, true);
-          setTimeout(() => bottomRef.current?.scrollIntoView({ behavior: 'smooth' }), 50);
         }
       } catch (err: unknown) {
         const errMsg = err instanceof Error ? err.message : 'Cloudflare AI error';
@@ -1175,7 +1181,6 @@ export default function ConversationScreen() {
         },
       },
     ]);
-    setTimeout(() => scrollToBottom('smooth'), 50);
     try {
       const res = await sendRealSticker(id, s, accessHash, activeTopic?.id);
       const sentId = extractSentMessageId(res);
@@ -1211,7 +1216,6 @@ export default function ConversationScreen() {
         media: { kind: 'geo', id: 'geo', accessHash: '0', lat, long },
       },
     ]);
-    setTimeout(() => scrollToBottom('smooth'), 50);
     try {
       await sendRealGeo(id, lat, long, accessHash);
       setMessages((m) => m.map((x) => (x.id === tempId ? { ...x, status: 'sent' } : x)));
@@ -1234,7 +1238,6 @@ export default function ConversationScreen() {
         media: { kind: 'contact', id: 'contact', accessHash: '0', contactName: c.name, contactPhone: c.phone },
       },
     ]);
-    setTimeout(() => scrollToBottom('smooth'), 50);
     try {
       await sendRealContact(id, c.phone.replace(/\+/g, ''), c.name, '', accessHash);
       setMessages((m) => m.map((x) => (x.id === tempId ? { ...x, status: 'sent' } : x)));
@@ -1257,7 +1260,6 @@ export default function ConversationScreen() {
         media: { kind: 'poll', id: 'poll', accessHash: '0', pollQuestion: question, pollOptions: options },
       },
     ]);
-    setTimeout(() => scrollToBottom('smooth'), 50);
     try {
       const res = await sendRealPoll(id, question, options, accessHash, activeTopic?.id);
       const sentId = extractSentMessageId(res);
@@ -1551,9 +1553,6 @@ export default function ConversationScreen() {
         {loading && messages.length === 0 && (
           <MessageSkeletonList />
         )}
-        {loadingOlder && (
-          <p className="text-tg-text-hint text-xs text-center py-2">Loading older messages…</p>
-        )}
         {!loading && groups.length === 0 && (
           <p className="text-tg-text-hint text-sm text-center mt-12">No messages yet</p>
         )}
@@ -1654,14 +1653,20 @@ export default function ConversationScreen() {
             </div>
           </div>
         )}
-        <div ref={bottomRef} className="h-3" />
+        <div className="h-3" />
         </div>{/* end flex-col justify-end */}
         </div>
+
+        {loadingOlder && (
+          <div className="absolute top-2 left-1/2 -translate-x-1/2 z-20 pointer-events-none text-[11px] font-medium text-tg-text-secondary bg-tg-bg-secondary/90 backdrop-blur-md border border-tg-border/40 rounded-full px-2.5 py-1 shadow-sm">
+            Loading…
+          </div>
+        )}
 
         {/* Scroll to Bottom FAB - Anchored cleanly right above composer / action bar */}
         {showScrollBottom && (
           <button
-            onClick={() => bottomRef.current?.scrollIntoView({ behavior: 'smooth' })}
+            onClick={() => scrollToBottom('smooth')}
             className="absolute bottom-3 right-3 w-10 h-10 rounded-full bg-tg-bg-secondary/95 backdrop-blur-md border border-tg-border/40 shadow-lg flex items-center justify-center text-tg-text active:scale-95 z-20 hover:bg-tg-bg-secondary"
             aria-label="Scroll to bottom"
           >

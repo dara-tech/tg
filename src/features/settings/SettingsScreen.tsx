@@ -358,7 +358,7 @@ export default function SettingsScreen() {
 
   const safeTheme = BG_THEMES[ui.theme] ? ui.theme : 'black';
   const safeAccent = ACCENT_COLORS[ui.accent] ? ui.accent : 'purple';
-  const safeNavStyle = NAV_STYLES[ui.navStyle] ? ui.navStyle : 'minimal';
+  const safeNavStyle = safeTheme === 'liquid' ? 'dock' : NAV_STYLES[ui.navStyle] ? ui.navStyle : 'minimal';
   const safeBubbleStyle = BUBBLE_STYLES[ui.bubbleStyle] ? ui.bubbleStyle : 'modern';
 
   return (
@@ -606,9 +606,12 @@ export default function SettingsScreen() {
           <div className="pt-3 border-t border-tg-border/20 space-y-2.5">
             <div>
               <p className="text-tg-text text-sm font-semibold">Navigation Bar Style</p>
-              <p className="text-tg-text-hint text-xs">{NAV_STYLES[safeNavStyle].name} · {NAV_STYLES[safeNavStyle].desc}</p>
+              <p className="text-tg-text-hint text-xs">
+                {NAV_STYLES[safeNavStyle].name} ·{' '}
+                {safeTheme === 'liquid' ? 'Liquid Glass always uses the Glass Dock' : NAV_STYLES[safeNavStyle].desc}
+              </p>
             </div>
-            <div className="grid grid-cols-4 gap-2">
+            <div className="grid grid-cols-5 gap-2">
               {(Object.keys(NAV_STYLES) as NavStyleId[]).map((id) => {
                 const active = safeNavStyle === id;
                 const s = NAV_STYLES[id];
@@ -644,6 +647,13 @@ export default function SettingsScreen() {
                           <span className="w-3 h-2 rounded-sm bg-tg-blue" />
                           <span className="w-1.5 h-1 rounded-sm bg-tg-text-hint/50" />
                           <span className="w-1.5 h-1 rounded-sm bg-tg-text-hint/50" />
+                        </div>
+                      )}
+                      {id === 'dock' && (
+                        <div className="w-full h-3.5 rounded-full bg-tg-bg-secondary border border-tg-border/30 flex items-center justify-around px-0.5">
+                          <span className="w-3 h-2 rounded-full bg-tg-blue" />
+                          <span className="w-1 h-1 rounded-full bg-tg-text-hint/50" />
+                          <span className="w-1 h-1 rounded-full bg-tg-text-hint/50" />
                         </div>
                       )}
                       {id === 'minimal' && (

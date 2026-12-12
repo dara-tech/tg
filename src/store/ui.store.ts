@@ -3,7 +3,7 @@ import { persist } from 'zustand/middleware';
 
 export type AccentId = 'blue' | 'purple' | 'emerald' | 'orange' | 'rose' | 'slate';
 export type BgThemeId = 'white' | 'clay' | 'cream' | 'zen' | 'manga' | 'bento' | 'cyber' | 'liquid' | 'dark' | 'black' | 'sblack';
-export type NavStyleId = 'pill' | 'classic' | 'card' | 'minimal';
+export type NavStyleId = 'pill' | 'classic' | 'card' | 'dock' | 'minimal';
 export type BubbleStyleId = 'modern' | 'squircle' | 'sharp' | 'pill' | 'glass';
 
 export const BUBBLE_STYLES: Record<
@@ -128,6 +128,7 @@ export const NAV_STYLES: Record<NavStyleId, { name: string; short: string; desc:
   pill:    { name: 'Floating Pill', short: 'Pill',    desc: 'Rounded capsule' },
   classic: { name: 'Classic Bar',   short: 'Classic', desc: 'Full-width docked' },
   card:    { name: 'Solid Dock',    short: 'Dock',    desc: 'Filled active tab' },
+  dock:    { name: 'Glass Dock',    short: 'Glass',   desc: 'Floating frosted capsule' },
   minimal: { name: 'Minimal',       short: 'Minimal', desc: 'Clean icons & dot' },
 };
 

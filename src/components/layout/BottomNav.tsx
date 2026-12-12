@@ -69,8 +69,10 @@ function renderTabIcon(
 export function BottomNav() {
   const pathname = usePathname();
   const router   = useRouter();
+  const theme        = useUIStore((s) => s.theme);
   const rawNavStyle = useUIStore((s) => s.navStyle);
-  const navStyle    = NAV_STYLES[rawNavStyle] ? rawNavStyle : 'minimal';
+  // Liquid Glass theme always uses the floating frosted dock
+  const navStyle    = theme === 'liquid' ? 'dock' : NAV_STYLES[rawNavStyle] ? rawNavStyle : 'minimal';
   const isAuthorized = useAuthStore((s) => s.isAuthorized);
   const totalUnread = useDialogsStore((s) =>
     s.dialogs.reduce((acc, d) => acc + (!d.isMuted && d.unreadCount > 0 ? d.unreadCount : 0), 0)
@@ -247,6 +249,43 @@ export function BottomNav() {
                 >
                   {renderTabIcon(tab, active, 'text-white', tab.href === '/dialogs' ? totalUnread : 0)}
                   <span className={clsx('text-[10px] font-semibold', active ? 'text-white' : 'text-tg-text-hint')}>
+                    {tab.label}
+                  </span>
+                </Link>
+              );
+            })}
+          </div>
+        </nav>
+      </div>
+    );
+  }
+
+  /* ── GLASS DOCK ── */
+  if (navStyle === 'dock') {
+    return (
+      <div
+        className="shrink-0 w-full px-3 pt-1 z-30 pointer-events-none"
+        style={{ paddingBottom: 'max(10px, env(safe-area-inset-bottom, 0px))' }}
+      >
+        <nav className="max-w-md mx-auto w-full pointer-events-auto bg-tg-bg-secondary border border-tg-border/40 rounded-full overflow-hidden shadow-lg px-1.5 py-1.5">
+          <div className="flex items-center justify-between">
+            {TABS.map((tab) => {
+              const active = isTabActive(tab.href);
+              return (
+                <Link
+                  key={tab.href}
+                  href={tab.href}
+                  prefetch
+                  aria-label={tab.label}
+                  className={clsx(
+                    'flex-1 flex flex-col items-center justify-center gap-1 py-1.5 rounded-full transition-all duration-200 border-0 shadow-none',
+                    active ? 'bg-tg-blue text-white' : 'active:bg-tg-surface/60 bg-transparent'
+                  )}
+                >
+                  <span className="h-6 flex items-center justify-center">
+                    {renderTabIcon(tab, active, active ? 'text-white' : 'text-tg-text-hint', tab.href === '/dialogs' ? totalUnread : 0)}
+                  </span>
+                  <span className={clsx('text-[10px] font-medium leading-none', active ? 'text-white' : 'text-tg-text-hint')}>
                     {tab.label}
                   </span>
                 </Link>

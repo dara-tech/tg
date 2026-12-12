@@ -3,10 +3,12 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
+  AlertCircle,
   Bot,
   CalendarDays,
   CalendarPlus,
   Check,
+  ChevronDown,
   ChevronLeft,
   ChevronRight,
   Clock,
@@ -14,6 +16,7 @@ import {
   Flame,
   Heart,
   Loader2,
+  MoreHorizontal,
   Pencil,
   Plus,
   RefreshCw,
@@ -123,6 +126,27 @@ const CARD_TONES: Array<{ id: PlannerCardTone; label: string; classes: string; d
 
 function goalCardToneClasses(tone?: PlannerCardTone): string {
   return (CARD_TONES.find((t) => t.id === tone) ?? CARD_TONES[0]).classes;
+}
+
+function goalToneDot(tone?: PlannerCardTone): string {
+  return (CARD_TONES.find((t) => t.id === tone) ?? CARD_TONES[0]).dot;
+}
+
+function deadlineChip(left: number): { label: string; className: string } {
+  if (left < 0) return { label: 'overdue', className: 'bg-rose-500/15 text-rose-500' };
+  if (left === 0) return { label: 'today', className: 'bg-tg-blue/15 text-tg-blue' };
+  if (left <= 2) return { label: `${left}d left`, className: 'bg-rose-500/15 text-rose-500' };
+  if (left <= 7) return { label: `${left}d left`, className: 'bg-amber-500/15 text-amber-400' };
+  return { label: `${left}d left`, className: 'bg-tg-blue/15 text-tg-blue' };
+}
+
+function sessionDateLabel(dateKey: string): string {
+  const today = toDateKey(new Date());
+  if (dateKey === today) return 'Today';
+  const tomorrow = new Date();
+  tomorrow.setDate(tomorrow.getDate() + 1);
+  if (dateKey === toDateKey(tomorrow)) return 'Tomorrow';
+  return formatSessionDate(dateKey);
 }
 
 function goalStartKey(goal: PlannerGoal): string {
@@ -822,10 +846,22 @@ export default function PlannerScreen() {
   const [aiBusy, setAiBusy] = useState(false);
   const [aiError, setAiError] = useState<string | null>(null);
 
+  const [detailMenuOpen, setDetailMenuOpen] = useState(false);
+  const [taskComposerOpen, setTaskComposerOpen] = useState(false);
+  const [upcomingOpen, setUpcomingOpen] = useState(false);
+  const [doneOpen, setDoneOpen] = useState(false);
+
   const selectedGoal = useMemo(
     () => goals.find((g) => g.id === selectedId) ?? null,
     [goals, selectedId]
   );
+
+  useEffect(() => {
+    setDetailMenuOpen(false);
+    setTaskComposerOpen(false);
+    setUpcomingOpen(false);
+    setDoneOpen(false);
+  }, [selectedId]);
   const selectedTasks = useMemo(
     () =>
       selectedGoal
@@ -864,11 +900,68 @@ export default function PlannerScreen() {
     };
   }, [selectedGoal, selectedTasks]);
 
+  const taskGroups = useMemo(() => {
+    const todayKey = toDateKey(new Date());
+    const today: PlannerTask[] = [];
+    const upcoming: PlannerTask[] = [];
+    const done: PlannerTask[] = [];
+    selectedTasks.forEach((task) => {
+      if (task.done) {
+        done.push(task);
+        return;
+      }
+      const hasSchedule = selectedSessions.some((s) => s.taskId === task.id);
+      const scheduledToday = selectedSessions.some(
+        (s) => s.taskId === task.id && s.date === todayKey
+      );
+      if (!hasSchedule || scheduledToday) today.push(task);
+      else upcoming.push(task);
+    });
+    return { today, upcoming, done };
+  }, [selectedTasks, selectedSessions]);
+
   const overview = useMemo(() => {
+    const todayKey = toDateKey(new Date());
     const done = tasks.filter((t) => t.done).length;
-    const scheduledMinutes = sessions.reduce((acc, s) => acc + s.minutes, 0);
-    return { done, total: tasks.length, scheduledMinutes };
-  }, [tasks, sessions]);
+    const doneToday = tasks.filter(
+      (t) => t.completedAt && toDateKey(new Date(t.completedAt)) === todayKey
+    ).length;
+    const overdue = goals.filter(
+      (g) => daysUntil(g.deadline) < 0 && tasks.some((t) => t.goalId === g.id && !t.done)
+    ).length;
+    return { done, total: tasks.length, doneToday, streak: computeStreak(tasks), overdue };
+  }, [tasks, goals]);
+
+  const nextUp = useMemo(() => {
+    const now = Date.now();
+    const upcoming = sessions
+      .map((s) => ({ session: s, ts: new Date(`${s.date}T${s.time}:00`).getTime() }))
+      .filter((x) => Number.isFinite(x.ts) && x.ts >= now)
+      .sort((a, b) => a.ts - b.ts)[0];
+    if (upcoming) {
+      const goal = goals.find((g) => g.id === upcoming.session.goalId);
+      const task = tasks.find((t) => t.id === upcoming.session.taskId);
+      if (goal && task) {
+        return {
+          title: task.title,
+          when: `${sessionDateLabel(upcoming.session.date)} · ${upcoming.session.time}`,
+          goalId: goal.id,
+        };
+      }
+    }
+    const open = tasks
+      .filter((t) => !t.done)
+      .map((t) => ({ task: t, goal: goals.find((g) => g.id === t.goalId) }))
+      .filter((x) => x.goal)
+      .sort((a, b) => a.goal!.deadline.localeCompare(b.goal!.deadline));
+    const first = open[0];
+    if (!first) return null;
+    return {
+      title: first.task.title,
+      when: `${first.goal!.title} · due ${formatDeadline(first.goal!.deadline)}`,
+      goalId: first.goal!.id,
+    };
+  }, [sessions, tasks, goals]);
 
   const resetCreateForm = () => {
     setGoalTitle('');
@@ -1044,59 +1137,130 @@ export default function PlannerScreen() {
     return names.length > 0 ? `with ${names.join(', ')}` : 'Just you';
   };
 
-  const headerTitle = creating ? 'New goal' : selectedGoal ? selectedGoal.title : 'Planner';
+  const renderTaskRow = (task: PlannerTask) => {
+    const taskSessions = selectedSessions.filter((s) => s.taskId === task.id);
+    const next = taskSessions[0];
+    return (
+      <div key={task.id} className="flex items-center gap-3 px-4 py-3">
+        <button
+          type="button"
+          onClick={() => handleToggleTask(task)}
+          aria-label={task.done ? 'Mark task not done' : 'Mark task done'}
+          className={`w-[22px] h-[22px] rounded-full border flex items-center justify-center shrink-0 transition-colors ${
+            task.done ? 'bg-tg-blue border-tg-blue text-white' : 'border-tg-border/50 text-transparent'
+          }`}
+        >
+          <Check className="w-3 h-3" />
+        </button>
+        <div className="min-w-0 flex-1">
+          <p
+            className={`text-[13px] font-medium leading-snug break-words ${
+              task.done ? 'line-through text-tg-text-hint' : ''
+            }`}
+          >
+            {task.title}
+          </p>
+          <p className="mt-0.5 text-[10.5px] text-tg-text-hint flex items-center gap-2 flex-wrap">
+            <span>{formatDuration(task.estMinutes)}</span>
+            {next && (
+              <span className="flex items-center gap-0.5 text-tg-blue">
+                <Clock className="w-3 h-3" />
+                {formatSessionDate(next.date)} {next.time}
+                {taskSessions.length > 1 ? ` +${taskSessions.length - 1}` : ''}
+              </span>
+            )}
+          </p>
+        </div>
+        <button
+          type="button"
+          onClick={() => handleRemoveTask(task)}
+          className="w-7 h-7 rounded-lg text-tg-text-hint hover:text-rose-500 flex items-center justify-center shrink-0"
+          aria-label="Remove task"
+        >
+          <Trash2 className="w-3.5 h-3.5" />
+        </button>
+      </div>
+    );
+  };
 
   return (
     <div className="flex-1 flex flex-col h-full bg-tg-bg text-tg-text overflow-hidden">
-      <div className="px-4 pt-3 pb-2.5 safe-top border-b border-tg-border/15 bg-tg-bg/95 backdrop-blur-xl grid grid-cols-3 items-center shrink-0">
-        <div className="flex items-center">
-          {creating ? (
-            <button
-              type="button"
-              onClick={() => setCreating(false)}
-              className="text-tg-blue text-sm font-normal active:opacity-70 transition-opacity"
-            >
-              Cancel
-            </button>
-          ) : (
-            <button
-              type="button"
-              onClick={() => {
-                if (selectedGoal) setSelectedId(null);
-                else navigate('/tools');
-              }}
-              className="w-9 h-9 rounded-full bg-tg-surface border border-tg-border/15 flex items-center justify-center active:scale-95 transition-transform"
-              aria-label={selectedGoal ? 'Back to goals' : 'Back to Tools'}
-            >
-              <ChevronLeft className="w-5 h-5" />
-            </button>
-          )}
-        </div>
-        <h1 className="text-[17px] font-bold text-center truncate">{headerTitle}</h1>
-        <div className="flex items-center justify-end">
-          {creating ? (
-            <button
-              type="button"
-              onClick={handleCreateGoal}
-              disabled={!goalTitle.trim()}
-              className="text-tg-blue font-semibold text-sm disabled:opacity-40 active:opacity-70 transition-opacity"
-            >
-              Create
-            </button>
-          ) : (
+      <div className="shrink-0 border-b border-tg-border/15 bg-tg-bg/95 backdrop-blur-xl">
+        {creating ? (
+          <div className="px-4 pt-3 pb-2.5 safe-top grid grid-cols-3 items-center">
+            <div className="flex items-center">
+              <button
+                type="button"
+                onClick={() => setCreating(false)}
+                className="text-tg-blue text-sm font-normal active:opacity-70 transition-opacity"
+              >
+                Cancel
+              </button>
+            </div>
+            <h1 className="text-[17px] font-bold text-center truncate">New goal</h1>
+            <div className="flex items-center justify-end">
+              <button
+                type="button"
+                onClick={handleCreateGoal}
+                disabled={!goalTitle.trim()}
+                className="text-tg-blue font-semibold text-sm disabled:opacity-40 active:opacity-70 transition-opacity"
+              >
+                Create
+              </button>
+            </div>
+          </div>
+        ) : selectedGoal ? (
+          <div className="px-4 pt-3 pb-2.5 safe-top grid grid-cols-3 items-center">
+            <div className="flex items-center">
+              <button
+                type="button"
+                onClick={() => setSelectedId(null)}
+                className="w-9 h-9 rounded-full bg-tg-surface border border-tg-border/15 flex items-center justify-center active:scale-95 transition-transform"
+                aria-label="Back to goals"
+              >
+                <ChevronLeft className="w-5 h-5" />
+              </button>
+            </div>
+            <span className="text-[10.5px] font-bold uppercase tracking-[0.18em] text-tg-text-secondary text-center">
+              Goal
+            </span>
+            <div className="flex items-center justify-end">
+              <button
+                type="button"
+                onClick={() => setDetailMenuOpen(true)}
+                className="w-9 h-9 rounded-full bg-tg-surface border border-tg-border/15 flex items-center justify-center active:scale-95 transition-transform"
+                aria-label="Goal options"
+              >
+                <MoreHorizontal className="w-5 h-5" />
+              </button>
+            </div>
+          </div>
+        ) : (
+          <div className="px-4 pt-3 pb-3 safe-top flex items-center justify-between gap-3">
+            <div className="flex items-center gap-2 min-w-0">
+              <button
+                type="button"
+                onClick={() => navigate('/tools')}
+                className="w-9 h-9 rounded-full bg-tg-surface border border-tg-border/15 flex items-center justify-center active:scale-95 transition-transform shrink-0"
+                aria-label="Back to Tools"
+              >
+                <ChevronLeft className="w-5 h-5" />
+              </button>
+              <h1 className="text-[30px] font-bold tracking-tight leading-none truncate">Planner</h1>
+            </div>
             <button
               type="button"
               onClick={() => {
                 resetCreateForm();
                 setCreating(true);
               }}
-              className="w-9 h-9 rounded-full bg-tg-blue text-white flex items-center justify-center active:scale-95 transition-transform shadow-sm"
+              className="w-10 h-10 rounded-full bg-tg-blue text-white flex items-center justify-center active:scale-95 transition-transform shadow-sm shrink-0"
               aria-label="New goal"
             >
               <Plus className="w-5 h-5" />
             </button>
-          )}
-        </div>
+          </div>
+        )}
       </div>
 
       <div className="flex-1 overflow-y-auto scrollbar-hide">
@@ -1181,29 +1345,67 @@ export default function PlannerScreen() {
             </p>
           </div>
         ) : !selectedGoal ? (
-          <div className="p-4 space-y-4">
-            <div className="rounded-[26px] bg-tg-surface border border-tg-border/15 p-4 flex items-center gap-4">
-              <ProgressRing
-                pct={overview.total ? Math.round((overview.done / overview.total) * 100) : 0}
-                size={52}
-              />
-              <div className="min-w-0 flex-1">
-                <p className="text-sm font-semibold">
-                  {goals.length} active goal{goals.length === 1 ? '' : 's'}
-                </p>
-                <p className="text-[11px] text-tg-text-secondary mt-0.5">
-                  {overview.done}/{overview.total} tasks done ·{' '}
-                  {formatDuration(overview.scheduledMinutes)} scheduled
-                </p>
+          <div className="max-w-lg mx-auto p-4 space-y-3">
+            <div className="rounded-[26px] bg-tg-surface border border-tg-border/15 p-4">
+              <div className="flex items-center gap-4">
+                <ProgressRing
+                  pct={overview.total ? Math.round((overview.done / overview.total) * 100) : 0}
+                  size={58}
+                />
+                <button
+                  type="button"
+                  onClick={() => nextUp && setSelectedId(nextUp.goalId)}
+                  disabled={!nextUp}
+                  className="min-w-0 flex-1 text-left"
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-[10px] font-bold uppercase tracking-[0.14em] text-tg-blue">
+                      Next up
+                    </span>
+                    {nextUp && <ChevronRight className="w-4 h-4 text-tg-text-hint shrink-0" />}
+                  </div>
+                  <p className="mt-1 text-[15px] font-semibold truncate">
+                    {nextUp ? nextUp.title : 'Nothing scheduled'}
+                  </p>
+                  <p className="mt-0.5 text-[11px] text-tg-text-secondary truncate">
+                    {nextUp
+                      ? nextUp.when
+                      : goals.length === 0
+                      ? 'Create a goal to get started'
+                      : 'Add tasks or auto-schedule a goal'}
+                  </p>
+                </button>
               </div>
-              <button
-                type="button"
-                onClick={() => navigate('/calendar')}
-                className="shrink-0 w-9 h-9 rounded-full bg-tg-bg/70 border border-tg-border/20 flex items-center justify-center text-tg-text-secondary active:scale-95 transition-transform"
-                aria-label="Open Calendar"
-              >
-                <CalendarDays className="w-4 h-4" />
-              </button>
+              <div className="mt-3.5 grid grid-cols-3 gap-2">
+                <div className="flex items-center justify-center gap-1.5 rounded-2xl bg-tg-bg/60 border border-tg-border/20 px-2 py-2 min-w-0">
+                  <span className="w-4 h-4 rounded-full bg-tg-bg-secondary border border-tg-border/40 flex items-center justify-center shrink-0">
+                    <Check className="w-2.5 h-2.5 text-tg-text-secondary" />
+                  </span>
+                  <span className="text-[10.5px] font-medium text-tg-text-secondary truncate">
+                    {overview.doneToday} done today
+                  </span>
+                </div>
+                <div className="flex items-center justify-center gap-1.5 rounded-2xl bg-tg-bg/60 border border-tg-border/20 px-2 py-2 min-w-0">
+                  <Flame className="w-3.5 h-3.5 text-orange-500 shrink-0" />
+                  <span className="text-[10.5px] font-medium text-tg-text-secondary truncate">
+                    {overview.streak}-day streak
+                  </span>
+                </div>
+                <div className="flex items-center justify-center gap-1.5 rounded-2xl bg-tg-bg/60 border border-tg-border/20 px-2 py-2 min-w-0">
+                  <AlertCircle
+                    className={`w-3.5 h-3.5 shrink-0 ${
+                      overview.overdue > 0 ? 'text-rose-500' : 'text-tg-text-hint'
+                    }`}
+                  />
+                  <span
+                    className={`text-[10.5px] font-medium truncate ${
+                      overview.overdue > 0 ? 'text-rose-500' : 'text-tg-text-secondary'
+                    }`}
+                  >
+                    {overview.overdue} overdue
+                  </span>
+                </div>
+              </div>
             </div>
 
             {goals.length === 0 ? (
@@ -1227,8 +1429,16 @@ export default function PlannerScreen() {
                 {goals.map((goal) => {
                   const goalTasks = tasks.filter((t) => t.goalId === goal.id);
                   const done = goalTasks.filter((t) => t.done).length;
+                  const pct = goalTasks.length ? Math.round((done / goalTasks.length) * 100) : 0;
                   const streak = computeStreak(goalTasks);
                   const left = daysUntil(goal.deadline);
+                  const chip = deadlineChip(left);
+                  const todayKey = toDateKey(new Date());
+                  const overdueTasks = sessions.filter((s) => {
+                    if (s.goalId !== goal.id || s.date >= todayKey) return false;
+                    const task = goalTasks.find((t) => t.id === s.taskId);
+                    return Boolean(task && !task.done);
+                  }).length;
                   return (
                     <button
                       key={goal.id}
@@ -1239,6 +1449,11 @@ export default function PlannerScreen() {
                       )}`}
                     >
                       <div className="flex items-start gap-3">
+                        <span
+                          className={`w-2 h-2 rounded-full shrink-0 mt-[7px] ${goalToneDot(
+                            goal.cardTone
+                          )}`}
+                        />
                         <div className="min-w-0 flex-1">
                           <p className="text-[15px] font-semibold leading-snug truncate">
                             {goal.title}
@@ -1253,24 +1468,37 @@ export default function PlannerScreen() {
                           <AvatarStack members={goal.members} />
                         </div>
                       </div>
-                      <div className="mt-3 flex items-center gap-1.5 text-[11px] text-tg-text-secondary tabular-nums">
-                        <span>
+                      <div className="mt-3 flex items-center gap-1.5 text-[11px] text-tg-text-secondary tabular-nums min-w-0">
+                        <span className="truncate">
                           {formatDeadline(goalStartKey(goal))} – {formatDeadline(goal.deadline)}
                         </span>
-                        <span className="text-tg-text-hint">·</span>
-                        <span className={left < 0 || left <= 2 ? 'font-medium text-rose-500' : ''}>
-                          {left === 0 ? 'today' : left < 0 ? 'overdue' : `${left}d left`}
-                        </span>
                         {streak > 0 && (
-                          <>
+                          <span className="inline-flex items-center gap-0.5 shrink-0">
                             <span className="text-tg-text-hint">·</span>
-                            <span className="inline-flex items-center gap-0.5">
-                              <Flame className="w-3 h-3 text-orange-500" />
-                              {streak}d
-                            </span>
-                          </>
+                            <Flame className="w-3 h-3 text-orange-500" />
+                            {streak}d
+                          </span>
                         )}
-                        <span className="ml-auto text-tg-text-hint">
+                        <span
+                          className={`ml-auto shrink-0 rounded-full px-2 py-0.5 text-[10px] font-semibold ${chip.className}`}
+                        >
+                          {chip.label}
+                        </span>
+                      </div>
+                      {overdueTasks > 0 && (
+                        <p className="mt-1.5 flex items-center gap-1 text-[10.5px] font-medium text-rose-500">
+                          <AlertCircle className="w-3 h-3" />
+                          {overdueTasks} overdue task{overdueTasks === 1 ? '' : 's'}
+                        </p>
+                      )}
+                      <div className="mt-2.5 flex items-center gap-2.5">
+                        <div className="flex-1 h-[3px] rounded-full bg-tg-border/25 overflow-hidden">
+                          <div
+                            className="h-full rounded-full bg-tg-blue"
+                            style={{ width: `${pct}%` }}
+                          />
+                        </div>
+                        <span className="text-[10.5px] text-tg-text-hint tabular-nums shrink-0">
                           {done}/{goalTasks.length}
                         </span>
                       </div>
@@ -1288,15 +1516,20 @@ export default function PlannerScreen() {
               )}`}
             >
               <div className="flex items-start gap-3">
-                <div className="min-w-0 flex-1 space-y-1">
-                  <p className="text-[15px] font-bold leading-snug">{selectedGoal.title}</p>
+                <span
+                  className={`w-2 h-2 rounded-full shrink-0 mt-[7px] ${goalToneDot(
+                    selectedGoal.cardTone
+                  )}`}
+                />
+                <div className="min-w-0 flex-1">
+                  <p className="text-xl font-bold leading-snug">{selectedGoal.title}</p>
                   {selectedGoal.why && (
-                    <p className="text-[11px] text-tg-text-secondary leading-relaxed">
+                    <p className="mt-1 text-[11.5px] text-tg-text-secondary leading-relaxed line-clamp-2">
                       {selectedGoal.why}
                     </p>
                   )}
                 </div>
-                <ProgressRing pct={stats.pct} size={52} />
+                <ProgressRing pct={stats.pct} size={56} />
               </div>
               {goalMemberNames(selectedGoal).length > 0 ? (
                 <div className="flex items-center gap-3">
@@ -1318,82 +1551,73 @@ export default function PlannerScreen() {
               ) : (
                 <p className="text-[11px] text-tg-text-secondary">{partnerLine(selectedGoal)}</p>
               )}
-              <div className="flex items-center flex-wrap gap-1.5 text-[11px] text-tg-text-secondary tabular-nums">
-                <span>Started {formatDeadline(goalStartKey(selectedGoal))}</span>
-                <span className="text-tg-text-hint">·</span>
+              <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-tg-text-secondary tabular-nums">
+                <span className="inline-flex items-center gap-1">
+                  <CalendarDays className="w-3.5 h-3.5" />
+                  {formatDeadline(goalStartKey(selectedGoal))} –{' '}
+                  {formatDeadline(selectedGoal.deadline)}
+                </span>
+                {detailMeta && detailMeta.streak > 0 && (
+                  <span className="inline-flex items-center gap-1">
+                    <Flame className="w-3.5 h-3.5 text-orange-500" />
+                    {detailMeta.streak}-day streak
+                  </span>
+                )}
                 <span
-                  className={
+                  className={`inline-flex items-center gap-1 ${
                     detailMeta && (detailMeta.left < 0 || detailMeta.left <= 2)
                       ? 'font-medium text-rose-500'
-                      : ''
-                  }
+                      : 'text-tg-blue'
+                  }`}
                 >
+                  <Clock className="w-3.5 h-3.5" />
                   {detailMeta?.left === 0
                     ? 'today'
                     : detailMeta && detailMeta.left < 0
                     ? 'overdue'
                     : `${detailMeta?.left ?? 0}d left`}
                 </span>
-                {detailMeta && detailMeta.streak > 0 && (
-                  <>
-                    <span className="text-tg-text-hint">·</span>
-                    <span className="inline-flex items-center gap-0.5">
-                      <Flame className="w-3 h-3 text-orange-500" />
-                      {detailMeta.streak}d
-                    </span>
-                  </>
-                )}
               </div>
-              <div className="flex items-center justify-between">
-                <span className="text-[11px] text-tg-text-secondary">
-                  {formatDuration(stats.scheduledMinutes)} scheduled · {formatDuration(stats.totalMinutes)} total
+              <div className="flex items-center gap-2.5">
+                <div className="flex-1 h-[3px] rounded-full bg-tg-border/25 overflow-hidden">
+                  <div
+                    className="h-full rounded-full bg-tg-blue"
+                    style={{ width: `${stats.pct}%` }}
+                  />
+                </div>
+                <span className="text-[10.5px] text-tg-text-hint tabular-nums shrink-0">
+                  {stats.done}/{stats.total} tasks
                 </span>
               </div>
-              <div className="flex flex-wrap items-center gap-2 pt-0.5">
-                <button
-                  type="button"
-                  onClick={() => handleBreakdown(selectedGoal)}
-                  disabled={aiBusy}
-                  className="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-tg-blue text-white text-xs font-semibold active:scale-95 transition-transform disabled:opacity-50"
-                >
-                  <Bot className="w-3.5 h-3.5" />
-                  {aiBusy ? 'Planning…' : 'AI plan'}
-                </button>
+            </div>
+
+            <div className="space-y-2">
+              <button
+                type="button"
+                onClick={() => handleBreakdown(selectedGoal)}
+                disabled={aiBusy}
+                className="w-full h-11 rounded-2xl bg-tg-blue text-white text-sm font-semibold flex items-center justify-center gap-2 active:scale-[0.99] transition-transform disabled:opacity-50"
+              >
+                {aiBusy ? <Loader2 className="w-4 h-4 animate-spin" /> : <Bot className="w-4 h-4" />}
+                {aiBusy ? 'Planning…' : 'AI plan'}
+              </button>
+              <div className="flex items-center gap-2">
                 <button
                   type="button"
                   onClick={() => handleSchedule(selectedGoal)}
-                  className="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-tg-blue/10 text-tg-blue text-xs font-semibold active:scale-95 transition-transform"
+                  className="flex-1 h-11 rounded-2xl bg-tg-surface border border-tg-border/25 text-sm font-semibold flex items-center justify-center gap-2 active:scale-[0.99] transition-transform"
                 >
-                  <CalendarPlus className="w-3.5 h-3.5" />
+                  <CalendarPlus className="w-4 h-4 text-tg-text-secondary" />
                   Auto-schedule
                 </button>
-                {selectedSessions.length > 0 && (
-                  <button
-                    type="button"
-                    onClick={() => handleClearSchedule(selectedGoal)}
-                    className="px-3 py-2 rounded-xl bg-tg-bg/60 border border-tg-border/20 text-xs font-semibold text-tg-text-secondary"
-                  >
-                    Clear schedule
-                  </button>
-                )}
-                <div className="ml-auto flex items-center gap-2">
-                  <button
-                    type="button"
-                    onClick={() => openEdit(selectedGoal)}
-                    className="w-9 h-9 rounded-xl bg-tg-bg/60 border border-tg-border/20 text-tg-text-secondary flex items-center justify-center active:scale-95 transition-transform"
-                    aria-label="Edit goal"
-                  >
-                    <Pencil className="w-4 h-4" />
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => handleDeleteGoal(selectedGoal)}
-                    className="w-9 h-9 rounded-xl bg-rose-500/10 text-rose-500 flex items-center justify-center active:scale-95 transition-transform"
-                    aria-label="Delete goal"
-                  >
-                    <Trash2 className="w-4 h-4" />
-                  </button>
-                </div>
+                <button
+                  type="button"
+                  onClick={() => setDetailMenuOpen(true)}
+                  className="w-11 h-11 rounded-2xl bg-tg-surface border border-tg-border/25 text-tg-text-secondary flex items-center justify-center active:scale-95 transition-transform"
+                  aria-label="More goal actions"
+                >
+                  <MoreHorizontal className="w-5 h-5" />
+                </button>
               </div>
             </div>
 
@@ -1430,108 +1654,125 @@ export default function PlannerScreen() {
               </div>
             )}
 
-            <div className="rounded-[26px] bg-tg-surface border border-tg-border/15 p-4 space-y-3">
-              <div className="flex items-center justify-between">
-                <h2 className="text-xs font-bold uppercase tracking-wider text-tg-text-secondary">
-                  Tasks
-                </h2>
-                <span className="text-[11px] text-tg-text-hint">
-                  {settings.workStartHour}:00–{settings.workEndHour}:00 ·{' '}
-                  {formatDuration(settings.dailyCapMinutes)}/day
-                </span>
-              </div>
-
-              {selectedTasks.length === 0 ? (
-                <p className="text-xs text-tg-text-secondary py-1">
-                  No tasks yet. Run AI plan for a context-aligned breakdown, or add one below.
-                </p>
-              ) : (
-                <div className="space-y-1.5">
-                  {selectedTasks.map((task) => {
-                    const taskSessions = selectedSessions.filter((s) => s.taskId === task.id);
-                    const next = taskSessions[0];
-                    return (
-                      <div
-                        key={task.id}
-                        className="flex items-center gap-2.5 p-2.5 rounded-xl bg-tg-bg/60 border border-tg-border/10"
-                      >
-                        <button
-                          type="button"
-                          onClick={() => handleToggleTask(task)}
-                          aria-label={task.done ? 'Mark task not done' : 'Mark task done'}
-                          className={`w-5 h-5 rounded-full border flex items-center justify-center shrink-0 transition-colors ${
-                            task.done
-                              ? 'bg-tg-blue border-tg-blue text-white'
-                              : 'border-tg-border/40 text-transparent'
-                          }`}
-                        >
-                          <Check className="w-3 h-3" />
-                        </button>
-                        <div className="min-w-0 flex-1">
-                          <p
-                            className={`text-xs font-medium leading-snug break-words ${
-                              task.done ? 'line-through text-tg-text-hint' : ''
-                            }`}
-                          >
-                            {task.title}
-                          </p>
-                          <p className="text-[10px] text-tg-text-hint mt-0.5 flex items-center gap-2">
-                            <span>{formatDuration(task.estMinutes)}</span>
-                            {next && (
-                              <span className="flex items-center gap-0.5 text-tg-blue">
-                                <Clock className="w-3 h-3" />
-                                {formatSessionDate(next.date)} {next.time}
-                                {taskSessions.length > 1 ? ` +${taskSessions.length - 1}` : ''}
-                              </span>
-                            )}
-                          </p>
-                        </div>
-                        <button
-                          type="button"
-                          onClick={() => handleRemoveTask(task)}
-                          className="w-7 h-7 rounded-lg text-tg-text-hint hover:text-rose-500 flex items-center justify-center shrink-0"
-                          aria-label="Remove task"
-                        >
-                          <Trash2 className="w-3.5 h-3.5" />
-                        </button>
-                      </div>
-                    );
-                  })}
+            <div className="rounded-[26px] bg-tg-surface border border-tg-border/15 overflow-hidden">
+              <div className="flex items-center justify-between px-4 py-3">
+                <div className="flex items-baseline gap-2">
+                  <h2 className="text-sm font-bold">Today</h2>
+                  <span className="text-[11px] text-tg-text-hint tabular-nums">
+                    {taskGroups.today.length}
+                  </span>
                 </div>
-              )}
-
-              <div className="flex items-center gap-2 pt-1">
-                <input
-                  type="text"
-                  value={taskDraft}
-                  onChange={(e) => setTaskDraft(e.target.value)}
-                  onKeyDown={(e) => {
-                    if (e.key === 'Enter') handleAddTask(selectedGoal);
-                  }}
-                  placeholder="Add a task…"
-                  className="flex-1 bg-tg-bg/60 border border-tg-border/30 rounded-xl px-3 py-2 text-xs text-tg-text placeholder:text-tg-text-hint focus:outline-none focus:border-tg-blue"
-                />
-                <select
-                  value={taskEst}
-                  onChange={(e) => setTaskEst(Number(e.target.value))}
-                  className="bg-tg-bg/60 border border-tg-border/30 rounded-xl px-2 py-2 text-xs text-tg-text focus:outline-none focus:border-tg-blue"
-                  aria-label="Estimated minutes"
-                >
-                  {EST_OPTIONS.map((m) => (
-                    <option key={m} value={m}>
-                      {formatDuration(m)}
-                    </option>
-                  ))}
-                </select>
                 <button
                   type="button"
-                  onClick={() => handleAddTask(selectedGoal)}
-                  className="px-3 py-2 rounded-xl bg-tg-blue text-white text-xs font-semibold active:scale-95 transition-transform"
+                  onClick={() => setTaskComposerOpen((v) => !v)}
+                  className="text-[12px] font-semibold text-tg-blue active:opacity-70 transition-opacity"
                 >
                   Add
                 </button>
               </div>
+
+              {taskGroups.today.length === 0 && !taskComposerOpen ? (
+                <p className="px-4 pb-4 text-xs text-tg-text-secondary">
+                  {selectedTasks.length === 0
+                    ? 'No tasks yet. Run AI plan for a context-aligned breakdown, or tap Add.'
+                    : 'Nothing due today — check Upcoming.'}
+                </p>
+              ) : (
+                taskGroups.today.length > 0 && (
+                  <div className="border-t border-tg-border/15 divide-y divide-tg-border/15">
+                    {taskGroups.today.map((task) => renderTaskRow(task))}
+                  </div>
+                )
+              )}
+
+              {taskComposerOpen && (
+                <div className="flex items-center gap-2 px-4 py-3 border-t border-tg-border/15">
+                  <input
+                    type="text"
+                    value={taskDraft}
+                    onChange={(e) => setTaskDraft(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter') handleAddTask(selectedGoal);
+                    }}
+                    placeholder="Add a task…"
+                    className="flex-1 min-w-0 bg-tg-bg/60 border border-tg-border/30 rounded-xl px-3 py-2 text-xs text-tg-text placeholder:text-tg-text-hint focus:outline-none focus:border-tg-blue"
+                  />
+                  <select
+                    value={taskEst}
+                    onChange={(e) => setTaskEst(Number(e.target.value))}
+                    className="bg-tg-bg/60 border border-tg-border/30 rounded-xl px-2 py-2 text-xs text-tg-text focus:outline-none focus:border-tg-blue"
+                    aria-label="Estimated minutes"
+                  >
+                    {EST_OPTIONS.map((m) => (
+                      <option key={m} value={m}>
+                        {formatDuration(m)}
+                      </option>
+                    ))}
+                  </select>
+                  <button
+                    type="button"
+                    onClick={() => handleAddTask(selectedGoal)}
+                    className="px-3 py-2 rounded-xl bg-tg-blue text-white text-xs font-semibold active:scale-95 transition-transform"
+                  >
+                    Add
+                  </button>
+                </div>
+              )}
             </div>
+
+            {taskGroups.upcoming.length > 0 && (
+              <div className="rounded-[26px] bg-tg-surface border border-tg-border/15 overflow-hidden">
+                <button
+                  type="button"
+                  onClick={() => setUpcomingOpen((v) => !v)}
+                  className="w-full flex items-center justify-between px-4 py-3.5 active:bg-tg-bg-secondary/60 transition-colors"
+                >
+                  <div className="flex items-baseline gap-2">
+                    <h2 className="text-sm font-bold">Upcoming</h2>
+                    <span className="text-[11px] text-tg-text-hint tabular-nums">
+                      {taskGroups.upcoming.length}
+                    </span>
+                  </div>
+                  <ChevronDown
+                    className={`w-4 h-4 text-tg-text-hint transition-transform ${
+                      upcomingOpen ? 'rotate-180' : ''
+                    }`}
+                  />
+                </button>
+                {upcomingOpen && (
+                  <div className="border-t border-tg-border/15 divide-y divide-tg-border/15">
+                    {taskGroups.upcoming.map((task) => renderTaskRow(task))}
+                  </div>
+                )}
+              </div>
+            )}
+
+            {taskGroups.done.length > 0 && (
+              <div className="rounded-[26px] bg-tg-surface border border-tg-border/15 overflow-hidden">
+                <button
+                  type="button"
+                  onClick={() => setDoneOpen((v) => !v)}
+                  className="w-full flex items-center justify-between px-4 py-3.5 active:bg-tg-bg-secondary/60 transition-colors"
+                >
+                  <div className="flex items-baseline gap-2">
+                    <h2 className="text-sm font-bold">Done</h2>
+                    <span className="text-[11px] text-tg-text-hint tabular-nums">
+                      {taskGroups.done.length}
+                    </span>
+                  </div>
+                  <ChevronDown
+                    className={`w-4 h-4 text-tg-text-hint transition-transform ${
+                      doneOpen ? 'rotate-180' : ''
+                    }`}
+                  />
+                </button>
+                {doneOpen && (
+                  <div className="border-t border-tg-border/15 divide-y divide-tg-border/15">
+                    {taskGroups.done.map((task) => renderTaskRow(task))}
+                  </div>
+                )}
+              </div>
+            )}
 
             <div className="rounded-[26px] bg-tg-surface border border-tg-border/15 p-4 space-y-3">
               <div className="flex items-center justify-between">
@@ -1593,11 +1834,16 @@ export default function PlannerScreen() {
             </div>
 
             {selectedSessions.length > 0 && (
-              <div className="rounded-[26px] bg-tg-surface border border-tg-border/15 p-4 space-y-2">
-                <div className="flex items-center justify-between">
-                  <h2 className="text-xs font-bold uppercase tracking-wider text-tg-text-secondary">
-                    Scheduled sessions
-                  </h2>
+              <div className="rounded-[26px] bg-tg-surface border border-tg-border/15 overflow-hidden">
+                <div className="flex items-center justify-between px-4 py-3">
+                  <div>
+                    <h2 className="text-[10px] font-bold uppercase tracking-[0.14em] text-tg-text-secondary">
+                      Scheduled sessions
+                    </h2>
+                    <p className="mt-0.5 text-[10.5px] text-tg-text-hint tabular-nums">
+                      {formatDuration(stats.scheduledMinutes)} planned
+                    </p>
+                  </div>
                   <button
                     type="button"
                     onClick={() => navigate('/calendar')}
@@ -1607,33 +1853,36 @@ export default function PlannerScreen() {
                     <ChevronRight className="w-3.5 h-3.5" />
                   </button>
                 </div>
-                <div className="space-y-1.5">
+                <div className="border-t border-tg-border/15 divide-y divide-tg-border/15">
                   {selectedSessions.slice(0, 10).map((session) => {
                     const task = selectedTasks.find((t) => t.id === session.taskId);
                     return (
-                      <div
+                      <button
                         key={session.id}
-                        className="flex items-center gap-2.5 p-2 rounded-xl bg-tg-bg/60 border border-tg-border/10"
+                        type="button"
+                        onClick={() => navigate('/calendar')}
+                        className="w-full flex items-center gap-3 px-4 py-3 text-left active:bg-tg-bg-secondary/60 transition-colors"
                       >
-                        <span className="w-16 shrink-0 text-[10px] font-semibold text-tg-blue">
-                          {formatSessionDate(session.date)}
-                        </span>
-                        <span className="w-20 shrink-0 text-[10px] text-tg-text-secondary tabular-nums">
-                          {session.time}–{sessionEndTime(session)}
-                        </span>
-                        <span className="text-xs truncate flex-1">{task?.title ?? 'Task'}</span>
-                        <span className="text-[10px] text-tg-text-hint shrink-0">
+                        <CalendarDays className="w-4 h-4 text-tg-text-hint shrink-0" />
+                        <div className="min-w-0 flex-1">
+                          <p className="text-[12.5px] font-medium truncate">{task?.title ?? 'Task'}</p>
+                          <p className="text-[10.5px] text-tg-text-secondary tabular-nums">
+                            {formatSessionDate(session.date)} · {session.time}–{sessionEndTime(session)}
+                          </p>
+                        </div>
+                        <span className="text-[10.5px] text-tg-text-hint shrink-0">
                           {formatDuration(session.minutes)}
                         </span>
-                      </div>
+                        <ChevronRight className="w-3.5 h-3.5 text-tg-text-hint shrink-0" />
+                      </button>
                     );
                   })}
-                  {selectedSessions.length > 10 && (
-                    <p className="text-[10px] text-tg-text-hint pt-1">
-                      +{selectedSessions.length - 10} more in Calendar
-                    </p>
-                  )}
                 </div>
+                {selectedSessions.length > 10 && (
+                  <p className="px-4 py-2.5 text-[10px] text-tg-text-hint border-t border-tg-border/15">
+                    +{selectedSessions.length - 10} more in Calendar
+                  </p>
+                )}
               </div>
             )}
           </div>
@@ -1649,6 +1898,66 @@ export default function PlannerScreen() {
           setPickerOpen(false);
         }}
       />
+
+      {selectedGoal && detailMenuOpen && (
+        <div className="fixed inset-0 z-50 flex flex-col justify-end sm:justify-center sm:items-center pt-[max(env(safe-area-inset-top),10px)] sm:pt-4 px-0 sm:px-4">
+          <div
+            className="absolute inset-0 bg-black/60 backdrop-blur-md animate-fade-in cursor-pointer"
+            onClick={() => setDetailMenuOpen(false)}
+            aria-hidden="true"
+          />
+          <div className="relative w-full sm:max-w-sm bg-tg-bg-secondary border-t sm:border border-tg-border/40 rounded-t-[28px] sm:rounded-3xl shadow-2xl z-10 overflow-hidden animate-slide-up sm:animate-fade-in safe-bottom sm:pb-2">
+            <div className="sm:hidden flex items-center justify-center pt-2.5 pb-1">
+              <div className="w-10 h-1 rounded-full bg-tg-text-hint/30" />
+            </div>
+            <p className="px-4 pt-2 pb-1.5 text-[11px] font-semibold uppercase tracking-wider text-tg-text-secondary">
+              Goal options
+            </p>
+            <button
+              type="button"
+              onClick={() => {
+                setDetailMenuOpen(false);
+                openEdit(selectedGoal);
+              }}
+              className="w-full flex items-center gap-3 px-4 py-3.5 text-sm font-medium active:bg-tg-surface transition-colors"
+            >
+              <Pencil className="w-4 h-4 text-tg-text-secondary" />
+              Edit goal
+            </button>
+            {selectedSessions.length > 0 && (
+              <button
+                type="button"
+                onClick={() => {
+                  setDetailMenuOpen(false);
+                  handleClearSchedule(selectedGoal);
+                }}
+                className="w-full flex items-center gap-3 px-4 py-3.5 text-sm font-medium active:bg-tg-surface transition-colors border-t border-tg-border/20"
+              >
+                <CalendarDays className="w-4 h-4 text-tg-text-secondary" />
+                Clear schedule
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={() => {
+                setDetailMenuOpen(false);
+                handleDeleteGoal(selectedGoal);
+              }}
+              className="w-full flex items-center gap-3 px-4 py-3.5 text-sm font-medium text-rose-500 active:bg-rose-500/5 transition-colors border-t border-tg-border/20"
+            >
+              <Trash2 className="w-4 h-4" />
+              Delete goal
+            </button>
+            <button
+              type="button"
+              onClick={() => setDetailMenuOpen(false)}
+              className="w-full py-3.5 text-sm font-semibold text-tg-blue border-t border-tg-border/20 active:bg-tg-surface transition-colors"
+            >
+              Cancel
+            </button>
+          </div>
+        </div>
+      )}
 
       {selectedGoal && (
         <EditGoalSheet

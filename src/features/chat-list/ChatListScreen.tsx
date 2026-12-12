@@ -660,7 +660,7 @@ export default function ChatListScreen() {
                 setEditMode((v) => !v);
                 setSelectedIds([]);
               }}
-              className="px-4 h-9 rounded-full bg-tg-bg-secondary border border-tg-border/40 text-sm font-medium text-tg-text active:scale-95 transition-transform"
+              className="-ml-2 min-h-11 px-2 text-[15px] font-normal text-tg-blue active:opacity-60 transition-opacity"
             >
               {editMode ? 'Done' : 'Edit'}
             </button>
@@ -693,25 +693,30 @@ export default function ChatListScreen() {
                 </div>
               )}
               <h1 className="text-tg-text text-[18px] font-bold tracking-tight leading-none truncate">Chats</h1>
+              <ChevronDown
+                className={`w-3.5 h-3.5 shrink-0 text-tg-text-hint transition-transform duration-200 ${
+                  storiesExpanded ? 'rotate-180' : ''
+                }`}
+              />
             </button>
           </div>
 
           {/* Right: Actions (Contacts, Add Story, New Chat) */}
-          <div className="flex items-center gap-1.5 z-10">
+          <div className="flex items-center gap-0.5 z-10">
             <button
               onClick={() => router.push('/contacts')}
-              className="w-9 h-9 rounded-full bg-tg-bg-secondary border border-tg-border/40 flex items-center justify-center text-tg-text active:scale-95 transition-transform"
+              className="w-9 h-9 rounded-full flex items-center justify-center text-tg-text active:bg-tg-surface/60 active:scale-95 transition-all"
               aria-label="Contacts"
               title="Contacts"
             >
-              <UsersRound className="w-4 h-4" />
+              <UsersRound className="w-[18px] h-[18px]" />
             </button>
             <button
               onClick={() => {
                 setStoriesExpanded(true);
                 setStoryComposerOpen(true);
               }}
-              className="w-9 h-9 rounded-full bg-tg-bg-secondary border border-tg-border/40 flex items-center justify-center text-tg-text active:scale-95 transition-transform"
+              className="w-9 h-9 rounded-full flex items-center justify-center text-tg-text active:bg-tg-surface/60 active:scale-95 transition-all"
               aria-label="Add story"
               title="Add Story"
             >
@@ -722,7 +727,7 @@ export default function ChatListScreen() {
             </button>
             <button
               onClick={() => setNewChatOpen(true)}
-              className="w-9 h-9 rounded-full bg-tg-blue flex items-center justify-center text-white active:scale-95 transition-transform"
+              className="w-9 h-9 rounded-full bg-tg-blue flex items-center justify-center text-white active:opacity-80 active:scale-95 transition-all shadow-sm"
               aria-label="New Chat"
               title="New Chat"
             >
@@ -804,13 +809,17 @@ export default function ChatListScreen() {
                   onClick={() => setTab(t.id)}
                   className={`shrink-0 px-2.5 py-1.5 rounded-full text-[11.5px] flex items-center justify-center gap-1 transition-all ${
                     active
-                      ? 'bg-tg-surface text-tg-text font-semibold'
-                      : 'text-tg-text-secondary font-medium'
+                      ? 'bg-tg-surface text-tg-text font-semibold shadow-sm'
+                      : 'text-tg-text-secondary font-medium active:opacity-70'
                   }`}
                 >
                   <span>{t.label}</span>
                   {t.count > 0 && (
-                    <span className="inline-flex items-center justify-center min-w-[18px] h-[18px] px-1.5 rounded-full bg-tg-blue text-white text-[10px] font-bold leading-none tabular-nums">
+                    <span
+                      className={`inline-flex items-center justify-center min-w-[18px] h-[18px] px-1.5 rounded-full text-[10px] font-bold leading-none tabular-nums transition-colors ${
+                        active ? 'bg-tg-blue text-white' : 'bg-tg-blue/15 text-tg-blue/90'
+                      }`}
+                    >
                       {t.count > 99 ? '99+' : t.count}
                     </span>
                   )}
@@ -1508,7 +1517,8 @@ const DialogRow = memo(function DialogRow({
   };
   const displayTitle = isSaved ? 'Saved Messages' : dialog.title;
   const lastMsgStr = typeof dialog.lastMessage === 'string' ? dialog.lastMessage : '';
-  const hasExpandable = Boolean(lastMsgStr.trim()) || Boolean(dialog.lastMessageMedia);
+  // Only surface the expand affordance when the preview is likely clamped to 2 lines.
+  const hasExpandable = lastMsgStr.trim().length > 70;
 
   const isImageHighlight =
     Boolean(highlightColor) &&
@@ -1616,10 +1626,11 @@ const DialogRow = memo(function DialogRow({
           </div>
         )}
 
-        <div className="flex items-start justify-between gap-1.5">
+        <div className="flex items-end justify-between gap-1.5">
           <div
             className={clsx(
-              'text-tg-text-secondary text-[13.5px] flex-1 text-left break-words [overflow-wrap:anywhere] transition-all',
+              'text-[13.5px] flex-1 text-left break-words [overflow-wrap:anywhere] transition-all',
+              dialog.unreadCount > 0 && !dialog.isMuted ? 'text-tg-text/90' : 'text-tg-text-secondary',
               isExpanded
                 ? 'line-clamp-none whitespace-pre-line leading-relaxed py-0.5'
                 : 'line-clamp-2 leading-[1.45] max-h-[2.9em] overflow-hidden'
@@ -1648,7 +1659,13 @@ const DialogRow = memo(function DialogRow({
             )}
           </div>
 
-          <div className="flex items-center gap-1 shrink-0 pt-0.5 ml-1">
+          <div className="flex items-center gap-1.5 shrink-0 pb-0.5 ml-1">
+            {dialog.unreadCount > 0 ? (
+              <Badge count={dialog.unreadCount} muted={dialog.isMuted} />
+            ) : dialog.isPinned ? (
+              <Pin className="w-3.5 h-3.5 text-tg-text-hint rotate-45" />
+            ) : null}
+
             {hasExpandable && (
               <button
                 type="button"
@@ -1656,23 +1673,17 @@ const DialogRow = memo(function DialogRow({
                   e.stopPropagation();
                   setIsExpanded((v) => !v);
                 }}
-                className="w-6 h-6 rounded-full bg-white/[0.04] border border-white/5 flex items-center justify-center text-tg-text-hint hover:text-tg-text hover:bg-tg-surface active:scale-90 transition-all shrink-0"
+                className="w-5 h-5 rounded-full flex items-center justify-center text-tg-text-hint/70 hover:text-tg-text active:scale-90 transition-all shrink-0"
                 title={isExpanded ? 'Collapse' : 'Expand preview'}
                 aria-label={isExpanded ? 'Collapse' : 'Expand preview'}
               >
                 {isExpanded ? (
-                  <ChevronUp className="w-4 h-4 text-tg-blue" />
+                  <ChevronUp className="w-3.5 h-3.5 text-tg-blue" />
                 ) : (
-                  <ChevronDown className="w-4 h-4 text-tg-text-hint/80 hover:text-tg-text" />
+                  <ChevronDown className="w-3.5 h-3.5" />
                 )}
               </button>
             )}
-
-            {dialog.unreadCount > 0 ? (
-              <Badge count={dialog.unreadCount} muted={dialog.isMuted} />
-            ) : dialog.isPinned ? (
-              <Pin className="w-3.5 h-3.5 text-tg-text-hint rotate-45" />
-            ) : null}
           </div>
         </div>
       </div>

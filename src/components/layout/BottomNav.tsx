@@ -264,10 +264,10 @@ export function BottomNav() {
   if (navStyle === 'dock') {
     return (
       <div
-        className="shrink-0 w-full px-3 pt-1 z-30 pointer-events-none"
-        style={{ paddingBottom: 'max(10px, env(safe-area-inset-bottom, 0px))' }}
+        className="shrink-0 w-full px-3 pt-0 z-30 pointer-events-none"
+        style={{ paddingBottom: 'max(0px, calc(env(safe-area-inset-bottom, 0px) - 14px))' }}
       >
-        <nav className="max-w-md mx-auto w-full pointer-events-auto bg-tg-bg-secondary border border-tg-border/40 rounded-full overflow-hidden shadow-lg px-1.5 py-1.5">
+        <nav className="max-w-md mx-auto w-full pointer-events-auto bg-tg-bg-secondary border border-tg-border/40 rounded-full overflow-hidden shadow-lg px-1.5 py-1">
           <div className="flex items-center justify-between">
             {TABS.map((tab) => {
               const active = isTabActive(tab.href);
@@ -278,7 +278,7 @@ export function BottomNav() {
                   prefetch
                   aria-label={tab.label}
                   className={clsx(
-                    'flex-1 flex flex-col items-center justify-center gap-1 py-1.5 rounded-full transition-all duration-200 border-0 shadow-none',
+                    'flex-1 flex flex-col items-center justify-center gap-0.5 py-1 rounded-full transition-all duration-200 border-0 shadow-none',
                     active ? 'bg-tg-blue text-white' : 'active:bg-tg-surface/60 bg-transparent'
                   )}
                 >

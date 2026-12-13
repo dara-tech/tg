@@ -772,6 +772,22 @@ export default function SettingsScreen() {
               })}
             </div>
 
+            <div className="pt-3 border-t border-tg-border/20">
+              <div className="flex items-center justify-between mb-1.5">
+                <p className="text-tg-text text-sm font-semibold">Text Size</p>
+                <span className="text-tg-blue text-xs font-bold">{ui.fontSize}px</span>
+              </div>
+              <input
+                type="range"
+                min={12}
+                max={18}
+                value={ui.fontSize}
+                onChange={(e) => ui.setFontSize(Number(e.target.value))}
+                aria-label="Text size"
+                className="w-full accent-tg-blue"
+              />
+            </div>
+
           </div>
             </>
           )}

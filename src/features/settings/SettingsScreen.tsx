@@ -34,6 +34,7 @@ import {
   X,
   PhoneCall,
   LayoutGrid,
+  User,
 } from 'lucide-react';
 import { speakText } from '@/services/tts.service';
 import {
@@ -397,6 +398,7 @@ export default function SettingsScreen() {
     { id: 'khmerFont', label: 'Khmer Font', desc: KHMER_FONTS[safeKhmerFont].name, Icon: Type, active: false, onClick: () => setPanel('khmerFont') },
     { id: 'apps', label: 'App Management', desc: `${enabledAppCount}/${TOOLS_APPS.length} active`, Icon: LayoutGrid, active: false, onClick: () => setPanel('apps') },
     { id: 'help', label: 'Help & FAQ', desc: '', Icon: HelpCircle, active: false, onClick: () => setPanel('help') },
+    { id: 'account', label: 'Account details', desc: username ? `@${username.replace(/^@/, '')}` : (phone || 'Open profile'), Icon: User, active: false, onClick: () => router.push('/profile/me') },
     { id: 'wallpaper', label: 'Chat Wallpaper', desc: ui.chatWallpaper === 'custom' ? 'Custom Image' : (CHAT_WALLPAPERS[ui.chatWallpaper]?.name ?? 'Theme Default'), Icon: ImageIcon, active: false, onClick: () => setPanel('wallpaper') },
     { id: 'github', label: 'GitHub & ERP', desc: githubToken ? 'Connected' : (githubUsername ? `@${githubUsername.replace(/^@/, '')}` : 'Configure'), Icon: Key, active: false, onClick: () => setPanel('github') },
     { id: 'cloudflare', label: 'Cloudflare AI', desc: ui.cfAccountId ? 'Configured' : 'Not configured', Icon: Bot, active: false, onClick: () => setPanel('cloudflare') },

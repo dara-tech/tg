@@ -81,6 +81,7 @@ interface DialogsState {
   setLoading: (v: boolean) => void;
   setLoadingMore: (v: boolean) => void;
   setHasMore: (v: boolean) => void;
+  clearAll: () => void;
   updateUnread: (id: string, count: number) => void;
   updateLastMessage: (id: string, msg: string, date: number, out?: boolean, read?: boolean, media?: DialogMediaMeta) => void;
   updateDialogMeta: (id: string, patch: Partial<NormalizedDialog>) => void;
@@ -167,6 +168,13 @@ export const useDialogsStore = create<DialogsState>()(
       }),
       setContacts: (contacts) => set({ contacts }),
       setCalls: (calls) => set({ calls }),
+      clearAll: () => set({
+        dialogs: [],
+        contacts: [],
+        calls: [],
+        hasMore: true,
+        lastFetchedAt: 0,
+      }),
 
       appendDialogs: (more, hasMore = true) => set(s => {
         const existingIds = new Set(s.dialogs.map(d => d.id));

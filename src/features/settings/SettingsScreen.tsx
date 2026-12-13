@@ -61,7 +61,8 @@ import { toast }       from '@/components/ui/Toast';
 import { useAuthStore } from '@/store/auth.store';
 import { ALL_KHMER_GOOGLE_FONTS_URL, ACCENT_COLORS, BG_THEMES, BUBBLE_COLOR_PRESETS, BUBBLE_STYLES, CHAT_WALLPAPERS, KHMER_FONTS, NAV_STYLES, useUIStore, type AccentId, type BgThemeId, type BubbleStyleId, type ChatWallpaperId, type KhmerFontId, type NavStyleId, type VoiceAlertPersona, type VoiceModelId } from '@/store/ui.store';
 import { fetchRealProfile, isMTProtoConfigured, updateRealProfile } from '@/services/telegram.real';
-import { call } from '@/core/telegram/mtproto.client';
+import { call, resetMTProtoSession } from '@/core/telegram/mtproto.client';
+import { useDialogsStore } from '@/store/dialogs.store';
 import { logOut } from '@/services/auth.real';
 
 type PanelId = 'notifications' | 'apps' | 'privacy' | 'storage' | 'appearance' | 'wallpaper' | 'khmerFont' | 'language' | 'github' | 'aiCall' | 'cloudflare' | 'help' | 'api-hub' | null;
@@ -303,6 +304,8 @@ export default function SettingsScreen() {
     if (isMTProtoConfigured()) {
       await logOut().catch(() => {});
     }
+    resetMTProtoSession();
+    useDialogsStore.getState().clearAll();
     reset();
     router.replace('/auth');
   };

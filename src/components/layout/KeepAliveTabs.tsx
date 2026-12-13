@@ -25,7 +25,7 @@ export function KeepAliveTabs({ children }: { children: React.ReactNode }) {
   const isAuthorized = useAuthStore((s) => s.isAuthorized);
   const activeTab = matchTab(pathname, isAuthorized);
   const [mounted, setMounted] = useState<Record<TabPath, boolean>>({
-    '/dialogs': true,
+    '/dialogs': isAuthorized,
     '/tools': activeTab === '/tools',
     '/contacts': activeTab === '/contacts',
     '/ai': activeTab === '/ai',
@@ -41,7 +41,7 @@ export function KeepAliveTabs({ children }: { children: React.ReactNode }) {
 
   return (
     <>
-      {mounted['/dialogs'] && (
+      {isAuthorized && mounted['/dialogs'] && (
         <div className={activeTab === '/dialogs' ? 'flex-1 min-h-0 flex flex-col h-full' : 'hidden'}>
           <DesktopChatSplit mode="list" />
         </div>

@@ -417,6 +417,11 @@ export default function ChatListScreen() {
   }, []);
 
   const loadDialogs = useCallback((force = false) => {
+    if (!useAuthStore.getState().isAuthorized) {
+      setLoading(false);
+      setInitialized(true);
+      return;
+    }
     if (!isMTProtoConfigured()) {
       setError('Configure NEXT_PUBLIC_API_ID and NEXT_PUBLIC_API_HASH in .env.local to connect to Telegram.');
       setDialogs([]);

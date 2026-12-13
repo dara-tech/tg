@@ -126,16 +126,27 @@ export async function call<T = unknown>(
       }
     }
 
-    // Auto-recover from AUTH_KEY_DUPLICATED or corrupted primary session key
-    // (Never clear the primary session if an error happened on a secondary file DC)
-    const isAuthKeyCorrupt =
-      errorMsg.includes('AUTH_KEY_DUPLICATED') ||
+    // A revoked/expired primary session cannot be healed by minting a new key:
+    // no amount of retries will make it authorized again, the user has to sign in.
+    const isSessionLost =
       (errorMsg.includes('AUTH_KEY_UNREGISTERED') && !options?.dcId) ||
       errorMsg.includes('SESSION_REVOKED') ||
       errorMsg.includes('SESSION_EXPIRED');
 
-    if (isAuthKeyCorrupt && _retryCount < 2) {
-      console.warn('[MTProto] Clearing duplicate/invalid auth key and recreating session:', errorMsg);
+    if (isSessionLost) {
+      console.warn('[MTProto] Session revoked, signing out:', errorMsg);
+      resetMTProtoSession();
+      if (typeof window !== 'undefined') {
+        window.dispatchEvent(
+          new CustomEvent('tg-session-terminated', { detail: { reason: errorMsg } })
+        );
+      }
+      throw err;
+    }
+
+    // A duplicated key usually means a stale local copy; drop it and retry once.
+    if (errorMsg.includes('AUTH_KEY_DUPLICATED') && _retryCount < 1) {
+      console.warn('[MTProto] Clearing duplicate auth key and recreating session:', errorMsg);
       resetMTProtoSession();
       return call<T>(method, params, { ...options, _retryCount: _retryCount + 1 });
     }

@@ -1,5 +1,5 @@
 import { lazy, Suspense, useEffect } from 'react';
-import { Routes, Route, Navigate, useParams, useNavigate } from 'react-router-dom';
+import { Routes, Route, Navigate, useParams, useNavigate, useLocation } from 'react-router-dom';
 import { Providers } from './app/providers';
 import { KeepAliveTabs } from './components/layout/KeepAliveTabs';
 import { BottomNav } from './components/layout/BottomNav';
@@ -7,6 +7,7 @@ import { SwipeNavigation } from './components/layout/SwipeNavigation';
 import { initNotifications, showNativeNotification, setAppBadgeCount } from './services/notification.service';
 import { onMTProtoUpdate } from './core/telegram/mtproto.client';
 import { useDialogsStore } from './store/dialogs.store';
+import { useAuthStore } from './store/auth.store';
 import { useUIStore } from './store/ui.store';
 import { parseMedia, getMediaPreviewLabel, downloadPeerAvatarUrl, getPeerAvatarSync } from './services/telegram.real';
 import { speakText } from './services/tts.service';
@@ -87,6 +88,30 @@ function ProfileRoute() {
 
 export default function App() {
   const navigate = useNavigate();
+  const location = useLocation();
+  const isAuthorized = useAuthStore((s) => s.isAuthorized);
+
+  // A revoked Telegram session must land on sign-in, not a stale cached chat list.
+  useEffect(() => {
+    const onSessionTerminated = () => {
+      useAuthStore.getState().reset();
+      useDialogsStore.getState().clearAll();
+    };
+    window.addEventListener('tg-session-terminated', onSessionTerminated);
+    return () => window.removeEventListener('tg-session-terminated', onSessionTerminated);
+  }, []);
+
+  useEffect(() => {
+    if (isAuthorized) return;
+    const p = location.pathname;
+    const needsTelegram =
+      p === '/' ||
+      p === '/dialogs' ||
+      p.startsWith('/chat/') ||
+      p.startsWith('/profile/') ||
+      p === '/search';
+    if (needsTelegram) navigate('/auth', { replace: true });
+  }, [isAuthorized, location.pathname, navigate]);
 
   // Sync native app icon badge number with total unread messages count (excluding muted chats)
   useEffect(() => {
@@ -310,7 +335,7 @@ export default function App() {
         {/* Main application content */}
         <div className="flex-1 min-h-0 flex flex-row overflow-hidden">
           <DesktopSidebarRail />
-          {location.pathname !== '/auth' && location.pathname !== '/qr-scan' && (
+          {isAuthorized && location.pathname !== '/auth' && location.pathname !== '/qr-scan' && (
             <div className="hidden md:flex md:w-[400px] lg:w-[440px] shrink-0 border-r border-tg-border/15 flex-col min-h-0 overflow-hidden">
               <ChatListScreen />
             </div>

@@ -21,6 +21,7 @@ import { ErrorBoundary } from './components/ui/ErrorBoundary';
 import { RouteAiAssistant } from './components/ai/RouteAiAssistant';
 import { DesktopChatSplit } from './components/layout/DesktopChatSplit';
 import { DesktopSidebarRail } from './components/layout/DesktopSidebarRail';
+import { useIsDesktop } from './hooks/useIsDesktop';
 import { pullFromCloud, pushToCloud } from './services/cloudSync.service';
 import NchadsContactsScreen from './features/nchads/NchadsContactsScreen';
 const PreartScreen = lazy(() => import('./features/preart/PreartScreen'));
@@ -90,6 +91,7 @@ export default function App() {
   const navigate = useNavigate();
   const location = useLocation();
   const isAuthorized = useAuthStore((s) => s.isAuthorized);
+  const isDesktop = useIsDesktop();
 
   // A revoked Telegram session must land on sign-in, not a stale cached chat list.
   useEffect(() => {
@@ -335,8 +337,8 @@ export default function App() {
         {/* Main application content */}
         <div className="flex-1 min-h-0 flex flex-row overflow-hidden">
           <DesktopSidebarRail />
-          {isAuthorized && location.pathname !== '/auth' && location.pathname !== '/qr-scan' && (
-            <div className="hidden md:flex md:w-[400px] lg:w-[440px] shrink-0 border-r border-tg-border/15 flex-col min-h-0 overflow-hidden">
+          {isDesktop && isAuthorized && location.pathname !== '/auth' && location.pathname !== '/qr-scan' && (
+            <div className="flex md:w-[400px] lg:w-[440px] shrink-0 border-r border-tg-border/15 flex-col min-h-0 overflow-hidden">
               <ChatListScreen />
             </div>
           )}

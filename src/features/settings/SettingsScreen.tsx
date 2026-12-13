@@ -385,23 +385,23 @@ export default function SettingsScreen() {
   }, [themeExpanded]);
 
   const quickSettings = [
-    { id: 'notifications', label: 'Notifications', desc: ui.notifySound ? 'Sounds on' : 'Muted', Icon: Bell, active: false, onClick: () => setPanel('notifications') },
-    { id: 'privacy', label: 'Privacy & Security', desc: ui.lastSeenPrivacy, Icon: Shield, active: false, onClick: () => setPanel('privacy') },
-    { id: 'storage', label: 'Data & Storage', desc: ui.autoDownloadPhotos ? 'Auto-download' : 'Manual', Icon: Database, active: false, onClick: () => setPanel('storage') },
-    { id: 'appearance', label: 'Appearance', desc: ACCENT_COLORS[safeAccent].name, Icon: Palette, active: themeExpanded, onClick: openAppearance },
-    { id: 'aiCall', label: 'AI Voice Calling', desc: AI_PERSONAS[ui.aiPersona as AIPersona]?.name || 'Telegram AI', Icon: PhoneCall, active: false, onClick: () => setPanel('aiCall') },
-    { id: 'api-hub', label: 'API Hub', desc: ui.geminiKeys.length > 0 ? `${activeKeyCount}/${ui.geminiKeys.length} active` : 'Not configured', Icon: Key, active: false, onClick: () => setPanel('api-hub') },
+    { id: 'notifications', label: 'Notifications', desc: ui.notifySound ? 'Sounds on' : 'Muted', Icon: Bell, bg: 'bg-amber-500', active: false, onClick: () => setPanel('notifications') },
+    { id: 'privacy', label: 'Privacy & Security', desc: ui.lastSeenPrivacy, Icon: Shield, bg: 'bg-emerald-500', active: false, onClick: () => setPanel('privacy') },
+    { id: 'storage', label: 'Data & Storage', desc: ui.autoDownloadPhotos ? 'Auto-download' : 'Manual', Icon: Database, bg: 'bg-cyan-500', active: false, onClick: () => setPanel('storage') },
+    { id: 'appearance', label: 'Appearance', desc: ACCENT_COLORS[safeAccent].name, Icon: Palette, bg: 'bg-blue-500', active: themeExpanded, onClick: openAppearance },
+    { id: 'aiCall', label: 'AI Voice Calling', desc: AI_PERSONAS[ui.aiPersona as AIPersona]?.name || 'Telegram AI', Icon: PhoneCall, bg: 'bg-violet-500', active: false, onClick: () => setPanel('aiCall') },
+    { id: 'api-hub', label: 'API Hub', desc: ui.geminiKeys.length > 0 ? `${activeKeyCount}/${ui.geminiKeys.length} active` : 'Not configured', Icon: Key, bg: 'bg-indigo-600', active: false, onClick: () => setPanel('api-hub') },
   ];
 
   const moreSettings = [
-    { id: 'language', label: 'Language', desc: ui.language, Icon: Globe, active: false, onClick: () => setPanel('language') },
-    { id: 'khmerFont', label: 'Khmer Font', desc: KHMER_FONTS[safeKhmerFont].name, Icon: Type, active: false, onClick: () => setPanel('khmerFont') },
-    { id: 'apps', label: 'App Management', desc: `${enabledAppCount}/${TOOLS_APPS.length} active`, Icon: LayoutGrid, active: false, onClick: () => setPanel('apps') },
-    { id: 'help', label: 'Help & FAQ', desc: '', Icon: HelpCircle, active: false, onClick: () => setPanel('help') },
-    { id: 'account', label: 'Account details', desc: username ? `@${username.replace(/^@/, '')}` : (phone || 'Open profile'), Icon: User, active: false, onClick: () => router.push('/profile/me') },
-    { id: 'wallpaper', label: 'Chat Wallpaper', desc: ui.chatWallpaper === 'custom' ? 'Custom Image' : (CHAT_WALLPAPERS[ui.chatWallpaper]?.name ?? 'Theme Default'), Icon: ImageIcon, active: false, onClick: () => setPanel('wallpaper') },
-    { id: 'github', label: 'GitHub & ERP', desc: githubToken ? 'Connected' : (githubUsername ? `@${githubUsername.replace(/^@/, '')}` : 'Configure'), Icon: Key, active: false, onClick: () => setPanel('github') },
-    { id: 'cloudflare', label: 'Cloudflare AI', desc: ui.cfAccountId ? 'Configured' : 'Not configured', Icon: Bot, active: false, onClick: () => setPanel('cloudflare') },
+    { id: 'language', label: 'Language', desc: ui.language, Icon: Globe, bg: 'bg-indigo-500', active: false, onClick: () => setPanel('language') },
+    { id: 'khmerFont', label: 'Khmer Font', desc: KHMER_FONTS[safeKhmerFont].name, Icon: Type, bg: 'bg-violet-500', active: false, onClick: () => setPanel('khmerFont') },
+    { id: 'apps', label: 'App Management', desc: `${enabledAppCount}/${TOOLS_APPS.length} active`, Icon: LayoutGrid, bg: 'bg-blue-500', active: false, onClick: () => setPanel('apps') },
+    { id: 'help', label: 'Help & FAQ', desc: '', Icon: HelpCircle, bg: 'bg-slate-500', active: false, onClick: () => setPanel('help') },
+    { id: 'account', label: 'Account details', desc: username ? `@${username.replace(/^@/, '')}` : (phone || 'Open profile'), Icon: User, bg: 'bg-sky-500', active: false, onClick: () => router.push('/profile/me') },
+    { id: 'wallpaper', label: 'Chat Wallpaper', desc: ui.chatWallpaper === 'custom' ? 'Custom Image' : (CHAT_WALLPAPERS[ui.chatWallpaper]?.name ?? 'Theme Default'), Icon: ImageIcon, bg: 'bg-pink-500', active: false, onClick: () => setPanel('wallpaper') },
+    { id: 'github', label: 'GitHub & ERP', desc: githubToken ? 'Connected' : (githubUsername ? `@${githubUsername.replace(/^@/, '')}` : 'Configure'), Icon: Key, bg: 'bg-purple-600', active: false, onClick: () => setPanel('github') },
+    { id: 'cloudflare', label: 'Cloudflare AI', desc: ui.cfAccountId ? 'Configured' : 'Not configured', Icon: Bot, bg: 'bg-sky-600', active: false, onClick: () => setPanel('cloudflare') },
   ];
 
   const allSettings = [...quickSettings, ...moreSettings];
@@ -505,12 +505,8 @@ export default function SettingsScreen() {
                     : 'border-tg-border/25 bg-tg-bg-secondary'
                 }`}
               >
-                <span
-                  className={`w-8 h-8 rounded-xl flex items-center justify-center ${
-                    item.active ? 'bg-tg-blue/15 text-tg-blue' : 'bg-tg-surface text-tg-text-secondary'
-                  }`}
-                >
-                  <item.Icon className="w-4 h-4" />
+                <span className={`w-8 h-8 rounded-xl flex items-center justify-center shrink-0 ${item.bg}`}>
+                  <item.Icon className="w-4 h-4 text-white" />
                 </span>
                 <span className="min-w-0 w-full pr-4">
                   <span className={`block text-[13px] font-semibold truncate ${item.active ? 'text-tg-blue' : 'text-tg-text'}`}>
@@ -808,8 +804,8 @@ export default function SettingsScreen() {
                       onClick={item.onClick}
                       className="w-full flex items-center gap-3 px-4 py-3 active:bg-tg-surface text-left transition-colors"
                     >
-                      <span className="w-7 h-7 rounded-lg bg-tg-surface flex items-center justify-center shrink-0">
-                        <item.Icon className="w-4 h-4 text-tg-text-secondary" />
+                      <span className={`w-8 h-8 rounded-full ${item.bg} flex items-center justify-center shrink-0`}>
+                        <item.Icon className="w-4 h-4 text-white" />
                       </span>
                       <span className="min-w-0 flex-1">
                         <span className="block text-tg-text text-sm font-medium truncate">{item.label}</span>
@@ -836,8 +832,8 @@ export default function SettingsScreen() {
                     onClick={item.onClick}
                     className="w-full flex items-center gap-3 px-4 py-3 active:bg-tg-surface text-left transition-colors"
                   >
-                    <span className="w-7 h-7 rounded-lg bg-tg-surface flex items-center justify-center shrink-0">
-                      <item.Icon className="w-4 h-4 text-tg-text-secondary" />
+                    <span className={`w-8 h-8 rounded-full ${item.bg} flex items-center justify-center shrink-0`}>
+                      <item.Icon className="w-4 h-4 text-white" />
                     </span>
                     <span className="text-tg-text text-[15px] font-medium flex-1 truncate">{item.label}</span>
                     {item.desc && (

@@ -1,19 +1,16 @@
 'use client';
 import { TelegramTicks } from '@/components/ui/TelegramTicks';
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { useRouter } from 'next/navigation';
 import {
-  AtSign,
   Bell,
   Camera,
   Check,
   ChevronRight,
   Database,
   Globe,
-  Hash,
   HelpCircle,
   Image as ImageIcon,
-  LogOut,
   Palette,
   Pencil,
   Phone,
@@ -33,6 +30,10 @@ import {
   ShieldAlert,
   RotateCcw,
   Download,
+  Search,
+  X,
+  PhoneCall,
+  LayoutGrid,
 } from 'lucide-react';
 import { speakText } from '@/services/tts.service';
 import {
@@ -65,7 +66,7 @@ import { call, resetMTProtoSession } from '@/core/telegram/mtproto.client';
 import { useDialogsStore } from '@/store/dialogs.store';
 import { logOut } from '@/services/auth.real';
 
-type PanelId = 'notifications' | 'apps' | 'privacy' | 'storage' | 'appearance' | 'wallpaper' | 'khmerFont' | 'language' | 'github' | 'aiCall' | 'cloudflare' | 'help' | 'api-hub' | null;
+type PanelId = 'notifications' | 'apps' | 'privacy' | 'storage' | 'appearance' | 'wallpaper' | 'khmerFont' | 'language' | 'github' | 'aiCall' | 'cloudflare' | 'help' | 'api-hub' | 'streak' | null;
 
 const LANGUAGES = ['English', 'ភាសាខ្មែរ', '日本語', '한국어', '中文'];
 
@@ -87,6 +88,8 @@ export default function SettingsScreen() {
 
   const [name, setName] = useState('Account');
   const [themeExpanded, setThemeExpanded] = useState(false);
+  const themeCardRef = useRef<HTMLDivElement | null>(null);
+  const [settingsQuery, setSettingsQuery] = useState('');
   const [sosOpen, setSosOpen] = useState(false);
   const [backingUp, setBackingUp] = useState(false);
   const disabledApps = useAppManagerStore((s) => s.disabledApps);
@@ -364,6 +367,47 @@ export default function SettingsScreen() {
   const safeNavStyle = safeTheme === 'liquid' ? 'dock' : NAV_STYLES[ui.navStyle] ? ui.navStyle : 'minimal';
   const safeBubbleStyle = BUBBLE_STYLES[ui.bubbleStyle] ? ui.bubbleStyle : 'modern';
 
+  const enabledAppCount = TOOLS_APPS.length - disabledApps.length;
+  const activeKeyCount = ui.geminiKeys.filter((k) => k.enabled).length;
+
+  const openAppearance = () => {
+    setSettingsQuery('');
+    setThemeExpanded(true);
+  };
+
+  useEffect(() => {
+    if (!themeExpanded) return;
+    const t = setTimeout(() => {
+      themeCardRef.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    }, 60);
+    return () => clearTimeout(t);
+  }, [themeExpanded]);
+
+  const quickSettings = [
+    { id: 'notifications', label: 'Notifications', desc: ui.notifySound ? 'Sounds on' : 'Muted', Icon: Bell, active: false, onClick: () => setPanel('notifications') },
+    { id: 'privacy', label: 'Privacy & Security', desc: ui.lastSeenPrivacy, Icon: Shield, active: false, onClick: () => setPanel('privacy') },
+    { id: 'storage', label: 'Data & Storage', desc: ui.autoDownloadPhotos ? 'Auto-download' : 'Manual', Icon: Database, active: false, onClick: () => setPanel('storage') },
+    { id: 'appearance', label: 'Appearance', desc: ACCENT_COLORS[safeAccent].name, Icon: Palette, active: themeExpanded, onClick: openAppearance },
+    { id: 'aiCall', label: 'AI Voice Calling', desc: AI_PERSONAS[ui.aiPersona as AIPersona]?.name || 'Telegram AI', Icon: PhoneCall, active: false, onClick: () => setPanel('aiCall') },
+    { id: 'api-hub', label: 'API Hub', desc: ui.geminiKeys.length > 0 ? `${activeKeyCount}/${ui.geminiKeys.length} active` : 'Not configured', Icon: Key, active: false, onClick: () => setPanel('api-hub') },
+  ];
+
+  const moreSettings = [
+    { id: 'language', label: 'Language', desc: ui.language, Icon: Globe, active: false, onClick: () => setPanel('language') },
+    { id: 'khmerFont', label: 'Khmer Font', desc: KHMER_FONTS[safeKhmerFont].name, Icon: Type, active: false, onClick: () => setPanel('khmerFont') },
+    { id: 'apps', label: 'App Management', desc: `${enabledAppCount}/${TOOLS_APPS.length} active`, Icon: LayoutGrid, active: false, onClick: () => setPanel('apps') },
+    { id: 'help', label: 'Help & FAQ', desc: '', Icon: HelpCircle, active: false, onClick: () => setPanel('help') },
+    { id: 'wallpaper', label: 'Chat Wallpaper', desc: ui.chatWallpaper === 'custom' ? 'Custom Image' : (CHAT_WALLPAPERS[ui.chatWallpaper]?.name ?? 'Theme Default'), Icon: ImageIcon, active: false, onClick: () => setPanel('wallpaper') },
+    { id: 'github', label: 'GitHub & ERP', desc: githubToken ? 'Connected' : (githubUsername ? `@${githubUsername.replace(/^@/, '')}` : 'Configure'), Icon: Key, active: false, onClick: () => setPanel('github') },
+    { id: 'cloudflare', label: 'Cloudflare AI', desc: ui.cfAccountId ? 'Configured' : 'Not configured', Icon: Bot, active: false, onClick: () => setPanel('cloudflare') },
+  ];
+
+  const allSettings = [...quickSettings, ...moreSettings];
+  const searchQuery = settingsQuery.trim().toLowerCase();
+  const searchResults = searchQuery
+    ? allSettings.filter((item) => `${item.label} ${item.desc}`.toLowerCase().includes(searchQuery))
+    : [];
+
   return (
     <div className="flex flex-col h-full bg-tg-bg-tertiary">
       {/* Header matching Screenshot 8 */}
@@ -389,112 +433,104 @@ export default function SettingsScreen() {
 
       <div className="flex-1 overflow-y-auto scrollbar-hide px-4 space-y-4 pb-4">
         {/* Profile Hero Card */}
-        <button
-          onClick={() => setEditOpen(true)}
-          className="w-full bg-tg-bg-secondary border border-tg-border/35 shadow-sm rounded-2xl p-4 flex items-center gap-3.5 text-left active:bg-tg-surface transition-colors"
-        >
-          <Avatar
-            letters={name.slice(0, 2).toUpperCase()}
-            color={avatarColor}
-            size="lg"
-            peerType="user"
-            peerId={profileId || userId || undefined}
-            accessHash={profileAccessHash}
-            hasPhoto={hasPhoto}
-            photoId={photoId}
-          />
-          <div className="flex-1 min-w-0">
-            <p className="text-tg-text text-base font-bold truncate">{name}</p>
-            <p className="text-tg-text-secondary text-xs truncate">
-              {[phone, username ? `@${username.replace(/^@/, '')}` : ''].filter(Boolean).join(' · ') || 'Tap to edit profile'}
-            </p>
-            {bio && <p className="text-tg-text-hint text-xs truncate mt-0.5">{bio}</p>}
-          </div>
-          <div className="w-8 h-8 rounded-full bg-tg-surface flex items-center justify-center text-tg-text-hint shrink-0">
-            <Pencil className="w-4 h-4" />
-          </div>
-        </button>
-
-        <StreakRoadmap bestStreak={retentionDays} totalHours={Math.floor(diffSec / 3600)} />
-
-        {/* Discipline / Retention Streak Core Card (Legend Live Counter) */}
-        <div className="bg-tg-bg-secondary border border-tg-border/20 shadow-sm rounded-2xl p-4 space-y-3">
-          <div className="flex items-center justify-between gap-2">
-            <div className="flex items-center gap-3 min-w-0">
-              <div className="w-9 h-9 rounded-full bg-amber-500/15 text-amber-500 flex items-center justify-center shrink-0">
-                <Flame className="w-4.5 h-4.5" />
-              </div>
-              <div className="min-w-0">
-                {retentionStart ? (
-                  <p className="text-tg-text text-base font-bold font-mono tabular-nums tracking-tight">
-                    {String(retentionDays).padStart(2, '0')}d : {String(retentionHours).padStart(2, '0')}h :{' '}
-                    {String(retentionMins).padStart(2, '0')}m : {String(retentionSecs).padStart(2, '0')}s
-                  </p>
-                ) : (
-                  <p className="text-tg-text text-sm font-bold">00d : 00h : 00m : 00s</p>
-                )}
-              </div>
+        <div className="bg-tg-bg-secondary border border-tg-border/35 shadow-sm rounded-2xl p-4">
+          <button
+            onClick={() => setEditOpen(true)}
+            className="w-full flex items-center gap-3.5 text-left active:opacity-80 transition-opacity"
+          >
+            <Avatar
+              letters={name.slice(0, 2).toUpperCase()}
+              color={avatarColor}
+              size="lg"
+              peerType="user"
+              peerId={profileId || userId || undefined}
+              accessHash={profileAccessHash}
+              hasPhoto={hasPhoto}
+              photoId={photoId}
+            />
+            <div className="flex-1 min-w-0">
+              <p className="text-tg-text text-base font-bold truncate">{name}</p>
+              <p className="text-tg-text-secondary text-xs truncate">
+                {[username ? `@${username.replace(/^@/, '')}` : '', phone].filter(Boolean).join(' · ') || 'Tap to edit profile'}
+              </p>
+              {bio && <p className="text-tg-text-hint text-xs truncate mt-0.5">{bio}</p>}
             </div>
+            <span className="text-tg-blue text-xs font-semibold shrink-0">Edit</span>
+          </button>
 
-            <button
-              type="button"
-              onClick={() => {
-                setBreathSec(60);
-                setBreathActive(false);
-                setSosOpen(true);
-              }}
-              className="px-2.5 py-1.5 rounded-full bg-rose-500/15 text-rose-500 text-[11px] font-bold flex items-center gap-1 active:scale-95 transition-transform shrink-0"
-            >
-              <ShieldAlert className="w-3.5 h-3.5" />
-              <span>SOS</span>
+          <div className="mt-3.5 pt-3 border-t border-tg-border/25 grid grid-cols-3">
+            <button type="button" onClick={() => setPanel('streak')} className="flex flex-col items-center gap-0.5 active:opacity-70 transition-opacity">
+              <span className="text-[17px] font-bold text-tg-text tabular-nums leading-tight">{retentionDays}d</span>
+              <span className="text-[11px] text-tg-text-hint">streak</span>
             </button>
-          </div>
-
-          {retentionStart && (
-            <div className="w-full h-1.5 rounded-full bg-tg-surface overflow-hidden">
-              <div
-                className="h-full bg-amber-500 rounded-full transition-all duration-300"
-                style={{ width: `${Math.min(100, Math.round((retentionDays / nextMilestone) * 100))}%` }}
-              />
-            </div>
-          )}
-
-          <div className="flex items-center gap-2">
-            {!retentionStart ? (
-              <button
-                type="button"
-                onClick={() => {
-                  startRetention();
-                  toast('Streak started!', 'success');
-                }}
-                className="flex-1 py-2 rounded-xl bg-tg-blue text-white text-xs font-semibold active:scale-95 transition-transform"
-              >
-                Start
-              </button>
-            ) : (
-              <button
-                type="button"
-                onClick={() => {
-                  if (!checkedInToday) {
-                    checkInRetention();
-                    toast(`Day ${retentionDays} checked in!`, 'success');
-                  }
-                }}
-                disabled={checkedInToday}
-                className={`flex-1 py-2 rounded-xl text-xs font-semibold transition-all ${
-                  checkedInToday
-                    ? 'bg-emerald-500/15 text-emerald-500 cursor-default'
-                    : 'bg-tg-blue text-white active:scale-95'
-                }`}
-              >
-                {checkedInToday ? 'Checked In ✓' : 'Check In'}
-              </button>
-            )}
+            <button type="button" onClick={() => setPanel('apps')} className="flex flex-col items-center gap-0.5 border-x border-tg-border/25 active:opacity-70 transition-opacity">
+              <span className="text-[17px] font-bold text-tg-text tabular-nums leading-tight">{enabledAppCount}</span>
+              <span className="text-[11px] text-tg-text-hint">apps</span>
+            </button>
+            <button type="button" onClick={() => setPanel('api-hub')} className="flex flex-col items-center gap-0.5 active:opacity-70 transition-opacity">
+              <span className="text-[17px] font-bold text-tg-text tabular-nums leading-tight">{ui.geminiKeys.length}</span>
+              <span className="text-[11px] text-tg-text-hint">keys</span>
+            </button>
           </div>
         </div>
 
+        {/* Search settings */}
+        <div className="flex items-center gap-2.5 rounded-2xl border border-tg-border/25 bg-tg-bg-secondary px-3.5 py-2.5 focus-within:border-tg-blue/50 transition-colors">
+          <Search className="w-4 h-4 text-tg-text-hint shrink-0" />
+          <input
+            value={settingsQuery}
+            onChange={(e) => setSettingsQuery(e.target.value)}
+            placeholder="Search settings"
+            className="flex-1 min-w-0 bg-transparent text-sm text-tg-text placeholder:text-tg-text-hint/70 focus:outline-none"
+          />
+          {settingsQuery && (
+            <button type="button" onClick={() => setSettingsQuery('')} aria-label="Clear search" className="text-tg-text-hint active:opacity-70">
+              <X className="w-4 h-4" />
+            </button>
+          )}
+        </div>
+
+        {!searchQuery && (
+          <div className="grid grid-cols-2 gap-2.5">
+            {quickSettings.map((item) => (
+              <button
+                key={item.id}
+                type="button"
+                onClick={item.onClick}
+                className={`relative flex flex-col items-start gap-2 rounded-2xl border p-3 text-left transition-colors active:scale-[0.99] ${
+                  item.active
+                    ? 'border-tg-blue/60 bg-tg-blue/[0.07]'
+                    : 'border-tg-border/25 bg-tg-bg-secondary'
+                }`}
+              >
+                <span
+                  className={`w-8 h-8 rounded-xl flex items-center justify-center ${
+                    item.active ? 'bg-tg-blue/15 text-tg-blue' : 'bg-tg-surface text-tg-text-secondary'
+                  }`}
+                >
+                  <item.Icon className="w-4 h-4" />
+                </span>
+                <span className="min-w-0 w-full pr-4">
+                  <span className={`block text-[13px] font-semibold truncate ${item.active ? 'text-tg-blue' : 'text-tg-text'}`}>
+                    {item.label}
+                  </span>
+                  <span className="block text-[11px] text-tg-text-hint truncate mt-0.5">{item.desc}</span>
+                </span>
+                <ChevronRight
+                  className={`absolute top-3.5 right-2.5 w-3.5 h-3.5 ${
+                    item.active ? 'text-tg-blue/70' : 'text-tg-text-hint/50'
+                  }`}
+                />
+              </button>
+            ))}
+          </div>
+        )}
+
         {/* Inline Accent Color + Background Themes Card (Collapsed by default) */}
-        <div className="bg-tg-bg-secondary border border-tg-border/20 shadow-sm rounded-2xl p-4 space-y-4">
+        <div
+          ref={themeCardRef}
+          className={`${themeExpanded && !searchQuery ? '' : 'hidden'} bg-tg-bg-secondary border border-tg-border/20 shadow-sm rounded-2xl p-4 space-y-4`}
+        >
           <button
             type="button"
             onClick={() => setThemeExpanded((v) => !v)}
@@ -739,98 +775,72 @@ export default function SettingsScreen() {
           )}
         </div>
 
-        {/* ACCOUNT section */}
-        <div>
-          <p className="text-tg-text-hint text-[13px] font-normal uppercase px-4 mb-2 tracking-tight">Account</p>
-          <div className="bg-tg-bg-secondary border border-tg-border/25 shadow-sm rounded-2xl overflow-hidden">
-            <button onClick={() => router.push('/profile/me')} className="w-full px-4 py-3 flex items-center justify-between active:bg-tg-surface transition-colors">
-              <div className="flex items-center gap-3">
-                <div className="w-8 h-8 rounded-full bg-blue-500 flex items-center justify-center text-white shrink-0">
-                  <Avatar letters={name.slice(0, 2).toUpperCase()} color="transparent" size="sm" />
-                </div>
-                <span className="text-tg-text text-[15px] font-medium">Name</span>
-              </div>
-              <span className="text-tg-text-secondary text-[15px]">{name}</span>
-            </button>
-            <div className="ml-14 border-b border-tg-border/20" />
-            <div className="px-4 py-3 flex items-center justify-between">
-              <div className="flex items-center gap-3">
-                <div className="w-8 h-8 rounded-full bg-violet-500 flex items-center justify-center text-white shrink-0">
-                  <AtSign className="w-4 h-4" />
-                </div>
-                <span className="text-tg-text text-[15px] font-medium">Username</span>
-              </div>
-              <span className="text-tg-text-secondary text-[15px]">{username || 'Not set'}</span>
-            </div>
-            <div className="ml-14 border-b border-tg-border/20" />
-            <div className="px-4 py-3 flex items-center justify-between">
-              <div className="flex items-center gap-3">
-                <div className="w-8 h-8 rounded-full bg-sky-500 flex items-center justify-center text-white shrink-0">
-                  <Hash className="w-4 h-4" />
-                </div>
-                <span className="text-tg-text text-[15px] font-medium">User ID</span>
-              </div>
-              <span className="text-tg-text-secondary text-[15px]">#{userId ?? 0}</span>
-            </div>
-            {phone && (
-              <>
-                <div className="ml-14 border-b border-tg-border/20" />
-                <div className="px-4 py-3 flex items-center justify-between">
-                  <div className="flex items-center gap-3">
-                    <div className="w-8 h-8 rounded-full bg-emerald-500 flex items-center justify-center text-white shrink-0">
-                      <Phone className="w-4 h-4" />
-                    </div>
-                    <span className="text-tg-text text-[15px] font-medium">Phone</span>
+        {/* MORE / Search results */}
+        {searchQuery ? (
+          <div>
+            <p className="text-tg-text-hint text-[13px] font-normal uppercase px-4 mb-2 tracking-tight">Results</p>
+            <div className="bg-tg-bg-secondary border border-tg-border/25 shadow-sm rounded-2xl overflow-hidden">
+              {searchResults.length === 0 ? (
+                <p className="px-4 py-6 text-center text-sm text-tg-text-hint">No settings found</p>
+              ) : (
+                searchResults.map((item, idx, arr) => (
+                  <div key={item.id}>
+                    <button
+                      type="button"
+                      onClick={item.onClick}
+                      className="w-full flex items-center gap-3 px-4 py-3 active:bg-tg-surface text-left transition-colors"
+                    >
+                      <span className="w-7 h-7 rounded-lg bg-tg-surface flex items-center justify-center shrink-0">
+                        <item.Icon className="w-4 h-4 text-tg-text-secondary" />
+                      </span>
+                      <span className="min-w-0 flex-1">
+                        <span className="block text-tg-text text-sm font-medium truncate">{item.label}</span>
+                        {item.desc && (
+                          <span className="block text-tg-text-hint text-[11px] truncate mt-0.5">{item.desc}</span>
+                        )}
+                      </span>
+                      <ChevronRight className="w-4 h-4 text-tg-text-hint/60 shrink-0" />
+                    </button>
+                    {idx < arr.length - 1 && <div className="ml-14 border-b border-tg-border/20" />}
                   </div>
-                  <span className="text-tg-text-secondary text-[15px]">{phone}</span>
+                ))
+              )}
+            </div>
+          </div>
+        ) : (
+          <div>
+            <p className="text-tg-text-hint text-[13px] font-normal uppercase px-4 mb-2 tracking-tight">More</p>
+            <div className="bg-tg-bg-secondary border border-tg-border/25 shadow-sm rounded-2xl overflow-hidden">
+              {moreSettings.map((item, idx, arr) => (
+                <div key={item.id}>
+                  <button
+                    type="button"
+                    onClick={item.onClick}
+                    className="w-full flex items-center gap-3 px-4 py-3 active:bg-tg-surface text-left transition-colors"
+                  >
+                    <span className="w-7 h-7 rounded-lg bg-tg-surface flex items-center justify-center shrink-0">
+                      <item.Icon className="w-4 h-4 text-tg-text-secondary" />
+                    </span>
+                    <span className="text-tg-text text-[15px] font-medium flex-1 truncate">{item.label}</span>
+                    {item.desc && (
+                      <span className="text-tg-text-hint text-xs truncate max-w-[45%] mr-1">{item.desc}</span>
+                    )}
+                    <ChevronRight className="w-4 h-4 text-tg-text-hint/60 shrink-0" />
+                  </button>
+                  {idx < arr.length - 1 && <div className="ml-14 border-b border-tg-border/20" />}
                 </div>
-              </>
-            )}
+              ))}
+            </div>
           </div>
-        </div>
-
-        {/* PREFERENCES */}
-        <div>
-          <p className="text-tg-text-hint text-[13px] font-normal uppercase px-4 mb-2 tracking-tight">Preferences</p>
-          <div className="bg-tg-bg-secondary border border-tg-border/25 shadow-sm rounded-2xl overflow-hidden">
-            {[
-              { id: 'notifications' as const, bg: 'bg-amber-500',   icon: <Bell className="w-4 h-4 text-white" />,       label: 'Notifications & Sounds', desc: ui.notifySound ? 'On' : 'Muted' },
-              { id: 'apps'          as const, bg: 'bg-blue-500',    icon: <Palette className="w-4 h-4 text-white" />,    label: 'App Management',         desc: `${TOOLS_APPS.length - disabledApps.length}/${TOOLS_APPS.length} Active` },
-              { id: 'privacy'       as const, bg: 'bg-emerald-500', icon: <Shield className="w-4 h-4 text-white" />,     label: 'Privacy & Security',     desc: ui.lastSeenPrivacy },
-              { id: 'storage'       as const, bg: 'bg-cyan-500',    icon: <Database className="w-4 h-4 text-white" />,   label: 'Data & Storage',         desc: ui.autoDownloadPhotos ? 'Auto' : 'Manual' },
-              { id: 'wallpaper'     as const, bg: 'bg-pink-500',    icon: <ImageIcon className="w-4 h-4 text-white" />,  label: 'Chat Wallpaper',         desc: ui.chatWallpaper === 'custom' ? 'Custom Image' : (CHAT_WALLPAPERS[ui.chatWallpaper]?.name ?? 'Theme Default') },
-              { id: 'khmerFont'     as const, bg: 'bg-violet-500',  icon: <Type className="w-4 h-4 text-white" />,       label: 'Khmer Font',             desc: KHMER_FONTS[safeKhmerFont].name },
-              { id: 'aiCall'        as const, bg: 'bg-transparent', icon: <img src="/icons/ai-brain.png" alt="AI" className="w-8 h-8 object-contain" />, label: 'AI Voice Calling', desc: AI_PERSONAS[ui.aiPersona as AIPersona]?.name || 'Telegram AI' },
-              { id: 'api-hub'       as const, bg: 'bg-indigo-600',  icon: <Key className="w-4 h-4 text-white" />,        label: 'API Hub (Gemini Keys)',  desc: ui.geminiKeys.length > 0 ? `${ui.geminiKeys.filter((k) => k.enabled).length}/${ui.geminiKeys.length} active` : 'Not configured' },
-              { id: 'cloudflare'    as const, bg: 'bg-sky-600',     icon: <Bot className="w-4 h-4 text-white" />,        label: 'Cloudflare AI',          desc: ui.cfAccountId ? 'Configured' : 'Not configured' },
-              { id: 'github'        as const, bg: 'bg-purple-600',  icon: <Key className="w-4 h-4 text-white" />,        label: 'GitHub & ERP Integration', desc: githubToken ? 'Connected' : (githubUsername ? `@${githubUsername.replace(/^@/, '')}` : 'Configure') },
-              { id: 'language'      as const, bg: 'bg-indigo-500',  icon: <Globe className="w-4 h-4 text-white" />,      label: 'Language',               desc: ui.language },
-              { id: 'help'          as const, bg: 'bg-slate-500',   icon: <HelpCircle className="w-4 h-4 text-white" />, label: 'Help & FAQ',             desc: '' },
-            ].map((item, idx, arr) => (
-              <div key={item.id}>
-                <button
-                  onClick={() => setPanel(item.id)}
-                  className="w-full flex items-center gap-3 px-4 py-3 active:bg-tg-surface text-left transition-colors"
-                >
-                  <div className={`w-8 h-8 rounded-full ${item.bg} flex items-center justify-center shrink-0`}>
-                    {item.icon}
-                  </div>
-                  <span className="text-tg-text text-[15px] font-medium flex-1">{item.label}</span>
-                  {item.desc && <span className="text-tg-text-hint text-xs capitalize mr-1">{item.desc}</span>}
-                  <ChevronRight className="w-4 h-4 text-tg-text-hint/60 shrink-0" />
-                </button>
-                {idx < arr.length - 1 && <div className="ml-14 border-b border-tg-border/20" />}
-              </div>
-            ))}
-          </div>
-        </div>
+        )}
 
         {/* Logout */}
         <button
+          type="button"
           onClick={handleLogout}
-          className="w-full bg-red-600 hover:bg-red-700 active:bg-red-800 text-white font-semibold text-sm py-3.5 px-4 rounded-2xl flex items-center justify-center gap-2 shadow-sm transition-all active:scale-[0.99]"
+          className="w-full py-3 text-center text-sm font-semibold text-red-500/90 active:opacity-70 transition-opacity"
         >
-          <span>Log Out</span>
+          Log out
         </button>
       </div>
 
@@ -1811,6 +1821,101 @@ export default function SettingsScreen() {
             </div>
           </div>
         )}
+      </BottomSheet>
+
+      {/* Discipline Streak BottomSheet */}
+      <BottomSheet
+        open={panel === 'streak'}
+        onClose={() => setPanel(null)}
+        title="Discipline streak"
+        maxWidth="sm:max-w-md"
+      >
+        <div className="p-5 space-y-3">
+          <StreakRoadmap bestStreak={retentionDays} totalHours={Math.floor(diffSec / 3600)} />
+
+          <div className="bg-tg-bg-secondary border border-tg-border/20 shadow-sm rounded-2xl p-4 space-y-3">
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-3 min-w-0">
+                <div className="w-9 h-9 rounded-full bg-amber-500/15 text-amber-500 flex items-center justify-center shrink-0">
+                  <Flame className="w-4.5 h-4.5" />
+                </div>
+                <div className="min-w-0">
+                  {retentionStart ? (
+                    <p className="text-tg-text text-base font-bold font-mono tabular-nums tracking-tight">
+                      {String(retentionDays).padStart(2, '0')}d : {String(retentionHours).padStart(2, '0')}h :{' '}
+                      {String(retentionMins).padStart(2, '0')}m : {String(retentionSecs).padStart(2, '0')}s
+                    </p>
+                  ) : (
+                    <p className="text-tg-text text-sm font-bold">00d : 00h : 00m : 00s</p>
+                  )}
+                </div>
+              </div>
+
+              <button
+                type="button"
+                onClick={() => {
+                  setBreathSec(60);
+                  setBreathActive(false);
+                  setSosOpen(true);
+                }}
+                className="px-2.5 py-1.5 rounded-full bg-rose-500/15 text-rose-500 text-[11px] font-bold flex items-center gap-1 active:scale-95 transition-transform shrink-0"
+              >
+                <ShieldAlert className="w-3.5 h-3.5" />
+                <span>SOS</span>
+              </button>
+            </div>
+
+            {retentionStart && (
+              <div className="w-full h-1.5 rounded-full bg-tg-surface overflow-hidden">
+                <div
+                  className="h-full bg-amber-500 rounded-full transition-all duration-300"
+                  style={{ width: `${Math.min(100, Math.round((retentionDays / nextMilestone) * 100))}%` }}
+                />
+              </div>
+            )}
+
+            <div className="flex items-center gap-2">
+              {!retentionStart ? (
+                <button
+                  type="button"
+                  onClick={() => {
+                    startRetention();
+                    toast('Streak started!', 'success');
+                  }}
+                  className="flex-1 py-2 rounded-xl bg-tg-blue text-white text-xs font-semibold active:scale-95 transition-transform"
+                >
+                  Start
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (!checkedInToday) {
+                      checkInRetention();
+                      toast(`Day ${retentionDays} checked in!`, 'success');
+                    }
+                  }}
+                  disabled={checkedInToday}
+                  className={`flex-1 py-2 rounded-xl text-xs font-semibold transition-all ${
+                    checkedInToday
+                      ? 'bg-emerald-500/15 text-emerald-500 cursor-default'
+                      : 'bg-tg-blue text-white active:scale-95'
+                  }`}
+                >
+                  {checkedInToday ? 'Checked In ✓' : 'Check In'}
+                </button>
+              )}
+            </div>
+          </div>
+
+          <button
+            type="button"
+            onClick={() => setPanel(null)}
+            className="w-full py-2.5 rounded-xl bg-tg-surface text-tg-text text-xs font-semibold active:opacity-80 transition-opacity"
+          >
+            Done
+          </button>
+        </div>
       </BottomSheet>
 
       {/* Urge SOS & AI Coach BottomSheet */}

@@ -112,18 +112,29 @@ export const useAutoChatStore = create<AutoChatState>()(
     }),
     {
       name: 'tg-autochat-v1',
-      version: 1,
+      version: 2,
       migrate: (persisted) => {
         const state = persisted as { schedules?: Array<AutoChatSchedule & { target?: AutoChatTarget }> };
         if (!state?.schedules) return persisted as AutoChatState;
-        return {
-          ...state,
-          schedules: state.schedules.map((s) => ({
-            ...s,
-            targets: s.targets ?? (s.target ? [s.target] : []),
-            repeat: s.repeat ?? 'once',
-          })),
-        } as AutoChatState;
+        // v2 is one message per chat, so split legacy multi-target schedules
+        // into one row per recipient so the list can group them.
+        const schedules: AutoChatSchedule[] = [];
+        state.schedules.forEach((s) => {
+          const targets = s.targets ?? (s.target ? [s.target] : []);
+          const base = { ...s, repeat: s.repeat ?? 'once' };
+          if (targets.length <= 1) {
+            schedules.push({ ...base, targets });
+            return;
+          }
+          targets.forEach((target, i) => {
+            schedules.push({
+              ...base,
+              id: i === 0 ? s.id : `${s.id}-t${i + 1}`,
+              targets: [target],
+            });
+          });
+        });
+        return { ...state, schedules } as AutoChatState;
       },
     }
   )

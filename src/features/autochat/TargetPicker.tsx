@@ -8,24 +8,24 @@ import type { AutoChatTarget } from '@/store/autoChat.store';
 
 export function TargetPicker({
   open,
-  selectedTargets,
+  selectedTarget,
   onClose,
   onApply,
 }: {
   open: boolean;
-  selectedTargets: AutoChatTarget[];
+  selectedTarget: AutoChatTarget | null;
   onClose: () => void;
-  onApply: (targets: AutoChatTarget[]) => void;
+  onApply: (target: AutoChatTarget) => void;
 }) {
   const dialogs = useDialogsStore((s) => s.dialogs);
   const contacts = useDialogsStore((s) => s.contacts);
   const [query, setQuery] = useState('');
-  const [selected, setSelected] = useState<AutoChatTarget[]>([]);
+  const [selected, setSelected] = useState<AutoChatTarget | null>(null);
 
   useEffect(() => {
     if (!open) return;
     setQuery('');
-    setSelected(selectedTargets);
+    setSelected(selectedTarget);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open]);
 
@@ -66,11 +66,7 @@ export function TargetPicker({
   const filtered = items.filter((t) => !ql || t.title.toLowerCase().includes(ql));
 
   const toggle = (target: AutoChatTarget) =>
-    setSelected((prev) =>
-      prev.some((t) => t.id === target.id)
-        ? prev.filter((t) => t.id !== target.id)
-        : [...prev, target]
-    );
+    setSelected((prev) => (prev?.id === target.id ? null : target));
 
   return (
     <div
@@ -95,14 +91,14 @@ export function TargetPicker({
           >
             Cancel
           </button>
-          <h2 className="text-tg-text font-semibold text-base">Send to chats</h2>
+          <h2 className="text-tg-text font-semibold text-base">Send to chat</h2>
           <button
             type="button"
-            onClick={() => onApply(selected)}
-            disabled={selected.length === 0}
+            onClick={() => selected && onApply(selected)}
+            disabled={!selected}
             className="text-tg-blue font-semibold text-sm disabled:opacity-40 active:opacity-70 transition-opacity"
           >
-            Done{selected.length > 0 ? ` (${selected.length})` : ''}
+            Done
           </button>
         </div>
 
@@ -122,24 +118,19 @@ export function TargetPicker({
               </button>
             )}
           </div>
-          {selected.length > 0 && (
+          {selected && (
             <div className="flex flex-wrap gap-1.5">
-              {selected.map((t) => (
-                <span
-                  key={t.id}
-                  className="inline-flex items-center gap-1 pl-2.5 pr-1.5 py-1 rounded-full bg-tg-blue/10 text-tg-blue text-[11px] font-semibold max-w-[60%]"
+              <span className="inline-flex items-center gap-1 pl-2.5 pr-1.5 py-1 rounded-full bg-tg-blue/10 text-tg-blue text-[11px] font-semibold max-w-[60%]">
+                <span className="truncate">{selected.title}</span>
+                <button
+                  type="button"
+                  onClick={() => setSelected(null)}
+                  className="w-4 h-4 rounded-full bg-tg-blue/15 flex items-center justify-center shrink-0"
+                  aria-label={`Remove ${selected.title}`}
                 >
-                  <span className="truncate">{t.title}</span>
-                  <button
-                    type="button"
-                    onClick={() => toggle(t)}
-                    className="w-4 h-4 rounded-full bg-tg-blue/15 flex items-center justify-center shrink-0"
-                    aria-label={`Remove ${t.title}`}
-                  >
-                    <X className="w-2.5 h-2.5" />
-                  </button>
-                </span>
-              ))}
+                  <X className="w-2.5 h-2.5" />
+                </button>
+              </span>
             </div>
           )}
         </div>
@@ -160,7 +151,7 @@ export function TargetPicker({
           ) : (
             <div className="divide-y divide-tg-border/15">
               {filtered.map((t) => {
-                const isSel = selected.some((x) => x.id === t.id);
+                const isSel = selected?.id === t.id;
                 return (
                   <button
                     key={t.id}

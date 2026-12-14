@@ -5,7 +5,7 @@ import { useAuthStore } from '@/store/auth.store';
 import { signIn, resendCode } from '@/services/auth.real';
 import { isMTProtoConfigured } from '@/services/telegram.real';
 import { toast } from '@/components/ui/Toast';
-import { RefreshCw, RotateCcw } from 'lucide-react';
+import { RefreshCw, RotateCcw, Lock } from 'lucide-react';
 import clsx from 'clsx';
 
 export function CodeStep({ onNext, onBack }: { onNext: () => void; onBack: () => void }) {
@@ -109,7 +109,7 @@ export function CodeStep({ onNext, onBack }: { onNext: () => void; onBack: () =>
       }
       setCountdown(60);
       setCode('');
-      toast('A new verification code was sent to your Telegram app! 📲', 'success');
+      toast('A new verification code was sent to your Telegram app.', 'success');
       inputRef.current?.focus();
     } catch (err: any) {
       console.error('Failed to resend code:', err);
@@ -119,23 +119,33 @@ export function CodeStep({ onNext, onBack }: { onNext: () => void; onBack: () =>
     }
   };
 
+  const maskedPhone = phone
+    ? `${phone.slice(0, 4)} ••• ••• ${phone.slice(-2)}`
+    : 'your Telegram app';
+
   return (
-    <div className="flex flex-col items-center px-6 safe-top select-none">
-      <div className="mt-12 mb-8 flex flex-col items-center gap-4">
-        <div className="w-20 h-20 rounded-2xl bg-gradient-to-tr from-sky-500 to-tg-blue flex items-center justify-center shadow-lg shadow-sky-500/25">
-          <svg className="w-10 h-10 text-white fill-none stroke-current" viewBox="0 0 24 24">
-            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.75} d="M8 10h.01M12 10h.01M16 10h.01M9 16H5a2 2 0 01-2-2V6a2 2 0 012-2h14a2 2 0 012 2v8a2 2 0 01-2 2h-5l-5 5v-5z"/>
-          </svg>
+    <div className="flex flex-col items-center px-6 safe-top select-none pb-10">
+      <div className="mt-12 flex flex-col items-center">
+        <div className="relative">
+          <div className="absolute inset-0 rounded-full bg-tg-blue/35 blur-2xl scale-150" aria-hidden />
+          <div className="relative w-16 h-16 rounded-2xl bg-gradient-to-tr from-sky-500 to-tg-blue flex items-center justify-center shadow-lg shadow-sky-500/25">
+            <svg className="w-8 h-8 text-white fill-none stroke-current" viewBox="0 0 24 24">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.75} d="M8 10h.01M12 10h.01M16 10h.01M9 16H5a2 2 0 01-2-2V6a2 2 0 012-2h14a2 2 0 012 2v8a2 2 0 01-2 2h-5l-5 5v-5z"/>
+            </svg>
+          </div>
         </div>
-        <h1 className="text-tg-text text-2xl font-bold">{phone || 'Telegram Auth'}</h1>
-        <p className="text-tg-text-secondary text-sm text-center max-w-sm leading-relaxed">
-          We&apos;ve sent a code to your other Telegram session or SMS. Enter it below.
+      </div>
+
+      <div className="w-full max-w-sm mt-7">
+        <h1 className="text-tg-text text-2xl font-bold">Enter code</h1>
+        <p className="text-tg-text-secondary text-sm mt-1.5 leading-relaxed">
+          We sent a 5-digit code to {maskedPhone}
         </p>
       </div>
 
       {/* ── Single-input overlay with 5 visual display slots (Zero flicker) ── */}
       <div
-        className="relative flex gap-2.5 sm:gap-3 mb-6 cursor-pointer justify-center"
+        className="relative flex gap-2.5 sm:gap-3 mt-6 mb-6 cursor-pointer justify-center"
         onClick={() => inputRef.current?.focus()}
       >
         {/* Invisible single real input capturing all keyboard & paste events */}
@@ -218,17 +228,22 @@ export function CodeStep({ onNext, onBack }: { onNext: () => void; onBack: () =>
           ) : (
             <>
               <RotateCcw className="w-4 h-4 text-tg-blue" />
-              <span className="text-tg-blue font-semibold">Resend Code</span>
+              <span className="text-tg-blue font-semibold">Resend code</span>
             </>
           )}
         </Button>
 
         <button
           onClick={onBack}
-          className="w-full text-center text-tg-text-hint hover:text-tg-text text-sm py-2 transition-colors cursor-pointer"
+          className="w-full text-center text-tg-blue text-sm font-medium py-2 transition-colors cursor-pointer"
         >
-          Wrong number? Change phone number
+          Change phone number
         </button>
+      </div>
+
+      <div className="mt-10 flex items-center justify-center gap-1.5 text-tg-text-hint text-[11px]">
+        <Lock className="w-3 h-3" />
+        <span>Encrypted session · Telegram MTProto</span>
       </div>
     </div>
   );

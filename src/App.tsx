@@ -45,6 +45,7 @@ import MissionsScreen from './features/missions/MissionsScreen';
 import TodayScreen from './features/today/TodayScreen';
 import VoiceTranscribeScreen from './features/transcribe/VoiceTranscribeScreen';
 import PhotographyScreen from './features/photography/PhotographyScreen';
+import PhotosScreen from './features/photography/PhotosScreen';
 import DriveScreen from './features/drive/DriveScreen';
 import MusicScreen from './features/music/MusicScreen';
 import HabitSavingScreen from './features/habits/HabitSavingScreen';
@@ -378,6 +379,7 @@ export default function App() {
                 <Route path="/transcribe" element={<VoiceTranscribeScreen />} />
                 <Route path="/camera" element={<PhotographyScreen />} />
                 <Route path="/photography" element={<PhotographyScreen />} />
+                <Route path="/photos" element={<PhotosScreen />} />
                 <Route path="/ask-ai" element={<RouteAiAssistant />} />
                 <Route path="/nchads-contacts" element={<NchadsContactsScreen />} />
                 <Route path="/preart" element={<PreartScreen />} />

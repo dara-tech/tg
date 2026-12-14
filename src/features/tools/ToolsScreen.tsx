@@ -129,6 +129,14 @@ export const TOOLS_APPS: ToolAppItem[] = [
     route: '/camera',
   },
   {
+    id: 'photos',
+    name: 'Photos',
+    khmerName: 'រូបថត',
+    iconSrc: '/icons/photos.svg',
+    hoverColor: 'group-hover:text-rose-500',
+    route: '/photos',
+  },
+  {
     id: 'youtube',
     name: 'YouTube',
     khmerName: 'យូធូប',

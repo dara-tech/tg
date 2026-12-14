@@ -239,15 +239,33 @@ export default function PhotographyScreen() {
         streamRef.current = null;
       }
 
-      const stream = await navigator.mediaDevices.getUserMedia({
-        video: {
-          facingMode: cameraFacing,
+      const attempts: MediaTrackConstraints[] = [
+        {
+          facingMode: { ideal: cameraFacing },
           width: { ideal: 4032, min: 1920 },
           height: { ideal: 3024, min: 1080 },
           aspectRatio: { ideal: 4 / 3 },
         },
-        audio: false,
-      });
+        {
+          facingMode: { ideal: cameraFacing },
+          width: { ideal: 1920 },
+          height: { ideal: 1440 },
+        },
+        { facingMode: { ideal: cameraFacing } },
+        {},
+      ];
+
+      let stream: MediaStream | null = null;
+      let lastErr: unknown = null;
+      for (const video of attempts) {
+        try {
+          stream = await navigator.mediaDevices.getUserMedia({ video, audio: false });
+          break;
+        } catch (e) {
+          lastErr = e;
+        }
+      }
+      if (!stream) throw lastErr ?? new Error('Camera unavailable');
 
       streamRef.current = stream;
       if (videoRef.current) {
@@ -1236,25 +1254,27 @@ export default function PhotographyScreen() {
 
             <div className="absolute left-1/2 -translate-x-1/2 flex items-center gap-1.5 z-10">
               <div className="h-9 px-3 rounded-full bg-white/15 text-white/90 text-[11px] font-bold tracking-wider font-mono border border-white/15 flex items-center justify-center shrink-0">
-                REVIEW
+                {capturedImageSrc ? 'REVIEW' : 'CAMERA'}
               </div>
             </div>
 
             <div className="flex items-center justify-end shrink-0 z-10">
-              <button
-                type="button"
-                onClick={() => void handleExport()}
-                disabled={isExporting}
-                className="h-9 px-3.5 rounded-full bg-[#FF453A] hover:bg-[#FF453A]/90 text-white text-xs font-bold flex items-center justify-center gap-1.5 active:scale-90 transition-all shadow-xs cursor-pointer shrink-0 border border-[#FF453A]/60"
-                title="Export composed photograph"
-              >
-                {isExporting ? (
-                  <RefreshCw className="w-4 h-4 animate-spin" />
-                ) : (
-                  <Download className="w-4 h-4" />
-                )}
-                <span>Save</span>
-              </button>
+              {capturedImageSrc && (
+                <button
+                  type="button"
+                  onClick={() => void handleExport()}
+                  disabled={isExporting}
+                  className="h-9 px-3.5 rounded-full bg-[#FF453A] hover:bg-[#FF453A]/90 text-white text-xs font-bold flex items-center justify-center gap-1.5 active:scale-90 transition-all shadow-xs cursor-pointer shrink-0 border border-[#FF453A]/60"
+                  title="Export composed photograph"
+                >
+                  {isExporting ? (
+                    <RefreshCw className="w-4 h-4 animate-spin" />
+                  ) : (
+                    <Download className="w-4 h-4" />
+                  )}
+                  <span>Save</span>
+                </button>
+              )}
             </div>
 
             <input

@@ -112,6 +112,16 @@ export const FILM_ASPECTS: Array<{ label: string; value: number }> = [
   { label: '16:9', value: 16 / 9 },
 ];
 
+export type GridStyle = 'off' | 'thirds' | 'golden' | 'center' | 'diagonal';
+
+export const GRID_STYLES: Array<{ id: GridStyle; label: string }> = [
+  { id: 'off', label: 'Off' },
+  { id: 'thirds', label: 'Thirds' },
+  { id: 'golden', label: 'Golden' },
+  { id: 'center', label: 'Center' },
+  { id: 'diagonal', label: 'Diagonal' },
+];
+
 export interface FilmLook {
   sim: FilmSimId;
   /** exposure compensation in stops, -2..+2 */
@@ -138,6 +148,16 @@ export interface FilmLook {
   bracket: boolean;
   /** film roll counter mode */
   roll: boolean;
+  /** highlight clipping zebra stripes (preview only) */
+  zebra: boolean;
+  /** focus peaking edge overlay (preview only) */
+  peaking: boolean;
+  /** computational HDR exposure fusion on capture */
+  hdr: boolean;
+  /** multi-frame night noise reduction on capture */
+  night: boolean;
+  /** viewfinder grid style */
+  grid: GridStyle;
 }
 
 export const DEFAULT_FILM_LOOK: FilmLook = {
@@ -154,6 +174,11 @@ export const DEFAULT_FILM_LOOK: FilmLook = {
   timer: 0,
   bracket: false,
   roll: false,
+  zebra: false,
+  peaking: false,
+  hdr: false,
+  night: false,
+  grid: 'thirds',
 };
 
 export interface CompiledFilm {
@@ -394,6 +419,7 @@ export function loadFilmLook(): FilmLook {
       merged.aspect = DEFAULT_FILM_LOOK.aspect;
     }
     if (![0, 3, 10].includes(merged.timer)) merged.timer = 0;
+    if (!GRID_STYLES.some((g) => g.id === merged.grid)) merged.grid = DEFAULT_FILM_LOOK.grid;
     return merged;
   } catch {
     return { ...DEFAULT_FILM_LOOK };

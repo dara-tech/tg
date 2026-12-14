@@ -15,6 +15,7 @@ import {
   Timer,
   Grip,
   Layers,
+  SlidersHorizontal,
 } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { toast } from '@/components/ui/Toast';
@@ -26,7 +27,7 @@ import { renderVirtualCamera } from './engine/camera';
 import { exportComposedPhotograph, getComposedPhotographBlob } from './engine/export';
 import { CompositionGrid } from './components/CompositionGrid';
 import { TelegramShareSheet } from './components/TelegramShareSheet';
-import { applyHardwareZoom, calculateSensorCrop } from './engine/optical';
+import { calculateSensorCrop } from './engine/optical';
 import { setDeviceTorch } from './engine/lighting';
 import {
   FILM_ASPECTS,
@@ -46,16 +47,28 @@ import {
   type FilmRecipe,
   type FilmSimId,
 } from './engine/films';
+import {
+  applyExposureCompensation,
+  applyZoomConstraint,
+  listVideoInputs,
+  readHwCapabilities,
+  type HwCapabilities,
+  type HwRange,
+  type VideoInputInfo,
+} from './engine/hardware';
+import { averageFrames, drawOverlays, exposureFuse } from './engine/computational';
 import { FilmCarousel } from './components/FilmCarousel';
 import { EvRuler } from './components/EvRuler';
 import { LiveHistogram } from './components/LiveHistogram';
 import { HorizonLevel } from './components/HorizonLevel';
 import { QMenuSheet } from './components/QMenuSheet';
+import { ProPanel } from './components/ProPanel';
 import { addPhoto, getLatestPhoto, subscribePhotos, type PhotoMeta } from './photoLibrary.service';
 import { uploadAndSendMedia } from '@/services/telegram.real';
 import type { NormalizedDialog } from '@/store/dialogs.store';
 
 type CameraMode = 'PHOTO' | 'RECOMPOSE' | '3D_CAMERA' | 'DEPTH';
+type DevelopStage = 'film' | 'hdr' | 'night';
 
 interface BracketVariant {
   simId: FilmSimId;
@@ -65,6 +78,8 @@ interface BracketVariant {
 
 const ROLL_KEY = 'tg_film_roll_v1';
 const ROLL_SIZE = 36;
+const NIGHT_FRAMES = 6;
+const COMPUTE_MAX_DIM = 2048;
 
 function loadRoll(): { id: string; count: number } {
   try {
@@ -86,12 +101,67 @@ function formatZoomLabel(zoom: number): string {
   return `${Number(zoom.toFixed(1))}x`;
 }
 
+function lensFocalBase(lens: VideoInputInfo | undefined): number {
+  if (!lens) return 1;
+  if (lens.kind === 'ultrawide') return 0.5;
+  if (lens.kind === 'tele') {
+    const n = parseFloat(lens.lensLabel);
+    return Number.isFinite(n) ? n : 2;
+  }
+  return 1;
+}
+
+/** Center-crops + scales a raw frame to the target aspect, capped at maxDim (Infinity = native). */
+function fitCanvas(
+  src: CanvasImageSource,
+  sw: number,
+  sh: number,
+  aspect: number,
+  maxDim: number
+): HTMLCanvasElement | null {
+  let cw = sw;
+  let ch = sh;
+  if (sw / sh > aspect) {
+    ch = sh;
+    cw = Math.round(sh * aspect);
+  } else {
+    cw = sw;
+    ch = Math.round(sw / aspect);
+  }
+  const sx = Math.round((sw - cw) / 2);
+  const sy = Math.round((sh - ch) / 2);
+  const k = Math.min(1, maxDim / Math.max(1, cw, ch));
+  const outW = Math.max(1, Math.round(cw * k));
+  const outH = Math.max(1, Math.round(ch * k));
+  const canvas = document.createElement('canvas');
+  canvas.width = outW;
+  canvas.height = outH;
+  const ctx = canvas.getContext('2d', { willReadFrequently: true });
+  if (!ctx) return null;
+  ctx.drawImage(src, sx, sy, cw, ch, 0, 0, outW, outH);
+  return canvas;
+}
+
+function canvasToImageData(canvas: HTMLCanvasElement): ImageData | null {
+  const ctx = canvas.getContext('2d', { willReadFrequently: true });
+  if (!ctx) return null;
+  return ctx.getImageData(0, 0, canvas.width, canvas.height);
+}
+
+function imageDataToCanvas(data: ImageData): HTMLCanvasElement {
+  const canvas = document.createElement('canvas');
+  canvas.width = data.width;
+  canvas.height = data.height;
+  canvas.getContext('2d')?.putImageData(data, 0, 0);
+  return canvas;
+}
+
 export default function PhotographyScreen() {
   const router = useRouter();
   const nativeCameraInputRef = useRef<HTMLInputElement>(null);
   const videoRef = useRef<HTMLVideoElement>(null);
   const previewCanvasRef = useRef<HTMLCanvasElement>(null);
-  const histBinsRef = useRef<Float32Array>(new Float32Array(32));
+  const histBinsRef = useRef<Float32Array>(new Float32Array(96));
 
   // Camera state
   const [cameraMode, setCameraMode] = useState<CameraMode>('PHOTO');
@@ -99,8 +169,9 @@ export default function PhotographyScreen() {
   const [cameraFacing, setCameraFacing] = useState<'user' | 'environment'>('environment');
   const [cameraPermissionDenied, setCameraPermissionDenied] = useState<boolean>(false);
   const [flashOn, setFlashOn] = useState<boolean>(false);
+  const flashOnRef = useRef(flashOn);
+  flashOnRef.current = flashOn;
   const [screenFillLight, setScreenFillLight] = useState<boolean>(false);
-  const [gridOverlay] = useState<'thirds' | 'golden' | 'center' | 'off'>('thirds');
 
   // Film / Fuji-style look
   const [look, setLook] = useState<FilmLook>(() => loadFilmLook());
@@ -117,6 +188,7 @@ export default function PhotographyScreen() {
   const [recipes, setRecipes] = useState<FilmRecipe[]>(() => loadRecipes());
   const [activeRecipeId, setActiveRecipeId] = useState<string | null>(null);
   const [qOpen, setQOpen] = useState(false);
+  const [proOpen, setProOpen] = useState(false);
 
   // Horizon level
   const [tilt, setTilt] = useState<number | null>(null);
@@ -180,6 +252,7 @@ export default function PhotographyScreen() {
   // Capture flow state
   const [shutterFlashing, setShutterFlashing] = useState<boolean>(false);
   const [isDeveloping, setIsDeveloping] = useState<boolean>(false);
+  const [developStage, setDevelopStage] = useState<DevelopStage>('film');
   const [countdown, setCountdown] = useState<number | null>(null);
   const [bracketVariants, setBracketVariants] = useState<BracketVariant[]>([]);
   const [activeVariantIdx, setActiveVariantIdx] = useState<number>(0);
@@ -209,9 +282,33 @@ export default function PhotographyScreen() {
   const [isTelegramShareOpen, setIsTelegramShareOpen] = useState<boolean>(false);
   const [isSendingToTelegram, setIsSendingToTelegram] = useState<boolean>(false);
 
-  // Optical zoom state
+  // Optical + hardware state
   const [opticalZoom, setOpticalZoom] = useState<number>(1.0);
-  const [isHardwareZoom, setIsHardwareZoom] = useState<boolean>(false);
+  const [hwZoomApplied, setHwZoomApplied] = useState<number>(1.0);
+  const [lenses, setLenses] = useState<VideoInputInfo[]>([]);
+  const [activeDeviceId, setActiveDeviceId] = useState<string | null>(null);
+  const [hwCaps, setHwCaps] = useState<HwCapabilities | null>(null);
+  const [streamInfo, setStreamInfo] = useState<{
+    width: number;
+    height: number;
+    frameRate: number;
+  } | null>(null);
+  const [hwEv, setHwEv] = useState<number>(0);
+
+  const opticalZoomRef = useRef(opticalZoom);
+  opticalZoomRef.current = opticalZoom;
+  const digitalZoom = Math.max(1, opticalZoom / Math.max(1, hwZoomApplied));
+  const digitalZoomRef = useRef(digitalZoom);
+  digitalZoomRef.current = digitalZoom;
+  const hwZoomAppliedRef = useRef(hwZoomApplied);
+  hwZoomAppliedRef.current = hwZoomApplied;
+  const activeDeviceIdRef = useRef<string | null>(activeDeviceId);
+  activeDeviceIdRef.current = activeDeviceId;
+  const hwEvRef = useRef(hwEv);
+  hwEvRef.current = hwEv;
+  const hwEvRangeRef = useRef<HwRange | null>(null);
+  hwEvRangeRef.current = hwCaps?.exposureCompensation ?? null;
+
   const pinchDistanceRef = useRef<number | null>(null);
   const initialPinchZoomRef = useRef<number>(1.0);
 
@@ -225,9 +322,21 @@ export default function PhotographyScreen() {
   const selectedCrop = candidates[selectedCropIndex] || null;
   const sim = getFilmSim(look.sim);
   const showLive = isLiveCamera && !capturedImageSrc;
+  const activeLens = lenses.find((l) => l.deviceId === activeDeviceId);
+  const focalMm = Math.round(24 * lensFocalBase(activeLens) * opticalZoom);
+  const zoomRangeMin = hwCaps?.zoom ? Math.min(1, hwCaps.zoom.min) : 1;
+  const zoomRangeMax = hwCaps?.zoom ? Math.max(hwCaps.zoom.max, 8) : 8;
+  const zoomModeLabel =
+    digitalZoom > 1.01
+      ? hwZoomApplied > 1.001
+        ? 'Hybrid zoom'
+        : `Digital crop ${Number(digitalZoom.toFixed(1))}×`
+      : hwCaps?.zoom
+        ? 'Sensor zoom'
+        : 'Full frame';
 
   // -------------------------------------------------------------
-  // 1. Initialize real live device camera
+  // 1. Initialize real live device camera + probe hardware
   // -------------------------------------------------------------
   const startLiveFeed = useCallback(async () => {
     setCameraPermissionDenied(false);
@@ -239,21 +348,27 @@ export default function PhotographyScreen() {
         streamRef.current = null;
       }
 
-      const attempts: MediaTrackConstraints[] = [
-        {
-          facingMode: { ideal: cameraFacing },
-          width: { ideal: 4032, min: 1920 },
-          height: { ideal: 3024, min: 1080 },
-          aspectRatio: { ideal: 4 / 3 },
-        },
-        {
-          facingMode: { ideal: cameraFacing },
-          width: { ideal: 1920 },
-          height: { ideal: 1440 },
-        },
-        { facingMode: { ideal: cameraFacing } },
-        {},
-      ];
+      const deviceId = activeDeviceIdRef.current;
+      const attempts: MediaTrackConstraints[] = deviceId
+        ? [
+            { deviceId: { exact: deviceId }, width: { ideal: 4032 }, height: { ideal: 3024 } },
+            { deviceId: { exact: deviceId } },
+          ]
+        : [
+            {
+              facingMode: { ideal: cameraFacing },
+              width: { ideal: 4032, min: 1920 },
+              height: { ideal: 3024, min: 1080 },
+              aspectRatio: { ideal: 4 / 3 },
+            },
+            {
+              facingMode: { ideal: cameraFacing },
+              width: { ideal: 1920 },
+              height: { ideal: 1440 },
+            },
+            { facingMode: { ideal: cameraFacing } },
+            {},
+          ];
 
       let stream: MediaStream | null = null;
       let lastErr: unknown = null;
@@ -273,9 +388,50 @@ export default function PhotographyScreen() {
         videoRef.current.play().catch(() => {});
       }
 
-      const track = stream.getVideoTracks()[0];
-      if (track && opticalZoom !== 1.0) {
-        applyHardwareZoom(track, opticalZoom).then(setIsHardwareZoom).catch(() => {});
+      const track = stream.getVideoTracks()[0] ?? null;
+      if (track) {
+        const caps = readHwCapabilities(track);
+        setHwCaps(caps);
+
+        const settings = (track.getSettings?.() ?? {}) as MediaTrackSettings & {
+          deviceId?: string;
+        };
+        setStreamInfo({
+          width: settings.width ?? 0,
+          height: settings.height ?? 0,
+          frameRate: settings.frameRate ?? 0,
+        });
+        if (typeof settings.deviceId === 'string' && settings.deviceId) {
+          activeDeviceIdRef.current = settings.deviceId;
+          setActiveDeviceId(settings.deviceId);
+        }
+
+        // Apply zoom: sensor zoom when supported, otherwise digital crop handles the rest
+        let applied = 1;
+        if (caps.zoom) {
+          const z = await applyZoomConstraint(track, opticalZoomRef.current);
+          if (z !== null) applied = Math.max(1, z);
+        }
+        hwZoomAppliedRef.current = applied;
+        setHwZoomApplied(applied);
+
+        // Re-apply user sensor exposure compensation on the fresh track
+        if (caps.exposureCompensation && hwEvRef.current !== 0) {
+          await applyExposureCompensation(track, hwEvRef.current);
+        } else if (!caps.exposureCompensation && hwEvRef.current !== 0) {
+          hwEvRef.current = 0;
+          setHwEv(0);
+        }
+
+        if (flashOnRef.current && caps.torch) {
+          await setDeviceTorch(stream, true);
+        }
+
+        try {
+          setLenses(await listVideoInputs());
+        } catch {
+          // enumeration unavailable — keep current lens list
+        }
       }
     } catch (err: any) {
       console.warn('Real camera offline or denied:', err);
@@ -301,7 +457,7 @@ export default function PhotographyScreen() {
   }, [isLiveCamera, startLiveFeed]);
 
   // -------------------------------------------------------------
-  // 2. Live film preview loop (WYSIWYG film processing + histogram)
+  // 2. Live film preview loop (WYSIWYG processing, zebra/peaking, RGB histogram)
   // -------------------------------------------------------------
   const previewActive = showLive && !cameraPermissionDenied;
 
@@ -317,12 +473,14 @@ export default function PhotographyScreen() {
       const c = previewCanvasRef.current;
       if (!v || !c || v.readyState < 2 || !v.videoWidth) return;
 
-      const maxW = 560;
       const vw = v.videoWidth;
       const vh = v.videoHeight;
-      const scale = Math.min(1, maxW / vw);
-      const cw = Math.max(2, Math.round(vw * scale));
-      const ch = Math.max(2, Math.round(vh * scale));
+      const dz = digitalZoomRef.current;
+      const crop = dz > 1.01 ? calculateSensorCrop(vw, vh, dz) : { sx: 0, sy: 0, sw: vw, sh: vh };
+      const maxW = 560;
+      const scale = Math.min(1, maxW / crop.sw);
+      const cw = Math.max(2, Math.round(crop.sw * scale));
+      const ch = Math.max(2, Math.round(crop.sh * scale));
       if (c.width !== cw || c.height !== ch) {
         c.width = cw;
         c.height = ch;
@@ -330,13 +488,18 @@ export default function PhotographyScreen() {
       const ctx = c.getContext('2d', { willReadFrequently: true });
       if (!ctx) return;
 
-      ctx.drawImage(v, 0, 0, cw, ch);
-      const img = ctx.getImageData(0, 0, cw, ch);
-      const film = compileFilm(lookRef.current);
-      frame++;
-      applyFilmToImageData(img.data, cw, ch, film, (frame % 200) + 1);
-      ctx.putImageData(img, 0, 0);
+      if (dz > 1.01) {
+        ctx.drawImage(v, crop.sx, crop.sy, crop.sw, crop.sh, 0, 0, cw, ch);
+      } else {
+        ctx.drawImage(v, 0, 0, cw, ch);
+      }
 
+      const lk = lookRef.current;
+      const img = ctx.getImageData(0, 0, cw, ch);
+      frame++;
+      applyFilmToImageData(img.data, cw, ch, compileFilm(lk), (frame % 200) + 1);
+
+      // RGB histogram computed before pro overlays so it reflects the real image
       if (frame % 3 === 0) {
         const bins = histBinsRef.current;
         bins.fill(0);
@@ -346,14 +509,21 @@ export default function PhotographyScreen() {
         let counted = 0;
         for (let px = 0; px < total; px += step) {
           const i = px * 4;
-          const l = (0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2]) / 255;
-          bins[Math.min(31, (l * 32) | 0)]++;
+          bins[d[i] >> 3]++;
+          bins[32 + (d[i + 1] >> 3)]++;
+          bins[64 + (d[i + 2] >> 3)]++;
           counted++;
         }
         if (counted > 0) {
-          for (let b = 0; b < 32; b++) bins[b] /= counted;
+          for (let b = 0; b < 96; b++) bins[b] /= counted;
         }
       }
+
+      if (lk.zebra || lk.peaking) {
+        drawOverlays(img.data, cw, ch, { zebra: lk.zebra, peaking: lk.peaking });
+      }
+
+      ctx.putImageData(img, 0, 0);
     };
 
     raf = requestAnimationFrame(tick);
@@ -408,7 +578,7 @@ export default function PhotographyScreen() {
     return () => {
       isCancelled = true;
     };
-  }, [capturedImageSrc, look.aspect]);
+  }, [capturedImageSrc, look.aspect]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // -------------------------------------------------------------
   // 4. Render 3D virtual camera parallax canvas
@@ -448,10 +618,29 @@ export default function PhotographyScreen() {
   }, [cameraMode, depthResult, showLive]);
 
   // -------------------------------------------------------------
-  // Capture: raw frame → aspect crop → film look → Photos library
+  // Capture helpers: raw frames → computational merge → film look → Photos
   // -------------------------------------------------------------
+  const grabVideoFrame = (): HTMLCanvasElement | null => {
+    const v = videoRef.current;
+    if (!v || v.readyState < 2 || !v.videoWidth) return null;
+    const c = document.createElement('canvas');
+    c.width = v.videoWidth;
+    c.height = v.videoHeight;
+    const ctx = c.getContext('2d', { willReadFrequently: true });
+    if (!ctx) return null;
+    const dz = digitalZoomRef.current;
+    if (dz > 1.01) {
+      const crop = calculateSensorCrop(v.videoWidth, v.videoHeight, dz);
+      ctx.drawImage(v, crop.sx, crop.sy, crop.sw, crop.sh, 0, 0, c.width, c.height);
+    } else {
+      ctx.drawImage(v, 0, 0, c.width, c.height);
+    }
+    return c;
+  };
+
   const captureRawFrame = async (): Promise<HTMLCanvasElement | ImageBitmap | null> => {
-    if (streamRef.current && (opticalZoom <= 1.0 || isHardwareZoom)) {
+    const dz = digitalZoomRef.current;
+    if (streamRef.current && dz <= 1.01) {
       const track = streamRef.current.getVideoTracks()[0];
       if (track && typeof (window as any).ImageCapture === 'function') {
         try {
@@ -463,25 +652,95 @@ export default function PhotographyScreen() {
         }
       }
     }
+    return grabVideoFrame();
+  };
 
-    if (videoRef.current) {
-      const v = videoRef.current;
-      const c = document.createElement('canvas');
-      const vw = v.videoWidth || 3840;
-      const vh = v.videoHeight || 2880;
-      c.width = vw;
-      c.height = vh;
-      const ctx = c.getContext('2d', { willReadFrequently: true });
-      if (!ctx) return null;
-      if (isHardwareZoom || opticalZoom <= 1.0) {
-        ctx.drawImage(v, 0, 0, vw, vh);
-      } else {
-        const crop = calculateSensorCrop(vw, vh, opticalZoom);
-        ctx.drawImage(v, crop.sx, crop.sy, crop.sw, crop.sh, 0, 0, vw, vh);
+  const captureNightBase = async (aspect: number): Promise<HTMLCanvasElement | null> => {
+    setDevelopStage('night');
+    const frames: ImageData[] = [];
+    for (let i = 0; i < NIGHT_FRAMES; i++) {
+      const frame = grabVideoFrame();
+      if (!frame) {
+        if (frames.length === 0) return null;
+        break;
       }
-      return c;
+      const cropped = fitCanvas(frame, frame.width, frame.height, aspect, COMPUTE_MAX_DIM);
+      frame.width = 0;
+      frame.height = 0;
+      if (!cropped) return null;
+      const data = canvasToImageData(cropped);
+      if (!data) return null;
+      frames.push(data);
+      if (i < NIGHT_FRAMES - 1) await new Promise((r) => setTimeout(r, 95));
     }
-    return null;
+    if (!frames.length) return null;
+    const { width, height } = frames[0];
+    const merged = frames.length === 1 ? frames[0] : averageFrames(frames, width, height);
+    return imageDataToCanvas(merged);
+  };
+
+  const captureHdrBase = async (aspect: number): Promise<HTMLCanvasElement | null> => {
+    setDevelopStage('hdr');
+    const stream = streamRef.current;
+    const track = stream?.getVideoTracks()[0] ?? null;
+    const range = hwEvRangeRef.current;
+
+    // Real sensor exposure bracket when the camera exposes exposureCompensation
+    if (track && range) {
+      const stops = [Math.max(range.min, -1), 0, Math.min(range.max, 1)].filter(
+        (v, i, arr) => arr.indexOf(v) === i
+      );
+      const exposures: ImageData[] = [];
+      const previousEv = hwEvRef.current;
+      try {
+        for (const ev of stops) {
+          await applyExposureCompensation(track, ev);
+          await new Promise((r) => setTimeout(r, 340));
+          const frame = grabVideoFrame();
+          if (!frame) break;
+          const cropped = fitCanvas(frame, frame.width, frame.height, aspect, COMPUTE_MAX_DIM);
+          frame.width = 0;
+          frame.height = 0;
+          if (!cropped) break;
+          const data = canvasToImageData(cropped);
+          if (!data) break;
+          exposures.push(data);
+        }
+      } finally {
+        await applyExposureCompensation(track, previousEv);
+      }
+      if (exposures.length >= 2) {
+        const { width, height } = exposures[0];
+        return imageDataToCanvas(exposureFuse(exposures, width, height));
+      }
+    }
+
+    // Software fallback: derive 3 exposure levels from one frame and fuse (tone mapping)
+    const raw = await captureRawFrame();
+    if (!raw) return null;
+    const cropped = fitCanvas(raw, raw.width, raw.height, aspect, COMPUTE_MAX_DIM);
+    if ('close' in raw) {
+      try {
+        (raw as ImageBitmap).close();
+      } catch {
+        // ignore
+      }
+    }
+    if (!cropped) return null;
+    const src = canvasToImageData(cropped);
+    if (!src) return null;
+    const shift = (gain: number) => {
+      const d = new Uint8ClampedArray(src.data.length);
+      for (let i = 0; i < d.length; i += 4) {
+        d[i] = src.data[i] * gain;
+        d[i + 1] = src.data[i + 1] * gain;
+        d[i + 2] = src.data[i + 2] * gain;
+        d[i + 3] = 255;
+      }
+      return new ImageData(d, src.width, src.height);
+    };
+    const fused = exposureFuse([shift(0.45), src, shift(1.9)], src.width, src.height);
+    return imageDataToCanvas(fused);
   };
 
   const doCapture = async () => {
@@ -495,40 +754,35 @@ export default function PhotographyScreen() {
     }
 
     setIsDeveloping(true);
+    setDevelopStage('film');
     try {
-      const raw = await captureRawFrame();
-      if (!raw) {
-        toast('Camera is not ready', 'error');
-        return;
-      }
-
-      const sw = raw.width;
-      const sh = raw.height;
-      const aspect = currentLook.aspect;
-      let cw = sw;
-      let ch = sh;
-      if (sw / sh > aspect) {
-        ch = sh;
-        cw = Math.round(sh * aspect);
+      let base: HTMLCanvasElement | null = null;
+      if (currentLook.night) {
+        base = await captureNightBase(currentLook.aspect);
+      } else if (currentLook.hdr) {
+        base = await captureHdrBase(currentLook.aspect);
       } else {
-        cw = sw;
-        ch = Math.round(sw / aspect);
+        const raw = await captureRawFrame();
+        if (!raw) {
+          toast('Camera is not ready', 'error');
+          return;
+        }
+        base = fitCanvas(raw, raw.width, raw.height, currentLook.aspect, Infinity);
+        if ('close' in raw) {
+          try {
+            (raw as ImageBitmap).close();
+          } catch {
+            // ignore
+          }
+        }
       }
-      const sx = Math.round((sw - cw) / 2);
-      const sy = Math.round((sh - ch) / 2);
-
-      const base = document.createElement('canvas');
-      base.width = cw;
-      base.height = ch;
-      const baseCtx = base.getContext('2d', { willReadFrequently: true });
-      if (!baseCtx) {
+      if (!base) {
         toast('Capture failed', 'error');
         return;
       }
-      baseCtx.drawImage(raw, sx, sy, cw, ch, 0, 0, cw, ch);
-      if ('close' in raw && typeof (raw as ImageBitmap).close === 'function') {
-        (raw as ImageBitmap).close();
-      }
+
+      const cw = base.width;
+      const ch = base.height;
 
       // Film-roll bookkeeping
       let rollId: string | undefined;
@@ -594,7 +848,7 @@ export default function PhotographyScreen() {
             height: ch,
             filmSim: simDef.id,
             filmName: simDef.name,
-            aspect,
+            aspect: currentLook.aspect,
             source: 'camera',
             rollId,
             rollFrame,
@@ -622,10 +876,11 @@ export default function PhotographyScreen() {
       setCapturedImageSrc(variants[0].url);
       setIsLiveCamera(false);
       setCameraMode('RECOMPOSE');
+      const prefix = currentLook.hdr ? 'HDR · ' : currentLook.night ? 'Night · ' : '';
       toast(
         variants.length > 1
-          ? `Bracketed ${variants.length} film looks · saved to Photos`
-          : `${sim.name} · saved to Photos`,
+          ? `${prefix}Bracketed ${variants.length} film looks · saved to Photos`
+          : `${prefix}${sim.name} · saved to Photos`,
         'success'
       );
     } catch (err) {
@@ -633,6 +888,7 @@ export default function PhotographyScreen() {
       toast('Capture failed', 'error');
     } finally {
       setIsDeveloping(false);
+      setDevelopStage('film');
     }
   };
 
@@ -799,19 +1055,54 @@ export default function PhotographyScreen() {
   };
 
   // -------------------------------------------------------------
-  // Optical zoom
+  // Hardware: lens switching, zoom, sensor exposure
   // -------------------------------------------------------------
+  const handleSelectLens = (deviceId: string) => {
+    if (deviceId === activeDeviceIdRef.current) return;
+    const info = lenses.find((l) => l.deviceId === deviceId);
+    const targetFacing: 'user' | 'environment' =
+      info?.facing === 'user' ? 'user' : 'environment';
+
+    activeDeviceIdRef.current = deviceId;
+    setActiveDeviceId(deviceId);
+    opticalZoomRef.current = 1;
+    hwZoomAppliedRef.current = 1;
+    setOpticalZoom(1);
+    setHwZoomApplied(1);
+    hwEvRef.current = 0;
+    setHwEv(0);
+
+    if (targetFacing !== cameraFacing) {
+      setCameraFacing(targetFacing);
+    } else {
+      void startLiveFeed();
+    }
+  };
+
   const handleSetOpticalZoom = useCallback(async (zoomVal: number) => {
+    opticalZoomRef.current = zoomVal;
     setOpticalZoom(zoomVal);
     if (!streamRef.current) return;
-    const track = streamRef.current.getVideoTracks()[0];
-    if (!track) return;
-    const applied = await applyHardwareZoom(track, zoomVal);
-    setIsHardwareZoom(applied);
+    const track = streamRef.current.getVideoTracks()[0] ?? null;
+    let applied = 1;
+    if (track) {
+      const z = await applyZoomConstraint(track, zoomVal);
+      if (z !== null) applied = Math.max(1, z);
+    }
+    hwZoomAppliedRef.current = applied;
+    setHwZoomApplied(applied);
+  }, []);
+
+  const handleHwEvChange = useCallback(async (value: number) => {
+    hwEvRef.current = value;
+    setHwEv(value);
+    const track = streamRef.current?.getVideoTracks()[0] ?? null;
+    if (track) await applyExposureCompensation(track, value);
   }, []);
 
   const cycleZoom = () => {
-    const levels = [0.5, 1, 2, 4, 8];
+    const levels =
+      hwCaps?.zoom && hwCaps.zoom.min <= 0.5 ? [0.5, 1, 2, 4, 8] : [1, 2, 4, 8];
     const next = levels.find((l) => l > opticalZoom + 0.05) ?? levels[0];
     void handleSetOpticalZoom(next);
   };
@@ -835,8 +1126,8 @@ export default function PhotographyScreen() {
       );
       const factor = dist / pinchDistanceRef.current;
       const targetZoom = Math.max(
-        0.5,
-        Math.min(25, Math.round(initialPinchZoomRef.current * factor * 10) / 10)
+        zoomRangeMin,
+        Math.min(zoomRangeMax, Math.round(initialPinchZoomRef.current * factor * 10) / 10)
       );
       void handleSetOpticalZoom(targetZoom);
     }
@@ -847,9 +1138,16 @@ export default function PhotographyScreen() {
   };
 
   const toggleCameraFacing = () => {
+    activeDeviceIdRef.current = null;
+    setActiveDeviceId(null);
     setCameraFacing((p) => (p === 'user' ? 'environment' : 'user'));
-    setOpticalZoom(1.0);
-    setIsHardwareZoom(false);
+    opticalZoomRef.current = 1;
+    hwZoomAppliedRef.current = 1;
+    setOpticalZoom(1);
+    setHwZoomApplied(1);
+    setHwCaps(null);
+    hwEvRef.current = 0;
+    setHwEv(0);
   };
 
   // -------------------------------------------------------------
@@ -904,9 +1202,11 @@ export default function PhotographyScreen() {
 
   const aspectLabel =
     FILM_ASPECTS.find((a) => Math.abs(a.value - look.aspect) < 0.01)?.label ?? '4:3';
-  const focalMm = Math.round(24 * opticalZoom);
   const thumbRowButton =
     'w-10 h-10 rounded-full backdrop-blur-md border flex items-center justify-center active:scale-90 transition-all cursor-pointer';
+  const statusChip =
+    'px-2.5 h-6 rounded-full backdrop-blur-md border text-[10px] font-mono font-bold flex items-center';
+  const hasStatusChips = look.roll || look.hdr || look.night || look.zebra || look.peaking;
 
   return (
     <div
@@ -915,7 +1215,7 @@ export default function PhotographyScreen() {
     >
       {showLive ? (
         // ============================================================
-        // LIVE FUJI-STYLE VIEWFINDER
+        // LIVE VIEWFINDER
         // ============================================================
         <>
           <header
@@ -980,10 +1280,19 @@ export default function PhotographyScreen() {
               </button>
             </div>
 
-            <div className="flex justify-center mt-1.5 pointer-events-none">
-              <span className="h-6 px-3 rounded-full bg-black/45 backdrop-blur-md border border-white/10 text-[10px] font-mono text-white/80 flex items-center">
+            <div className="flex justify-center items-center gap-2 mt-1.5">
+              <span className="h-6 px-3 rounded-full bg-black/45 backdrop-blur-md border border-white/10 text-[10px] font-mono text-white/80 flex items-center pointer-events-none">
                 {focalMm}mm · EV {signedValue(look.ev, 1)}
               </span>
+              <button
+                type="button"
+                onClick={() => setProOpen(true)}
+                aria-label="Open Pro Controls"
+                className="h-6 px-2.5 rounded-full bg-black/45 backdrop-blur-md border border-white/15 text-[10px] font-mono font-bold text-white/85 flex items-center gap-1 active:scale-95 transition-all cursor-pointer"
+              >
+                <SlidersHorizontal className="w-3 h-3 text-[#FF453A]" />
+                <span>PRO</span>
+              </button>
             </div>
           </header>
 
@@ -1008,14 +1317,45 @@ export default function PhotographyScreen() {
               aria-label="Film viewfinder preview"
             />
 
-            {/* Rule-of-thirds grid */}
-            {gridOverlay === 'thirds' && (
-              <div className="absolute inset-0 pointer-events-none z-[5]">
-                <div className="absolute top-[33.33%] left-0 right-0 h-px bg-white/15" />
-                <div className="absolute top-[66.66%] left-0 right-0 h-px bg-white/15" />
-                <div className="absolute left-[33.33%] top-0 bottom-0 w-px bg-white/15" />
-                <div className="absolute left-[66.66%] top-0 bottom-0 w-px bg-white/15" />
-              </div>
+            {/* Composition grid */}
+            {look.grid !== 'off' && (
+              <svg
+                className="absolute inset-0 w-full h-full pointer-events-none z-[5]"
+                viewBox="0 0 100 100"
+                preserveAspectRatio="none"
+                aria-hidden="true"
+              >
+                <g stroke="rgba(255,255,255,0.22)" strokeWidth={0.25}>
+                  {look.grid === 'thirds' && (
+                    <>
+                      <line x1="33.333" y1="0" x2="33.333" y2="100" />
+                      <line x1="66.666" y1="0" x2="66.666" y2="100" />
+                      <line x1="0" y1="33.333" x2="100" y2="33.333" />
+                      <line x1="0" y1="66.666" x2="100" y2="66.666" />
+                    </>
+                  )}
+                  {look.grid === 'golden' && (
+                    <>
+                      <line x1="38.2" y1="0" x2="38.2" y2="100" />
+                      <line x1="61.8" y1="0" x2="61.8" y2="100" />
+                      <line x1="0" y1="38.2" x2="100" y2="38.2" />
+                      <line x1="0" y1="61.8" x2="100" y2="61.8" />
+                    </>
+                  )}
+                  {look.grid === 'center' && (
+                    <>
+                      <line x1="50" y1="0" x2="50" y2="100" />
+                      <line x1="0" y1="50" x2="100" y2="50" />
+                    </>
+                  )}
+                  {look.grid === 'diagonal' && (
+                    <>
+                      <line x1="0" y1="0" x2="100" y2="100" />
+                      <line x1="100" y1="0" x2="0" y2="100" />
+                    </>
+                  )}
+                </g>
+              </svg>
             )}
 
             {/* Horizon level */}
@@ -1033,7 +1373,7 @@ export default function PhotographyScreen() {
               </div>
             )}
 
-            {/* Live histogram */}
+            {/* Live RGB histogram */}
             {!cameraPermissionDenied && (
               <div className="absolute left-3 bottom-[66px] z-20">
                 <LiveHistogram binsRef={histBinsRef} active={previewActive} />
@@ -1088,12 +1428,34 @@ export default function PhotographyScreen() {
               </div>
             )}
 
-            {/* Film roll counter */}
-            {look.roll && !cameraPermissionDenied && (
-              <div className="absolute top-3 left-3 z-20 pointer-events-none">
-                <span className="px-2.5 h-6 rounded-full bg-black/55 backdrop-blur-md border border-white/15 text-[10px] font-mono font-bold text-white/85 flex items-center">
-                  ROLL {String(roll.count).padStart(2, '0')}/{ROLL_SIZE}
-                </span>
+            {/* Active mode chips (roll / computational / pro aids) */}
+            {hasStatusChips && !cameraPermissionDenied && (
+              <div className="absolute top-3 left-3 z-20 flex flex-wrap gap-1.5 pointer-events-none max-w-[72%]">
+                {look.roll && (
+                  <span className={`${statusChip} bg-black/55 border-white/15 text-white/85`}>
+                    ROLL {String(roll.count).padStart(2, '0')}/{ROLL_SIZE}
+                  </span>
+                )}
+                {look.hdr && (
+                  <span className={`${statusChip} bg-[#FF453A]/85 border-[#FF453A] text-white`}>
+                    HDR
+                  </span>
+                )}
+                {look.night && (
+                  <span className={`${statusChip} bg-[#FF453A]/85 border-[#FF453A] text-white`}>
+                    NIGHT {NIGHT_FRAMES}
+                  </span>
+                )}
+                {look.zebra && (
+                  <span className={`${statusChip} bg-black/55 border-white/15 text-white/85`}>
+                    ZEBRA
+                  </span>
+                )}
+                {look.peaking && (
+                  <span className={`${statusChip} bg-black/55 border-white/15 text-white/85`}>
+                    PEAK
+                  </span>
+                )}
               </div>
             )}
 
@@ -1114,12 +1476,16 @@ export default function PhotographyScreen() {
               </button>
             )}
 
-            {/* Developing film overlay */}
+            {/* Developing / computational merge overlay */}
             {isDeveloping && (
               <div className="absolute inset-0 z-40 bg-black/70 flex flex-col items-center justify-center gap-3">
                 <div className="w-9 h-9 rounded-full border-2 border-white/20 border-t-[#FF453A] animate-spin" />
                 <span className="text-[11px] font-mono tracking-widest text-white/80 font-bold uppercase">
-                  Developing film...
+                  {developStage === 'hdr'
+                    ? 'Merging HDR exposures...'
+                    : developStage === 'night'
+                      ? `Stacking ${NIGHT_FRAMES} night frames...`
+                      : 'Developing film...'}
                 </span>
               </div>
             )}
@@ -1310,7 +1676,11 @@ export default function PhotographyScreen() {
                     alt="Captured Photograph"
                     className="max-h-[72vh] max-w-full object-contain block mx-auto"
                   />
-                  <CompositionGrid crop={selectedCrop} analysis={analysis} gridType={gridOverlay} />
+                  <CompositionGrid
+                    crop={selectedCrop}
+                    analysis={analysis}
+                    gridType={look.grid === 'diagonal' ? 'thirds' : look.grid}
+                  />
                 </div>
               )}
 
@@ -1583,6 +1953,26 @@ export default function PhotographyScreen() {
         onApplyRecipe={applyRecipeById}
         onSaveRecipe={saveRecipe}
         onToggleLevel={() => void toggleLevel()}
+      />
+
+      {/* Pro Controls (hardware) */}
+      <ProPanel
+        isOpen={proOpen && showLive && !cameraPermissionDenied}
+        onClose={() => setProOpen(false)}
+        lenses={lenses}
+        activeDeviceId={activeDeviceId}
+        onSelectLens={handleSelectLens}
+        zoom={opticalZoom}
+        zoomRange={{ min: zoomRangeMin, max: zoomRangeMax, step: 0.1 }}
+        zoomMode={zoomModeLabel}
+        onZoomChange={(v) => void handleSetOpticalZoom(v)}
+        hwCaps={hwCaps}
+        hwEv={hwEv}
+        hwEvRange={hwCaps?.exposureCompensation ?? null}
+        onHwEvChange={(v) => void handleHwEvChange(v)}
+        grid={look.grid}
+        onGridChange={(grid) => updateLook({ grid })}
+        streamInfo={streamInfo}
       />
 
       {/* Send to Telegram sheet */}

@@ -261,87 +261,75 @@ export default function PhotosScreen() {
     }
   };
 
+  const selectedCountLabel =
+    selectedIds.size > 0
+      ? `${selectedIds.size} photo${selectedIds.size === 1 ? '' : 's'}`
+      : '';
+
   return (
-    <div className="flex-1 min-h-0 flex flex-col bg-tg-bg text-tg-text overflow-hidden">
-      {/* Header */}
-      <header className="shrink-0 px-3 pb-3 flex items-center gap-1 safe-top border-b border-tg-border/15">
-        {selecting ? (
-          <>
-            <button
-              type="button"
-              onClick={exitSelection}
-              className="h-10 px-2 text-tg-blue text-sm font-semibold active:opacity-60 transition-opacity cursor-pointer shrink-0"
-            >
-              Cancel
-            </button>
-            <div className="flex-1 min-w-0 text-center">
-              <h1 className="text-tg-text text-base font-bold leading-tight tabular-nums">
-                {selectedIds.size} selected
-              </h1>
-              <p className="text-tg-text-hint text-[11px] truncate">
-                {photos.length} photo{photos.length === 1 ? '' : 's'} in library
-              </p>
-            </div>
-            <button
-              type="button"
-              onClick={toggleSelectAll}
-              className="h-9 px-3 rounded-full bg-tg-surface border border-tg-border/40 text-tg-text text-xs font-semibold active:scale-95 transition-all cursor-pointer shrink-0"
-            >
-              {allSelected ? 'Deselect all' : 'Select all'}
-            </button>
-          </>
-        ) : (
-          <>
-            <button
-              type="button"
-              onClick={() => {
-                if (window.history.length > 1) router.back();
-                else router.push('/tools');
-              }}
-              aria-label="Back"
-              className="w-10 h-10 rounded-full flex items-center justify-center text-tg-text active:bg-tg-surface transition-colors cursor-pointer"
-            >
-              <ChevronLeft className="w-6 h-6" />
-            </button>
-            <div className="flex-1 min-w-0">
-              <h1 className="text-tg-text text-lg font-bold leading-tight">Photos</h1>
-              <p className="text-tg-text-hint text-[11px] truncate">
-                {photos.length > 0 ? `${photos.length} photo${photos.length > 1 ? 's' : ''} · saved on this device` : 'Saved on this device'}
-              </p>
-            </div>
-            {photos.length > 0 && (
+    <div className="flex-1 min-h-0 flex flex-col h-full bg-tg-bg text-tg-text overflow-hidden select-none">
+      {/* Header (iOS / Telegram Navigation Bar) */}
+      <header className="shrink-0 bg-tg-bg/95 backdrop-blur-2xl border-b border-tg-border/15 safe-top">
+        <div className="relative flex items-center justify-between px-3 h-12">
+          {selecting ? (
+            <>
+              <button
+                type="button"
+                onClick={exitSelection}
+                className="h-8 px-2 -ml-1 rounded-full text-tg-blue text-sm font-medium flex items-center active:opacity-60 transition-opacity cursor-pointer z-10"
+              >
+                Cancel
+              </button>
+              <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
+                <span className="text-[15px] font-bold text-tg-text tabular-nums">
+                  {selectedIds.size} Selected
+                </span>
+              </div>
+              <button
+                type="button"
+                onClick={toggleSelectAll}
+                className="h-8 px-2 -mr-1 rounded-full text-tg-blue text-sm font-medium flex items-center active:opacity-60 transition-opacity cursor-pointer z-10"
+              >
+                {allSelected ? 'Deselect All' : 'Select All'}
+              </button>
+            </>
+          ) : (
+            <>
               <button
                 type="button"
                 onClick={() => {
-                  setSelecting(true);
-                  setSelectedIds(new Set());
-                  setConfirmingBulkDelete(false);
+                  if (window.history.length > 1) router.back();
+                  else router.push('/tools');
                 }}
-                aria-label="Select photos"
-                className="h-9 px-2 text-tg-blue text-xs font-semibold active:opacity-60 transition-opacity cursor-pointer shrink-0"
+                aria-label="Back"
+                className="w-8 h-8 rounded-full bg-tg-bg-secondary hover:bg-tg-surface border border-tg-border/30 text-tg-text flex items-center justify-center active:scale-95 transition-all z-10 cursor-pointer"
               >
-                Select
+                <ChevronLeft className="w-4 h-4 stroke-[2.5] -ml-0.5" />
               </button>
-            )}
-            <button
-              type="button"
-              onClick={() => importInputRef.current?.click()}
-              aria-label="Import photos"
-              className="h-9 px-3 rounded-full bg-tg-surface border border-tg-border/40 text-tg-text text-xs font-semibold flex items-center gap-1.5 active:scale-95 transition-all cursor-pointer shrink-0"
-            >
-              <Upload className="w-4 h-4" />
-              <span>Import</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => router.push('/camera')}
-              aria-label="Open camera"
-              className="w-9 h-9 rounded-full bg-tg-blue text-white flex items-center justify-center active:scale-95 transition-all cursor-pointer shrink-0"
-            >
-              <Camera className="w-4 h-4" />
-            </button>
-          </>
-        )}
+              <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
+                <span className="text-[15px] font-bold text-tg-text">Photos</span>
+              </div>
+              <div className="flex items-center gap-1.5 z-10">
+                <button
+                  type="button"
+                  onClick={() => importInputRef.current?.click()}
+                  aria-label="Import photos"
+                  className="w-8 h-8 rounded-full bg-tg-bg-secondary hover:bg-tg-surface border border-tg-border/30 text-tg-text flex items-center justify-center active:scale-95 transition-all cursor-pointer"
+                >
+                  <Upload className="w-4 h-4" />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => router.push('/camera')}
+                  aria-label="Open camera"
+                  className="w-8 h-8 rounded-full bg-tg-blue text-white flex items-center justify-center active:scale-95 transition-all cursor-pointer"
+                >
+                  <Camera className="w-4 h-4" />
+                </button>
+              </div>
+            </>
+          )}
+        </div>
         <input
           ref={importInputRef}
           type="file"
@@ -352,6 +340,27 @@ export default function PhotosScreen() {
         />
       </header>
 
+      {/* Meta strip */}
+      {!selecting && photos.length > 0 && (
+        <div className="shrink-0 flex items-center justify-between px-3.5 pt-2.5 pb-1.5">
+          <span className="text-[11px] font-medium text-tg-text-hint">
+            {photos.length} photo{photos.length === 1 ? '' : 's'} · saved on this device
+          </span>
+          <button
+            type="button"
+            onClick={() => {
+              setSelecting(true);
+              setSelectedIds(new Set());
+              setConfirmingBulkDelete(false);
+            }}
+            aria-label="Select photos"
+            className="text-xs font-semibold text-tg-blue leading-none px-1 py-0.5 active:opacity-60 transition-opacity cursor-pointer"
+          >
+            Select
+          </button>
+        </div>
+      )}
+
       {/* Content */}
       <div className="flex-1 min-h-0 overflow-y-auto scrollbar-hide">
         {loading ? (
@@ -360,18 +369,18 @@ export default function PhotosScreen() {
           </div>
         ) : photos.length === 0 ? (
           <div className="h-full flex flex-col items-center justify-center px-8 text-center">
-            <div className="w-16 h-16 rounded-full bg-tg-surface border border-tg-border/30 flex items-center justify-center mb-4">
+            <div className="w-16 h-16 rounded-full bg-tg-bg-secondary border border-tg-border/30 flex items-center justify-center mb-4">
               <ImageIcon className="w-7 h-7 text-tg-text-hint" />
             </div>
-            <p className="text-tg-text text-sm font-semibold">No photos yet</p>
-            <p className="text-tg-text-secondary text-xs mt-1.5 leading-relaxed max-w-[260px]">
-              Photos you shoot in the Film Camera are saved here automatically.
+            <p className="text-[15px] font-semibold text-tg-text">No photos yet</p>
+            <p className="mt-1.5 max-w-[250px] text-xs leading-relaxed text-tg-text-secondary">
+              Photos you shoot in the AI Camera are saved here automatically.
             </p>
             <div className="mt-5 flex items-center gap-2">
               <button
                 type="button"
                 onClick={() => router.push('/camera')}
-                className="h-10 px-4 rounded-xl bg-tg-blue text-white text-xs font-semibold flex items-center gap-1.5 active:scale-95 transition-all cursor-pointer"
+                className="h-10 px-5 rounded-full bg-tg-blue text-white text-xs font-semibold flex items-center gap-1.5 active:scale-95 transition-all cursor-pointer"
               >
                 <Camera className="w-4 h-4" />
                 <span>Open Camera</span>
@@ -379,7 +388,7 @@ export default function PhotosScreen() {
               <button
                 type="button"
                 onClick={() => importInputRef.current?.click()}
-                className="h-10 px-4 rounded-xl bg-tg-surface border border-tg-border/40 text-tg-text text-xs font-semibold flex items-center gap-1.5 active:scale-95 transition-all cursor-pointer"
+                className="h-10 px-5 rounded-full bg-tg-bg-secondary border border-tg-border/30 text-tg-text text-xs font-semibold flex items-center gap-1.5 active:scale-95 transition-all cursor-pointer"
               >
                 <Upload className="w-4 h-4" />
                 <span>Import</span>
@@ -387,7 +396,11 @@ export default function PhotosScreen() {
             </div>
           </div>
         ) : (
-          <div className="grid grid-cols-3 gap-1 p-1">
+          <div
+            className={`grid grid-cols-3 gap-1.5 px-3.5 pb-5 ${
+              selecting ? 'pt-3' : 'pt-1'
+            }`}
+          >
             {photos.map((photo) => {
               const selected = selectedIds.has(photo.id);
               return (
@@ -398,9 +411,7 @@ export default function PhotosScreen() {
                     if (selecting) toggleSelected(photo.id);
                     else void openPhoto(photo);
                   }}
-                  className={`relative aspect-square rounded-xl overflow-hidden bg-tg-surface active:opacity-80 transition-all cursor-pointer ${
-                    selecting && selected ? 'ring-2 ring-inset ring-tg-blue' : ''
-                  }`}
+                  className="relative aspect-square rounded-2xl overflow-hidden bg-tg-bg-secondary active:opacity-80 transition-all cursor-pointer"
                   aria-label={
                     selecting
                       ? `${selected ? 'Deselect' : 'Select'} photo ${photo.filmName}`
@@ -413,7 +424,7 @@ export default function PhotosScreen() {
                       src={photo.thumb}
                       alt={photo.filmName}
                       className={`w-full h-full object-cover block transition-opacity ${
-                        selecting && selected ? 'opacity-75' : ''
+                        selecting && selected ? 'opacity-60' : ''
                       }`}
                       loading="lazy"
                     />
@@ -422,15 +433,18 @@ export default function PhotosScreen() {
                       <ImageIcon className="w-6 h-6" />
                     </span>
                   )}
+                  {selecting && selected && (
+                    <span className="absolute inset-0 rounded-2xl border-2 border-tg-blue pointer-events-none" />
+                  )}
                   {selecting && (
                     <span
-                      className={`absolute top-1.5 right-1.5 w-5 h-5 rounded-full border-2 flex items-center justify-center transition-colors ${
+                      className={`absolute top-1.5 right-1.5 w-5 h-5 rounded-full border-[1.5px] flex items-center justify-center transition-colors ${
                         selected
-                          ? 'bg-tg-blue border-tg-blue text-white'
-                          : 'border-white/90 bg-black/30'
+                          ? 'bg-tg-blue border-white text-white'
+                          : 'border-white/90 bg-black/25'
                       }`}
                     >
-                      {selected && <Check className="w-3 h-3" strokeWidth={3} />}
+                      {selected && <Check className="w-3 h-3" strokeWidth={3.5} />}
                     </span>
                   )}
                 </button>
@@ -442,17 +456,17 @@ export default function PhotosScreen() {
 
       {/* Multi-select action bar */}
       {selecting && photos.length > 0 && (
-        <div className="shrink-0 px-4 pt-2.5 pb-[max(env(safe-area-inset-bottom,10px),10px)] border-t border-tg-border/15 bg-tg-bg z-20">
+        <div className="shrink-0 border-t border-tg-border/15 bg-tg-bg px-3.5 pt-2.5 pb-2.5 z-20">
           {confirmingBulkDelete ? (
             <div className="flex items-center gap-2">
-              <span className="flex-1 min-w-0 text-xs font-semibold text-tg-text truncate">
+              <span className="flex-1 min-w-0 truncate text-[13px] font-semibold text-tg-text">
                 Delete {selectedIds.size} photo{selectedIds.size === 1 ? '' : 's'}?
               </span>
               <button
                 type="button"
                 onClick={() => setConfirmingBulkDelete(false)}
                 disabled={deleting}
-                className="h-10 px-4 rounded-full bg-tg-surface border border-tg-border/40 text-tg-text text-xs font-semibold active:scale-95 transition-all cursor-pointer shrink-0 disabled:opacity-40"
+                className="h-10 px-4 rounded-full bg-tg-bg-secondary border border-tg-border/30 text-tg-text text-xs font-semibold shrink-0 active:scale-95 transition-all cursor-pointer disabled:opacity-40"
               >
                 Cancel
               </button>
@@ -460,7 +474,7 @@ export default function PhotosScreen() {
                 type="button"
                 onClick={() => void handleBulkDelete()}
                 disabled={deleting}
-                className="h-10 px-4 rounded-full bg-[#FF453A] text-white text-xs font-bold flex items-center justify-center gap-1.5 active:scale-95 transition-all cursor-pointer shrink-0 disabled:opacity-60"
+                className="h-10 px-4 rounded-full bg-[#FF453A] text-white text-xs font-bold flex items-center gap-1.5 shrink-0 active:scale-95 transition-all cursor-pointer disabled:opacity-60"
               >
                 {deleting ? (
                   <RefreshCw className="w-3.5 h-3.5 animate-spin" />
@@ -475,12 +489,10 @@ export default function PhotosScreen() {
               type="button"
               onClick={() => void handleBulkDelete()}
               disabled={selectedIds.size === 0}
-              className="w-full h-11 rounded-full bg-[#FF453A] text-white text-xs font-bold flex items-center justify-center gap-2 active:scale-[0.98] transition-all cursor-pointer disabled:opacity-40"
+              className="w-full h-11 rounded-full bg-[#FF453A] text-white text-[13px] font-bold flex items-center justify-center gap-2 active:scale-[0.98] transition-all cursor-pointer disabled:opacity-40"
             >
               <Trash2 className="w-4 h-4" />
-              <span>
-                Delete{selectedIds.size > 0 ? ` ${selectedIds.size}` : ''}
-              </span>
+              <span>{selectedCountLabel ? `Delete ${selectedCountLabel}` : 'Delete'}</span>
             </button>
           )}
         </div>
@@ -497,80 +509,87 @@ export default function PhotosScreen() {
               type="button"
               onClick={closeViewer}
               aria-label="Close photo"
-              className="w-10 h-10 rounded-full bg-white/10 border border-white/10 flex items-center justify-center active:scale-95 transition-all cursor-pointer"
+              className="w-9 h-9 rounded-full bg-white/10 border border-white/10 flex items-center justify-center active:scale-95 transition-all cursor-pointer"
             >
               <X className="w-5 h-5" />
             </button>
             <div className="text-center min-w-0 px-3">
-              <p className="text-xs font-bold truncate">{viewerMeta.filmName}</p>
+              <p className="text-[13px] font-bold truncate">{viewerMeta.filmName}</p>
               <p className="text-[10px] text-white/50">{formatPhotoDate(viewerMeta.createdAt)}</p>
             </div>
-            <div className="w-10 h-10" />
+            <div className="w-9 h-9" />
           </div>
 
-          <div className="flex-1 min-h-0 flex items-center justify-center px-2">
+          <div className="flex-1 min-h-0 flex items-center justify-center px-3 py-2">
             {viewerLoading || !viewerUrl ? (
               <RefreshCw className="w-6 h-6 text-white/50 animate-spin" />
             ) : (
               <img
                 src={viewerUrl}
                 alt={viewerMeta.filmName}
-                className="max-w-full max-h-full object-contain block"
+                className="max-w-full max-h-full object-contain block rounded-md"
               />
             )}
           </div>
 
-          <div
-            className="shrink-0 px-6 pt-3 flex items-center justify-center gap-3"
-            style={{ paddingBottom: 'max(env(safe-area-inset-bottom, 16px), 16px)' }}
-          >
-            {confirmingDelete ? (
-              <>
-                <span className="text-xs text-white/70 mr-1">Delete this photo?</span>
+          {confirmingDelete ? (
+            <div
+              className="shrink-0 px-4 pt-3"
+              style={{ paddingBottom: 'max(env(safe-area-inset-bottom, 16px), 16px)' }}
+            >
+              <div className="flex items-center gap-2">
+                <span className="flex-1 min-w-0 truncate text-[13px] font-semibold text-white">
+                  Delete this photo?
+                </span>
                 <button
                   type="button"
                   onClick={() => setConfirmingDelete(false)}
-                  className="h-11 px-4 rounded-full bg-white/10 text-white text-xs font-semibold active:scale-95 transition-all cursor-pointer"
+                  className="h-10 px-4 rounded-full bg-white/10 border border-white/10 text-white text-xs font-semibold shrink-0 active:scale-95 transition-all cursor-pointer"
                 >
                   Cancel
                 </button>
                 <button
                   type="button"
                   onClick={() => void handleDelete()}
-                  className="h-11 px-4 rounded-full bg-[#FF453A] text-white text-xs font-bold active:scale-95 transition-all cursor-pointer"
+                  className="h-10 px-4 rounded-full bg-[#FF453A] text-white text-xs font-bold flex items-center gap-1.5 shrink-0 active:scale-95 transition-all cursor-pointer"
                 >
-                  Delete
+                  <Trash2 className="w-3.5 h-3.5" />
+                  <span>Delete</span>
                 </button>
-              </>
-            ) : (
-              <>
-                <button
-                  type="button"
-                  onClick={() => void handleDownload()}
-                  className="flex-1 max-w-[130px] h-11 rounded-full bg-white/10 border border-white/10 flex items-center justify-center gap-1.5 text-xs font-semibold active:scale-95 transition-all cursor-pointer"
-                >
-                  <Download className="w-4 h-4" />
-                  <span>Save</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setShareOpen(true)}
-                  className="flex-1 max-w-[130px] h-11 rounded-full bg-[#0088cc] flex items-center justify-center gap-1.5 text-xs font-semibold active:scale-95 transition-all cursor-pointer"
-                >
-                  <Send className="w-4 h-4 fill-current -ml-0.5" />
-                  <span>Send</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => void handleDelete()}
-                  aria-label="Delete photo"
-                  className="w-11 h-11 rounded-full bg-white/10 border border-white/10 flex items-center justify-center text-[#FF453A] active:scale-95 transition-all cursor-pointer"
-                >
-                  <Trash2 className="w-4 h-4" />
-                </button>
-              </>
-            )}
-          </div>
+              </div>
+            </div>
+          ) : (
+            <div
+              className="shrink-0 px-5 pt-3 flex items-center gap-2.5"
+              style={{ paddingBottom: 'max(env(safe-area-inset-bottom, 16px), 16px)' }}
+            >
+              <button
+                type="button"
+                onClick={() => void handleDownload()}
+                className="flex-1 h-11 rounded-full bg-white/10 border border-white/10 text-white text-xs font-semibold flex items-center justify-center gap-1.5 active:scale-95 transition-all cursor-pointer"
+              >
+                <Download className="w-4 h-4" />
+                <span>Save</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setShareOpen(true)}
+                className="flex-1 h-11 rounded-full bg-[#0088cc] text-white text-xs font-semibold flex items-center justify-center gap-1.5 active:scale-95 transition-all cursor-pointer"
+              >
+                <Send className="w-4 h-4 fill-current -ml-0.5" />
+                <span>Send</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => void handleDelete()}
+                aria-label="Delete photo"
+                className="flex-1 h-11 rounded-full bg-[#FF453A]/15 border border-[#FF453A]/30 text-[#FF453A] text-xs font-semibold flex items-center justify-center gap-1.5 active:scale-95 transition-all cursor-pointer"
+              >
+                <Trash2 className="w-4 h-4" />
+                <span>Delete</span>
+              </button>
+            </div>
+          )}
         </div>
       )}
 

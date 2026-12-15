@@ -156,6 +156,8 @@ export interface FilmLook {
   hdr: boolean;
   /** multi-frame night noise reduction on capture */
   night: boolean;
+  /** auto scene intelligence picks Night or HDR per frame when neither is forced */
+  smart: boolean;
   /** viewfinder grid style */
   grid: GridStyle;
 }
@@ -178,6 +180,7 @@ export const DEFAULT_FILM_LOOK: FilmLook = {
   peaking: false,
   hdr: false,
   night: false,
+  smart: true,
   grid: 'thirds',
 };
 
@@ -420,6 +423,7 @@ export function loadFilmLook(): FilmLook {
     }
     if (![0, 3, 10].includes(merged.timer)) merged.timer = 0;
     if (!GRID_STYLES.some((g) => g.id === merged.grid)) merged.grid = DEFAULT_FILM_LOOK.grid;
+    if (typeof merged.smart !== 'boolean') merged.smart = DEFAULT_FILM_LOOK.smart;
     return merged;
   } catch {
     return { ...DEFAULT_FILM_LOOK };

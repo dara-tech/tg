@@ -32,7 +32,6 @@ import { setDeviceTorch } from './engine/lighting';
 import {
   FILM_ASPECTS,
   FILM_SIMS,
-  applyFilmToCanvas,
   applyFilmToImageData,
   applyRecipeToLook,
   compileFilm,
@@ -50,13 +49,21 @@ import {
 import {
   applyExposureCompensation,
   applyZoomConstraint,
+  clampToRange,
   listVideoInputs,
   readHwCapabilities,
   type HwCapabilities,
   type HwRange,
   type VideoInputInfo,
 } from './engine/hardware';
-import { averageFrames, drawOverlays, exposureFuse } from './engine/computational';
+import { drawOverlays, makeVirtualExposure } from './engine/computational';
+import {
+  applyFilmLocally,
+  computeFilmInWorker,
+  computeHdrFuse,
+  computeNightStack,
+} from './engine/captureCompute';
+import { analyzeScene, type SceneMode } from './engine/scene';
 import { FilmCarousel } from './components/FilmCarousel';
 import { EvRuler } from './components/EvRuler';
 import { LiveHistogram } from './components/LiveHistogram';
@@ -79,7 +86,11 @@ interface BracketVariant {
 const ROLL_KEY = 'tg_film_roll_v1';
 const ROLL_SIZE = 36;
 const NIGHT_FRAMES = 6;
-const COMPUTE_MAX_DIM = 2048;
+const COMPUTE_MAX_DIM = 1600;
+
+function sleep(ms: number): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
 
 function loadRoll(): { id: string; count: number } {
   try {
@@ -148,6 +159,10 @@ function canvasToImageData(canvas: HTMLCanvasElement): ImageData | null {
   return ctx.getImageData(0, 0, canvas.width, canvas.height);
 }
 
+function bufferToImageData(data: Uint8ClampedArray, width: number, height: number): ImageData {
+  return new ImageData(data as Uint8ClampedArray<ArrayBuffer>, width, height);
+}
+
 function imageDataToCanvas(data: ImageData): HTMLCanvasElement {
   const canvas = document.createElement('canvas');
   canvas.width = data.width;
@@ -189,6 +204,7 @@ export default function PhotographyScreen() {
   const [activeRecipeId, setActiveRecipeId] = useState<string | null>(null);
   const [qOpen, setQOpen] = useState(false);
   const [proOpen, setProOpen] = useState(false);
+  const [autoSceneMode, setAutoSceneMode] = useState<SceneMode>(null);
 
   // Horizon level
   const [tilt, setTilt] = useState<number | null>(null);
@@ -253,6 +269,7 @@ export default function PhotographyScreen() {
   const [shutterFlashing, setShutterFlashing] = useState<boolean>(false);
   const [isDeveloping, setIsDeveloping] = useState<boolean>(false);
   const [developStage, setDevelopStage] = useState<DevelopStage>('film');
+  const [developDetail, setDevelopDetail] = useState<string>('');
   const [countdown, setCountdown] = useState<number | null>(null);
   const [bracketVariants, setBracketVariants] = useState<BracketVariant[]>([]);
   const [activeVariantIdx, setActiveVariantIdx] = useState<number>(0);
@@ -318,6 +335,15 @@ export default function PhotographyScreen() {
   const cameraCanvasRef = useRef<HTMLCanvasElement | null>(null);
   const depthCanvasRef = useRef<HTMLCanvasElement | null>(null);
   const streamRef = useRef<MediaStream | null>(null);
+  const feedSeqRef = useRef(0);
+  const captureInFlightRef = useRef(false);
+  const lastZoomSubmitRef = useRef(0);
+  const lastHwZoomReqRef = useRef<number | null>(null);
+  const filmCacheRef = useRef<{
+    sig: string;
+    film: ReturnType<typeof compileFilm>;
+  } | null>(null);
+  const sceneRef = useRef<SceneMode>(null);
 
   const selectedCrop = candidates[selectedCropIndex] || null;
   const sim = getFilmSim(look.sim);
@@ -341,12 +367,14 @@ export default function PhotographyScreen() {
   const startLiveFeed = useCallback(async () => {
     setCameraPermissionDenied(false);
     setIsLiveCamera(true);
+    const seq = ++feedSeqRef.current;
 
     try {
       if (streamRef.current) {
         streamRef.current.getTracks().forEach((t) => t.stop());
         streamRef.current = null;
       }
+      lastHwZoomReqRef.current = null;
 
       const deviceId = activeDeviceIdRef.current;
       const attempts: MediaTrackConstraints[] = deviceId
@@ -373,6 +401,7 @@ export default function PhotographyScreen() {
       let stream: MediaStream | null = null;
       let lastErr: unknown = null;
       for (const video of attempts) {
+        if (seq !== feedSeqRef.current) return;
         try {
           stream = await navigator.mediaDevices.getUserMedia({ video, audio: false });
           break;
@@ -381,6 +410,11 @@ export default function PhotographyScreen() {
         }
       }
       if (!stream) throw lastErr ?? new Error('Camera unavailable');
+      // A newer start (lens/facing switch) won while we were opening the camera
+      if (seq !== feedSeqRef.current) {
+        stream.getTracks().forEach((t) => t.stop());
+        return;
+      }
 
       streamRef.current = stream;
       if (videoRef.current) {
@@ -412,6 +446,8 @@ export default function PhotographyScreen() {
           const z = await applyZoomConstraint(track, opticalZoomRef.current);
           if (z !== null) applied = Math.max(1, z);
         }
+        if (seq !== feedSeqRef.current) return;
+        lastHwZoomReqRef.current = opticalZoomRef.current;
         hwZoomAppliedRef.current = applied;
         setHwZoomApplied(applied);
 
@@ -426,14 +462,17 @@ export default function PhotographyScreen() {
         if (flashOnRef.current && caps.torch) {
           await setDeviceTorch(stream, true);
         }
+        if (seq !== feedSeqRef.current) return;
 
         try {
-          setLenses(await listVideoInputs());
+          const inputs = await listVideoInputs();
+          if (seq === feedSeqRef.current) setLenses(inputs);
         } catch {
           // enumeration unavailable — keep current lens list
         }
       }
     } catch (err: any) {
+      if (seq !== feedSeqRef.current) return;
       console.warn('Real camera offline or denied:', err);
       setIsLiveCamera(false);
       setCameraPermissionDenied(true);
@@ -443,12 +482,16 @@ export default function PhotographyScreen() {
   useEffect(() => {
     if (isLiveCamera) {
       void startLiveFeed();
-    } else if (streamRef.current) {
-      streamRef.current.getTracks().forEach((t) => t.stop());
-      streamRef.current = null;
+    } else {
+      feedSeqRef.current++;
+      if (streamRef.current) {
+        streamRef.current.getTracks().forEach((t) => t.stop());
+        streamRef.current = null;
+      }
     }
 
     return () => {
+      feedSeqRef.current++;
       if (streamRef.current) {
         streamRef.current.getTracks().forEach((t) => t.stop());
         streamRef.current = null;
@@ -466,12 +509,17 @@ export default function PhotographyScreen() {
 
     let raf = 0;
     let frame = 0;
+    let lastProcess = 0;
+    let lastSceneCheck = 0;
 
-    const tick = () => {
+    const tick = (now: number) => {
       raf = requestAnimationFrame(tick);
+      // Throttle film rendering to ~30 fps so the viewfinder stays responsive and cool
+      if (now - lastProcess < 31) return;
       const v = videoRef.current;
       const c = previewCanvasRef.current;
       if (!v || !c || v.readyState < 2 || !v.videoWidth) return;
+      lastProcess = now;
 
       const vw = v.videoWidth;
       const vh = v.videoHeight;
@@ -497,7 +545,25 @@ export default function PhotographyScreen() {
       const lk = lookRef.current;
       const img = ctx.getImageData(0, 0, cw, ch);
       frame++;
-      applyFilmToImageData(img.data, cw, ch, compileFilm(lk), (frame % 200) + 1);
+
+      // Scene intelligence on the raw frame (~2 Hz): detects low light / high dynamic range
+      if (now - lastSceneCheck > 450) {
+        lastSceneCheck = now;
+        const scene = analyzeScene(img.data, cw, ch);
+        if (scene.mode !== sceneRef.current) {
+          sceneRef.current = scene.mode;
+          setAutoSceneMode(scene.mode);
+        }
+      }
+
+      // Cache the compiled film LUTs between look changes
+      let cached = filmCacheRef.current;
+      const sig = `${lk.sim}|${lk.ev}|${lk.grain}|${lk.shadow}|${lk.highlight}|${lk.wbShift}|${lk.color}|${lk.clarity}`;
+      if (!cached || cached.sig !== sig) {
+        cached = { sig, film: compileFilm(lk) };
+        filmCacheRef.current = cached;
+      }
+      applyFilmToImageData(img.data, cw, ch, cached.film, (frame % 200) + 1);
 
       // RGB histogram computed before pro overlays so it reflects the real image
       if (frame % 3 === 0) {
@@ -620,6 +686,32 @@ export default function PhotographyScreen() {
   // -------------------------------------------------------------
   // Capture helpers: raw frames → computational merge → film look → Photos
   // -------------------------------------------------------------
+  const videoFrameReady = () => {
+    const v = videoRef.current;
+    return Boolean(v && v.readyState >= 2 && v.videoWidth > 0);
+  };
+
+  const waitForVideo = async (timeoutMs = 1600): Promise<boolean> => {
+    const start = performance.now();
+    while (performance.now() - start < timeoutMs) {
+      if (videoFrameReady()) return true;
+      await sleep(30);
+    }
+    return false;
+  };
+
+  const waitForNextFrame = async (timeoutMs = 450): Promise<boolean> => {
+    const v = videoRef.current;
+    if (!v) return false;
+    const startTime = v.currentTime;
+    const start = performance.now();
+    while (performance.now() - start < timeoutMs) {
+      if (videoFrameReady() && v.currentTime !== startTime) return true;
+      await sleep(24);
+    }
+    return videoFrameReady();
+  };
+
   const grabVideoFrame = (): HTMLCanvasElement | null => {
     const v = videoRef.current;
     if (!v || v.readyState < 2 || !v.videoWidth) return null;
@@ -636,6 +728,38 @@ export default function PhotographyScreen() {
       ctx.drawImage(v, 0, 0, c.width, c.height);
     }
     return c;
+  };
+
+  const grabWorkingFrame = (aspect: number): ImageData | null => {
+    const frame = grabVideoFrame();
+    if (!frame) return null;
+    const cropped = fitCanvas(frame, frame.width, frame.height, aspect, COMPUTE_MAX_DIM);
+    frame.width = 0;
+    frame.height = 0;
+    if (!cropped) return null;
+    return canvasToImageData(cropped);
+  };
+
+  /** Fresh low-res scene probe at shutter time (drives Smart auto HDR/Night). */
+  const probeSceneNow = (): SceneMode => {
+    const v = videoRef.current;
+    if (!v || v.readyState < 2 || !v.videoWidth) return sceneRef.current;
+    const sw = 160;
+    const sh = Math.max(1, Math.round((v.videoHeight / v.videoWidth) * sw));
+    const c = document.createElement('canvas');
+    c.width = sw;
+    c.height = sh;
+    const ctx = c.getContext('2d', { willReadFrequently: true });
+    if (!ctx) return sceneRef.current;
+    const dz = digitalZoomRef.current;
+    if (dz > 1.01) {
+      const crop = calculateSensorCrop(v.videoWidth, v.videoHeight, dz);
+      ctx.drawImage(v, crop.sx, crop.sy, crop.sw, crop.sh, 0, 0, sw, sh);
+    } else {
+      ctx.drawImage(v, 0, 0, sw, sh);
+    }
+    const data = ctx.getImageData(0, 0, sw, sh).data;
+    return analyzeScene(data, sw, sh).mode;
   };
 
   const captureRawFrame = async (): Promise<HTMLCanvasElement | ImageBitmap | null> => {
@@ -659,24 +783,23 @@ export default function PhotographyScreen() {
     setDevelopStage('night');
     const frames: ImageData[] = [];
     for (let i = 0; i < NIGHT_FRAMES; i++) {
-      const frame = grabVideoFrame();
+      if (i > 0) await waitForNextFrame(450);
+      setDevelopDetail(`${frames.length} / ${NIGHT_FRAMES} frames`);
+      const frame = grabWorkingFrame(aspect);
       if (!frame) {
         if (frames.length === 0) return null;
         break;
       }
-      const cropped = fitCanvas(frame, frame.width, frame.height, aspect, COMPUTE_MAX_DIM);
-      frame.width = 0;
-      frame.height = 0;
-      if (!cropped) return null;
-      const data = canvasToImageData(cropped);
-      if (!data) return null;
-      frames.push(data);
-      if (i < NIGHT_FRAMES - 1) await new Promise((r) => setTimeout(r, 95));
+      frames.push(frame);
     }
     if (!frames.length) return null;
     const { width, height } = frames[0];
-    const merged = frames.length === 1 ? frames[0] : averageFrames(frames, width, height);
-    return imageDataToCanvas(merged);
+    setDevelopDetail(`Aligning ${frames.length} frames...`);
+    const merged =
+      frames.length === 1
+        ? frames[0].data.slice()
+        : await computeNightStack(frames, width, height);
+    return imageDataToCanvas(bufferToImageData(merged, width, height));
   };
 
   const captureHdrBase = async (aspect: number): Promise<HTMLCanvasElement | null> => {
@@ -687,35 +810,38 @@ export default function PhotographyScreen() {
 
     // Real sensor exposure bracket when the camera exposes exposureCompensation
     if (track && range) {
-      const stops = [Math.max(range.min, -1), 0, Math.min(range.max, 1)].filter(
-        (v, i, arr) => arr.indexOf(v) === i
-      );
+      const stops = [
+        clampToRange(range, -1),
+        clampToRange(range, 0),
+        clampToRange(range, 1),
+      ].filter((v, i, arr) => arr.indexOf(v) === i);
       const exposures: ImageData[] = [];
       const previousEv = hwEvRef.current;
       try {
-        for (const ev of stops) {
+        for (let i = 0; i < stops.length; i++) {
+          const ev = stops[i];
+          setDevelopDetail(`Exposure ${i + 1} / ${stops.length} · ${ev >= 0 ? '+' : ''}${ev} EV`);
           await applyExposureCompensation(track, ev);
-          await new Promise((r) => setTimeout(r, 340));
-          const frame = grabVideoFrame();
+          await waitForNextFrame(450);
+          await sleep(60);
+          await waitForNextFrame(400);
+          const frame = grabWorkingFrame(aspect);
           if (!frame) break;
-          const cropped = fitCanvas(frame, frame.width, frame.height, aspect, COMPUTE_MAX_DIM);
-          frame.width = 0;
-          frame.height = 0;
-          if (!cropped) break;
-          const data = canvasToImageData(cropped);
-          if (!data) break;
-          exposures.push(data);
+          exposures.push(frame);
         }
       } finally {
         await applyExposureCompensation(track, previousEv);
       }
       if (exposures.length >= 2) {
         const { width, height } = exposures[0];
-        return imageDataToCanvas(exposureFuse(exposures, width, height));
+        setDevelopDetail('Tone-mapping exposures...');
+        const fused = await computeHdrFuse(exposures, width, height);
+        return imageDataToCanvas(bufferToImageData(fused, width, height));
       }
     }
 
-    // Software fallback: derive 3 exposure levels from one frame and fuse (tone mapping)
+    // Software fallback: gamma-shifted virtual exposures from one frame
+    setDevelopDetail('Capturing frame...');
     const raw = await captureRawFrame();
     if (!raw) return null;
     const cropped = fitCanvas(raw, raw.width, raw.height, aspect, COMPUTE_MAX_DIM);
@@ -729,39 +855,58 @@ export default function PhotographyScreen() {
     if (!cropped) return null;
     const src = canvasToImageData(cropped);
     if (!src) return null;
-    const shift = (gain: number) => {
-      const d = new Uint8ClampedArray(src.data.length);
-      for (let i = 0; i < d.length; i += 4) {
-        d[i] = src.data[i] * gain;
-        d[i + 1] = src.data[i + 1] * gain;
-        d[i + 2] = src.data[i + 2] * gain;
-        d[i + 3] = 255;
-      }
-      return new ImageData(d, src.width, src.height);
-    };
-    const fused = exposureFuse([shift(0.45), src, shift(1.9)], src.width, src.height);
-    return imageDataToCanvas(fused);
+    setDevelopDetail('Tone-mapping exposures...');
+    const bright = bufferToImageData(makeVirtualExposure(src.data, 0.55), src.width, src.height);
+    const dark = bufferToImageData(makeVirtualExposure(src.data, 1.75), src.width, src.height);
+    const fused = await computeHdrFuse([bright, src, dark], src.width, src.height);
+    return imageDataToCanvas(bufferToImageData(fused, src.width, src.height));
   };
 
   const doCapture = async () => {
+    if (captureInFlightRef.current) return;
+    captureInFlightRef.current = true;
+
     setShutterFlashing(true);
     setTimeout(() => setShutterFlashing(false), 120);
 
     const currentLook = lookRef.current;
     if (!videoRef.current && !streamRef.current) {
+      captureInFlightRef.current = false;
       toast('Camera is not ready', 'error');
       return;
     }
 
     setIsDeveloping(true);
     setDevelopStage('film');
+    setDevelopDetail('');
     try {
+      const ready = videoFrameReady() || (await waitForVideo(1500));
+      if (!ready) {
+        toast('Camera is warming up — try again', 'info');
+        return;
+      }
+
+      let captureMode: DevelopStage = currentLook.night
+        ? 'night'
+        : currentLook.hdr
+          ? 'hdr'
+          : 'film';
+      let autoChosen = false;
+      if (captureMode === 'film' && currentLook.smart) {
+        const detected = probeSceneNow();
+        if (detected) {
+          captureMode = detected;
+          autoChosen = true;
+        }
+      }
+
       let base: HTMLCanvasElement | null = null;
-      if (currentLook.night) {
+      if (captureMode === 'night') {
         base = await captureNightBase(currentLook.aspect);
-      } else if (currentLook.hdr) {
+      } else if (captureMode === 'hdr') {
         base = await captureHdrBase(currentLook.aspect);
       } else {
+        setDevelopDetail('Capturing...');
         const raw = await captureRawFrame();
         if (!raw) {
           toast('Camera is not ready', 'error');
@@ -824,6 +969,7 @@ export default function PhotographyScreen() {
       const groupId = currentLook.bracket ? `bg_${Date.now().toString(36)}` : undefined;
 
       const variants: BracketVariant[] = [];
+      setDevelopDetail('Rendering film look...');
       for (const simId of simsToRender) {
         const simDef = getFilmSim(simId);
         const canvas = document.createElement('canvas');
@@ -834,7 +980,16 @@ export default function PhotographyScreen() {
         ctx.drawImage(base, 0, 0);
         const variantLook: FilmLook =
           simId === currentLook.sim ? currentLook : { ...currentLook, sim: simId };
-        applyFilmToCanvas(canvas, variantLook);
+        const seed = ((Date.now() + variants.length * 7919) & 0xffff) || 1;
+        try {
+          const src = ctx.getImageData(0, 0, cw, ch);
+          const outData = await computeFilmInWorker(src.data, cw, ch, variantLook, seed);
+          ctx.putImageData(bufferToImageData(outData, cw, ch), 0, 0);
+        } catch {
+          const src = ctx.getImageData(0, 0, cw, ch);
+          applyFilmLocally(src.data, cw, ch, variantLook, seed);
+          ctx.putImageData(src, 0, 0);
+        }
 
         const blob = await new Promise<Blob | null>((resolve) =>
           canvas.toBlob(resolve, 'image/jpeg', 0.94)
@@ -876,7 +1031,16 @@ export default function PhotographyScreen() {
       setCapturedImageSrc(variants[0].url);
       setIsLiveCamera(false);
       setCameraMode('RECOMPOSE');
-      const prefix = currentLook.hdr ? 'HDR · ' : currentLook.night ? 'Night · ' : '';
+      const prefix =
+        captureMode === 'night'
+          ? autoChosen
+            ? 'Night auto · '
+            : 'Night · '
+          : captureMode === 'hdr'
+            ? autoChosen
+              ? 'HDR auto · '
+              : 'HDR · '
+            : '';
       toast(
         variants.length > 1
           ? `${prefix}Bracketed ${variants.length} film looks · saved to Photos`
@@ -889,6 +1053,8 @@ export default function PhotographyScreen() {
     } finally {
       setIsDeveloping(false);
       setDevelopStage('film');
+      setDevelopDetail('');
+      captureInFlightRef.current = false;
     }
   };
 
@@ -1075,6 +1241,7 @@ export default function PhotographyScreen() {
     if (targetFacing !== cameraFacing) {
       setCameraFacing(targetFacing);
     } else {
+      lastHwZoomReqRef.current = null;
       void startLiveFeed();
     }
   };
@@ -1083,12 +1250,15 @@ export default function PhotographyScreen() {
     opticalZoomRef.current = zoomVal;
     setOpticalZoom(zoomVal);
     if (!streamRef.current) return;
+    if (lastHwZoomReqRef.current === zoomVal) return;
+    lastHwZoomReqRef.current = zoomVal;
     const track = streamRef.current.getVideoTracks()[0] ?? null;
     let applied = 1;
     if (track) {
       const z = await applyZoomConstraint(track, zoomVal);
       if (z !== null) applied = Math.max(1, z);
     }
+    if (opticalZoomRef.current !== zoomVal) return;
     hwZoomAppliedRef.current = applied;
     setHwZoomApplied(applied);
   }, []);
@@ -1129,6 +1299,9 @@ export default function PhotographyScreen() {
         zoomRangeMin,
         Math.min(zoomRangeMax, Math.round(initialPinchZoomRef.current * factor * 10) / 10)
       );
+      const now = performance.now();
+      if (now - lastZoomSubmitRef.current < 70) return;
+      lastZoomSubmitRef.current = now;
       void handleSetOpticalZoom(targetZoom);
     }
   };
@@ -1140,6 +1313,7 @@ export default function PhotographyScreen() {
   const toggleCameraFacing = () => {
     activeDeviceIdRef.current = null;
     setActiveDeviceId(null);
+    lastHwZoomReqRef.current = null;
     setCameraFacing((p) => (p === 'user' ? 'environment' : 'user'));
     opticalZoomRef.current = 1;
     hwZoomAppliedRef.current = 1;
@@ -1206,7 +1380,14 @@ export default function PhotographyScreen() {
     'w-10 h-10 rounded-full backdrop-blur-md border flex items-center justify-center active:scale-90 transition-all cursor-pointer';
   const statusChip =
     'px-2.5 h-6 rounded-full backdrop-blur-md border text-[10px] font-mono font-bold flex items-center';
-  const hasStatusChips = look.roll || look.hdr || look.night || look.zebra || look.peaking;
+  const manualCompute = look.hdr || look.night;
+  const autoCompute: SceneMode = !manualCompute && look.smart ? autoSceneMode : null;
+  const hasStatusChips =
+    look.roll || manualCompute || autoCompute !== null || look.zebra || look.peaking;
+  const retryLiveFeed = () => {
+    if (isLiveCamera) void startLiveFeed();
+    else setIsLiveCamera(true);
+  };
 
   return (
     <div
@@ -1410,7 +1591,7 @@ export default function PhotographyScreen() {
                 <div className="flex flex-col sm:flex-row items-center gap-2.5 pt-2 w-full max-w-xs">
                   <button
                     type="button"
-                    onClick={() => void startLiveFeed()}
+                    onClick={retryLiveFeed}
                     className="w-full py-2.5 px-4 rounded-xl bg-[#FF453A] text-white font-bold text-xs flex items-center justify-center gap-2 shadow-md active:scale-95 transition-all cursor-pointer"
                   >
                     <RefreshCw className="w-4 h-4" />
@@ -1444,6 +1625,16 @@ export default function PhotographyScreen() {
                 {look.night && (
                   <span className={`${statusChip} bg-[#FF453A]/85 border-[#FF453A] text-white`}>
                     NIGHT {NIGHT_FRAMES}
+                  </span>
+                )}
+                {autoCompute === 'hdr' && (
+                  <span className={`${statusChip} bg-[#FF453A]/20 border-[#FF453A]/60 text-[#FF453A]`}>
+                    HDR AUTO
+                  </span>
+                )}
+                {autoCompute === 'night' && (
+                  <span className={`${statusChip} bg-[#FF453A]/20 border-[#FF453A]/60 text-[#FF453A]`}>
+                    NIGHT AUTO
                   </span>
                 )}
                 {look.zebra && (
@@ -1487,6 +1678,9 @@ export default function PhotographyScreen() {
                       ? `Stacking ${NIGHT_FRAMES} night frames...`
                       : 'Developing film...'}
                 </span>
+                {developDetail && (
+                  <span className="text-[10px] font-mono text-white/50">{developDetail}</span>
+                )}
               </div>
             )}
           </div>
@@ -1642,15 +1836,6 @@ export default function PhotographyScreen() {
                 </button>
               )}
             </div>
-
-            <input
-              ref={nativeCameraInputRef}
-              type="file"
-              accept="image/*"
-              capture="environment"
-              className="hidden"
-              onChange={handleFileUpload}
-            />
           </header>
 
           {/* Main stage */}
@@ -1726,7 +1911,7 @@ export default function PhotographyScreen() {
                   <div className="flex flex-col sm:flex-row items-center gap-2.5 pt-2 w-full max-w-xs">
                     <button
                       type="button"
-                      onClick={() => void startLiveFeed()}
+                      onClick={retryLiveFeed}
                       className="w-full py-2.5 px-4 rounded-xl bg-[#FF453A] text-white font-bold text-xs flex items-center justify-center gap-2 shadow-md active:scale-95 transition-all cursor-pointer"
                     >
                       <RefreshCw className="w-4 h-4" />
@@ -1875,13 +2060,7 @@ export default function PhotographyScreen() {
                 <button
                   key={m.id}
                   type="button"
-                  onClick={() => {
-                    if (m.id === 'PHOTO') {
-                      handleRetake();
-                    } else {
-                      setCameraMode(m.id as CameraMode);
-                    }
-                  }}
+                  onClick={() => setCameraMode(m.id as CameraMode)}
                   className={`transition-all py-1 px-2 cursor-pointer ${
                     active ? 'text-[#FF453A] font-extrabold scale-105' : 'text-white/40 hover:text-white/70'
                   }`}
@@ -1982,6 +2161,15 @@ export default function PhotographyScreen() {
         onSendToChat={handleSendToTelegram}
         isSending={isSendingToTelegram}
         previewUrl={capturedImageSrc}
+      />
+
+      <input
+        ref={nativeCameraInputRef}
+        type="file"
+        accept="image/*"
+        capture="environment"
+        className="hidden"
+        onChange={handleFileUpload}
       />
     </div>
   );

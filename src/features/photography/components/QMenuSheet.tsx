@@ -18,6 +18,7 @@ import {
   Focus,
   Sun,
   Moon,
+  Cpu,
 } from 'lucide-react';
 import clsx from 'clsx';
 import {
@@ -42,6 +43,7 @@ type TileId =
   | 'timer'
   | 'bracket'
   | 'roll'
+  | 'smart'
   | 'zebra'
   | 'peaking'
   | 'hdr'
@@ -182,6 +184,7 @@ export function QMenuSheet({
     { id: 'timer', label: 'Timer', value: look.timer === 0 ? 'Off' : `${look.timer}s`, Icon: Timer, engaged: look.timer !== 0 },
     { id: 'bracket', label: 'Bracket', value: look.bracket ? '3 sims' : 'Off', Icon: Layers, engaged: look.bracket },
     { id: 'roll', label: 'Roll', value: look.roll ? 'Film 36' : 'Off', Icon: Camera, engaged: look.roll },
+    { id: 'smart', label: 'Smart', value: look.smart ? 'Auto' : 'Off', Icon: Cpu, engaged: look.smart },
     { id: 'zebra', label: 'Zebra', value: look.zebra ? 'On' : 'Off', Icon: Contrast, engaged: look.zebra },
     { id: 'peaking', label: 'Peaking', value: look.peaking ? 'On' : 'Off', Icon: Focus, engaged: look.peaking },
     { id: 'hdr', label: 'HDR', value: look.hdr ? 'Fusion' : 'Off', Icon: Sun, engaged: look.hdr },
@@ -445,6 +448,33 @@ export function QMenuSheet({
                   className={clsx(
                     'w-5 h-5 rounded-full bg-white shadow transition-transform',
                     look.roll ? 'translate-x-5' : 'translate-x-0'
+                  )}
+                />
+              </span>
+            </button>
+          )}
+          {activeTile === 'smart' && (
+            <button
+              type="button"
+              onClick={() => onUpdate({ smart: !look.smart })}
+              className="flex items-center justify-between w-full cursor-pointer"
+            >
+              <div className="text-left">
+                <p className="text-sm font-semibold text-white">Smart capture</p>
+                <p className="text-[11px] text-white/50">
+                  Detects low light or high contrast and picks Night or HDR automatically
+                </p>
+              </div>
+              <span
+                className={clsx(
+                  'w-11 h-6 rounded-full flex items-center p-0.5 transition-colors',
+                  look.smart ? 'bg-[#FF453A]' : 'bg-white/20'
+                )}
+              >
+                <span
+                  className={clsx(
+                    'w-5 h-5 rounded-full bg-white shadow transition-transform',
+                    look.smart ? 'translate-x-5' : 'translate-x-0'
                   )}
                 />
               </span>

@@ -1,6 +1,7 @@
 'use client';
 import { useEffect, useState } from 'react';
 import { Bookmark } from 'lucide-react';
+import { useInView } from '@/hooks/useInView';
 import { downloadPeerAvatarUrl, getPeerAvatarSync, isMTProtoConfigured } from '@/services/telegram.real';
 import clsx from 'clsx';
 
@@ -43,6 +44,8 @@ export function Avatar({
   photoId,
   dcId,
 }: AvatarProps) {
+  const { ref: viewRef, inView } = useInView<HTMLDivElement>('320px');
+
   const resolvedType =
     peerType ||
     (chatId?.startsWith('c_') ? 'channel' : chatId?.startsWith('u_') ? 'user' : 'chat');
@@ -66,16 +69,17 @@ export function Avatar({
       setResolvedSrc(src);
       return;
     }
+    if (!inView) return;
     if (!hasPhoto || !peerId || !photoId || !isMTProtoConfigured()) return;
     let active = true;
     downloadPeerAvatarUrl(resolvedType, peerId, accessHash ?? '0', photoId, false, chatId, dcId)
       .then((url) => { if (active && url) setResolvedSrc(url); })
       .catch(() => {});
     return () => { active = false; };
-  }, [src, isSavedMessages, hasPhoto, resolvedType, peerId, accessHash, photoId, chatId, dcId]);
+  }, [src, isSavedMessages, inView, hasPhoto, resolvedType, peerId, accessHash, photoId, chatId, dcId]);
 
   return (
-    <div className={clsx('relative shrink-0', className)}>
+    <div ref={viewRef} className={clsx('relative shrink-0', className)}>
       <div
         data-slot="avatar-inner"
         className={clsx(roundedClass, 'flex items-center justify-center font-semibold text-white overflow-hidden', sizes[size])}

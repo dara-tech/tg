@@ -1,5 +1,5 @@
 import { create } from 'zustand';
-import { persist } from 'zustand/middleware';
+import { createJSONStorage, persist, type PersistStorage, type StorageValue } from 'zustand/middleware';
 import type { RealCallItem, RealContactItem } from '@/services/telegram.real';
 
 export interface DialogMediaMeta {
@@ -150,6 +150,64 @@ function sameDialog(a: NormalizedDialog, b: NormalizedDialog): boolean {
   );
 }
 
+type PersistedDialogsState = Pick<DialogsState, 'dialogs' | 'contacts' | 'calls' | 'lastFetchedAt'>;
+
+const DIALOGS_PERSIST_KEY = 'tg-dialogs-v2';
+const PERSIST_FLUSH_DELAY_MS = 400;
+
+const baseDialogsStorage = createJSONStorage<PersistedDialogsState>(() => localStorage);
+
+let pendingPersist: { name: string; value: StorageValue<PersistedDialogsState> } | null = null;
+let persistTimer: ReturnType<typeof setTimeout> | null = null;
+let lastPersisted = '';
+
+function flushDialogsPersist() {
+  if (persistTimer) {
+    clearTimeout(persistTimer);
+    persistTimer = null;
+  }
+  if (!pendingPersist) return;
+  const { name, value } = pendingPersist;
+  pendingPersist = null;
+  try {
+    const serialized = JSON.stringify(value);
+    if (serialized === lastPersisted) return;
+    lastPersisted = serialized;
+    localStorage.setItem(name, serialized);
+  } catch {
+    // storage full or unavailable — keep in-memory state
+  }
+}
+
+const debouncedDialogsStorage: PersistStorage<PersistedDialogsState> = {
+  getItem: (name) => baseDialogsStorage?.getItem(name) ?? null,
+  setItem: (name, value) => {
+    pendingPersist = { name, value };
+    if (persistTimer) return;
+    persistTimer = setTimeout(() => {
+      persistTimer = null;
+      flushDialogsPersist();
+    }, PERSIST_FLUSH_DELAY_MS);
+  },
+  removeItem: (name) => {
+    pendingPersist = null;
+    if (persistTimer) {
+      clearTimeout(persistTimer);
+      persistTimer = null;
+    }
+    lastPersisted = '';
+    void baseDialogsStorage?.removeItem(name);
+  },
+};
+
+if (typeof window !== 'undefined') {
+  window.addEventListener('pagehide', flushDialogsPersist);
+  window.addEventListener('beforeunload', flushDialogsPersist);
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'hidden') flushDialogsPersist();
+  });
+}
+
 export const useDialogsStore = create<DialogsState>()(
   persist(
     (set) => ({
@@ -266,7 +324,8 @@ export const useDialogsStore = create<DialogsState>()(
       }),
     }),
     {
-      name: 'tg-dialogs-v2',
+      name: DIALOGS_PERSIST_KEY,
+      storage: debouncedDialogsStorage,
       partialize: (s) => ({
         dialogs: s.dialogs,
         contacts: s.contacts,

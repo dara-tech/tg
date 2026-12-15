@@ -1,4 +1,4 @@
-const CACHE_NAME = 'telegram-web-v8';
+const CACHE_NAME = 'telegram-web-v9';
 
 const PRECACHE_META = ['/manifest.json', '/icons/splash-dark.png', '/icons/icon-192.png'];
 

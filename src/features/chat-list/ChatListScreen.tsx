@@ -5,6 +5,7 @@ import { call as mtprotoCall } from '@/core/telegram/mtproto.client';
 const forumPreviewCache = new Map<string, string[]>();
 import { useState, useEffect, useRef, useCallback, useMemo, memo } from 'react';
 import { useRouter } from 'next/navigation';
+import { useInView } from '@/hooks/useInView';
 import clsx from 'clsx';
 import {
   BarChart2,
@@ -326,6 +327,7 @@ export default function ChatListScreen() {
   });
   // Track whether a fresh fetch is in-flight (separate from isLoading to avoid skeleton flash on stale-while-revalidate)
   const fetchingRef = useRef(false);
+  const refreshTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const loadingMoreRef = useRef(false);
   const sentinelRef = useRef<HTMLDivElement | null>(null);
 
@@ -471,6 +473,14 @@ export default function ChatListScreen() {
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  const scheduleDialogsRefresh = useCallback((delay = 350) => {
+    if (refreshTimerRef.current) return;
+    refreshTimerRef.current = setTimeout(() => {
+      refreshTimerRef.current = null;
+      loadDialogs(false);
+    }, delay);
+  }, [loadDialogs]);
+
   const handleLoadMore = useCallback(async () => {
     if (loadingMoreRef.current || !hasMore || dialogs.length === 0 || !isMTProtoConfigured()) return;
     loadingMoreRef.current = true;
@@ -520,9 +530,9 @@ export default function ChatListScreen() {
     // Initial load
     loadDialogs(false);
 
-    // Re-fetch when app comes back to foreground
+    // Re-fetch when app comes back to foreground (coalesced — visibilitychange and focus fire together)
     const onVisible = () => {
-      if (document.visibilityState === 'visible') loadDialogs(false);
+      if (document.visibilityState === 'visible') scheduleDialogsRefresh(150);
     };
     document.addEventListener('visibilitychange', onVisible);
     window.addEventListener('focus', onVisible);
@@ -569,7 +579,7 @@ export default function ChatListScreen() {
               shouldRefresh = true;
             }
           }
-          if (shouldRefresh) loadDialogs(false);
+          if (shouldRefresh) scheduleDialogsRefresh(350);
         });
       } catch {
         // MTProto not initialized yet
@@ -580,9 +590,13 @@ export default function ChatListScreen() {
       document.removeEventListener('visibilitychange', onVisible);
       window.removeEventListener('focus', onVisible);
       unsub?.();
+      if (refreshTimerRef.current) {
+        clearTimeout(refreshTimerRef.current);
+        refreshTimerRef.current = null;
+      }
     };
     // loadDialogs is stable via useCallback
-  }, [loadDialogs]);
+  }, [loadDialogs, scheduleDialogsRefresh]);
 
   // ── Periodic silent refresh every 30 s when visible ──
   useEffect(() => {
@@ -1354,7 +1368,7 @@ export default function ChatListScreen() {
   );
 }
 
-function DialogMediaBadge({ media, lastMessage }: { media?: DialogMediaMeta; lastMessage?: string }) {
+function DialogMediaBadge({ media, lastMessage, inView = true }: { media?: DialogMediaMeta; lastMessage?: string; inView?: boolean }) {
   const [thumbUrl, setThumbUrl] = useState<string | null>(() => {
     if (!media) return null;
     return getMediaUrlSync(
@@ -1386,6 +1400,7 @@ function DialogMediaBadge({ media, lastMessage }: { media?: DialogMediaMeta; las
       setThumbUrl(null);
       return;
     }
+    if (!inView) return;
     let active = true;
     downloadMediaUrl(
       {
@@ -1403,7 +1418,7 @@ function DialogMediaBadge({ media, lastMessage }: { media?: DialogMediaMeta; las
       if (active && u) setThumbUrl(u);
     });
     return () => { active = false; };
-  }, [canThumb, media]);
+  }, [canThumb, media, inView]);
 
   const lastMsg = typeof lastMessage === 'string' ? lastMessage : '';
 
@@ -1536,13 +1551,14 @@ const DialogRow = memo(function DialogRow({
   onLongPress: (dialog: RealDialogItem) => void;
   highlightColor?: string;
 }) {
+  const { ref: rowRef, inView } = useInView<HTMLDivElement>('320px');
   const [isExpanded, setIsExpanded] = useState(false);
   const [forumTopics, setForumTopics] = useState<string[]>(
     () => (dialog.isForum ? forumPreviewCache.get(dialog.id) ?? [] : [])
   );
 
   useEffect(() => {
-    if (!dialog.isForum || forumPreviewCache.has(dialog.id)) return;
+    if (!inView || !dialog.isForum || forumPreviewCache.has(dialog.id)) return;
     let cancelled = false;
     const svc = new ChannelsService({ call: mtprotoCall } as any);
     svc
@@ -1561,7 +1577,7 @@ const DialogRow = memo(function DialogRow({
     return () => {
       cancelled = true;
     };
-  }, [dialog.id, dialog.isForum, dialog.peerId, dialog.accessHash]);
+  }, [inView, dialog.id, dialog.isForum, dialog.peerId, dialog.accessHash]);
   const time = formatDialogTime(dialog.lastMessageDate);
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const prefetchTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -1580,6 +1596,7 @@ const DialogRow = memo(function DialogRow({
 
   return (
     <div
+      ref={rowRef}
       role="button"
       tabIndex={0}
       data-dialog-row="true"
@@ -1692,12 +1709,12 @@ const DialogRow = memo(function DialogRow({
           >
             {dialog.lastMessageMedia?.kind === 'document' ? (
               <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-lg bg-white/[0.05] border border-white/10 text-tg-text text-[12px] font-medium align-middle max-w-full">
-                <DialogMediaBadge media={dialog.lastMessageMedia} lastMessage={dialog.lastMessage} />
+                <DialogMediaBadge media={dialog.lastMessageMedia} lastMessage={dialog.lastMessage} inView={inView} />
                 <span className="truncate">{renderDialogLastMessage(dialog.lastMessage, dialog.unreadCount)}</span>
               </span>
             ) : dialog.lastMessageMedia?.kind === 'voice' ? (
               <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-lg bg-emerald-500/10 border border-emerald-500/25 text-emerald-400 text-[12px] font-medium align-middle">
-                <DialogMediaBadge media={dialog.lastMessageMedia} lastMessage={dialog.lastMessage} />
+                <DialogMediaBadge media={dialog.lastMessageMedia} lastMessage={dialog.lastMessage} inView={inView} />
                 <span>Voice</span>
                 <span className="inline-flex items-center gap-0.5 opacity-80">
                   {[3, 6, 4, 8, 5, 7, 3].map((h, i) => (
@@ -1707,7 +1724,7 @@ const DialogRow = memo(function DialogRow({
               </span>
             ) : (
               <>
-                <DialogMediaBadge media={dialog.lastMessageMedia} lastMessage={dialog.lastMessage} />
+                <DialogMediaBadge media={dialog.lastMessageMedia} lastMessage={dialog.lastMessage} inView={inView} />
                 {renderDialogLastMessage(dialog.lastMessage, dialog.unreadCount)}
               </>
             )}

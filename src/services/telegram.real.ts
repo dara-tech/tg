@@ -1,5 +1,6 @@
 'use client';
 import { call } from '@/core/telegram/mtproto.client';
+import { getStoredAvatar, putStoredAvatar } from '@/core/storage/avatars';
 import { getAvatarColor, getInitials, useDialogsStore, type DialogMediaMeta, type ChatPermissions } from '@/store/dialogs.store';
 import { useAuthStore } from '@/store/auth.store';
 
@@ -456,9 +457,11 @@ export function fetchRealDialogs(
   if (offsetDate === 0 && inFlightDialogs) return inFlightDialogs;
   const p = _fetchRealDialogs(limit, offsetDate, offsetId, offsetPeerId, offsetAccessHash);
   if (offsetDate === 0) {
-    inFlightDialogs = p.finally(() => {
-      inFlightDialogs = null;
-    });
+    inFlightDialogs = p;
+    const clear = () => {
+      if (inFlightDialogs === p) inFlightDialogs = null;
+    };
+    p.then(clear, clear);
   }
   return p;
 }
@@ -972,6 +975,39 @@ async function _fetchRealDialogs(
   return items;
 }
 
+const MAX_CONCURRENT_FILE_RPCS = 3;
+let activeFileRpcs = 0;
+const fileRpcQueue: Array<() => void> = [];
+
+function drainFileRpcQueue() {
+  while (activeFileRpcs < MAX_CONCURRENT_FILE_RPCS && fileRpcQueue.length > 0) {
+    fileRpcQueue.shift()!();
+  }
+}
+
+function withUploadSlot<T>(task: () => Promise<T>): Promise<T> {
+  return new Promise<T>((resolve, reject) => {
+    const run = () => {
+      activeFileRpcs++;
+      let p: Promise<T>;
+      try {
+        p = task();
+      } catch (err) {
+        activeFileRpcs--;
+        drainFileRpcQueue();
+        reject(err);
+        return;
+      }
+      p.then(resolve, reject).finally(() => {
+        activeFileRpcs--;
+        drainFileRpcQueue();
+      });
+    };
+    if (activeFileRpcs < MAX_CONCURRENT_FILE_RPCS) run();
+    else fileRpcQueue.push(run);
+  });
+}
+
 const avatarBlobCache = new Map<string, string>();
 const avatarPending = new Map<string, Promise<string | null>>();
 
@@ -999,100 +1035,102 @@ export function downloadPeerAvatarUrl(
 ): Promise<string | null> {
   const pId = String(peerId);
   const key = `${peerType}_${pId}_${photoId}_${big ? 'big' : 'sm'}`;
-  if (avatarBlobCache.has(key)) return Promise.resolve(avatarBlobCache.get(key)!);
-  if (avatarPending.has(key)) return avatarPending.get(key)!;
+  const cachedUrl = avatarBlobCache.get(key);
+  if (cachedUrl) return Promise.resolve(cachedUrl);
+  const pending = avatarPending.get(key);
+  if (pending) return pending;
 
-  // Resolve whether this peer is a channel in MTProto:
-  // In Telegram, any supergroup/megagroup or broadcast channel is a channel (channel_id + access_hash).
-  let isChannel =
-    peerType === 'channel' ||
-    (chatId ? chatId.startsWith('c_') : false) ||
-    megagroupIds.has(Number(pId));
-
-  let hash = (accessHash && String(accessHash) !== '0')
-    ? String(accessHash)
-    : (peerAccessHashMap.get(pId) || '0');
-
-  let targetDcId = dcId;
-
-  try {
-    const dialogs = useDialogsStore.getState().dialogs;
-    const found = dialogs.find(
-      (d) => String(d.peerId) === pId || (chatId && d.id === chatId) || d.id === `c_${pId}` || d.id === `g_${pId}`
-    );
-    if (found) {
-      if (found.id.startsWith('c_') || found.isMegagroup || found.isBroadcast) {
-        isChannel = true;
+  const p = (async (): Promise<string | null> => {
+    try {
+      const stored = await getStoredAvatar(key);
+      if (stored) {
+        const url = URL.createObjectURL(stored);
+        avatarBlobCache.set(key, url);
+        return url;
       }
-      if (hash === '0' && found.accessHash && String(found.accessHash) !== '0') {
-        hash = String(found.accessHash);
-        peerAccessHashMap.set(pId, hash);
-      }
-      if (!targetDcId && found.dcId) {
-        targetDcId = found.dcId;
-      }
+    } catch {
+      // cache miss / IndexedDB unavailable
     }
-  } catch {}
 
-  const myUserId = useAuthStore.getState().userId;
-  const isSelf = myUserId && (pId === String(myUserId) || chatId === `u_${myUserId}` || chatId === 'me');
+    // Resolve whether this peer is a channel in MTProto:
+    // In Telegram, any supergroup/megagroup or broadcast channel is a channel (channel_id + access_hash).
+    let isChannel =
+      peerType === 'channel' ||
+      (chatId ? chatId.startsWith('c_') : false) ||
+      megagroupIds.has(Number(pId));
 
-  const peer = isSelf
-    ? { _: 'inputPeerSelf' }
-    : peerType === 'user'
-    ? { _: 'inputPeerUser', user_id: pId, access_hash: hash }
-    : isChannel
-    ? { _: 'inputPeerChannel', channel_id: pId, access_hash: hash }
-    : { _: 'inputPeerChat', chat_id: pId };
+    let hash = (accessHash && String(accessHash) !== '0')
+      ? String(accessHash)
+      : (peerAccessHashMap.get(pId) || '0');
 
-  const p = call<{ bytes?: Uint8Array }>(
-    'upload.getFile',
-    {
-      location: { _: 'inputPeerPhotoFileLocation', big, peer, photo_id: photoId },
-      offset: 0,
-      limit: big ? 512 * 1024 : 64 * 1024,
-    },
-    targetDcId ? { dcId: targetDcId } : undefined
-  )
-    .then((res) => {
-      if (!res.bytes) return null;
-      const copy = new Uint8Array(res.bytes.byteLength);
-      copy.set(res.bytes);
-      const url = URL.createObjectURL(new Blob([copy.buffer], { type: 'image/jpeg' }));
-      avatarBlobCache.set(key, url);
-      return url;
-    })
-    .catch((err) => {
-      // Automatic fallback: if inputPeerChat failed with CHAT_ID_INVALID/PEER_ID_INVALID, retry as channel!
-      const errStr = String(err?.message || err?.error_message || err);
-      if (!isChannel && (errStr.includes('CHAT_ID_INVALID') || errStr.includes('PEER_ID_INVALID') || errStr.includes('CHANNEL_INVALID'))) {
-        return call<{ bytes?: Uint8Array }>(
+    let targetDcId = dcId;
+
+    try {
+      const dialogs = useDialogsStore.getState().dialogs;
+      const found = dialogs.find(
+        (d) => String(d.peerId) === pId || (chatId && d.id === chatId) || d.id === `c_${pId}` || d.id === `g_${pId}`
+      );
+      if (found) {
+        if (found.id.startsWith('c_') || found.isMegagroup || found.isBroadcast) {
+          isChannel = true;
+        }
+        if (hash === '0' && found.accessHash && String(found.accessHash) !== '0') {
+          hash = String(found.accessHash);
+          peerAccessHashMap.set(pId, hash);
+        }
+        if (!targetDcId && found.dcId) {
+          targetDcId = found.dcId;
+        }
+      }
+    } catch {}
+
+    const myUserId = useAuthStore.getState().userId;
+    const isSelf = myUserId && (pId === String(myUserId) || chatId === `u_${myUserId}` || chatId === 'me');
+
+    const peer = isSelf
+      ? { _: 'inputPeerSelf' }
+      : peerType === 'user'
+      ? { _: 'inputPeerUser', user_id: pId, access_hash: hash }
+      : isChannel
+      ? { _: 'inputPeerChannel', channel_id: pId, access_hash: hash }
+      : { _: 'inputPeerChat', chat_id: pId };
+
+    const request = (peerInput: Record<string, unknown>) =>
+      withUploadSlot(() =>
+        call<{ bytes?: Uint8Array }>(
           'upload.getFile',
           {
-            location: {
-              _: 'inputPeerPhotoFileLocation',
-              big,
-              peer: { _: 'inputPeerChannel', channel_id: pId, access_hash: hash },
-              photo_id: photoId,
-            },
+            location: { _: 'inputPeerPhotoFileLocation', big, peer: peerInput, photo_id: photoId },
             offset: 0,
             limit: big ? 512 * 1024 : 64 * 1024,
           },
           targetDcId ? { dcId: targetDcId } : undefined
         )
-          .then((retryRes) => {
-            if (!retryRes.bytes) return null;
-            const copy = new Uint8Array(retryRes.bytes.byteLength);
-            copy.set(retryRes.bytes);
-            const url = URL.createObjectURL(new Blob([copy.buffer], { type: 'image/jpeg' }));
-            avatarBlobCache.set(key, url);
-            return url;
-          })
-          .catch(() => null);
+      );
+
+    let bytes: Uint8Array | undefined;
+    try {
+      bytes = (await request(peer)).bytes;
+    } catch (err: any) {
+      // Automatic fallback: if inputPeerChat failed with CHAT_ID_INVALID/PEER_ID_INVALID, retry as channel!
+      const errStr = String(err?.message || err?.error_message || err);
+      if (!isChannel && (errStr.includes('CHAT_ID_INVALID') || errStr.includes('PEER_ID_INVALID') || errStr.includes('CHANNEL_INVALID'))) {
+        try {
+          bytes = (await request({ _: 'inputPeerChannel', channel_id: pId, access_hash: hash })).bytes;
+        } catch {
+          bytes = undefined;
+        }
       }
-      return null;
-    })
-    .finally(() => avatarPending.delete(key));
+    }
+    if (!bytes) return null;
+    const copy = new Uint8Array(bytes.byteLength);
+    copy.set(bytes);
+    const blob = new Blob([copy.buffer], { type: 'image/jpeg' });
+    void putStoredAvatar(key, blob);
+    const url = URL.createObjectURL(blob);
+    avatarBlobCache.set(key, url);
+    return url;
+  })().finally(() => avatarPending.delete(key));
 
   avatarPending.set(key, p);
   return p;
@@ -1467,10 +1505,12 @@ async function fetchFileBytes(
       attempt++;
       let timer: ReturnType<typeof setTimeout> | undefined;
       try {
-        const callPromise = call<{ bytes?: Uint8Array }>(
-          'upload.getFile',
-          { location, offset, limit: chunkSize },
-          dcId ? { dcId } : undefined
+        const callPromise = withUploadSlot(() =>
+          call<{ bytes?: Uint8Array }>(
+            'upload.getFile',
+            { location, offset, limit: chunkSize },
+            dcId ? { dcId } : undefined
+          )
         );
         const timeoutPromise = new Promise<never>((_, reject) => {
           timer = setTimeout(() => reject(new Error('DOWNLOAD_CHUNK_TIMEOUT')), 25000);

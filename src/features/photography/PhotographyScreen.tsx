@@ -266,6 +266,15 @@ export default function PhotographyScreen() {
   const relightUrlRef = useRef<string | null>(null);
   const preserveSourceSwapRef = useRef(false);
 
+  // Review compare (original vs current) and photo frame
+  const [compareOriginalSrc, setCompareOriginalSrc] = useState<string | null>(null);
+  const compareOriginalUrlRef = useRef<string | null>(null);
+  const [comparing, setComparing] = useState(false);
+  const comparingRef = useRef(false);
+  const [compareSplit, setCompareSplit] = useState(42);
+  const comparePressTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const comparePressRef = useRef<{ pointerId: number; startX: number; startY: number; rectLeft: number; rectWidth: number } | null>(null);
+
   // Horizon level
   const [tilt, setTilt] = useState<number | null>(null);
   useEffect(() => {
@@ -786,6 +795,14 @@ export default function PhotographyScreen() {
       if (relightUrlRef.current) {
         URL.revokeObjectURL(relightUrlRef.current);
         relightUrlRef.current = null;
+      }
+      if (compareOriginalUrlRef.current) {
+        URL.revokeObjectURL(compareOriginalUrlRef.current);
+        compareOriginalUrlRef.current = null;
+      }
+      if (comparePressTimerRef.current) {
+        clearTimeout(comparePressTimerRef.current);
+        comparePressTimerRef.current = null;
       }
       bracketVariantsRef.current.forEach((v) => URL.revokeObjectURL(v.url));
     };
@@ -1436,6 +1453,27 @@ export default function PhotographyScreen() {
         return;
       }
 
+      let compareSrc: string | null = null;
+      if (base && !currentLook.raw) {
+        try {
+          const preview = fitCanvas(base, base.width, base.height, base.width / Math.max(1, base.height), 1400);
+          const previewBlob = preview
+            ? await new Promise<Blob | null>((resolve) => preview.toBlob(resolve, 'image/jpeg', 0.82))
+            : null;
+          if (previewBlob) compareSrc = URL.createObjectURL(previewBlob);
+        } catch (e) {
+          console.warn('Failed to build compare original preview:', e);
+        }
+      }
+      if (compareOriginalUrlRef.current) {
+        URL.revokeObjectURL(compareOriginalUrlRef.current);
+        compareOriginalUrlRef.current = null;
+      }
+      compareOriginalUrlRef.current = compareSrc;
+      setCompareOriginalSrc(compareSrc);
+      comparingRef.current = false;
+      setComparing(false);
+
       const totalMs = performance.now() - startedAt;
       const frames =
         captureMode === 'night'
@@ -1530,6 +1568,18 @@ export default function PhotographyScreen() {
 
   const handleRetake = () => {
     bracketVariantsRef.current.forEach((v) => URL.revokeObjectURL(v.url));
+    if (compareOriginalUrlRef.current) {
+      URL.revokeObjectURL(compareOriginalUrlRef.current);
+      compareOriginalUrlRef.current = null;
+    }
+    if (comparePressTimerRef.current) {
+      clearTimeout(comparePressTimerRef.current);
+      comparePressTimerRef.current = null;
+    }
+    comparePressRef.current = null;
+    comparingRef.current = false;
+    setComparing(false);
+    setCompareOriginalSrc(null);
     if (importedUrlRef.current) {
       URL.revokeObjectURL(importedUrlRef.current);
       importedUrlRef.current = null;
@@ -1763,6 +1813,13 @@ export default function PhotographyScreen() {
       URL.revokeObjectURL(relightUrlRef.current);
       relightUrlRef.current = null;
     }
+    if (compareOriginalUrlRef.current) {
+      URL.revokeObjectURL(compareOriginalUrlRef.current);
+      compareOriginalUrlRef.current = null;
+    }
+    setCompareOriginalSrc(null);
+    comparingRef.current = false;
+    setComparing(false);
     relightBaseRef.current = null;
     preserveSourceSwapRef.current = false;
     setRelightActive(false);
@@ -1997,6 +2054,124 @@ export default function PhotographyScreen() {
     ? `${sceneInsight.label.toUpperCase()} ${Math.round(sceneInsight.confidence * 100)}%`
     : null;
   const hasStatusChips = Boolean(rollChip || captureChip || stackChip || aidChip || sceneChip);
+  const clearComparePress = () => {
+    if (comparePressTimerRef.current) {
+      clearTimeout(comparePressTimerRef.current);
+      comparePressTimerRef.current = null;
+    }
+  };
+
+  const beginComparePress = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (!compareOriginalSrc) return;
+    if (e.pointerType === 'mouse' && e.button !== 0) return;
+    const el = e.currentTarget;
+    const rect = el.getBoundingClientRect();
+    const startX = e.clientX;
+    const startY = e.clientY;
+    const pointerId = e.pointerId;
+    clearComparePress();
+    comparePressRef.current = {
+      pointerId,
+      startX,
+      startY,
+      rectLeft: rect.left,
+      rectWidth: rect.width,
+    };
+    comparePressTimerRef.current = setTimeout(() => {
+      comparePressTimerRef.current = null;
+      const g = comparePressRef.current;
+      if (!g || g.pointerId !== pointerId) return;
+      const rel = g.rectWidth > 0 ? ((g.startX - g.rectLeft) / g.rectWidth) * 100 : 50;
+      setCompareSplit(Math.max(8, Math.min(92, rel)));
+      comparingRef.current = true;
+      setComparing(true);
+      try {
+        el.setPointerCapture(pointerId);
+      } catch {
+        /* capture unavailable */
+      }
+    }, 280);
+  };
+
+  const moveCompare = (e: React.PointerEvent<HTMLDivElement>) => {
+    const g = comparePressRef.current;
+    if (!g || g.pointerId !== e.pointerId) return;
+    if (!comparingRef.current) {
+      if (Math.hypot(e.clientX - g.startX, e.clientY - g.startY) > 10) {
+        clearComparePress();
+        comparePressRef.current = null;
+      }
+      return;
+    }
+    const rect = e.currentTarget.getBoundingClientRect();
+    const pct = rect.width > 0 ? ((e.clientX - rect.left) / rect.width) * 100 : 50;
+    setCompareSplit(Math.max(6, Math.min(94, pct)));
+  };
+
+  const endCompare = (e: React.PointerEvent<HTMLDivElement>) => {
+    clearComparePress();
+    const g = comparePressRef.current;
+    if (g && g.pointerId === e.pointerId) {
+      try {
+        if (e.currentTarget.hasPointerCapture(e.pointerId)) {
+          e.currentTarget.releasePointerCapture(e.pointerId);
+        }
+      } catch {
+        /* capture unavailable */
+      }
+      comparePressRef.current = null;
+    }
+    comparingRef.current = false;
+    setComparing(false);
+  };
+
+  const compareGestureProps = compareOriginalSrc
+    ? {
+        onPointerDown: beginComparePress,
+        onPointerMove: moveCompare,
+        onPointerUp: endCompare,
+        onPointerCancel: endCompare,
+      }
+    : {};
+
+  const compareOverlay =
+    comparing && compareOriginalSrc ? (
+      <div className="absolute inset-0 z-30 pointer-events-none overflow-hidden rounded-[22px]">
+        <img
+          src={compareOriginalSrc}
+          alt=""
+          aria-hidden="true"
+          draggable={false}
+          className="absolute inset-0 w-full h-full object-contain select-none"
+          style={{ clipPath: `inset(0 ${100 - compareSplit}% 0 0)` }}
+        />
+        <div
+          className="absolute top-0 bottom-0 w-[2px] bg-white/90"
+          style={{ left: `${compareSplit}%` }}
+        >
+          <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-8 h-8 rounded-full bg-[#101012]/85 border border-white/30 flex items-center justify-center text-white">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <path d="m9 7-5 5 5 5" />
+              <path d="m15 7 5 5-5 5" />
+            </svg>
+          </div>
+        </div>
+        <span className="absolute bottom-3 left-3 h-[22px] px-2 rounded-full bg-black/55 text-white/85 text-[9px] font-bold tracking-[0.08em] uppercase flex items-center">
+          Original
+        </span>
+        <span className="absolute bottom-3 right-3 h-[22px] px-2 rounded-full bg-black/55 text-white/85 text-[9px] font-bold tracking-[0.08em] uppercase flex items-center">
+          Current
+        </span>
+      </div>
+    ) : null;
+
+  const showReviewDragHint =
+    !isLiveCamera && cameraMode === 'RECOMPOSE' && candidates.length > 0 && !isAnalyzing;
+  const showReviewCompareHint =
+    Boolean(compareOriginalSrc) &&
+    !comparing &&
+    (cameraMode === 'RECOMPOSE' || cameraMode === 'PHOTO');
+
   const retryLiveFeed = () => {
     if (isLiveCamera) void startLiveFeed();
     else setIsLiveCamera(true);
@@ -2505,71 +2680,69 @@ export default function PhotographyScreen() {
         // ============================================================
         <>
           <header
-            className="w-full px-4 pb-2 z-30 flex items-center justify-between text-white bg-black shrink-0 relative"
+            className="w-full px-3 pb-2 z-30 flex items-center gap-1.5 text-white bg-black shrink-0"
             style={{ paddingTop: 'max(env(safe-area-inset-top, 48px), 48px)' }}
           >
-            <div className="flex items-center gap-1.5 shrink-0 z-10">
-              <button
-                type="button"
-                onClick={handleRetake}
-                className="w-9 h-9 rounded-full bg-white/10 hover:bg-white/20 text-white flex items-center justify-center active:scale-90 transition-all border border-white/15 cursor-pointer"
-                title="Retake photograph"
-                aria-label="Retake photograph"
-              >
-                <RotateCcw className="w-4 h-4 text-[#FF453A]" />
-              </button>
-            </div>
+            <button
+              type="button"
+              onClick={handleRetake}
+              className="w-[38px] h-[38px] rounded-full bg-[#17171A] hover:bg-[#222226] text-white flex items-center justify-center active:scale-90 transition-all shrink-0 cursor-pointer"
+              title="Retake photograph"
+              aria-label="Retake photograph"
+            >
+              <RotateCcw className="w-4 h-4" />
+            </button>
 
-            <div className="absolute left-1/2 -translate-x-1/2 flex items-center gap-2 z-10">
-              <div className="h-9 px-3 rounded-full bg-white/15 text-white/90 text-[11px] font-bold tracking-wider font-mono border border-white/15 flex items-center justify-center shrink-0">
-                {capturedImageSrc ? 'REVIEW' : 'CAMERA'}
-              </div>
+            <div className="flex items-baseline gap-1.5 min-w-0">
+              <h1 className="text-base font-bold tracking-tight whitespace-nowrap">
+                {capturedImageSrc ? 'Review' : 'Camera'}
+              </h1>
               {capturedImageSrc && captureStats && (
                 <span
-                  className="text-[9px] font-mono text-white/45 tabular-nums whitespace-nowrap"
+                  className="text-[10px] font-semibold text-[#6E6E73] tabular-nums whitespace-nowrap"
                   title={`${captureStats.mode} · ${captureStats.frames} frame${captureStats.frames === 1 ? '' : 's'} · ${Math.round(captureStats.totalMs)}ms`}
                 >
                   {(captureStats.totalMs / 1000).toFixed(1)}s
-                  {captureStats.frames > 1 ? ` · ${captureStats.frames}f` : ''}
+                  {captureStats.frames > 1 ? ` · ${captureStats.frames}f` : ' · 1 frame'}
                 </span>
               )}
             </div>
 
-            <div className="flex items-center justify-end shrink-0 z-10">
-              {capturedImageSrc && (
-                <button
-                  type="button"
-                  onClick={() => setStudioOpen(true)}
-                  disabled={isAnalyzing}
-                  className="h-9 px-3 mr-1.5 rounded-full bg-white/10 hover:bg-white/20 text-white text-xs font-bold flex items-center justify-center gap-1.5 active:scale-90 transition-all border border-white/15 cursor-pointer shrink-0 disabled:opacity-40"
-                  title="Open AI Relighting Studio"
-                  aria-label="Open AI Relighting Studio"
-                >
-                  <Sun className="w-3.5 h-3.5 text-[#FF453A]" />
-                  <span>Studio</span>
-                </button>
-              )}
-              {capturedImageSrc && (
-                <button
-                  type="button"
-                  onClick={() => void handleExport()}
-                  disabled={isExporting}
-                  className="h-9 px-3.5 rounded-full bg-[#FF453A] hover:bg-[#FF453A]/90 text-white text-xs font-bold flex items-center justify-center gap-1.5 active:scale-90 transition-all  cursor-pointer shrink-0 border border-[#FF453A]/60"
-                  title="Export composed photograph"
-                >
-                  {isExporting ? (
-                    <RefreshCw className="w-4 h-4 animate-spin" />
-                  ) : (
-                    <Download className="w-4 h-4" />
-                  )}
-                  <span>Save</span>
-                </button>
-              )}
-            </div>
+            <div className="flex-1 min-w-0" />
+
+            {capturedImageSrc && (
+              <button
+                type="button"
+                onClick={() => setStudioOpen(true)}
+                disabled={isAnalyzing}
+                className="h-9 px-2.5 rounded-full bg-[#17171A] hover:bg-[#222226] text-white text-[11.5px] font-bold flex items-center justify-center gap-1.5 active:scale-90 transition-all cursor-pointer shrink-0 disabled:opacity-40"
+                title="Open AI Relighting Studio"
+                aria-label="Open AI Relighting Studio"
+              >
+                <Sun className="w-3.5 h-3.5" />
+                <span>Studio</span>
+              </button>
+            )}
+            {capturedImageSrc && (
+              <button
+                type="button"
+                onClick={() => void handleExport()}
+                disabled={isExporting}
+                className="h-9 px-2.5 rounded-full bg-[#1C1C1F] hover:bg-[#252529] text-white text-xs font-bold flex items-center justify-center gap-1.5 active:scale-90 transition-all cursor-pointer shrink-0 disabled:opacity-50"
+                title="Export composed photograph"
+              >
+                {isExporting ? (
+                  <RefreshCw className="w-4 h-4 animate-spin text-[#FF453A]" />
+                ) : (
+                  <Download className="w-4 h-4 text-[#FF453A]" />
+                )}
+                <span>Save</span>
+              </button>
+            )}
           </header>
 
           {/* Main stage */}
-          <div className="flex-1 min-h-0 relative flex items-center justify-center bg-black overflow-hidden select-none">
+          <div className="flex-1 min-h-0 relative flex flex-col bg-black overflow-hidden select-none">
             {shutterFlashing && (
               <div className="absolute inset-0 bg-white z-50 pointer-events-none animate-out fade-out duration-150" />
             )}
@@ -2583,55 +2756,67 @@ export default function PhotographyScreen() {
               </div>
             )}
 
-            <div className="relative w-full h-full flex items-center justify-center overflow-hidden bg-black">
+            <div className="relative flex-1 min-h-0 w-full flex items-center justify-center overflow-hidden px-3.5 pt-2">
               {!isLiveCamera && cameraMode === 'RECOMPOSE' && capturedImageSrc && (
-                <div className="relative max-h-full max-w-full flex items-center justify-center bg-black">
+                <div
+                  className="relative max-h-full max-w-full flex items-center justify-center rounded-[22px] overflow-hidden bg-[#0C0C0E] touch-none"
+                  {...compareGestureProps}
+                >
                   <img
                     src={capturedImageSrc}
                     alt="Captured Photograph"
-                    className="max-h-[72vh] max-w-full object-contain block mx-auto"
+                    draggable={false}
+                    className="max-h-[min(72vh,calc(100dvh-420px))] max-w-full object-contain block mx-auto select-none"
                   />
-                  <CompositionGrid
-                    crop={selectedCrop}
-                    analysis={analysis}
-                    gridType={look.grid === 'diagonal' ? 'thirds' : look.grid}
-                    editable={!isAnalyzing && candidates.length > 0}
-                    onCropChange={(next) => setCustomCrop(next)}
-                  />
+                  {!(comparing && compareOriginalSrc) && (
+                    <CompositionGrid
+                      crop={selectedCrop}
+                      analysis={analysis}
+                      gridType={look.grid === 'diagonal' ? 'thirds' : look.grid}
+                      editable={!isAnalyzing && candidates.length > 0}
+                      onCropChange={(next) => setCustomCrop(next)}
+                    />
+                  )}
+                  {compareOverlay}
                 </div>
               )}
 
               {!isLiveCamera && cameraMode === 'PHOTO' && capturedImageSrc && (
-                <div className="relative max-h-full max-w-full flex items-center justify-center bg-black">
+                <div
+                  className="relative max-h-full max-w-full flex items-center justify-center rounded-[22px] overflow-hidden bg-[#0C0C0E] touch-none"
+                  {...compareGestureProps}
+                >
                   <img
                     src={capturedImageSrc}
                     alt="Photograph"
-                    className="max-h-[72vh] max-w-full object-contain block mx-auto"
+                    draggable={false}
+                    className="max-h-[min(72vh,calc(100dvh-420px))] max-w-full object-contain block mx-auto select-none"
                   />
+                  {compareOverlay}
                 </div>
               )}
 
               {!isLiveCamera && cameraMode === '3D_CAMERA' && (
-                <div className="relative max-h-full max-w-full flex items-center justify-center bg-black">
+                <div className="relative max-h-full max-w-full flex items-center justify-center rounded-[22px] overflow-hidden bg-[#0C0C0E]">
                   <canvas
                     ref={cameraCanvasRef}
-                    className="max-h-[72vh] max-w-full object-contain block mx-auto "
+                    className="max-h-[min(72vh,calc(100dvh-420px))] max-w-full object-contain block mx-auto rounded-[22px]"
                   />
                 </div>
               )}
 
               {!isLiveCamera && cameraMode === 'DEPTH' && (
-                <div className="relative max-h-full max-w-full flex items-center justify-center bg-black">
+                <div className="relative max-h-full max-w-full flex items-center justify-center rounded-[22px] overflow-hidden bg-[#0C0C0E]">
                   <canvas
                     ref={depthCanvasRef}
-                    className="max-h-[72vh] max-w-full object-contain block mx-auto "
+                    className="max-h-[min(72vh,calc(100dvh-420px))] max-w-full object-contain block mx-auto rounded-[22px]"
                   />
                 </div>
               )}
 
               {!isLiveCamera && !capturedImageSrc && (
                 <div className="w-full h-full flex flex-col items-center justify-center p-6 text-center bg-black text-white/80 space-y-4">
-                  <div className="w-16 h-16 rounded-full bg-white/10 flex items-center justify-center text-white/70 border border-white/10 ">
+                  <div className="w-16 h-16 rounded-full bg-white/10 flex items-center justify-center text-white/70">
                     <Camera className="w-8 h-8" />
                   </div>
                   <div className="space-y-1">
@@ -2644,7 +2829,7 @@ export default function PhotographyScreen() {
                     <button
                       type="button"
                       onClick={retryLiveFeed}
-                      className="w-full py-2.5 px-4 rounded-xl bg-[#FF453A] text-white font-bold text-xs flex items-center justify-center gap-2  active:scale-95 transition-all cursor-pointer"
+                      className="w-full py-2.5 px-4 rounded-xl bg-[#FF453A] text-white font-bold text-xs flex items-center justify-center gap-2 active:scale-95 transition-all cursor-pointer"
                     >
                       <RefreshCw className="w-4 h-4" />
                       <span>Start Live Camera</span>
@@ -2652,7 +2837,7 @@ export default function PhotographyScreen() {
                     <button
                       type="button"
                       onClick={() => router.push('/photos')}
-                      className="w-full py-2.5 px-4 rounded-xl bg-white/15 hover:bg-white/20 text-white font-semibold text-xs flex items-center justify-center gap-2 border border-white/10 active:scale-95 transition-all cursor-pointer"
+                      className="w-full py-2.5 px-4 rounded-xl bg-white/15 hover:bg-white/20 text-white font-semibold text-xs flex items-center justify-center gap-2 active:scale-95 transition-all cursor-pointer"
                     >
                       <Upload className="w-4 h-4" />
                       <span>Open Photos</span>
@@ -2660,213 +2845,270 @@ export default function PhotographyScreen() {
                   </div>
                 </div>
               )}
-
-              {!isLiveCamera && cameraMode === 'RECOMPOSE' && candidates.length > 0 && !isAnalyzing && (
-                <div className="absolute bottom-3 left-1/2 -translate-x-1/2 z-30 pointer-events-none px-3 h-7 rounded-full bg-black/60 backdrop-blur-md border border-white/10 flex items-center text-[10px] font-semibold text-white/70 whitespace-nowrap">
-                  Drag frame to move · corners to resize
-                </div>
-              )}
             </div>
+
+            {(showReviewDragHint || showReviewCompareHint) && (
+              <div className="w-full px-3.5 pb-2.5 min-h-[26px] flex items-center justify-between gap-2 shrink-0">
+                {showReviewDragHint ? (
+                  <span className="inline-flex items-center gap-1.5 text-[10.5px] font-medium text-[#6E6E73] tracking-tight">
+                    <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="opacity-80" aria-hidden="true">
+                      <path d="M5 9l-3 3 3 3" />
+                      <path d="M9 5l3-3 3 3" />
+                      <path d="M15 19l-3 3-3-3" />
+                      <path d="M19 9l3 3-3 3" />
+                      <path d="M2 12h20" />
+                      <path d="M12 2v20" />
+                    </svg>
+                    Drag to move · corners resize
+                  </span>
+                ) : (
+                  <span />
+                )}
+                {showReviewCompareHint ? (
+                  <span className="inline-flex items-center gap-1.5 text-[10.5px] font-medium text-[#6E6E73] tracking-tight">
+                    <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="opacity-80" aria-hidden="true">
+                      <path d="M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6S2 12 2 12Z" />
+                      <circle cx="12" cy="12" r="2.6" />
+                    </svg>
+                    Hold to compare
+                  </span>
+                ) : null}
+              </div>
+            )}
           </div>
 
-          {/* Film bracket variants */}
-          {!isLiveCamera && bracketVariants.length > 1 && (
-            <div className="px-4 py-2 flex items-center justify-center gap-2 overflow-x-auto scrollbar-hide z-20 bg-black shrink-0">
-              {bracketVariants.map((variant, idx) => {
-                const isSel = activeVariantIdx === idx;
+          {/* Bottom control panel */}
+          <section className="z-30 shrink-0 bg-[#101013] rounded-t-[26px] px-3.5 pt-3 pb-[max(env(safe-area-inset-bottom),18px)] flex flex-col gap-2.5">
+            {/* Film bracket variants */}
+            {!isLiveCamera && bracketVariants.length > 1 && (
+              <div className="flex items-center gap-2 overflow-x-auto scrollbar-hide py-0.5">
+                {bracketVariants.map((variant, idx) => {
+                  const isSel = activeVariantIdx === idx;
+                  return (
+                    <button
+                      key={variant.simId}
+                      type="button"
+                      onClick={() => {
+                        if (idx === activeVariantIdx) return;
+                        if (relightUrlRef.current) {
+                          URL.revokeObjectURL(relightUrlRef.current);
+                          relightUrlRef.current = null;
+                        }
+                        relightBaseRef.current = null;
+                        setRelightActive(false);
+                        setStudioOpen(false);
+                        preserveSourceSwapRef.current = false;
+                        setActiveVariantIdx(idx);
+                        setCapturedImageSrc(variant.url);
+                      }}
+                      className={`h-11 w-11 rounded-xl overflow-hidden border-2 shrink-0 active:scale-95 transition-all cursor-pointer ${
+                        isSel ? 'border-[#FF453A]' : 'border-transparent opacity-60'
+                      }`}
+                      title={variant.simName}
+                      aria-label={`Film variant ${variant.simName}`}
+                    >
+                      <img src={variant.url} alt={variant.simName} className="w-full h-full object-cover block" />
+                    </button>
+                  );
+                })}
+                <div className="ml-1 flex flex-col justify-center min-w-0">
+                  <span className="text-[9px] font-mono uppercase tracking-wider text-white/45">Film bracket</span>
+                  <span className="text-[11px] font-bold text-white truncate">{bracketVariants[activeVariantIdx]?.simName}</span>
+                </div>
+              </div>
+            )}
+
+            {/* Mode segmented control */}
+            <div
+              className="grid grid-cols-4 gap-0.5 bg-[#17171A] rounded-[15px] p-[3px]"
+              role="tablist"
+              aria-label="Review mode"
+            >
+              {[
+                { id: 'PHOTO', label: 'Photo' },
+                { id: 'RECOMPOSE', label: 'Recompose' },
+                { id: '3D_CAMERA', label: '3D Camera' },
+                { id: 'DEPTH', label: 'Depth' },
+              ].map((m) => {
+                const active = cameraMode === m.id;
                 return (
                   <button
-                    key={variant.simId}
+                    key={m.id}
                     type="button"
+                    role="tab"
+                    aria-selected={active}
                     onClick={() => {
-                      if (idx === activeVariantIdx) return;
-                      if (relightUrlRef.current) {
-                        URL.revokeObjectURL(relightUrlRef.current);
-                        relightUrlRef.current = null;
-                      }
-                      relightBaseRef.current = null;
-                      setRelightActive(false);
-                      setStudioOpen(false);
-                      preserveSourceSwapRef.current = false;
-                      setActiveVariantIdx(idx);
-                      setCapturedImageSrc(variant.url);
+                      clearComparePress();
+                      comparePressRef.current = null;
+                      comparingRef.current = false;
+                      setComparing(false);
+                      setCameraMode(m.id as CameraMode);
                     }}
-                    className={`h-14 w-14 rounded-xl overflow-hidden border-2 shrink-0 active:scale-95 transition-all cursor-pointer ${
-                      isSel ? 'border-[#FF453A]' : 'border-white/15 opacity-70'
+                    className={`h-[34px] rounded-[12px] text-[11px] tracking-tight whitespace-nowrap transition-colors cursor-pointer ${
+                      active
+                        ? 'bg-[#2A2A2E] text-white font-bold'
+                        : 'bg-transparent text-[#8E8E93] hover:text-white/80 font-semibold'
                     }`}
-                    title={variant.simName}
-                    aria-label={`Film variant ${variant.simName}`}
                   >
-                    <img src={variant.url} alt={variant.simName} className="w-full h-full object-cover block" />
+                    {m.label}
                   </button>
                 );
               })}
-              <div className="ml-1 flex flex-col justify-center">
-                <span className="text-[10px] font-mono uppercase tracking-wider text-white/45">Film bracket</span>
-                <span className="text-xs font-bold text-white">{bracketVariants[activeVariantIdx]?.simName}</span>
-              </div>
             </div>
-          )}
 
-          {/* AI framing recommendations */}
-          {!isLiveCamera && cameraMode === 'RECOMPOSE' && candidates.length > 0 && (
-            <div className="px-4 py-2 flex items-center justify-center gap-2 overflow-x-auto scrollbar-hide z-20 bg-black shrink-0">
-              {customCrop && (
-                <span className="py-1.5 px-3.5 rounded-full text-xs font-extrabold flex items-center gap-2 bg-[#FF453A] text-white scale-105 whitespace-nowrap">
-                  Custom
-                </span>
-              )}
-              {candidates.map((c, idx) => {
-                const isSel = !customCrop && selectedCropIndex === idx;
-                const displayName = c.presetName
-                  .replace(' Symmetry', '')
-                  .replace(' Narrative', '')
-                  .replace('Intimate ', '');
+            {/* AI framing recommendations */}
+            {!isLiveCamera && cameraMode === 'RECOMPOSE' && candidates.length > 0 && (
+              <div
+                className="flex gap-2 overflow-x-auto scrollbar-hide -mx-3.5 px-3.5 py-0.5"
+                aria-label="Framing suggestions"
+              >
+                {customCrop && (
+                  <span className="h-8 rounded-full px-3 text-[11.5px] font-bold inline-flex items-center gap-1.5 bg-[#FF453A] text-white shrink-0 whitespace-nowrap">
+                    Custom
+                  </span>
+                )}
+                {candidates.map((c, idx) => {
+                  const isSel = !customCrop && selectedCropIndex === idx;
+                  const displayName = c.presetName
+                    .replace(' Symmetry', '')
+                    .replace(' Narrative', '')
+                    .replace('Intimate ', '');
 
-                return (
+                  return (
+                    <button
+                      key={c.id}
+                      type="button"
+                      onClick={() => {
+                        setSelectedCropIndex(idx);
+                        setCustomCrop(null);
+                      }}
+                      className={`h-8 rounded-full px-3 text-[11.5px] inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 transition-all active:scale-95 cursor-pointer ${
+                        isSel
+                          ? 'bg-[#FF453A] text-white font-bold'
+                          : 'bg-[#19191C] text-[#C7C7CC] font-semibold hover:text-white'
+                      }`}
+                    >
+                      <span>{displayName}</span>
+                      <span
+                        className={`text-[10px] font-mono font-bold ${
+                          isSel ? 'text-white/90' : 'text-[#FF453A]'
+                        }`}
+                      >
+                        {c.compositionScore}%
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+
+            {/* 3D virtual camera deck */}
+            {!isLiveCamera && cameraMode === '3D_CAMERA' && (
+              <div className="flex flex-col gap-0.5 pt-0.5">
+                <div className="flex items-center justify-between pb-1">
+                  <span className="text-[9px] font-mono font-bold uppercase tracking-[0.14em] text-white/45">
+                    Parallax
+                  </span>
                   <button
-                    key={c.id}
                     type="button"
                     onClick={() => {
-                      setSelectedCropIndex(idx);
-                      setCustomCrop(null);
+                      setVirtualPanX(0);
+                      setVirtualPanY(0);
+                      setVirtualZoom(1.06);
+                      setVirtualTilt(0);
                     }}
-                    className={`py-1.5 px-3.5 rounded-full text-xs font-semibold flex items-center gap-2 transition-all active:scale-95 whitespace-nowrap cursor-pointer ${
-                      isSel
-                        ? 'bg-[#FF453A] text-white font-extrabold  scale-105'
-                        : 'bg-white/10 text-white/70 hover:text-white border border-white/10'
-                    }`}
+                    className="h-6 px-2.5 rounded-full bg-[#1C1C1F] hover:bg-[#252529] text-white/70 hover:text-white text-[10px] font-bold flex items-center justify-center gap-1 active:scale-95 transition-all cursor-pointer"
+                    title="Reset"
+                    aria-label="Reset parallax"
                   >
-                    <span>{displayName}</span>
-                    <span className={`text-[11px] font-mono ${isSel ? 'text-white/85 font-black' : 'text-[#FF453A]'}`}>
-                      {c.compositionScore}%
-                    </span>
+                    Reset
                   </button>
-                );
-              })}
-            </div>
-          )}
+                </div>
+                <div className="flex items-center gap-2.5">
+                  <span className="text-[11px] font-semibold text-[#C7C7CC] w-[58px] shrink-0">Pan (X)</span>
+                  <input
+                    type="range"
+                    min="-0.05"
+                    max="0.05"
+                    step="0.002"
+                    value={virtualPanX}
+                    onChange={(e) => setVirtualPanX(parseFloat(e.target.value))}
+                    aria-label="Pan X"
+                    className="review-range flex-1"
+                    style={{ '--p': `${((virtualPanX + 0.05) / 0.1) * 100}%` } as React.CSSProperties}
+                  />
+                  <span className="text-[10.5px] font-mono text-[#8E8E93] tabular-nums text-right w-[42px] shrink-0">
+                    {virtualPanX.toFixed(2)}
+                  </span>
+                </div>
+                <div className="flex items-center gap-2.5">
+                  <span className="text-[11px] font-semibold text-[#C7C7CC] w-[58px] shrink-0">Zoom</span>
+                  <input
+                    type="range"
+                    min="1.0"
+                    max="1.4"
+                    step="0.01"
+                    value={virtualZoom}
+                    onChange={(e) => setVirtualZoom(parseFloat(e.target.value))}
+                    aria-label="Zoom"
+                    className="review-range flex-1"
+                    style={{ '--p': `${((virtualZoom - 1.0) / 0.4) * 100}%` } as React.CSSProperties}
+                  />
+                  <span className="text-[10.5px] font-mono text-[#8E8E93] tabular-nums text-right w-[42px] shrink-0">
+                    {virtualZoom.toFixed(2)}×
+                  </span>
+                </div>
+                <div className="flex items-center gap-2.5">
+                  <span className="text-[11px] font-semibold text-[#C7C7CC] w-[58px] shrink-0">Depth 3D</span>
+                  <input
+                    type="range"
+                    min="0.1"
+                    max="1.0"
+                    step="0.05"
+                    value={depthIntensity}
+                    onChange={(e) => setDepthIntensity(parseFloat(e.target.value))}
+                    aria-label="Depth 3D"
+                    className="review-range flex-1"
+                    style={{ '--p': `${((depthIntensity - 0.1) / 0.9) * 100}%` } as React.CSSProperties}
+                  />
+                  <span className="text-[10.5px] font-mono text-[#8E8E93] tabular-nums text-right w-[42px] shrink-0">
+                    {depthIntensity.toFixed(2)}
+                  </span>
+                </div>
+              </div>
+            )}
 
-          {/* 3D virtual camera sliders */}
-          {!isLiveCamera && cameraMode === '3D_CAMERA' && (
-            <div className="px-6 py-2 flex items-center justify-between gap-4 z-20 bg-black max-w-md mx-auto w-full shrink-0">
-              <div className="flex-1 flex flex-col items-center">
-                <span className="text-[9px] font-mono text-white/50 uppercase">Pan (X)</span>
-                <input
-                  type="range"
-                  min="-0.05"
-                  max="0.05"
-                  step="0.002"
-                  value={virtualPanX}
-                  onChange={(e) => setVirtualPanX(parseFloat(e.target.value))}
-                  className="w-full accent-[#FF453A] cursor-pointer"
-                />
-              </div>
-              <div className="flex-1 flex flex-col items-center">
-                <span className="text-[9px] font-mono text-white/50 uppercase">Zoom</span>
-                <input
-                  type="range"
-                  min="1.0"
-                  max="1.4"
-                  step="0.01"
-                  value={virtualZoom}
-                  onChange={(e) => setVirtualZoom(parseFloat(e.target.value))}
-                  className="w-full accent-[#FF453A] cursor-pointer"
-                />
-              </div>
-              <div className="flex-1 flex flex-col items-center">
-                <span className="text-[9px] font-mono text-white/50 uppercase">Depth 3D</span>
-                <input
-                  type="range"
-                  min="0.1"
-                  max="1.0"
-                  step="0.05"
-                  value={depthIntensity}
-                  onChange={(e) => setDepthIntensity(parseFloat(e.target.value))}
-                  className="w-full accent-[#FF453A] cursor-pointer"
-                />
-              </div>
+            {/* Actions */}
+            <div className="flex items-center gap-2.5 pt-1">
+              <button
+                type="button"
+                onClick={handleRetake}
+                disabled={isExporting}
+                className="w-12 h-12 rounded-full bg-[#1B1B1E] hover:bg-[#252529] text-white flex items-center justify-center active:scale-90 transition-all shrink-0 cursor-pointer disabled:opacity-50"
+                title="Retake photograph"
+                aria-label="Retake photograph"
+              >
+                <RotateCcw className="w-[19px] h-[19px]" />
+              </button>
+
               <button
                 type="button"
                 onClick={() => {
-                  setVirtualPanX(0);
-                  setVirtualPanY(0);
-                  setVirtualZoom(1.06);
-                  setVirtualTilt(0);
+                  if (capturedImageSrc) {
+                    setIsTelegramShareOpen(true);
+                  } else {
+                    router.push('/photos');
+                  }
                 }}
-                className="w-8 h-8 rounded-full bg-white/10 flex items-center justify-center text-white/70 hover:text-white cursor-pointer"
-                title="Reset"
+                className="flex-1 h-12 rounded-full bg-[#0A84FF] hover:bg-[#0A84FF]/90 text-white text-[13.5px] font-bold tracking-tight flex items-center justify-center gap-2 active:scale-[0.98] transition-all px-4 cursor-pointer"
+                title="Send to Telegram in full quality"
+                aria-label="Send to Telegram in full quality"
               >
-                <RotateCcw className="w-3.5 h-3.5" />
+                <Send className="w-4 h-4 fill-current -ml-0.5" />
+                <span>Send to Telegram</span>
               </button>
             </div>
-          )}
-
-          {/* Mode carousel */}
-          <div className="py-1.5 flex items-center justify-center gap-6 text-[12px] font-bold tracking-widest uppercase z-20 bg-black font-mono shrink-0">
-            {[
-              { id: 'PHOTO', label: 'PHOTO' },
-              { id: 'RECOMPOSE', label: 'RECOMPOSE' },
-              { id: '3D_CAMERA', label: '3D CAMERA' },
-              { id: 'DEPTH', label: 'DEPTH' },
-            ].map((m) => {
-              const active = cameraMode === m.id;
-              return (
-                <button
-                  key={m.id}
-                  type="button"
-                  onClick={() => setCameraMode(m.id as CameraMode)}
-                  className={`transition-all py-1 px-2 cursor-pointer ${
-                    active ? 'text-[#FF453A] font-extrabold scale-105' : 'text-white/40 hover:text-white/70'
-                  }`}
-                >
-                  {m.label}
-                </button>
-              );
-            })}
-          </div>
-
-          {/* Bottom controls */}
-          <footer className="px-8 py-5 flex items-center justify-around z-30 bg-black shrink-0 w-full">
-            <button
-              type="button"
-              onClick={handleRetake}
-              className="w-12 h-12 rounded-full bg-white/15 hover:bg-white/25 text-white flex items-center justify-center active:scale-90 transition-transform  shrink-0 border border-white/15 cursor-pointer"
-              title="Retake photograph"
-              aria-label="Retake photograph"
-            >
-              <RotateCcw className="w-5 h-5 text-[#FF453A]" />
-            </button>
-
-            <button
-              type="button"
-              onClick={handleRetake}
-              disabled={isExporting}
-              className="w-[72px] h-[72px] rounded-full border-[3.5px] border-white p-1 flex items-center justify-center active:scale-90 transition-transform  focus:outline-none shrink-0 relative cursor-pointer"
-              aria-label="Retake photograph"
-              title="Retake photograph"
-            >
-              <div className="w-full h-full rounded-full bg-white active:bg-gray-200 transition-colors  flex items-center justify-center">
-                <Camera className="w-6 h-6 text-black" />
-              </div>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => {
-                if (capturedImageSrc) {
-                  setIsTelegramShareOpen(true);
-                } else {
-                  router.push('/photos');
-                }
-              }}
-              className="w-12 h-12 rounded-full flex items-center justify-center active:scale-90 transition-transform  shrink-0 border bg-[#0088cc] hover:bg-[#0088cc]/90 border-[#0088cc]/50 text-white cursor-pointer"
-              title="Send to Telegram in full quality"
-              aria-label="Send to Telegram in full quality"
-            >
-              <Send className="w-5 h-5 fill-current -ml-0.5" />
-            </button>
-          </footer>
+          </section>
         </>
       )}
 

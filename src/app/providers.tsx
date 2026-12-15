@@ -105,7 +105,7 @@ export function Providers({ children }: { children: React.ReactNode }) {
     let cancelled = false;
     const root = document.documentElement;
     const fontMeta = KHMER_FONTS[khmerFont] ?? KHMER_FONTS.hanuman;
-    const familyStack = `"ActiveKhmerFont", "Google Sans", "Google Sans Text", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Krasar", "Kantumruy Pro", sans-serif`;
+    const familyStack = `"ActiveKhmerFont", "Google Sans", "Google Sans Text", -apple-system, "Segoe UI", Roboto, sans-serif`;
     root.style.setProperty('--tg-khmer-font', '"ActiveKhmerFont"');
     document.body.style.fontFamily = familyStack;
 
@@ -115,6 +115,12 @@ export function Providers({ children }: { children: React.ReactNode }) {
       styleEl = document.createElement('style');
       styleEl.id = styleId;
       document.head.appendChild(styleEl);
+    }
+
+    if (khmerFont === 'hanuman') {
+      // Default Khmer face is declared statically in globals.css — no runtime fetch needed.
+      styleEl.textContent = '';
+      return;
     }
 
     if (khmerFont === 'krasar') {

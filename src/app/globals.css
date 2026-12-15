@@ -1454,7 +1454,7 @@ textarea,
 /* =========================================
    CHAT ROW HIGHLIGHT — theme-aware
    Color/image highlight from the chat preview sheet rendered through the
-   active BG theme: tint wash + left accent bar, theme-tuned ring/glow, and
+   active BG theme: tint wash + left accent bar, theme-tuned glow, and
    a light scrim for custom images on light themes.
    ========================================= */
 :root {
@@ -1472,7 +1472,6 @@ textarea,
   --hl: var(--tg-blue);
   --hl-bar-w: 3px;
   --hl-bar-shadow: none;
-  --hl-ring: none;
   --hl-wash: linear-gradient(
     135deg,
     color-mix(in srgb, var(--hl) 30%, transparent) 0%,
@@ -1490,15 +1489,6 @@ textarea,
 .dialog-row-hl > :not(.dialog-row-hl-wash) {
   position: relative;
   z-index: 1;
-}
-.dialog-row-hl::before {
-  content: '';
-  position: absolute;
-  inset: 4px 8px;
-  border-radius: 14px;
-  z-index: 2;
-  pointer-events: none;
-  box-shadow: var(--hl-ring);
 }
 .dialog-row-hl::after {
   content: '';
@@ -1524,7 +1514,6 @@ textarea,
     color-mix(in srgb, var(--hl) 6%, #fff) 58%,
     transparent 100%
   );
-  --hl-ring: inset 0 0 0 1px color-mix(in srgb, var(--hl) 32%, transparent);
 }
 [data-theme='manga'] .dialog-row-hl {
   --hl-wash: linear-gradient(
@@ -1533,7 +1522,6 @@ textarea,
     color-mix(in srgb, var(--hl) 9%, #fff) 62%,
     #fff 100%
   );
-  --hl-ring: inset 0 0 0 1px #000;
 }
 [data-theme='bento'] .dialog-row-hl {
   --hl-wash: linear-gradient(
@@ -1542,7 +1530,6 @@ textarea,
     color-mix(in srgb, var(--hl) 12%, transparent) 62%,
     transparent 100%
   );
-  --hl-ring: inset 0 1px 0 rgba(255, 255, 255, 0.12);
   --hl-bar-shadow: 0 0 10px var(--hl);
 }
 [data-theme='liquid'] .dialog-row-hl {
@@ -1552,7 +1539,6 @@ textarea,
     color-mix(in srgb, var(--hl) 13%, transparent) 62%,
     transparent 100%
   );
-  --hl-ring: inset 0 1px 0 rgba(255, 255, 255, 0.18);
   --hl-bar-shadow: 0 0 12px var(--hl);
 }
 [data-theme='cyber'] .dialog-row-hl {

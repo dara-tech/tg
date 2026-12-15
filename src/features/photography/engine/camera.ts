@@ -12,17 +12,32 @@ export function renderVirtualCamera(
   camera: CameraParameters,
   targetCanvas: HTMLCanvasElement
 ) {
-  const width = sourceCanvas.width;
-  const height = sourceCanvas.height;
+  const srcW = sourceCanvas.width;
+  const srcH = sourceCanvas.height;
+  // Cap the per-pixel pass so high-megapixel captures stay interactive while dragging
+  const scale = Math.min(1, 1024 / Math.max(srcW, srcH));
+  const width = Math.max(1, Math.round(srcW * scale));
+  const height = Math.max(1, Math.round(srcH * scale));
   targetCanvas.width = width;
   targetCanvas.height = height;
 
-  const srcCtx = sourceCanvas.getContext('2d', { willReadFrequently: true });
-  const dstCtx = targetCanvas.getContext('2d');
-  if (!srcCtx || !dstCtx) return;
+  let src: Uint8ClampedArray;
+  if (scale < 1) {
+    const downCanvas = document.createElement('canvas');
+    downCanvas.width = width;
+    downCanvas.height = height;
+    const downCtx = downCanvas.getContext('2d', { willReadFrequently: true });
+    if (!downCtx) return;
+    downCtx.drawImage(sourceCanvas, 0, 0, width, height);
+    src = downCtx.getImageData(0, 0, width, height).data;
+  } else {
+    const srcCtx = sourceCanvas.getContext('2d', { willReadFrequently: true });
+    if (!srcCtx) return;
+    src = srcCtx.getImageData(0, 0, width, height).data;
+  }
 
-  const srcData = srcCtx.getImageData(0, 0, width, height);
-  const src = srcData.data;
+  const dstCtx = targetCanvas.getContext('2d');
+  if (!dstCtx) return;
 
   const dstData = dstCtx.createImageData(width, height);
   const dst = dstData.data;

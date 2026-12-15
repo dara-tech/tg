@@ -221,7 +221,9 @@ export function ProPanel({
               className="w-full accent-[#FF453A] cursor-pointer"
             />
             <p className="text-[10px] text-white/40 mt-1">
-              Drives real sensor auto-exposure on this device ({hwEvRange.min} to +{hwEvRange.max} EV)
+              Drives real sensor auto-exposure on this device (
+              {hwEvRange.min > 0 ? `+${hwEvRange.min}` : hwEvRange.min} to{' '}
+              {hwEvRange.max > 0 ? `+${hwEvRange.max}` : hwEvRange.max} EV)
             </p>
           </div>
         )}

@@ -1,9 +1,4 @@
-import type {
-  ImageAnalysis,
-  CropCandidate,
-  ScoreBreakdown,
-  CompositionOptions,
-} from '../types';
+import type { ImageAnalysis, CropCandidate, ScoreBreakdown } from '../types';
 
 /**
  * Smart Composition Engine:
@@ -22,7 +17,10 @@ export function generateCompositionSuggestions(
   targetAspectRatio = 0 // 0 means preserve original image ratio
 ): CropCandidate[] {
   const origAspect = analysis.width / analysis.height;
-  const effectiveAspect = targetAspectRatio > 0 ? targetAspectRatio : origAspect;
+  const targetAspect = targetAspectRatio > 0 ? targetAspectRatio : origAspect;
+  // Crop boxes are normalized to image coordinates, so the pixel aspect ratio
+  // must be divided by the source image's aspect to keep it in pixel space.
+  const normAspect = targetAspect / origAspect;
 
   const primarySubject = analysis.subjects[0];
   const primaryFace = analysis.faces[0];
@@ -35,7 +33,7 @@ export function generateCompositionSuggestions(
   }[] = [];
 
   // --- 1. Candidate: Rule of Thirds Optimization ---
-  const thirdsCrop = computeThirdsCrop(analysis, effectiveAspect);
+  const thirdsCrop = computeThirdsCrop(analysis, normAspect);
   rawCandidates.push({
     presetName: 'Rule of Thirds',
     description: 'Places main subject at the optimal intersection of visual interest.',
@@ -43,7 +41,7 @@ export function generateCompositionSuggestions(
   });
 
   // --- 2. Candidate: Centered Symmetry ---
-  const centeredCrop = computeCenteredCrop(analysis, effectiveAspect);
+  const centeredCrop = computeCenteredCrop(analysis, normAspect);
   rawCandidates.push({
     presetName: 'Centered Symmetry',
     description: 'Classic balanced framing, ideal for portraits and direct eye contact.',
@@ -51,7 +49,7 @@ export function generateCompositionSuggestions(
   });
 
   // --- 3. Candidate: Golden Ratio / Phi Grid (0.618) ---
-  const goldenCrop = computeGoldenRatioCrop(analysis, effectiveAspect);
+  const goldenCrop = computeGoldenRatioCrop(analysis, normAspect);
   rawCandidates.push({
     presetName: 'Golden Ratio',
     description: 'Harmonious natural spiral proportion (1 : 1.618) for artistic depth.',
@@ -59,7 +57,7 @@ export function generateCompositionSuggestions(
   });
 
   // --- 4. Candidate: Cinematic Reframe ---
-  const cinematicCrop = computeCinematicCrop(analysis, effectiveAspect);
+  const cinematicCrop = computeCinematicCrop(analysis, normAspect);
   rawCandidates.push({
     presetName: 'Cinematic Narrative',
     description: 'Wide panoramic feel with dynamic leading negative space.',
@@ -67,7 +65,7 @@ export function generateCompositionSuggestions(
   });
 
   // --- 5. Candidate: Close-up Portrait / Tight Focus ---
-  const portraitCrop = computeTightPortraitCrop(analysis, effectiveAspect);
+  const portraitCrop = computeTightPortraitCrop(analysis, normAspect);
   rawCandidates.push({
     presetName: 'Intimate Portrait',
     description: 'Emphasizes facial expressions with tailored professional headroom.',
@@ -75,7 +73,7 @@ export function generateCompositionSuggestions(
   });
 
   // --- 6. Candidate: Balanced Overall ---
-  const balancedCrop = computeBalancedCrop(analysis, effectiveAspect);
+  const balancedCrop = computeBalancedCrop(analysis, normAspect);
   rawCandidates.push({
     presetName: 'Best Overall',
     description: 'AI-calculated optimal trade-off between negative space and subject safety.',
@@ -84,7 +82,7 @@ export function generateCompositionSuggestions(
 
   // Score, validate, and rank each candidate
   const evaluatedCandidates: CropCandidate[] = rawCandidates.map((c, idx) => {
-    const clampedCrop = clampCropToBounds(c.crop, effectiveAspect, analysis);
+    const clampedCrop = clampCropToBounds(c.crop, normAspect, analysis);
     const { totalScore, breakdown, warnings } = scoreCrop(clampedCrop, analysis);
 
     return {
@@ -93,7 +91,7 @@ export function generateCompositionSuggestions(
       y: clampedCrop.y,
       width: clampedCrop.width,
       height: clampedCrop.height,
-      aspectRatio: effectiveAspect,
+      aspectRatio: targetAspect,
       compositionScore: totalScore,
       presetName: c.presetName,
       description: c.description,

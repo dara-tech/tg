@@ -24,15 +24,24 @@ export async function exportComposedPhotograph(
   const origH = 'naturalHeight' in sourceImage ? sourceImage.naturalHeight : sourceImage.height;
 
   const actualCrop: CropCandidate = crop || {
-    presetId: 'original',
-    presetName: 'Original Shot',
+    id: 'crop_original',
     x: 0,
     y: 0,
     width: 1,
     height: 1,
     aspectRatio: origW / origH,
-    score: 1,
-    reasons: ['Full frame composition'],
+    compositionScore: 100,
+    presetName: 'Original Shot',
+    description: 'Full frame composition',
+    scoreBreakdown: {
+      ruleOfThirds: 100,
+      facePosition: 100,
+      subjectBalance: 100,
+      negativeSpace: 100,
+      headroom: 100,
+      depthDistribution: 100,
+    },
+    warnings: [],
   };
 
   // Calculate pixel bounds from normalized crop
@@ -125,15 +134,24 @@ export async function getComposedPhotographBlob(
   const origH = 'naturalHeight' in sourceImage ? sourceImage.naturalHeight : sourceImage.height;
 
   const actualCrop: CropCandidate = crop || {
-    presetId: 'original',
-    presetName: 'Original Shot',
+    id: 'crop_original',
     x: 0,
     y: 0,
     width: 1,
     height: 1,
     aspectRatio: origW / origH,
-    score: 1,
-    reasons: ['Full frame composition'],
+    compositionScore: 100,
+    presetName: 'Original Shot',
+    description: 'Full frame composition',
+    scoreBreakdown: {
+      ruleOfThirds: 100,
+      facePosition: 100,
+      subjectBalance: 100,
+      negativeSpace: 100,
+      headroom: 100,
+      depthDistribution: 100,
+    },
+    warnings: [],
   };
 
   const pxX = Math.round(actualCrop.x * origW);

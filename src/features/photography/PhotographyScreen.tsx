@@ -337,6 +337,10 @@ export default function PhotographyScreen() {
   const streamRef = useRef<MediaStream | null>(null);
   const feedSeqRef = useRef(0);
   const captureInFlightRef = useRef(false);
+  const sendingRef = useRef(false);
+  const importedUrlRef = useRef<string | null>(null);
+  const bracketVariantsRef = useRef(bracketVariants);
+  bracketVariantsRef.current = bracketVariants;
   const lastZoomSubmitRef = useRef(0);
   const lastHwZoomReqRef = useRef<number | null>(null);
   const filmCacheRef = useRef<{
@@ -596,6 +600,16 @@ export default function PhotographyScreen() {
     return () => cancelAnimationFrame(raf);
   }, [previewActive]);
 
+  useEffect(() => {
+    return () => {
+      if (importedUrlRef.current) {
+        URL.revokeObjectURL(importedUrlRef.current);
+        importedUrlRef.current = null;
+      }
+      bracketVariantsRef.current.forEach((v) => URL.revokeObjectURL(v.url));
+    };
+  }, []);
+
   // -------------------------------------------------------------
   // 3. Deep analysis on captured / imported photograph
   // -------------------------------------------------------------
@@ -603,8 +617,15 @@ export default function PhotographyScreen() {
     if (!capturedImageSrc) return;
 
     let isCancelled = false;
+    sourceImageRef.current = null;
+    sourceCanvasRef.current = null;
     const img = new Image();
     img.crossOrigin = 'anonymous';
+    img.onerror = () => {
+      if (isCancelled) return;
+      setIsAnalyzing(false);
+      toast('Could not read that photo', 'error');
+    };
     img.src = capturedImageSrc;
 
     setIsAnalyzing(true);
@@ -637,7 +658,7 @@ export default function PhotographyScreen() {
         setIsAnalyzing(false);
       } catch (err) {
         console.error('Deep Analysis error:', err);
-        setIsAnalyzing(false);
+        if (!isCancelled) setIsAnalyzing(false);
       }
     };
 
@@ -1076,6 +1097,7 @@ export default function PhotographyScreen() {
   }, [countdown]);
 
   const handleShutterPress = () => {
+    if (countdown !== null) return;
     if (!showLive) {
       handleRetake();
       return;
@@ -1088,7 +1110,13 @@ export default function PhotographyScreen() {
   };
 
   const handleRetake = () => {
-    bracketVariants.forEach((v) => URL.revokeObjectURL(v.url));
+    bracketVariantsRef.current.forEach((v) => URL.revokeObjectURL(v.url));
+    if (importedUrlRef.current) {
+      URL.revokeObjectURL(importedUrlRef.current);
+      importedUrlRef.current = null;
+    }
+    sourceImageRef.current = null;
+    sourceCanvasRef.current = null;
     setBracketVariants([]);
     setActiveVariantIdx(0);
     setCapturedImageSrc(null);
@@ -1098,6 +1126,7 @@ export default function PhotographyScreen() {
     setSelectedCropIndex(0);
     setCameraMode('PHOTO');
     setCountdown(null);
+    setIsAnalyzing(false);
     setIsLiveCamera(true);
     toast('Live camera ready for new shot', 'info');
   };
@@ -1106,8 +1135,13 @@ export default function PhotographyScreen() {
   // Review actions (save / send)
   // -------------------------------------------------------------
   const handleExport = async () => {
-    if (!sourceImageRef.current || !selectedCrop) {
-      toast('Please capture or choose a photo first', 'info');
+    if (isAnalyzing || !sourceImageRef.current || !selectedCrop) {
+      toast(
+        isAnalyzing
+          ? 'Photo is still preparing — try again in a moment'
+          : 'Please capture or choose a photo first',
+        'info'
+      );
       return;
     }
     setIsExporting(true);
@@ -1129,11 +1163,18 @@ export default function PhotographyScreen() {
     asDocument: boolean,
     captionText: string
   ) => {
-    if (!sourceImageRef.current) {
-      toast('No image available to send', 'error');
+    if (sendingRef.current) return;
+    if (isAnalyzing || !sourceImageRef.current || !selectedCrop) {
+      toast(
+        isAnalyzing
+          ? 'Photo is still preparing — try again in a moment'
+          : 'No image available to send',
+        isAnalyzing ? 'info' : 'error'
+      );
       return;
     }
 
+    sendingRef.current = true;
     setIsSendingToTelegram(true);
     try {
       const blob = await getComposedPhotographBlob(sourceImageRef.current, selectedCrop, {
@@ -1158,6 +1199,7 @@ export default function PhotographyScreen() {
       console.error('Failed to send photograph to Telegram:', err);
       toast('Failed to send photograph to Telegram', 'error');
     } finally {
+      sendingRef.current = false;
       setIsSendingToTelegram(false);
     }
   };
@@ -1198,7 +1240,9 @@ export default function PhotographyScreen() {
     e.target.value = '';
     if (!file) return;
     const url = URL.createObjectURL(file);
-    bracketVariants.forEach((v) => URL.revokeObjectURL(v.url));
+    if (importedUrlRef.current) URL.revokeObjectURL(importedUrlRef.current);
+    importedUrlRef.current = url;
+    bracketVariantsRef.current.forEach((v) => URL.revokeObjectURL(v.url));
     setBracketVariants([]);
     setActiveVariantIdx(0);
     setIsLiveCamera(false);
@@ -1237,6 +1281,7 @@ export default function PhotographyScreen() {
     setHwZoomApplied(1);
     hwEvRef.current = 0;
     setHwEv(0);
+    setScreenFillLight(targetFacing === 'user' && flashOnRef.current);
 
     if (targetFacing !== cameraFacing) {
       setCameraFacing(targetFacing);
@@ -1314,7 +1359,9 @@ export default function PhotographyScreen() {
     activeDeviceIdRef.current = null;
     setActiveDeviceId(null);
     lastHwZoomReqRef.current = null;
-    setCameraFacing((p) => (p === 'user' ? 'environment' : 'user'));
+    const next = cameraFacing === 'user' ? 'environment' : 'user';
+    setCameraFacing(next);
+    setScreenFillLight(next === 'user' && flashOnRef.current);
     opticalZoomRef.current = 1;
     hwZoomAppliedRef.current = 1;
     setOpticalZoom(1);
@@ -1780,7 +1827,7 @@ export default function PhotographyScreen() {
             <button
               type="button"
               onClick={handleShutterPress}
-              disabled={isDeveloping}
+              disabled={isDeveloping || countdown !== null}
               className="w-[72px] h-[72px] rounded-full border-[3.5px] border-white p-1 flex items-center justify-center active:scale-90 transition-transform  focus:outline-none shrink-0 relative disabled:opacity-60 cursor-pointer"
               aria-label="Take photograph"
             >

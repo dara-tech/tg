@@ -91,15 +91,20 @@ export function estimateDepth(
 
   // 3. Smooth depth map with a 3x3 box blur to avoid jagged perspective tears
   const smoothed = new Float32Array(dWidth * dHeight);
-  for (let y = 1; y < dHeight - 1; y++) {
-    for (let x = 1; x < dWidth - 1; x++) {
+  for (let y = 0; y < dHeight; y++) {
+    const y0 = Math.max(0, y - 1);
+    const y1 = Math.min(dHeight - 1, y + 1);
+    for (let x = 0; x < dWidth; x++) {
+      const x0 = Math.max(0, x - 1);
+      const x1 = Math.min(dWidth - 1, x + 1);
       let sum = 0;
-      for (let dy = -1; dy <= 1; dy++) {
-        for (let dx = -1; dx <= 1; dx++) {
-          sum += depthValues[(y + dy) * dWidth + (x + dx)];
+      for (let ny = y0; ny <= y1; ny++) {
+        for (let nx = x0; nx <= x1; nx++) {
+          sum += depthValues[ny * dWidth + nx];
         }
       }
-      smoothed[y * dWidth + x] = sum / 9;
+      const count = (y1 - y0 + 1) * (x1 - x0 + 1);
+      smoothed[y * dWidth + x] = sum / count;
     }
   }
 

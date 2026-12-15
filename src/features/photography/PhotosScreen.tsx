@@ -57,6 +57,8 @@ export default function PhotosScreen() {
   const [shareOpen, setShareOpen] = useState(false);
   const [isSending, setIsSending] = useState(false);
   const viewerUrlRef = useRef<string | null>(null);
+  const openSeqRef = useRef(0);
+  const sendingRef = useRef(false);
 
   const refresh = useCallback(async () => {
     const list = await listPhotos();
@@ -78,6 +80,7 @@ export default function PhotosScreen() {
   }, []);
 
   const closeViewer = useCallback(() => {
+    openSeqRef.current++;
     if (viewerUrlRef.current) {
       URL.revokeObjectURL(viewerUrlRef.current);
       viewerUrlRef.current = null;
@@ -89,6 +92,7 @@ export default function PhotosScreen() {
   }, []);
 
   const openPhoto = useCallback(async (meta: PhotoMeta) => {
+    const seq = ++openSeqRef.current;
     setViewerMeta(meta);
     setConfirmingDelete(false);
     setViewerLoading(true);
@@ -98,6 +102,7 @@ export default function PhotosScreen() {
     }
     setViewerUrl(null);
     const blob = await getPhotoBlob(meta.id);
+    if (seq !== openSeqRef.current) return;
     if (!blob) {
       toast('Photo file is missing', 'error');
       setViewerMeta(null);
@@ -156,7 +161,8 @@ export default function PhotosScreen() {
     asDocument: boolean,
     captionText: string
   ) => {
-    if (!viewerMeta) return;
+    if (!viewerMeta || sendingRef.current) return;
+    sendingRef.current = true;
     setIsSending(true);
     try {
       const blob = await getPhotoBlob(viewerMeta.id);
@@ -175,6 +181,7 @@ export default function PhotosScreen() {
     } catch {
       toast('Failed to send photograph to Telegram', 'error');
     } finally {
+      sendingRef.current = false;
       setIsSending(false);
     }
   };

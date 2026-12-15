@@ -47,6 +47,9 @@ function getPhotoDB(): Promise<IDBPDatabase> {
           db.createObjectStore('blobs', { keyPath: 'id' });
         }
       },
+    }).catch((err) => {
+      dbPromise = null;
+      throw err;
     });
   }
   return dbPromise;

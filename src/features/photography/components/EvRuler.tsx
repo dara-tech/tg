@@ -47,10 +47,19 @@ export function EvRuler({ ev, onChange }: EvRulerProps) {
         }}
         onPointerUp={(e) => {
           draggingRef.current = false;
-          e.currentTarget.releasePointerCapture(e.pointerId);
+          try {
+            e.currentTarget.releasePointerCapture(e.pointerId);
+          } catch {
+            // capture already released (e.g. pointer cancelled by the OS)
+          }
         }}
-        onPointerCancel={() => {
+        onPointerCancel={(e) => {
           draggingRef.current = false;
+          try {
+            e.currentTarget.releasePointerCapture(e.pointerId);
+          } catch {
+            // capture already released
+          }
         }}
         onKeyDown={(e) => {
           if (e.key === 'ArrowUp') {

@@ -46,7 +46,7 @@ export const OpticalZoomSelector: React.FC<OpticalZoomSelectorProps> = ({
     <div className="flex flex-col items-center gap-1.5 z-20 pointer-events-auto select-none">
       {/* Continuous iPhone Zoom Dial / Slider (When Opened) */}
       {showSlider && (
-        <div className="flex items-center gap-2.5 px-3 py-1.5 rounded-full bg-black/75 backdrop-blur-md border border-white/15 shadow-xl animate-fadeIn mb-1">
+        <div className="flex items-center gap-2.5 px-3 py-1.5 rounded-full bg-black/75 backdrop-blur-md border border-white/15  animate-fadeIn mb-1">
           <span className="text-[10px] font-mono text-white/50">{minZoom}x</span>
           <input
             type="range"
@@ -64,12 +64,7 @@ export const OpticalZoomSelector: React.FC<OpticalZoomSelectorProps> = ({
       )}
 
       {/* Iconic iPhone Pro Lens Selector Pill */}
-      <div
-        className="flex items-center gap-1 bg-black/60 backdrop-blur-md px-1.5 py-1 rounded-full border border-white/15 shadow-2xl"
-        style={{
-          boxShadow: '0 4px 20px rgba(0, 0, 0, 0.6), inset 0 1px 1px rgba(255, 255, 255, 0.1)',
-        }}
-      >
+      <div className="flex items-center gap-1 bg-black/60 backdrop-blur-md px-1.5 py-1 rounded-full border border-white/15 ">
         {IPHONE_OPTICAL_PRESETS.map((preset) => {
           const isSelected = activePreset?.id === preset.id;
           const displayLabel = isSelected
@@ -84,7 +79,7 @@ export const OpticalZoomSelector: React.FC<OpticalZoomSelectorProps> = ({
               onClick={() => handlePresetClick(preset)}
               className={`min-w-[30px] h-[30px] px-1 rounded-full text-[11px] font-mono font-bold flex items-center justify-center transition-all duration-200 active:scale-90 cursor-pointer ${
                 isSelected
-                  ? 'bg-black/90 text-[#ffd60a] border border-[#ffd60a]/70 shadow-md scale-105 ring-1 ring-[#ffd60a]/30'
+                  ? 'bg-black/90 text-[#ffd60a] border border-[#ffd60a]/70  scale-105 ring-1 ring-[#ffd60a]/30'
                   : 'text-white/70 hover:text-white hover:bg-white/10'
               }`}
               title={`${preset.focalLength} (${preset.description}) - Tap to switch optical lens`}

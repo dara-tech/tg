@@ -470,7 +470,7 @@ export function EditorApp({ onClose }: { onClose?: () => void }) {
         <button
           onClick={handleExport}
           disabled={isExporting}
-          className="flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-[#10B981] hover:bg-[#059669] text-black text-xs font-bold shadow-lg shadow-[#10B981]/20 active:scale-95 transition-all disabled:opacity-50"
+          className="flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-[#10B981] hover:bg-[#059669] text-black text-xs font-bold   active:scale-95 transition-all disabled:opacity-50"
         >
           {isExporting ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Upload className="w-3.5 h-3.5 stroke-[2.5]" />}
           <span>Export</span>
@@ -490,7 +490,7 @@ export function EditorApp({ onClose }: { onClose?: () => void }) {
           onPointerMove={handlePointerMove}
           onPointerUp={handlePointerUp}
           onPointerLeave={handlePointerUp}
-          className={`relative ${isFullscreen ? 'w-full h-full' : aspectClass} rounded-xl overflow-hidden bg-[#121212] border border-white/10 shadow-2xl flex items-center justify-center transition-all`}
+          className={`relative ${isFullscreen ? 'w-full h-full' : aspectClass} rounded-xl overflow-hidden bg-[#121212] border border-white/10  flex items-center justify-center transition-all`}
         >
           {coverUrl ? (
             <img
@@ -536,7 +536,7 @@ export function EditorApp({ onClose }: { onClose?: () => void }) {
                   backgroundColor: layer.bgColor,
                   textAlign: layer.align,
                 }}
-                className={`absolute px-2.5 py-1 rounded-lg font-bold cursor-move touch-none max-w-[88%] break-words drop-shadow ${
+                className={`absolute px-2.5 py-1 rounded-lg font-bold cursor-move touch-none max-w-[88%] break-words  ${
                   isSelected ? 'ring-1.5 ring-[#10B981]' : ''
                 }`}
               >

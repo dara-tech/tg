@@ -206,7 +206,7 @@ export function MusicSearchView() {
 
         {/* ── Smart Search Autocomplete Dropdown ── */}
         {showSuggestions && suggestions.length > 0 && (
-          <div className="absolute left-0 right-0 top-full mt-1.5 z-40 bg-tg-surface/95 backdrop-blur-2xl rounded-2xl shadow-2xl overflow-hidden divide-y divide-tg-border/10 animate-in fade-in zoom-in-95 duration-150">
+          <div className="absolute left-0 right-0 top-full mt-1.5 z-40 bg-tg-surface/95 backdrop-blur-2xl rounded-2xl  overflow-hidden divide-y divide-tg-border/10 animate-in fade-in zoom-in-95 duration-150">
             <div className="px-3 py-1.5 bg-tg-bg-secondary/40 flex items-center justify-between text-[10px] font-bold text-tg-text-hint uppercase tracking-wider">
               <span className="flex items-center gap-1">
                 <Sparkles className="w-3 h-3 text-rose-500" />

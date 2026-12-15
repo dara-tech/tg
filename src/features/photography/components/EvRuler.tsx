@@ -79,7 +79,7 @@ export function EvRuler({ ev, onChange }: EvRulerProps) {
           );
         })}
         <div
-          className="absolute left-1/2 w-3.5 h-3.5 rounded-full bg-white shadow-md ring-2 ring-black/30 -translate-x-1/2 -translate-y-1/2 pointer-events-none"
+          className="absolute left-1/2 w-3.5 h-3.5 rounded-full bg-white  ring-2 ring-black/30 -translate-x-1/2 -translate-y-1/2 pointer-events-none"
           style={{ top: `${knobRatio * 100}%` }}
         />
       </div>

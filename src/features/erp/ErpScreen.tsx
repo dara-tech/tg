@@ -685,7 +685,7 @@ function parseAnyDateMs(d?: string): number {
                 router.push('/tools');
               }
             }}
-            className="w-8 h-8 rounded-full bg-tg-bg-secondary hover:bg-tg-surface border border-tg-border/30 text-tg-text flex items-center justify-center active:scale-95 transition-all shadow-xs z-10"
+            className="w-8 h-8 rounded-full bg-tg-bg-secondary hover:bg-tg-surface border border-tg-border/30 text-tg-text flex items-center justify-center active:scale-95 transition-all  z-10"
             title="Back"
             aria-label="Back"
           >
@@ -703,7 +703,7 @@ function parseAnyDateMs(d?: string): number {
           <div className="flex items-center gap-1.5 z-10">
             <button
               onClick={() => setAddSheetOpen(true)}
-              className="w-8 h-8 rounded-full bg-tg-bg-secondary hover:bg-tg-surface border border-tg-border/30 text-tg-text flex items-center justify-center active:scale-95 transition-all shadow-xs"
+              className="w-8 h-8 rounded-full bg-tg-bg-secondary hover:bg-tg-surface border border-tg-border/30 text-tg-text flex items-center justify-center active:scale-95 transition-all "
               title="Add Transaction"
               aria-label="Add Transaction"
             >
@@ -716,7 +716,7 @@ function parseAnyDateMs(d?: string): number {
       {/* ── Scrollable Body Content ── */}
       <div className="flex-1 overflow-y-auto scrollbar-hide px-3 py-3 pb-24 space-y-3.5 w-full">
         {/* Balance Hero Card */}
-        <div className="bg-[#1C1C1E] rounded-3xl p-5 text-white shadow-sm border border-white/10 space-y-3">
+        <div className="bg-[#1C1C1E] rounded-3xl p-5 text-white  border border-white/10 space-y-3">
           <div className="flex items-center justify-between">
             <span className="text-[13px] font-semibold text-white/60">
               សមតុល្យសរុប
@@ -729,7 +729,7 @@ function parseAnyDateMs(d?: string): number {
                 className={clsx(
                   'px-3 py-1 rounded-full text-xs font-bold transition-all',
                   selectedCurrency === 'USD'
-                    ? 'bg-white text-black shadow-sm'
+                    ? 'bg-white text-black '
                     : 'text-white/60 hover:text-white'
                 )}
               >
@@ -740,7 +740,7 @@ function parseAnyDateMs(d?: string): number {
                 className={clsx(
                   'px-3 py-1 rounded-full text-xs font-bold transition-all',
                   selectedCurrency === 'KHR'
-                    ? 'bg-white text-black shadow-sm'
+                    ? 'bg-white text-black '
                     : 'text-white/60 hover:text-white'
                 )}
               >
@@ -817,7 +817,7 @@ function parseAnyDateMs(d?: string): number {
           <button
             type="button"
             onClick={() => setImportSheetOpen(true)}
-            className="flex items-center justify-center gap-1.5 py-3 px-2 rounded-2xl bg-tg-bg-secondary border border-tg-border/25 hover:bg-tg-surface active:scale-[0.98] transition-all text-tg-text shadow-2xs group"
+            className="flex items-center justify-center gap-1.5 py-3 px-2 rounded-2xl bg-tg-bg-secondary border border-tg-border/25 hover:bg-tg-surface active:scale-[0.98] transition-all text-tg-text  group"
           >
             <div className="w-6 h-6 rounded-lg bg-emerald-500/15 text-emerald-400 flex items-center justify-center shrink-0">
               <FileSpreadsheet className="w-3.5 h-3.5" />
@@ -828,7 +828,7 @@ function parseAnyDateMs(d?: string): number {
           <button
             type="button"
             onClick={() => setAddSheetOpen(true)}
-            className="flex items-center justify-center gap-1.5 py-3 px-2 rounded-2xl bg-tg-bg-secondary border border-tg-border/25 hover:bg-tg-surface active:scale-[0.98] transition-all text-tg-text shadow-2xs group"
+            className="flex items-center justify-center gap-1.5 py-3 px-2 rounded-2xl bg-tg-bg-secondary border border-tg-border/25 hover:bg-tg-surface active:scale-[0.98] transition-all text-tg-text  group"
           >
             <div className="w-6 h-6 rounded-lg bg-[#2481cc]/15 text-[#2481cc] flex items-center justify-center shrink-0">
               <Plus className="w-3.5 h-3.5 stroke-[2.5]" />
@@ -839,7 +839,7 @@ function parseAnyDateMs(d?: string): number {
           <button
             type="button"
             onClick={() => setCleanConfirmOpen(true)}
-            className="flex items-center justify-center gap-1.5 py-3 px-2 rounded-2xl bg-tg-bg-secondary border border-tg-border/25 hover:bg-rose-500/10 active:scale-[0.98] transition-all text-rose-400 shadow-2xs group"
+            className="flex items-center justify-center gap-1.5 py-3 px-2 rounded-2xl bg-tg-bg-secondary border border-tg-border/25 hover:bg-rose-500/10 active:scale-[0.98] transition-all text-rose-400  group"
           >
             <div className="w-6 h-6 rounded-lg bg-rose-500/15 text-rose-400 flex items-center justify-center shrink-0">
               <Trash2 className="w-3.5 h-3.5" />
@@ -891,7 +891,7 @@ function parseAnyDateMs(d?: string): number {
               className={clsx(
                 'px-3 py-1 rounded-full text-xs font-bold transition-all',
                 activeTab === 'all'
-                  ? 'bg-tg-text text-tg-bg shadow-xs'
+                  ? 'bg-tg-text text-tg-bg '
                   : 'text-tg-text-secondary hover:text-tg-text'
               )}
             >
@@ -902,7 +902,7 @@ function parseAnyDateMs(d?: string): number {
               className={clsx(
                 'px-3 py-1 rounded-full text-xs font-bold transition-all',
                 activeTab === 'credit'
-                  ? 'bg-emerald-500 text-white shadow-xs'
+                  ? 'bg-emerald-500 text-white '
                   : 'text-tg-text-secondary hover:text-tg-text'
               )}
             >
@@ -913,7 +913,7 @@ function parseAnyDateMs(d?: string): number {
               className={clsx(
                 'px-3 py-1 rounded-full text-xs font-bold transition-all',
                 activeTab === 'debit'
-                  ? 'bg-rose-500 text-white shadow-xs'
+                  ? 'bg-rose-500 text-white '
                   : 'text-tg-text-secondary hover:text-tg-text'
               )}
             >
@@ -928,7 +928,7 @@ function parseAnyDateMs(d?: string): number {
                 type="button"
                 onClick={() => setDateFilterSheetOpen(true)}
                 className={clsx(
-                  'relative w-7 h-7 rounded-full flex items-center justify-center transition-all border shadow-xs active:scale-95',
+                  'relative w-7 h-7 rounded-full flex items-center justify-center transition-all border  active:scale-95',
                   selectedDateFilter !== 'all'
                     ? 'bg-[#2481cc] text-white border-[#2481cc]'
                     : 'bg-tg-bg-secondary text-[#2481cc] hover:bg-tg-surface border-tg-border/25'
@@ -993,7 +993,7 @@ function parseAnyDateMs(d?: string): number {
               return (
                 <div
                   key={group.date}
-                  className="bg-tg-bg-secondary rounded-3xl border border-tg-border/25 overflow-hidden shadow-xs"
+                  className="bg-tg-bg-secondary rounded-3xl border border-tg-border/25 overflow-hidden "
                 >
                   {/* Bank Statement Group Date Header (like EPR) */}
                   <div className="px-4 py-2.5 bg-white/5 border-b border-tg-border/15 flex items-center justify-between text-xs">
@@ -1045,7 +1045,7 @@ function parseAnyDateMs(d?: string): number {
                           className="p-3.5 flex items-center justify-between gap-3.5 cursor-pointer hover:bg-white/5 active:bg-white/10 transition-colors group"
                         >
                           {/* Official Bank App Icon */}
-                          <div className="w-11 h-11 rounded-2xl overflow-hidden shrink-0 shadow-xs border border-white/10 bg-black/20 flex items-center justify-center">
+                          <div className="w-11 h-11 rounded-2xl overflow-hidden shrink-0  border border-white/10 bg-black/20 flex items-center justify-center">
                             {meta.logo ? (
                               <img
                                 src={meta.logo}
@@ -1123,7 +1123,7 @@ function parseAnyDateMs(d?: string): number {
             <div className="p-4 space-y-4">
               {/* Header: Logo + Big Amount */}
               <div className="flex flex-col items-center justify-center text-center py-2 space-y-2">
-                <div className="w-14 h-14 rounded-2xl bg-white p-2 shadow-xs border border-black/5 flex items-center justify-center">
+                <div className="w-14 h-14 rounded-2xl bg-white p-2  border border-black/5 flex items-center justify-center">
                   {meta.logo ? (
                     <img src={meta.logo} alt={meta.label} className="w-full h-full object-contain" />
                   ) : (
@@ -1372,7 +1372,7 @@ function parseAnyDateMs(d?: string): number {
           {/* Submit Button */}
           <button
             type="submit"
-            className="w-full py-3 rounded-xl bg-[#2481cc] hover:bg-[#2481cc]/90 text-white font-bold text-sm active:scale-98 transition-transform shadow-md flex items-center justify-center gap-2 mt-2"
+            className="w-full py-3 rounded-xl bg-[#2481cc] hover:bg-[#2481cc]/90 text-white font-bold text-sm active:scale-98 transition-transform  flex items-center justify-center gap-2 mt-2"
           >
             <Check className="w-4 h-4 stroke-[2.5]" />
             <span>រក្សាទុកប្រតិបត្តិការ</span>
@@ -1395,7 +1395,7 @@ function parseAnyDateMs(d?: string): number {
               className={clsx(
                 'py-1.5 rounded-lg text-xs font-bold transition-all flex items-center justify-center gap-1.5',
                 importTab === 'file'
-                  ? 'bg-tg-bg-secondary text-tg-text shadow-xs'
+                  ? 'bg-tg-bg-secondary text-tg-text '
                   : 'text-tg-text-hint hover:text-tg-text'
               )}
             >
@@ -1408,7 +1408,7 @@ function parseAnyDateMs(d?: string): number {
               className={clsx(
                 'py-1.5 rounded-lg text-xs font-bold transition-all flex items-center justify-center gap-1.5',
                 importTab === 'paste'
-                  ? 'bg-tg-bg-secondary text-tg-text shadow-xs'
+                  ? 'bg-tg-bg-secondary text-tg-text '
                   : 'text-tg-text-hint hover:text-tg-text'
               )}
             >
@@ -1438,7 +1438,7 @@ function parseAnyDateMs(d?: string): number {
                   </div>
                   <button
                     type="button"
-                    className="px-3.5 py-1.5 rounded-full bg-emerald-500 hover:bg-emerald-600 text-white font-bold text-xs shadow-xs inline-flex items-center gap-1.5 active:scale-95 transition-transform"
+                    className="px-3.5 py-1.5 rounded-full bg-emerald-500 hover:bg-emerald-600 text-white font-bold text-xs  inline-flex items-center gap-1.5 active:scale-95 transition-transform"
                   >
                     <span>Choose Excel File</span>
                   </button>
@@ -1610,7 +1610,7 @@ function parseAnyDateMs(d?: string): number {
                       className="p-2.5 rounded-xl bg-tg-bg border border-tg-border/25 flex items-center justify-between gap-3 text-xs"
                     >
                       <div className="flex items-center gap-2.5 min-w-0 flex-1">
-                        <div className="w-8 h-8 rounded-lg bg-white p-1 flex items-center justify-center shrink-0 shadow-2xs border border-black/5">
+                        <div className="w-8 h-8 rounded-lg bg-white p-1 flex items-center justify-center shrink-0  border border-black/5">
                           {m.logo ? (
                             <img src={m.logo} alt={m.label} className="w-full h-full object-contain" />
                           ) : (
@@ -1656,7 +1656,7 @@ function parseAnyDateMs(d?: string): number {
               <button
                 type="button"
                 onClick={handleConfirmImport}
-                className="w-full py-3 rounded-xl bg-emerald-500 hover:bg-emerald-600 text-white font-bold text-sm active:scale-98 transition-transform shadow-md flex items-center justify-center gap-2 mt-2"
+                className="w-full py-3 rounded-xl bg-emerald-500 hover:bg-emerald-600 text-white font-bold text-sm active:scale-98 transition-transform  flex items-center justify-center gap-2 mt-2"
               >
                 <Check className="w-4 h-4" />
                 <span>
@@ -1730,7 +1730,7 @@ function parseAnyDateMs(d?: string): number {
                   onClick={() => setDateFilterMode('day')}
                   className={`px-3.5 py-1.5 rounded-full text-xs font-bold transition-all ${
                     dateFilterMode === 'day'
-                      ? 'bg-[#2481cc] text-white shadow-sm'
+                      ? 'bg-[#2481cc] text-white '
                       : 'text-tg-hint hover:text-tg-text'
                   }`}
                 >
@@ -1741,7 +1741,7 @@ function parseAnyDateMs(d?: string): number {
                   onClick={() => setDateFilterMode('month')}
                   className={`px-3.5 py-1.5 rounded-full text-xs font-bold transition-all ${
                     dateFilterMode === 'month'
-                      ? 'bg-[#2481cc] text-white shadow-sm'
+                      ? 'bg-[#2481cc] text-white '
                       : 'text-tg-hint hover:text-tg-text'
                   }`}
                 >
@@ -1924,7 +1924,7 @@ function parseAnyDateMs(d?: string): number {
             <button
               type="button"
               onClick={handleCleanData}
-              className="py-3 px-4 rounded-full bg-rose-500 hover:bg-rose-600 text-white font-bold text-sm active:scale-98 transition-all shadow-md flex items-center justify-center gap-1.5"
+              className="py-3 px-4 rounded-full bg-rose-500 hover:bg-rose-600 text-white font-bold text-sm active:scale-98 transition-all  flex items-center justify-center gap-1.5"
             >
               <Trash2 className="w-4 h-4" />
               <span>សម្អាត</span>

@@ -171,7 +171,7 @@ export const YouTubeHeader = memo(function YouTubeHeader({
 
         {/* Autocomplete Suggestions Dropdown */}
         {showSuggestions && suggestions.length > 0 && (
-          <div className="absolute top-[48px] left-3.5 right-3.5 z-40 bg-tg-surface border border-tg-border/40 rounded-2xl shadow-2xl overflow-hidden py-1">
+          <div className="absolute top-[48px] left-3.5 right-3.5 z-40 bg-tg-surface border border-tg-border/40 rounded-2xl  overflow-hidden py-1">
             {suggestions.map((s, idx) => (
               <div
                 key={idx}
@@ -242,7 +242,7 @@ export const YouTubeHeader = memo(function YouTubeHeader({
         onClick={onLogoClick}
         className="flex items-center gap-1.5 cursor-pointer select-none active:opacity-85 transition-opacity"
       >
-        <div className="w-[30px] h-[21px] rounded-[6px] bg-[#FF0000] flex items-center justify-center shadow-xs shrink-0">
+        <div className="w-[30px] h-[21px] rounded-[6px] bg-[#FF0000] flex items-center justify-center  shrink-0">
           <svg viewBox="0 0 24 24" className="w-3.5 h-3.5 text-white fill-current translate-x-0.2">
             <path d="M8 5v14l11-7z" />
           </svg>

@@ -13,7 +13,6 @@ export function HorizonLevel({ tilt }: HorizonLevelProps) {
         style={{
           transform: `rotate(${angle}deg)`,
           backgroundColor: aligned ? 'rgba(255,69,58,0.95)' : 'rgba(255,255,255,0.75)',
-          boxShadow: '0 0 4px rgba(0,0,0,0.35)',
         }}
       >
         <span

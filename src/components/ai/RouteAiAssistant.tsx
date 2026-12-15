@@ -625,7 +625,7 @@ export function RouteAiAssistant() {
               <div ref={contentRef} className="flex flex-col space-y-3">
               {messages.length === 0 && (
                 <div className="h-full flex flex-col items-center justify-center text-center px-2 space-y-4">
-                  <div className="w-16 h-16 rounded-full overflow-hidden border border-tg-border/20 shadow-md">
+                  <div className="w-16 h-16 rounded-full overflow-hidden border border-tg-border/20 ">
                     <img src="/icons/ask-ai-clay.jpg" alt="Ask AI" className="w-full h-full object-cover scale-150" />
                   </div>
                   <div className="space-y-1">
@@ -805,7 +805,7 @@ export function RouteAiAssistant() {
               <button
                 type="button"
                 onClick={() => scrollToBottom('smooth')}
-                className="absolute bottom-3 right-4 z-20 flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-tg-surface/95 backdrop-blur-md border border-tg-border/25 shadow-lg text-xs font-medium text-tg-blue hover:bg-tg-surface active:scale-95 transition-all"
+                className="absolute bottom-3 right-4 z-20 flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-tg-surface/95 backdrop-blur-md border border-tg-border/25  text-xs font-medium text-tg-blue hover:bg-tg-surface active:scale-95 transition-all"
                 aria-label="Scroll to latest"
               >
                 <ArrowDown className="w-3.5 h-3.5" />

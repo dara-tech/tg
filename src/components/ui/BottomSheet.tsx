@@ -63,7 +63,7 @@ export function BottomSheet({
         className={clsx(
           'relative w-full bg-tg-bg-secondary border-t sm:border border-tg-border/40',
           'rounded-t-3xl sm:rounded-2xl',
-          'shadow-2xl z-10 overflow-hidden flex flex-col',
+          ' z-10 overflow-hidden flex flex-col',
           'animate-slide-up sm:animate-fade-in',
           'max-h-[92vh] sm:max-h-[85vh] safe-bottom sm:pb-0',
           maxWidth,

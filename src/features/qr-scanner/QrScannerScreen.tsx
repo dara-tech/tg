@@ -150,7 +150,11 @@ export default function QrScannerScreen() {
         {/* Viewfinder Overlay */}
         {!cameraError && !scannedValue && (
           <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none">
-            <div className="w-60 h-60 rounded-3xl border-2 border-white/30 relative shadow-[0_0_0_9999px_rgba(0,0,0,0.55)]">
+            <div className="w-60 h-60 rounded-3xl border-2 border-white/30 relative">
+              <div aria-hidden className="absolute bottom-[calc(100%+2px)] left-1/2 -translate-x-1/2 w-[100vmax] h-[100vmax] bg-black/55" />
+              <div aria-hidden className="absolute top-[calc(100%+2px)] left-1/2 -translate-x-1/2 w-[100vmax] h-[100vmax] bg-black/55" />
+              <div aria-hidden className="absolute right-[calc(100%+2px)] top-1/2 -translate-y-1/2 h-[100vmax] w-[100vmax] bg-black/55" />
+              <div aria-hidden className="absolute left-[calc(100%+2px)] top-1/2 -translate-y-1/2 h-[100vmax] w-[100vmax] bg-black/55" />
               <span className="absolute -top-0.5 -left-0.5 w-8 h-8 border-t-4 border-l-4 border-tg-blue rounded-tl-2xl" />
               <span className="absolute -top-0.5 -right-0.5 w-8 h-8 border-t-4 border-r-4 border-tg-blue rounded-tr-2xl" />
               <span className="absolute -bottom-0.5 -left-0.5 w-8 h-8 border-b-4 border-l-4 border-tg-blue rounded-bl-2xl" />

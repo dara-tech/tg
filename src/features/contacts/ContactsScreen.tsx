@@ -92,7 +92,7 @@ export default function ContactsScreen() {
               onClick={() => setFilter(f)}
               className={`px-3.5 py-1 rounded-full text-xs font-medium transition-colors ${
                 filter === f
-                  ? 'bg-tg-blue text-white shadow-sm'
+                  ? 'bg-tg-blue text-white '
                   : 'border border-tg-border/40 bg-tg-bg-secondary text-tg-text-secondary'
               }`}
             >

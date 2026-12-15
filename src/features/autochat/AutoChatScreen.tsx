@@ -153,7 +153,7 @@ function Toggle({
       }`}
     >
       <span
-        className="absolute top-[3px] left-[3px] w-[19px] h-[19px] rounded-full bg-white shadow-sm transition-transform"
+        className="absolute top-[3px] left-[3px] w-[19px] h-[19px] rounded-full bg-white  transition-transform"
         style={{ transform: checked ? 'translateX(17px)' : 'translateX(0)' }}
       />
     </button>
@@ -227,7 +227,7 @@ function ScheduleSheet({
         onClick={onClose}
         aria-hidden="true"
       />
-      <div className="relative w-full sm:max-w-md bg-tg-bg-secondary border-t sm:border border-tg-border/40 rounded-t-[28px] sm:rounded-3xl shadow-2xl z-10 overflow-hidden flex flex-col max-h-full sm:max-h-[88vh] animate-slide-up sm:animate-fade-in safe-bottom sm:pb-0">
+      <div className="relative w-full sm:max-w-md bg-tg-bg-secondary border-t sm:border border-tg-border/40 rounded-t-[28px] sm:rounded-3xl  z-10 overflow-hidden flex flex-col max-h-full sm:max-h-[88vh] animate-slide-up sm:animate-fade-in safe-bottom sm:pb-0">
         <div className="sm:hidden flex items-center justify-center pt-2.5 pb-1">
           <div className="w-10 h-1 rounded-full bg-tg-text-hint/30" />
         </div>
@@ -258,7 +258,7 @@ function ScheduleSheet({
             type="button"
             onClick={onPickTarget}
             aria-label="Pick a chat"
-            className="w-full bg-tg-surface rounded-2xl border border-tg-border/40 px-4 py-3 flex items-center gap-3 active:bg-tg-bg-secondary/80 transition-colors shadow-sm text-left"
+            className="w-full bg-tg-surface rounded-2xl border border-tg-border/40 px-4 py-3 flex items-center gap-3 active:bg-tg-bg-secondary/80 transition-colors  text-left"
           >
             {target ? (
               <TargetAvatar target={target} size="md" />
@@ -867,7 +867,7 @@ export default function AutoChatScreen() {
           <button
             type="button"
             onClick={openNew}
-            className="w-9 h-9 rounded-full bg-tg-blue text-white flex items-center justify-center active:scale-95 transition-transform shadow-sm"
+            className="w-9 h-9 rounded-full bg-tg-blue text-white flex items-center justify-center active:scale-95 transition-transform "
             aria-label="New message"
           >
             <Plus className="w-5 h-5" />
@@ -958,7 +958,7 @@ export default function AutoChatScreen() {
                     onClick={() => setFilter(f.id)}
                     className={`py-1.5 rounded-xl text-[11.5px] font-semibold transition-colors ${
                       active
-                        ? 'bg-tg-bg-secondary text-tg-text shadow-sm'
+                        ? 'bg-tg-bg-secondary text-tg-text '
                         : 'text-tg-text-secondary active:bg-tg-bg-secondary/60'
                     }`}
                   >

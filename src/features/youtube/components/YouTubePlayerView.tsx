@@ -239,7 +239,7 @@ export const YouTubePlayerView = memo(function YouTubePlayerView({
       className="flex-1 flex flex-col w-full"
     >
       {/* ── Top 16:9 Video Player ── */}
-      <div className="relative aspect-video w-full bg-black overflow-hidden shadow-lg border-b border-tg-border/20">
+      <div className="relative aspect-video w-full bg-black overflow-hidden  border-b border-tg-border/20">
         {/* Buffering / Loading Overlay */}
         {isVideoLoading && !isLockScreenAudio && (
           <PlayerLoadingOverlay
@@ -256,7 +256,7 @@ export const YouTubePlayerView = memo(function YouTubePlayerView({
               className="absolute inset-0 w-full h-full object-cover blur-2xl opacity-25 scale-110 pointer-events-none"
             />
             <div className="relative z-10 flex flex-col items-center max-w-sm px-4">
-              <div className="w-20 h-20 rounded-2xl overflow-hidden shadow-2xl border-2 border-amber-400/40 mb-3 relative group">
+              <div className="w-20 h-20 rounded-2xl overflow-hidden  border-2 border-amber-400/40 mb-3 relative group">
                 <img
                   src={currentVideo.thumbnail}
                   alt={currentVideo.title}
@@ -311,7 +311,7 @@ export const YouTubePlayerView = memo(function YouTubePlayerView({
         <div className="absolute top-2 left-2 right-2 flex items-center justify-between pointer-events-none z-10">
           <button
             onClick={onClosePlayer}
-            className="w-8 h-8 rounded-full bg-black/60 backdrop-blur-md flex items-center justify-center text-white/90 hover:text-white hover:bg-black/80 transition-all border border-white/10 pointer-events-auto shadow-md"
+            className="w-8 h-8 rounded-full bg-black/60 backdrop-blur-md flex items-center justify-center text-white/90 hover:text-white hover:bg-black/80 transition-all border border-white/10 pointer-events-auto "
             title="Minimize player"
             aria-label="Minimize"
           >
@@ -320,7 +320,7 @@ export const YouTubePlayerView = memo(function YouTubePlayerView({
 
           <button
             onClick={onClosePlayer}
-            className="w-8 h-8 rounded-full bg-black/60 backdrop-blur-md flex items-center justify-center text-white/90 hover:text-white hover:bg-black/80 transition-all border border-white/10 pointer-events-auto shadow-md"
+            className="w-8 h-8 rounded-full bg-black/60 backdrop-blur-md flex items-center justify-center text-white/90 hover:text-white hover:bg-black/80 transition-all border border-white/10 pointer-events-auto "
             title="Close player"
             aria-label="Close"
           >
@@ -360,13 +360,13 @@ export const YouTubePlayerView = memo(function YouTubePlayerView({
               <img
                 src={currentVideo.channelAvatar}
                 alt={currentVideo.channel}
-                className="w-10 h-10 rounded-full object-cover shrink-0 border border-tg-border/30 shadow-sm group-hover:opacity-90 transition-opacity bg-tg-surface"
+                className="w-10 h-10 rounded-full object-cover shrink-0 border border-tg-border/30  group-hover:opacity-90 transition-opacity bg-tg-surface"
                 onError={(e) => {
                   e.currentTarget.style.display = 'none';
                 }}
               />
             ) : (
-              <div className="w-10 h-10 rounded-full bg-gradient-to-tr from-rose-500 via-red-500 to-amber-500 text-white font-bold text-sm flex items-center justify-center shrink-0 shadow-sm border border-white/20">
+              <div className="w-10 h-10 rounded-full bg-gradient-to-tr from-rose-500 via-red-500 to-amber-500 text-white font-bold text-sm flex items-center justify-center shrink-0  border border-white/20">
                 {currentVideo.channel.charAt(0).toUpperCase()}
               </div>
             )}
@@ -382,7 +382,7 @@ export const YouTubePlayerView = memo(function YouTubePlayerView({
 
           <button
             onClick={onToggleFavorite}
-            className={`px-4 py-2 rounded-full text-xs font-bold transition-all shadow-sm active:scale-95 flex items-center gap-1.5 ${
+            className={`px-4 py-2 rounded-full text-xs font-bold transition-all  active:scale-95 flex items-center gap-1.5 ${
               isFavorite
                 ? 'bg-tg-surface border border-tg-border/40 text-tg-text hover:bg-tg-surface/80'
                 : 'bg-tg-text text-tg-bg hover:opacity-90'
@@ -405,9 +405,9 @@ export const YouTubePlayerView = memo(function YouTubePlayerView({
           {/* Lock Screen Background Audio Button */}
           <button
             onClick={toggleLockScreenMode}
-            className={`px-3.5 py-1.5 rounded-full border text-xs font-semibold flex items-center gap-1.5 active:scale-95 transition-all shrink-0 shadow-sm ${
+            className={`px-3.5 py-1.5 rounded-full border text-xs font-semibold flex items-center gap-1.5 active:scale-95 transition-all shrink-0  ${
               isLockScreenAudio
-                ? 'bg-amber-500/25 border-amber-400 text-amber-300 ring-2 ring-amber-500/30 shadow-amber-500/20'
+                ? 'bg-amber-500/25 border-amber-400 text-amber-300 ring-2 ring-amber-500/30 '
                 : 'bg-tg-surface border-tg-border/30 text-tg-text hover:bg-tg-surface/80'
             }`}
             title="Play Audio on Lock Screen"
@@ -418,7 +418,7 @@ export const YouTubePlayerView = memo(function YouTubePlayerView({
 
           <button
             onClick={() => setLiked(!liked)}
-            className={`px-3.5 py-1.5 rounded-full border text-xs font-medium flex items-center gap-1.5 active:scale-95 transition-transform shrink-0 shadow-sm ${
+            className={`px-3.5 py-1.5 rounded-full border text-xs font-medium flex items-center gap-1.5 active:scale-95 transition-transform shrink-0  ${
               liked
                 ? 'bg-tg-blue/15 border-tg-blue/30 text-tg-blue font-semibold'
                 : 'bg-tg-surface border-tg-border/30 text-tg-text hover:bg-tg-surface/80'
@@ -430,7 +430,7 @@ export const YouTubePlayerView = memo(function YouTubePlayerView({
 
           <button
             onClick={() => setShowShareModal(true)}
-            className="px-3.5 py-1.5 rounded-full bg-tg-surface border border-tg-border/30 text-tg-text text-xs font-medium flex items-center gap-1.5 hover:bg-tg-surface/80 active:scale-95 transition-transform shrink-0 shadow-sm"
+            className="px-3.5 py-1.5 rounded-full bg-tg-surface border border-tg-border/30 text-tg-text text-xs font-medium flex items-center gap-1.5 hover:bg-tg-surface/80 active:scale-95 transition-transform shrink-0 "
           >
             <Share2 className="w-3.5 h-3.5 text-tg-blue" />
             <span>Share</span>
@@ -438,7 +438,7 @@ export const YouTubePlayerView = memo(function YouTubePlayerView({
 
           <button
             onClick={onToggleFavorite}
-            className={`px-3.5 py-1.5 rounded-full border text-xs font-medium flex items-center gap-1.5 active:scale-95 transition-transform shrink-0 shadow-sm ${
+            className={`px-3.5 py-1.5 rounded-full border text-xs font-medium flex items-center gap-1.5 active:scale-95 transition-transform shrink-0  ${
               isFavorite
                 ? 'bg-rose-500/15 border-rose-500/30 text-rose-400 font-semibold'
                 : 'bg-tg-surface border-tg-border/30 text-tg-text hover:bg-tg-surface/80'
@@ -453,7 +453,7 @@ export const YouTubePlayerView = memo(function YouTubePlayerView({
           <button
             onClick={handleAiSummarize}
             disabled={isAiLoading}
-            className="px-3.5 py-1.5 rounded-full bg-tg-surface border border-tg-border/30 text-tg-text text-xs font-medium flex items-center gap-1.5 hover:bg-tg-surface/80 active:scale-95 transition-transform shrink-0 shadow-sm"
+            className="px-3.5 py-1.5 rounded-full bg-tg-surface border border-tg-border/30 text-tg-text text-xs font-medium flex items-center gap-1.5 hover:bg-tg-surface/80 active:scale-95 transition-transform shrink-0 "
           >
             {isAiLoading ? (
               <Loader2 className="w-3.5 h-3.5 animate-spin text-tg-blue" />
@@ -471,7 +471,7 @@ export const YouTubePlayerView = memo(function YouTubePlayerView({
 
           <button
             onClick={handleCopyLink}
-            className="px-3.5 py-1.5 rounded-full bg-tg-surface border border-tg-border/30 text-tg-text text-xs font-medium flex items-center gap-1.5 hover:bg-tg-surface/80 active:scale-95 transition-transform shrink-0 shadow-sm"
+            className="px-3.5 py-1.5 rounded-full bg-tg-surface border border-tg-border/30 text-tg-text text-xs font-medium flex items-center gap-1.5 hover:bg-tg-surface/80 active:scale-95 transition-transform shrink-0 "
           >
             {copied ? (
               <Check className="w-3.5 h-3.5 text-emerald-400" />
@@ -485,7 +485,7 @@ export const YouTubePlayerView = memo(function YouTubePlayerView({
             href={`https://www.youtube.com/watch?v=${currentVideo.id}`}
             target="_blank"
             rel="noreferrer"
-            className="px-3.5 py-1.5 rounded-full bg-tg-surface border border-tg-border/30 text-tg-text text-xs font-medium flex items-center gap-1.5 hover:bg-tg-surface/80 active:scale-95 transition-transform shrink-0 shadow-sm"
+            className="px-3.5 py-1.5 rounded-full bg-tg-surface border border-tg-border/30 text-tg-text text-xs font-medium flex items-center gap-1.5 hover:bg-tg-surface/80 active:scale-95 transition-transform shrink-0 "
           >
             <ExternalLink className="w-3.5 h-3.5 text-tg-text-hint" />
             <span>YouTube</span>
@@ -494,7 +494,7 @@ export const YouTubePlayerView = memo(function YouTubePlayerView({
 
         {/* AI Summary Box */}
         {aiSummary && (
-          <div className="p-3.5 rounded-2xl bg-tg-surface border border-tg-border/30 text-xs text-tg-text leading-relaxed whitespace-pre-line shadow-sm">
+          <div className="p-3.5 rounded-2xl bg-tg-surface border border-tg-border/30 text-xs text-tg-text leading-relaxed whitespace-pre-line ">
             <div className="flex items-center gap-1.5 mb-1.5 font-bold text-tg-blue">
               <FileText className="w-3.5 h-3.5" />
               Video Summary
@@ -554,10 +554,10 @@ export const YouTubePlayerView = memo(function YouTubePlayerView({
             <div
               key={nextVid.id}
               onClick={() => onPlayNextVideo(nextVid)}
-              className="flex gap-3 cursor-pointer group p-2 rounded-2xl hover:bg-tg-surface/75 active:scale-[0.99] transition-all border border-transparent hover:border-tg-border/20 shadow-none hover:shadow-sm"
+              className="flex gap-3 cursor-pointer group p-2 rounded-2xl hover:bg-tg-surface/75 active:scale-[0.99] transition-all border border-transparent hover:border-tg-border/20  "
             >
               {/* Thumbnail */}
-              <div className="relative aspect-video w-36 rounded-xl overflow-hidden bg-black shrink-0 border border-tg-border/20 shadow-sm">
+              <div className="relative aspect-video w-36 rounded-xl overflow-hidden bg-black shrink-0 border border-tg-border/20 ">
                 <img
                   src={nextVid.thumbnail}
                   alt={nextVid.title}
@@ -573,7 +573,7 @@ export const YouTubePlayerView = memo(function YouTubePlayerView({
                 />
                 <div className="absolute inset-0 bg-gradient-to-t from-black/40 via-transparent to-transparent pointer-events-none" />
                 {nextVid.duration && (
-                  <span className="absolute bottom-1.5 right-1.5 px-1.5 py-0.5 rounded text-[10px] font-bold bg-black/85 backdrop-blur-md text-white shadow">
+                  <span className="absolute bottom-1.5 right-1.5 px-1.5 py-0.5 rounded text-[10px] font-bold bg-black/85 backdrop-blur-md text-white ">
                     {nextVid.duration}
                   </span>
                 )}

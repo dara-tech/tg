@@ -47,7 +47,7 @@ export class ErrorBoundary extends Component<Props, State> {
           </p>
           <button
             onClick={this.handleReset}
-            className="flex items-center gap-2 px-4 py-2 rounded-xl bg-tg-blue text-white text-xs font-semibold shadow-sm active:scale-95 transition-transform"
+            className="flex items-center gap-2 px-4 py-2 rounded-xl bg-tg-blue text-white text-xs font-semibold  active:scale-95 transition-transform"
           >
             <RefreshCw className="w-3.5 h-3.5" />
             <span>Reload Chat</span>

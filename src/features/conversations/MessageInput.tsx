@@ -310,7 +310,7 @@ export function MessageInput({
                     className={clsx(
                       'shrink-0 px-2.5 py-1 rounded-full text-[11px] font-medium transition-all active:scale-95',
                       active
-                        ? 'bg-tg-blue text-white shadow-sm'
+                        ? 'bg-tg-blue text-white '
                         : 'bg-tg-surface border border-tg-border text-tg-text-secondary hover:text-tg-text hover:border-tg-blue/40'
                     )}
                   >
@@ -338,7 +338,7 @@ export function MessageInput({
 
           {/* Result Card */}
           {!aiLoading && enhancedResult && (
-            <div className="p-2.5 bg-tg-surface border border-tg-blue/30 rounded-xl space-y-2 shadow-sm animate-fade-in">
+            <div className="p-2.5 bg-tg-surface border border-tg-blue/30 rounded-xl space-y-2  animate-fade-in">
               <div className="flex items-start justify-between gap-2">
                 <p className="text-sm text-tg-text font-normal leading-relaxed break-words flex-1">
                   {enhancedResult}
@@ -355,7 +355,7 @@ export function MessageInput({
               <div className="flex items-center gap-1.5 pt-1 border-t border-tg-border/50">
                 <button
                   onClick={handleApplyEnhanced}
-                  className="flex-1 py-1.5 px-3 rounded-lg bg-tg-blue text-white text-xs font-semibold hover:bg-tg-blue-dark active:scale-95 transition-all flex items-center justify-center gap-1.5 shadow-sm"
+                  className="flex-1 py-1.5 px-3 rounded-lg bg-tg-blue text-white text-xs font-semibold hover:bg-tg-blue-dark active:scale-95 transition-all flex items-center justify-center gap-1.5 "
                 >
                   <Check className="w-3.5 h-3.5" />
                   <span>Replace</span>
@@ -409,7 +409,7 @@ export function MessageInput({
               </button>
               <button
                 onClick={() => stopRecording(true)}
-                className="w-9 h-9 rounded-full bg-tg-blue flex items-center justify-center text-white shadow-sm active:scale-95"
+                className="w-9 h-9 rounded-full bg-tg-blue flex items-center justify-center text-white  active:scale-95"
               >
                 <Send className="w-4 h-4" />
               </button>
@@ -494,7 +494,7 @@ export function MessageInput({
                 onMouseDown={(e) => e.preventDefault()}
                 onPointerDown={(e) => e.preventDefault()}
                 onClick={handleSend}
-                className="w-9 h-9 rounded-full bg-tg-blue text-white shadow-sm flex items-center justify-center shrink-0 active:scale-95 transition-transform mb-0.5"
+                className="w-9 h-9 rounded-full bg-tg-blue text-white  flex items-center justify-center shrink-0 active:scale-95 transition-transform mb-0.5"
                 aria-label="Send"
               >
                 <Send className="w-4 h-4 text-white" />

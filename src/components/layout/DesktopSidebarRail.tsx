@@ -23,9 +23,9 @@ export function DesktopSidebarRail() {
 
   const asideClass =
     navStyle === 'pill'
-      ? 'hidden md:flex flex-col items-center w-16 shrink-0 my-3 ml-2 rounded-[28px] border border-tg-border/25 bg-tg-bg-secondary shadow-sm py-3 gap-2 z-30'
+      ? 'hidden md:flex flex-col items-center w-16 shrink-0 my-3 ml-2 rounded-[28px] border border-tg-border/25 bg-tg-bg-secondary  py-3 gap-2 z-30'
       : navStyle === 'card'
-      ? 'hidden md:flex flex-col items-center w-16 shrink-0 my-3 ml-2 rounded-2xl border border-tg-border/25 bg-tg-bg-secondary shadow-sm py-3 gap-2 z-30'
+      ? 'hidden md:flex flex-col items-center w-16 shrink-0 my-3 ml-2 rounded-2xl border border-tg-border/25 bg-tg-bg-secondary  py-3 gap-2 z-30'
       : navStyle === 'classic'
       ? 'hidden md:flex flex-col items-center w-16 shrink-0 border-r border-tg-border/25 bg-tg-bg-secondary py-4 gap-2 z-30'
       : 'hidden md:flex flex-col items-center w-16 shrink-0 border-r border-tg-border/15 bg-tg-bg py-4 gap-2 z-30';
@@ -42,9 +42,9 @@ export function DesktopSidebarRail() {
           'text-tg-text-secondary hover:bg-tg-surface hover:text-tg-text rounded-2xl';
         if (active) {
           if (navStyle === 'pill') {
-            itemClass = 'bg-tg-blue text-white shadow-sm rounded-full';
+            itemClass = 'bg-tg-blue text-white  rounded-full';
           } else if (navStyle === 'card') {
-            itemClass = 'bg-tg-blue text-white shadow-sm rounded-xl';
+            itemClass = 'bg-tg-blue text-white  rounded-xl';
           } else if (navStyle === 'classic') {
             itemClass = 'text-tg-blue bg-tg-blue/10 rounded-xl';
           } else {

@@ -29,7 +29,7 @@ export const DailymotionCategoryTabs = memo(function DailymotionCategoryTabs({
             onClick={() => onSelectCategory(cat.id)}
             className={`px-3.5 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap transition-colors shrink-0 ${
               active
-                ? 'bg-tg-text text-tg-bg shadow-xs'
+                ? 'bg-tg-text text-tg-bg '
                 : 'bg-tg-surface text-tg-text border border-tg-border/30 hover:bg-tg-surface/80 active:scale-95'
             }`}
           >

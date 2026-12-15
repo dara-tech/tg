@@ -465,7 +465,7 @@ function PeoplePicker({
         onClick={onClose}
         aria-hidden="true"
       />
-      <div className="relative w-full sm:max-w-md bg-tg-bg-secondary border-t sm:border border-tg-border/40 rounded-t-[28px] sm:rounded-3xl shadow-2xl z-10 overflow-hidden flex flex-col max-h-full sm:max-h-[85vh] animate-slide-up sm:animate-fade-in safe-bottom sm:pb-0">
+      <div className="relative w-full sm:max-w-md bg-tg-bg-secondary border-t sm:border border-tg-border/40 rounded-t-[28px] sm:rounded-3xl  z-10 overflow-hidden flex flex-col max-h-full sm:max-h-[85vh] animate-slide-up sm:animate-fade-in safe-bottom sm:pb-0">
         <div className="sm:hidden flex items-center justify-center pt-2.5 pb-1">
           <div className="w-10 h-1 rounded-full bg-tg-text-hint/30" />
         </div>
@@ -667,7 +667,7 @@ function EditGoalSheet({
         onClick={onClose}
         aria-hidden="true"
       />
-      <div className="relative w-full sm:max-w-md bg-tg-bg-secondary border-t sm:border border-tg-border/40 rounded-t-[28px] sm:rounded-3xl shadow-2xl z-10 overflow-hidden flex flex-col max-h-full sm:max-h-[85vh] animate-slide-up sm:animate-fade-in safe-bottom sm:pb-0">
+      <div className="relative w-full sm:max-w-md bg-tg-bg-secondary border-t sm:border border-tg-border/40 rounded-t-[28px] sm:rounded-3xl  z-10 overflow-hidden flex flex-col max-h-full sm:max-h-[85vh] animate-slide-up sm:animate-fade-in safe-bottom sm:pb-0">
         <div className="sm:hidden flex items-center justify-center pt-2.5 pb-1">
           <div className="w-10 h-1 rounded-full bg-tg-text-hint/30" />
         </div>
@@ -814,7 +814,7 @@ function EditGoalSheet({
 const SHEET_WRAP_CLASS =
   'fixed inset-0 z-50 flex flex-col justify-end sm:justify-center sm:items-center pt-[max(env(safe-area-inset-top),10px)] sm:pt-4 px-0 sm:px-4';
 const SHEET_PANEL_CLASS =
-  'relative w-full sm:max-w-md bg-tg-bg-secondary border-t sm:border border-tg-border/40 rounded-t-[28px] sm:rounded-3xl shadow-2xl z-10 overflow-hidden flex flex-col max-h-full sm:max-h-[85vh] animate-slide-up sm:animate-fade-in safe-bottom sm:pb-0';
+  'relative w-full sm:max-w-md bg-tg-bg-secondary border-t sm:border border-tg-border/40 rounded-t-[28px] sm:rounded-3xl  z-10 overflow-hidden flex flex-col max-h-full sm:max-h-[85vh] animate-slide-up sm:animate-fade-in safe-bottom sm:pb-0';
 
 function SheetBackdrop({ onClose }: { onClose: () => void }) {
   return (
@@ -929,7 +929,7 @@ function AiPlanSheet({
                 }}
                 className={`py-1.5 rounded-lg text-xs font-semibold transition-colors ${
                   granularity === g
-                    ? 'bg-tg-surface text-tg-text shadow-sm'
+                    ? 'bg-tg-surface text-tg-text '
                     : 'text-tg-text-secondary active:opacity-70'
                 }`}
               >
@@ -1751,7 +1751,7 @@ export default function PlannerScreen() {
                 resetCreateForm();
                 setCreating(true);
               }}
-              className="w-10 h-10 rounded-full bg-tg-blue text-white flex items-center justify-center active:scale-95 transition-transform shadow-sm shrink-0"
+              className="w-10 h-10 rounded-full bg-tg-blue text-white flex items-center justify-center active:scale-95 transition-transform  shrink-0"
               aria-label="New goal"
             >
               <Plus className="w-5 h-5" />
@@ -1763,7 +1763,7 @@ export default function PlannerScreen() {
       <div className="flex-1 overflow-y-auto scrollbar-hide">
         {creating ? (
           <div className="max-w-md mx-auto w-full px-4 py-4 space-y-3">
-            <div className="bg-tg-surface rounded-2xl border border-tg-border/40 overflow-hidden divide-y divide-tg-border/30 shadow-sm">
+            <div className="bg-tg-surface rounded-2xl border border-tg-border/40 overflow-hidden divide-y divide-tg-border/30 ">
               <div className="px-4 py-3">
                 <input
                   type="text"
@@ -1819,7 +1819,7 @@ export default function PlannerScreen() {
             <button
               type="button"
               onClick={() => setPickerOpen(true)}
-              className="w-full bg-tg-surface rounded-2xl border border-tg-border/40 px-4 py-3 flex items-center gap-3 active:bg-tg-bg-secondary/80 transition-colors shadow-sm text-left"
+              className="w-full bg-tg-surface rounded-2xl border border-tg-border/40 px-4 py-3 flex items-center gap-3 active:bg-tg-bg-secondary/80 transition-colors  text-left"
             >
               <div className="w-8 h-8 rounded-full bg-tg-blue/10 text-tg-blue flex items-center justify-center shrink-0">
                 <Users className="w-4 h-4" />
@@ -2383,7 +2383,7 @@ export default function PlannerScreen() {
             onClick={() => setDetailMenuOpen(false)}
             aria-hidden="true"
           />
-          <div className="relative w-full sm:max-w-sm bg-tg-bg-secondary border-t sm:border border-tg-border/40 rounded-t-[28px] sm:rounded-3xl shadow-2xl z-10 overflow-hidden animate-slide-up sm:animate-fade-in safe-bottom sm:pb-2">
+          <div className="relative w-full sm:max-w-sm bg-tg-bg-secondary border-t sm:border border-tg-border/40 rounded-t-[28px] sm:rounded-3xl  z-10 overflow-hidden animate-slide-up sm:animate-fade-in safe-bottom sm:pb-2">
             <div className="sm:hidden flex items-center justify-center pt-2.5 pb-1">
               <div className="w-10 h-1 rounded-full bg-tg-text-hint/30" />
             </div>

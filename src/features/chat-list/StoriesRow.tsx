@@ -378,7 +378,7 @@ export function StoriesRow({
           {/* Center text for text-only stories or bottom caption */}
           {!mediaUrl ? (
             <div className="relative z-20 text-center px-4 pointer-events-none">
-              <p className="text-white text-2xl font-bold drop-shadow whitespace-pre-wrap break-words">
+              <p className="text-white text-2xl font-bold  whitespace-pre-wrap break-words">
                 {active.text}
               </p>
             </div>

@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect } from 'react';
+import { Suspense, useEffect } from 'react';
 import { Routes, Route, Navigate, useParams, useNavigate, useLocation } from 'react-router-dom';
 import { Providers } from './app/providers';
 import { KeepAliveTabs } from './components/layout/KeepAliveTabs';
@@ -16,43 +16,45 @@ import { generateDynamicVoiceAlert } from './services/voiceAlert.service';
 import HomePage from './app/page';
 import ChatListScreen from './features/chat-list/ChatListScreen';
 import AuthScreen from './features/authentication/AuthScreen';
-import ConversationScreen from './features/conversations/ConversationScreen';
 import { ErrorBoundary } from './components/ui/ErrorBoundary';
-import { RouteAiAssistant } from './components/ai/RouteAiAssistant';
 import { DesktopChatSplit } from './components/layout/DesktopChatSplit';
 import { DesktopSidebarRail } from './components/layout/DesktopSidebarRail';
 import { useIsDesktop } from './hooks/useIsDesktop';
 import { pullFromCloud, pushToCloud } from './services/cloudSync.service';
-import NchadsContactsScreen from './features/nchads/NchadsContactsScreen';
-const PreartScreen = lazy(() => import('./features/preart/PreartScreen'));
-
-import ToolsScreen from './features/tools/ToolsScreen';
-import AiScreen from './features/ai/AiScreen';
-import CalendarScreen from './features/calendar/CalendarScreen';
-import PlannerScreen from './features/planner/PlannerScreen';
-import AutoChatScreen from './features/autochat/AutoChatScreen';
 import { AutoChatRunner } from './features/autochat/AutoChatRunner';
-import SettingsScreen from './features/settings/SettingsScreen';
-const ProfileScreen = lazy(() => import('./features/profile/ProfileScreen'));
-const QrScannerScreen = lazy(() => import('./features/qr-scanner/QrScannerScreen'));
-const SearchScreen = lazy(() => import('./features/search/SearchScreen'));
-import ErpScreen from './features/erp/ErpScreen';
-import AntigravityRemoteScreen from './features/antigravity/AntigravityRemoteScreen';
-import YouTubeScreen from './features/youtube/YouTubeScreen';
-import DailymotionScreen from './features/dailymotion/DailymotionScreen';
-import StoreScreen from './features/store/StoreScreen';
-import MissionsScreen from './features/missions/MissionsScreen';
-import TodayScreen from './features/today/TodayScreen';
-import VoiceTranscribeScreen from './features/transcribe/VoiceTranscribeScreen';
-import PhotographyScreen from './features/photography/PhotographyScreen';
-import PhotosScreen from './features/photography/PhotosScreen';
-import DriveScreen from './features/drive/DriveScreen';
-import MusicScreen from './features/music/MusicScreen';
-import HabitSavingScreen from './features/habits/HabitSavingScreen';
-import NotesScreen from './features/notes/NotesScreen';
-import BookHubScreen from './features/books/BookHubScreen';
-import MonthlySpendingScreen from './features/spending/MonthlySpendingScreen';
 import { GlobalYouTubePlayer } from './components/youtube/GlobalYouTubePlayer';
+import { prefetchRouteChunks } from './app/lazyRoutes';
+import {
+  PreartScreen,
+  ProfileScreen,
+  QrScannerScreen,
+  SearchScreen,
+  NchadsContactsScreen,
+  ToolsScreen,
+  AiScreen,
+  CalendarScreen,
+  PlannerScreen,
+  AutoChatScreen,
+  SettingsScreen,
+  ErpScreen,
+  AntigravityRemoteScreen,
+  YouTubeScreen,
+  DailymotionScreen,
+  StoreScreen,
+  MissionsScreen,
+  TodayScreen,
+  VoiceTranscribeScreen,
+  PhotographyScreen,
+  PhotosScreen,
+  DriveScreen,
+  MusicScreen,
+  HabitSavingScreen,
+  NotesScreen,
+  BookHubScreen,
+  MonthlySpendingScreen,
+  RouteAiAssistant,
+  ConversationScreen,
+} from './app/lazyRoutes';
 
 function RouteLoadingFallback() {
   return (
@@ -93,6 +95,11 @@ export default function App() {
   const location = useLocation();
   const isAuthorized = useAuthStore((s) => s.isAuthorized);
   const isDesktop = useIsDesktop();
+
+  // Warm secondary route chunks once the shell is interactive.
+  useEffect(() => {
+    prefetchRouteChunks();
+  }, []);
 
   // A revoked Telegram session must land on sign-in, not a stale cached chat list.
   useEffect(() => {

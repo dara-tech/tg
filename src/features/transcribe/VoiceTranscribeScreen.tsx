@@ -354,7 +354,7 @@ export default function VoiceTranscribeScreen() {
           {/* Left: Back button - circular, icon-only, theme-colored */}
           <button
             onClick={() => router.back()}
-            className="w-8 h-8 rounded-full bg-tg-bg-secondary hover:bg-tg-surface border border-tg-border/30 text-tg-text flex items-center justify-center active:scale-95 transition-all shadow-xs z-10"
+            className="w-8 h-8 rounded-full bg-tg-bg-secondary hover:bg-tg-surface border border-tg-border/30 text-tg-text flex items-center justify-center active:scale-95 transition-all  z-10"
             title="Back"
             aria-label="Back"
           >
@@ -382,13 +382,13 @@ export default function VoiceTranscribeScreen() {
           <div className="flex items-center gap-1.5 z-10">
             <button
               onClick={() => setHistoryDrawerOpen(true)}
-              className="w-8 h-8 rounded-full bg-tg-bg-secondary hover:bg-tg-surface border border-tg-border/30 text-tg-text flex items-center justify-center active:scale-95 transition-all shadow-xs relative"
+              className="w-8 h-8 rounded-full bg-tg-bg-secondary hover:bg-tg-surface border border-tg-border/30 text-tg-text flex items-center justify-center active:scale-95 transition-all  relative"
               title="Saved History"
               aria-label="Saved History"
             >
               <Clock className="w-4 h-4" />
               {history.length > 0 && (
-                <span className="absolute -top-0.5 -right-0.5 w-3.5 h-3.5 rounded-full bg-blue-600 text-white text-[8px] font-bold flex items-center justify-center shadow-xs">
+                <span className="absolute -top-0.5 -right-0.5 w-3.5 h-3.5 rounded-full bg-blue-600 text-white text-[8px] font-bold flex items-center justify-center ">
                   {history.length}
                 </span>
               )}
@@ -404,7 +404,7 @@ export default function VoiceTranscribeScreen() {
             onClick={() => setActiveTab('record')}
             className={`flex-1 py-1.5 rounded-xl text-xs font-bold transition-all flex items-center justify-center gap-1.5 ${
               activeTab === 'record'
-                ? 'bg-tg-surface text-tg-text shadow-xs'
+                ? 'bg-tg-surface text-tg-text '
                 : 'text-tg-text-secondary hover:text-tg-text'
             }`}
           >
@@ -415,7 +415,7 @@ export default function VoiceTranscribeScreen() {
             onClick={() => setActiveTab('upload')}
             className={`flex-1 py-1.5 rounded-xl text-xs font-bold transition-all flex items-center justify-center gap-1.5 ${
               activeTab === 'upload'
-                ? 'bg-tg-surface text-tg-text shadow-xs'
+                ? 'bg-tg-surface text-tg-text '
                 : 'text-tg-text-secondary hover:text-tg-text'
             }`}
           >
@@ -432,7 +432,7 @@ export default function VoiceTranscribeScreen() {
         {/* ========================================================================= */}
         {activeTab === 'record' ? (
           /* Live Record Card */
-          <div className="p-5 rounded-3xl bg-tg-bg-secondary border border-tg-border/30 flex flex-col items-center justify-center text-center shadow-xs space-y-4">
+          <div className="p-5 rounded-3xl bg-tg-bg-secondary border border-tg-border/30 flex flex-col items-center justify-center text-center  space-y-4">
             {/* Live Frequency Waveform Visualizer */}
             <div className="w-full h-14 flex items-center justify-center gap-1 px-4">
               {waveLevels.map((lvl, i) => (
@@ -472,7 +472,7 @@ export default function VoiceTranscribeScreen() {
               {!isRecording ? (
                 <button
                   onClick={startRecording}
-                  className="px-6 py-3 rounded-full bg-blue-600 hover:bg-blue-700 active:scale-95 text-white font-bold text-xs flex items-center gap-2 shadow-xs transition-all"
+                  className="px-6 py-3 rounded-full bg-blue-600 hover:bg-blue-700 active:scale-95 text-white font-bold text-xs flex items-center gap-2  transition-all"
                 >
                   <Mic className="w-4 h-4" />
                   <span>Start Recording</span>
@@ -480,7 +480,7 @@ export default function VoiceTranscribeScreen() {
               ) : (
                 <button
                   onClick={stopRecording}
-                  className="px-6 py-3 rounded-full bg-rose-600 hover:bg-rose-700 active:scale-95 text-white font-bold text-xs flex items-center gap-2 shadow-sm transition-all"
+                  className="px-6 py-3 rounded-full bg-rose-600 hover:bg-rose-700 active:scale-95 text-white font-bold text-xs flex items-center gap-2  transition-all"
                 >
                   <Square className="w-3.5 h-3.5 fill-white" />
                   <span>Stop Recording</span>
@@ -502,7 +502,7 @@ export default function VoiceTranscribeScreen() {
                   <div className="flex items-center gap-2.5">
                     <button
                       onClick={togglePlayAudio}
-                      className="w-9 h-9 rounded-full bg-blue-600 text-white flex items-center justify-center active:scale-95 shadow-xs"
+                      className="w-9 h-9 rounded-full bg-blue-600 text-white flex items-center justify-center active:scale-95 "
                     >
                       {isPlayingAudio ? (
                         <Pause className="w-4 h-4 fill-white" />
@@ -529,7 +529,7 @@ export default function VoiceTranscribeScreen() {
                 <button
                   onClick={() => handleTranscribeAudio()}
                   disabled={isProcessing}
-                  className="w-full py-3.5 rounded-2xl bg-blue-600 hover:opacity-90 active:scale-[0.99] text-white font-bold text-xs flex items-center justify-center gap-2 shadow-xs transition-all disabled:opacity-50"
+                  className="w-full py-3.5 rounded-2xl bg-blue-600 hover:opacity-90 active:scale-[0.99] text-white font-bold text-xs flex items-center justify-center gap-2  transition-all disabled:opacity-50"
                 >
                   {isProcessing ? (
                     <>
@@ -560,7 +560,7 @@ export default function VoiceTranscribeScreen() {
                 onChange={handleFileChange}
                 className="hidden"
               />
-              <div className="w-14 h-14 rounded-2xl bg-tg-surface border border-tg-border/30 flex items-center justify-center p-2 mb-2.5 group-hover:scale-105 transition-transform shadow-xs">
+              <div className="w-14 h-14 rounded-2xl bg-tg-surface border border-tg-border/30 flex items-center justify-center p-2 mb-2.5 group-hover:scale-105 transition-transform ">
                 <img
                   src="/icons/voice-transcribe.png"
                   alt="Voice Transcribe"
@@ -584,7 +584,7 @@ export default function VoiceTranscribeScreen() {
               <button
                 onClick={() => handleTranscribeAudio()}
                 disabled={isProcessing}
-                className="w-full py-3.5 rounded-2xl bg-blue-600 hover:opacity-90 active:scale-[0.99] text-white font-bold text-xs flex items-center justify-center gap-2 shadow-xs transition-all disabled:opacity-50"
+                className="w-full py-3.5 rounded-2xl bg-blue-600 hover:opacity-90 active:scale-[0.99] text-white font-bold text-xs flex items-center justify-center gap-2  transition-all disabled:opacity-50"
               >
                 {isProcessing ? (
                   <>
@@ -651,7 +651,7 @@ export default function VoiceTranscribeScreen() {
               </span>
               <button
                 onClick={handleCopyFormatted}
-                className="px-2.5 py-1 rounded-xl bg-tg-bg-secondary hover:bg-tg-surface border border-tg-border/30 text-tg-text text-[11px] font-semibold flex items-center gap-1 active:scale-95 transition-all shadow-xs"
+                className="px-2.5 py-1 rounded-xl bg-tg-bg-secondary hover:bg-tg-surface border border-tg-border/30 text-tg-text text-[11px] font-semibold flex items-center gap-1 active:scale-95 transition-all "
               >
                 <Copy className="w-3 h-3 text-blue-500" />
                 <span>Copy All</span>
@@ -659,7 +659,7 @@ export default function VoiceTranscribeScreen() {
             </div>
 
             {/* 1. Executive Brief */}
-            <div className="p-4 rounded-3xl bg-tg-bg-secondary border border-tg-border/30 space-y-1.5 shadow-xs">
+            <div className="p-4 rounded-3xl bg-tg-bg-secondary border border-tg-border/30 space-y-1.5 ">
               <span className="text-xs font-bold text-tg-text flex items-center gap-1.5">
                 <span>📌 Executive Brief (សេចក្តីសង្ខេប)</span>
               </span>
@@ -670,7 +670,7 @@ export default function VoiceTranscribeScreen() {
 
             {/* 2. Interactive Action Items Checklist */}
             {currentResult.actionItems?.length > 0 && (
-              <div className="p-4 rounded-3xl bg-tg-bg-secondary border border-tg-border/30 space-y-2 shadow-xs">
+              <div className="p-4 rounded-3xl bg-tg-bg-secondary border border-tg-border/30 space-y-2 ">
                 <div className="flex items-center justify-between">
                   <span className="text-xs font-bold text-tg-text">
                     ✅ Action Items (កិច្ចការត្រូវធ្វើ)
@@ -711,7 +711,7 @@ export default function VoiceTranscribeScreen() {
 
             {/* 3. Key Mentions */}
             {currentResult.keyDetails?.length > 0 && (
-              <div className="p-4 rounded-3xl bg-tg-bg-secondary border border-tg-border/30 space-y-2 shadow-xs">
+              <div className="p-4 rounded-3xl bg-tg-bg-secondary border border-tg-border/30 space-y-2 ">
                 <span className="text-xs font-bold text-tg-text">
                   💡 Key Details (តួលេខ & កាលបរិច្ឆេទ)
                 </span>
@@ -729,7 +729,7 @@ export default function VoiceTranscribeScreen() {
             )}
 
             {/* 4. Full Transcript Box */}
-            <div className="p-4 rounded-3xl bg-tg-bg-secondary border border-tg-border/30 space-y-2 shadow-xs">
+            <div className="p-4 rounded-3xl bg-tg-bg-secondary border border-tg-border/30 space-y-2 ">
               <div className="flex items-center justify-between">
                 <span className="text-xs font-bold text-tg-text">📝 Full Transcript (អត្ថបទដើម)</span>
                 <button
@@ -751,7 +751,7 @@ export default function VoiceTranscribeScreen() {
             {/* Primary Action: Send to Telegram */}
             <button
               onClick={handleCopyFormatted}
-              className="w-full py-3.5 rounded-2xl bg-blue-600 hover:opacity-90 active:scale-[0.99] text-white font-bold text-xs flex items-center justify-center gap-2 shadow-xs transition-all"
+              className="w-full py-3.5 rounded-2xl bg-blue-600 hover:opacity-90 active:scale-[0.99] text-white font-bold text-xs flex items-center justify-center gap-2  transition-all"
             >
               <Send className="w-4 h-4" />
               <span>Copy Formatted Note for Telegram Chat</span>
@@ -765,7 +765,7 @@ export default function VoiceTranscribeScreen() {
       {/* ========================================================================= */}
       {historyDrawerOpen && (
         <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4 animate-fadeIn">
-          <div className="bg-tg-bg rounded-t-3xl sm:rounded-3xl border border-tg-border/30 w-full max-w-lg overflow-hidden shadow-2xl safe-bottom max-h-[85vh] flex flex-col">
+          <div className="bg-tg-bg rounded-t-3xl sm:rounded-3xl border border-tg-border/30 w-full max-w-lg overflow-hidden  safe-bottom max-h-[85vh] flex flex-col">
             {/* Drawer Header */}
             <div className="px-4 py-3 border-b border-tg-border/20 flex items-center justify-between">
               <h3 className="text-[15px] font-bold text-tg-text">Saved Transcripts</h3>

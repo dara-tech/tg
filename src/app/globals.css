@@ -515,7 +515,6 @@ body:has([data-camera-screen]),
 [data-theme='manga'] [class*="safe-top"] {
   border-bottom: none !important;
   border-bottom-width: 0 !important;
-  box-shadow: none !important;
 }
 
 /* Bottom Navigation Bar in Manga mode: seamless border-free top */
@@ -524,14 +523,12 @@ body:has([data-camera-screen]),
 [data-theme='manga'] nav[class*="border-t"] {
   border-top: none !important;
   border-top-width: 0 !important;
-  box-shadow: none !important;
 }
 
 /* Card outlines stay clean, soft and refined (native iOS / Telegram feel) */
 [data-theme='manga'] .rounded-2xl.border,
 [data-theme='manga'] .rounded-2xl.bg-tg-bg-secondary {
   border-color: rgba(0, 0, 0, 0.08) !important;
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.04) !important;
 }
 
 /* Interior divider lines stay subtle hairlines */
@@ -540,11 +537,6 @@ body:has([data-camera-screen]),
 [data-theme='manga'] .border-tg-border\/35,
 [data-theme='manga'] .border-tg-border\/40 {
   border-color: rgba(0, 0, 0, 0.06) !important;
-}
-
-/* Comic speech balloons: perfectly smooth rounded corners with crisp ink outline */
-[data-theme='manga'] [data-slot='bubble-surface'] {
-  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.06) !important;
 }
 
 /* Incoming speech balloon: pure comic paper white with jet-black text */
@@ -577,7 +569,6 @@ body:has([data-camera-screen]),
 /* Message reaction stamp pills: perfectly rounded clean pills */
 [data-theme='manga'] [data-slot='bubble-reactions'] button {
   border: 1px solid rgba(0, 0, 0, 0.15) !important;
-  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.04) !important;
   background-color: #FFFFFF !important;
   color: #000000 !important;
   font-weight: 600;
@@ -594,7 +585,6 @@ body:has([data-camera-screen]),
   background-color: #FFFFFF !important;
   color: #000000 !important;
   border: 1px solid rgba(0, 0, 0, 0.14) !important;
-  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.05) !important;
   font-weight: 700 !important;
   letter-spacing: 0.04em;
   text-transform: uppercase;
@@ -606,20 +596,17 @@ body:has([data-camera-screen]),
   background-color: #E11D48 !important;
   color: #FFFFFF !important;
   border: 1px solid rgba(0, 0, 0, 0.15) !important;
-  box-shadow: none !important;
   font-weight: 800 !important;
 }
 
 /* Character avatars: smooth circular ink outline */
 [data-theme='manga'] div.rounded-full.overflow-hidden {
   border: 1px solid rgba(0, 0, 0, 0.08) !important;
-  box-shadow: none !important;
 }
 
 /* Bottom composer input pill: perfectly smooth rounded pill */
 [data-theme='manga'] form .rounded-\[22px\] {
   border: 1px solid rgba(0, 0, 0, 0.12) !important;
-  box-shadow: none !important;
   background-color: #FAFAFA !important;
 }
 
@@ -628,21 +615,18 @@ body:has([data-camera-screen]),
   background: #000000 !important;
   color: #FFFFFF !important;
   border: 1px solid #000000 !important;
-  box-shadow: none !important;
 }
 
 [data-theme='manga'] nav a.bg-tg-blue {
   background-color: #000000 !important;
   color: #FFFFFF !important;
   border: 1px solid #000000 !important;
-  box-shadow: none !important;
 }
 
 /* Search bars: clean smooth rounded-full */
 [data-theme='manga'] .h-9.rounded-full.bg-tg-surface,
 [data-theme='manga'] .h-9.rounded-full.bg-tg-surface.border {
   border: 1px solid rgba(0, 0, 0, 0.1) !important;
-  box-shadow: none !important;
   background-color: #F4F4F6 !important;
 }
 
@@ -669,7 +653,6 @@ body:has([data-camera-screen]),
 [data-theme='zen'] .safe-top,
 [data-theme='zen'] [class*="safe-top"] {
   border-bottom: none !important;
-  box-shadow: none !important;
 }
 
 /* Bottom Navigation Bar in Zen mode: seamless border-free top with subtle frosted glass */
@@ -677,7 +660,6 @@ body:has([data-camera-screen]),
 [data-theme='zen'] nav.border-t,
 [data-theme='zen'] nav[class*="border-t"] {
   border-top: none !important;
-  box-shadow: 0 -1px 3px rgba(0, 0, 0, 0.015) !important;
   background-color: rgba(255, 255, 255, 0.88) !important;
   backdrop-filter: blur(20px) !important;
   -webkit-backdrop-filter: blur(20px) !important;
@@ -688,7 +670,6 @@ body:has([data-camera-screen]),
 [data-theme='zen'] .rounded-2xl.bg-tg-bg-secondary {
   border-color: rgba(0, 0, 0, 0.04) !important;
   background-color: #FFFFFF !important;
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.02) !important;
 }
 
 /* Interior divider lines stay subtle hairlines */
@@ -697,11 +678,6 @@ body:has([data-camera-screen]),
 [data-theme='zen'] .border-tg-border\/35,
 [data-theme='zen'] .border-tg-border\/40 {
   border-color: rgba(0, 0, 0, 0.04) !important;
-}
-
-/* Speech balloons: borderless soft porcelain contrast */
-[data-theme='zen'] [data-slot='bubble-surface'] {
-  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.03) !important;
 }
 
 /* Incoming speech balloon: pure porcelain white */
@@ -734,7 +710,6 @@ body:has([data-camera-screen]),
 /* Message reaction stamp pills */
 [data-theme='zen'] [data-slot='bubble-reactions'] button {
   border: 1px solid rgba(0, 0, 0, 0.05) !important;
-  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.02) !important;
   background-color: #FFFFFF !important;
   color: #18181B !important;
   font-weight: 500;
@@ -751,14 +726,12 @@ body:has([data-camera-screen]),
   background-color: rgba(255, 255, 255, 0.9) !important;
   color: #71717A !important;
   border: 1px solid rgba(0, 0, 0, 0.04) !important;
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.02) !important;
   font-weight: 600 !important;
 }
 
 /* Bottom composer input pill */
 [data-theme='zen'] form .rounded-\[22px\] {
   border: 1px solid rgba(0, 0, 0, 0.05) !important;
-  box-shadow: none !important;
   background-color: #FFFFFF !important;
 }
 
@@ -767,21 +740,18 @@ body:has([data-camera-screen]),
   background: #18181B !important;
   color: #FFFFFF !important;
   border: none !important;
-  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.08) !important;
 }
 
 [data-theme='zen'] nav a.bg-tg-blue {
   background-color: #18181B !important;
   color: #FFFFFF !important;
   border: none !important;
-  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.08) !important;
 }
 
 /* Search bars */
 [data-theme='zen'] .h-9.rounded-full.bg-tg-surface,
 [data-theme='zen'] .h-9.rounded-full.bg-tg-surface.border {
   border: 1px solid rgba(0, 0, 0, 0.04) !important;
-  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.02) !important;
   background-color: #FFFFFF !important;
 }
 
@@ -855,14 +825,6 @@ body:has([data-camera-screen]),
   background-image: linear-gradient(180deg, rgba(255, 255, 255, 0.022) 0%, rgba(255, 255, 255, 0) 220px);
 }
 
-/* Quiet card elevation: hairline highlight + soft lift, no outlined look */
-[data-theme='cyber'] .rounded-2xl.bg-tg-surface,
-[data-theme='cyber'] .rounded-xl.bg-tg-surface {
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.03),
-    0 10px 26px -20px rgba(0, 0, 0, 0.85);
-}
-
 [data-theme='cyber'] ::selection {
   background: rgba(125, 211, 252, 0.25);
   color: #F5F6F8;
@@ -894,7 +856,6 @@ body:has([data-camera-screen]),
 [data-theme='bento'] .rounded-2xl.bg-tg-bg-secondary {
   border: 1px solid rgba(255, 255, 255, 0.08) !important;
   background-color: #141417 !important;
-  box-shadow: 0 2px 12px rgba(0, 0, 0, 0.3) !important;
 }
 
 /* Native Bento dividers */
@@ -926,14 +887,12 @@ body:has([data-camera-screen]),
   background: var(--tg-blue) !important;
   color: #FFFFFF !important;
   border: none !important;
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.2) !important;
 }
 
 [data-theme='bento'] [data-align='start'] [data-slot='bubble-surface'] {
   background: #242426 !important;
   color: #FFFFFF !important;
   border: none !important;
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.2) !important;
 }
 
 /* Date divider in Bento mode */
@@ -954,7 +913,6 @@ body:has([data-camera-screen]),
 /* Ensure bottom nav links never have individual borders or box shadows */
 nav a, nav a * {
   border-width: 0 !important;
-  box-shadow: none !important;
 }
 
 /* Search bars in Bento mode */
@@ -1015,7 +973,6 @@ nav a, nav a * {
   backdrop-filter: blur(28px) saturate(160%) !important;
   -webkit-backdrop-filter: blur(28px) saturate(160%) !important;
   border-bottom: 1px solid var(--tg-border) !important;
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.05) !important;
 }
 
 /* Bottom tab dock: heavier frost, graphite hairline, soft lift */
@@ -1026,14 +983,6 @@ nav a, nav a * {
   backdrop-filter: blur(30px) saturate(170%) !important;
   -webkit-backdrop-filter: blur(30px) saturate(170%) !important;
   border-color: var(--tg-border) !important;
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.06),
-    0 14px 34px -26px rgba(0, 0, 0, 0.95) !important;
-}
-
-/* Active tab capsule keeps the single accent, gains a glass rim */
-[data-theme='liquid'] nav a.bg-tg-blue {
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.22) !important;
 }
 
 /* Cards & grouped surfaces: flat translucent graphite, no per-row blur */
@@ -1041,9 +990,6 @@ nav a, nav a * {
 [data-theme='liquid'] .rounded-2xl.bg-tg-bg-secondary {
   border: 1px solid var(--tg-border) !important;
   background-color: rgba(20, 24, 31, 0.72) !important;
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.035),
-    0 12px 30px -28px rgba(0, 0, 0, 0.9) !important;
 }
 
 /* Interior dividers stay graphite hairlines */
@@ -1066,7 +1012,6 @@ nav a, nav a * {
   background-color: rgb(var(--tg-bubble-rgb) / 0.82) !important;
   color: #FFFFFF !important;
   border: 1px solid rgb(var(--tg-blue-rgb) / 0.35) !important;
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.16) !important;
 }
 
 /* Bubble tails match their glass surfaces */
@@ -1114,15 +1059,6 @@ nav a, nav a * {
   backdrop-filter: blur(24px) saturate(150%) !important;
   -webkit-backdrop-filter: blur(24px) saturate(150%) !important;
   border: 1px solid var(--tg-border) !important;
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.05) !important;
-}
-
-/* Send button */
-[data-theme='liquid'] .w-10.h-10.chat-go-gradient,
-[data-theme='liquid'] .chat-go-gradient {
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.25),
-    0 6px 18px -10px rgba(10, 132, 255, 0.6) !important;
 }
 
 /* Search pills */
@@ -1132,7 +1068,6 @@ nav a, nav a * {
   backdrop-filter: blur(20px) saturate(150%) !important;
   -webkit-backdrop-filter: blur(20px) saturate(150%) !important;
   border: 1px solid var(--tg-border) !important;
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.04) !important;
 }
 
 [data-theme='liquid'] ::selection {
@@ -1504,7 +1439,6 @@ textarea,
     color: #111111 !important;
     border-color: #b8b8b8 !important;
     background: transparent !important;
-    box-shadow: none !important;
   }
 
   .note-print h1 {

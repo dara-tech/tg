@@ -430,7 +430,7 @@ export default function PreartDashboardModule({ siteCode, period, onNavigateModu
               onClick={() => onNavigateModule(m.id)}
               className="flex flex-col items-center text-center group active:scale-95 transition-transform focus:outline-none"
             >
-              <div className="relative flex h-[74px] w-[74px] items-center justify-center rounded-[22px] bg-tg-surface p-3 shadow-[0_10px_24px_-16px_rgba(0,0,0,0.8)] transition-transform group-hover:scale-[1.04]">
+              <div className="relative flex h-[74px] w-[74px] items-center justify-center rounded-[22px] bg-tg-surface p-3  transition-transform group-hover:scale-[1.04]">
                 <img src={m.iconUrl} alt={m.label} className="h-full w-full object-contain" />
               </div>
               <span className="mt-2 text-[13px] font-semibold leading-tight text-tg-text transition-colors group-hover:text-tg-blue line-clamp-1">

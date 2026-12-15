@@ -1,5 +1,5 @@
 'use client';
-import { useState, useMemo, useEffect, useCallback } from 'react';
+import { useState, useMemo, useEffect, useCallback, lazy, Suspense } from 'react';
 import { useRouter } from 'next/navigation';
 import {
   ChevronLeft,
@@ -26,7 +26,11 @@ import {
   Activity,
 } from 'lucide-react';
 import { BottomSheet } from '@/components/ui/BottomSheet';
-import { BankTransactionsModal, type BankTransaction } from '@/features/erp/BankTransactionsModal';
+import type { BankTransaction } from '@/features/erp/BankTransactionsModal';
+
+const BankTransactionsModal = lazy(() =>
+  import('@/features/erp/BankTransactionsModal').then((m) => ({ default: m.BankTransactionsModal }))
+);
 import { Avatar } from '@/components/ui/Avatar';
 import { toast } from '@/components/ui/Toast';
 import { useHabitSavingStore, getDailySavingTarget } from '@/store/habitSaving.store';
@@ -761,13 +765,13 @@ export default function CalendarScreen() {
       {/* Top Header / View Toggle (Image 2 style) */}
       <div className="flex items-center justify-between px-4 pt-3 pb-2 safe-top shrink-0">
         {/* Segmented Pill: [ Today ] [ Calendar ] */}
-        <div className="flex items-center bg-tg-bg-secondary p-1 rounded-full border border-tg-border/30 shadow-inner">
+        <div className="flex items-center bg-tg-bg-secondary p-1 rounded-full border border-tg-border/30 ">
           <button
             onClick={() => setActiveView('today')}
             className={clsx(
               'px-4 py-1.5 rounded-full text-xs font-bold transition-all',
               activeView === 'today'
-                ? 'bg-tg-text text-tg-bg shadow-sm scale-[1.02]'
+                ? 'bg-tg-text text-tg-bg  scale-[1.02]'
                 : 'text-tg-text-secondary hover:text-tg-text'
             )}
           >
@@ -778,7 +782,7 @@ export default function CalendarScreen() {
             className={clsx(
               'px-4 py-1.5 rounded-full text-xs font-bold transition-all',
               activeView === 'calendar'
-                ? 'bg-tg-text text-tg-bg shadow-sm scale-[1.02]'
+                ? 'bg-tg-text text-tg-bg  scale-[1.02]'
                 : 'text-tg-text-secondary hover:text-tg-text'
             )}
           >
@@ -793,7 +797,7 @@ export default function CalendarScreen() {
               if (typeof window !== 'undefined') sessionStorage.setItem('tg_nav_origin', 'calendar');
               router.push('/erp');
             }}
-            className="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-emerald-500/10 text-emerald-500 border border-emerald-500/30 text-xs font-bold hover:bg-emerald-500/20 active:scale-95 transition-all shadow-xs"
+            className="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-emerald-500/10 text-emerald-500 border border-emerald-500/30 text-xs font-bold hover:bg-emerald-500/20 active:scale-95 transition-all "
             title="ERP Bank & Transactions Ledger"
           >
             <Landmark className="w-3.5 h-3.5" />
@@ -804,7 +808,7 @@ export default function CalendarScreen() {
             disabled={isSyncing}
             onClick={() => handleSyncGithubAndErp()}
             className={clsx(
-              'w-9 h-9 rounded-full bg-tg-bg-secondary border border-tg-border/30 flex items-center justify-center text-tg-text active:scale-95 transition-all shadow-sm hover:border-tg-border/60',
+              'w-9 h-9 rounded-full bg-tg-bg-secondary border border-tg-border/30 flex items-center justify-center text-tg-text active:scale-95 transition-all  hover:border-tg-border/60',
               isSyncing && 'opacity-60 pointer-events-none'
             )}
             title="Sync GitHub & ERP"
@@ -814,7 +818,7 @@ export default function CalendarScreen() {
 
           <button
             onClick={() => setAddSheetOpen(true)}
-            className="w-9 h-9 rounded-full bg-tg-bg-secondary border border-tg-border/30 flex items-center justify-center text-tg-text active:scale-95 transition-all shadow-sm hover:border-tg-border/60"
+            className="w-9 h-9 rounded-full bg-tg-bg-secondary border border-tg-border/30 flex items-center justify-center text-tg-text active:scale-95 transition-all  hover:border-tg-border/60"
             aria-label="Add event"
           >
             <Plus className="w-4 h-4" />
@@ -833,7 +837,7 @@ export default function CalendarScreen() {
             <div className="flex items-start justify-between px-2 pt-1 pb-1">
               <div>
                 <div className="flex items-center gap-2 mb-1">
-                  <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider bg-[#2481cc]/20 text-[#2481cc] border border-[#2481cc]/30 shadow-2xs">
+                  <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider bg-[#2481cc]/20 text-[#2481cc] border border-[#2481cc]/30 ">
                     <span className="w-1.5 h-1.5 rounded-full bg-[#2481cc] animate-pulse" />
                     Today
                   </span>
@@ -883,7 +887,7 @@ export default function CalendarScreen() {
                   className={clsx(
                     'px-3 py-1 rounded-full text-xs font-bold border transition-all active:scale-95',
                     taskFilter === 'github'
-                      ? 'bg-purple-600 text-white border-purple-600 shadow-sm'
+                      ? 'bg-purple-600 text-white border-purple-600 '
                       : 'bg-tg-bg-secondary text-tg-text-secondary border-tg-border/30 hover:text-tg-text'
                   )}
                 >
@@ -894,7 +898,7 @@ export default function CalendarScreen() {
                   className={clsx(
                     'px-3 py-1 rounded-full text-xs font-bold border transition-all active:scale-95',
                     taskFilter === 'reminders'
-                      ? 'bg-tg-text text-tg-bg border-tg-text shadow-sm'
+                      ? 'bg-tg-text text-tg-bg border-tg-text '
                       : 'bg-tg-bg-secondary text-tg-text-secondary border-tg-border/30 hover:text-tg-text'
                   )}
                 >
@@ -940,7 +944,7 @@ export default function CalendarScreen() {
                     <div
                       key={evt.id}
                       className={clsx(
-                        'rounded-[24px] p-5 shadow-sm transition-all relative overflow-hidden',
+                        'rounded-[24px] p-5  transition-all relative overflow-hidden',
                         theme.bg,
                         evt.completed && 'opacity-60 saturate-50'
                       )}
@@ -984,7 +988,7 @@ export default function CalendarScreen() {
                             <p className={clsx('text-[10px] font-bold uppercase tracking-wider', theme.sub)}>Time</p>
                           </div>
 
-                          <div className={clsx('px-3 py-1 rounded-full text-[11px] font-extrabold shadow-inner', theme.pill)}>
+                          <div className={clsx('px-3 py-1 rounded-full text-[11px] font-extrabold ', theme.pill)}>
                             {isGh ? 'GitHub' : meta.label}
                           </div>
 
@@ -1114,7 +1118,7 @@ export default function CalendarScreen() {
                       key={dayKey}
                       onClick={() => setSelectedDate(day)}
                       className={clsx(
-                        'rounded-[24px] p-4 shadow-sm transition-all flex items-stretch gap-4 cursor-pointer',
+                        'rounded-[24px] p-4  transition-all flex items-stretch gap-4 cursor-pointer',
                         theme.bg,
                         isSelected && 'ring-2 ring-tg-blue scale-[1.01]'
                       )}
@@ -1134,7 +1138,7 @@ export default function CalendarScreen() {
                         </div>
 
                         {isTodayDay && (
-                          <span className="inline-block mt-2 text-[9px] font-black uppercase px-2 py-0.5 rounded-full bg-[#2481cc] text-white shadow-xs tracking-wider">
+                          <span className="inline-block mt-2 text-[9px] font-black uppercase px-2 py-0.5 rounded-full bg-[#2481cc] text-white  tracking-wider">
                             Today
                           </span>
                         )}
@@ -1146,7 +1150,7 @@ export default function CalendarScreen() {
                         <div className="h-full flex flex-col justify-between py-1 border-r border-black/5 dark:border-white/5 pr-1">
                           <span className={clsx('text-[10px] font-extrabold tracking-wider', theme.sub)}>9 am</span>
                           {morningEvent ? (
-                            <div className={clsx('px-2 py-1.5 rounded-xl text-[10px] font-extrabold shadow-sm truncate', theme.chip)}>
+                            <div className={clsx('px-2 py-1.5 rounded-xl text-[10px] font-extrabold  truncate', theme.chip)}>
                               {morningEvent.title.replace(/^\[.*?\]\s*/, '')}
                             </div>
                           ) : (
@@ -1168,7 +1172,7 @@ export default function CalendarScreen() {
                         <div className="h-full flex flex-col justify-between py-1 border-r border-black/5 dark:border-white/5 pr-1">
                           <span className={clsx('text-[10px] font-extrabold tracking-wider', theme.sub)}>2 pm</span>
                           {afternoonEvent ? (
-                            <div className={clsx('px-2 py-1.5 rounded-xl text-[10px] font-extrabold shadow-sm truncate', theme.chip)}>
+                            <div className={clsx('px-2 py-1.5 rounded-xl text-[10px] font-extrabold  truncate', theme.chip)}>
                               {afternoonEvent.title.replace(/^\[.*?\]\s*/, '')}
                             </div>
                           ) : (
@@ -1190,7 +1194,7 @@ export default function CalendarScreen() {
                         <div className="h-full flex flex-col justify-between py-1 pl-1">
                           <span className={clsx('text-[10px] font-extrabold tracking-wider', theme.sub)}>5 pm</span>
                           {eveningEvent ? (
-                            <div className={clsx('px-2 py-1.5 rounded-xl text-[10px] font-extrabold shadow-sm truncate', theme.chip)}>
+                            <div className={clsx('px-2 py-1.5 rounded-xl text-[10px] font-extrabold  truncate', theme.chip)}>
                               {eveningEvent.title.replace(/^\[.*?\]\s*/, '')}
                             </div>
                           ) : (
@@ -1217,7 +1221,7 @@ export default function CalendarScreen() {
             {/* GRID MODE: Classic Month Grid */}
             {calendarMode === 'grid' && (
               <div className="space-y-4">
-                <div className="bg-tg-bg-secondary rounded-3xl border border-tg-border/25 shadow-sm p-4">
+                <div className="bg-tg-bg-secondary rounded-3xl border border-tg-border/25  p-4">
                   <div className="grid grid-cols-7 text-center mb-2">
                     {['M', 'T', 'W', 'T', 'F', 'S', 'S'].map((wd, i) => (
                       <span key={i} className="text-[11px] font-bold text-tg-text-hint py-1">
@@ -1245,7 +1249,7 @@ export default function CalendarScreen() {
                             className={clsx(
                               'w-7 h-7 rounded-full flex items-center justify-center text-xs font-bold transition-all',
                               isSel
-                                ? 'bg-[#2481cc] text-white shadow-sm'
+                                ? 'bg-[#2481cc] text-white '
                                 : isTod
                                 ? 'bg-[#2481cc]/20 text-[#2481cc] font-black'
                                 : isCurrMonth
@@ -1362,7 +1366,7 @@ export default function CalendarScreen() {
                       {selectedEvents.map((evt) => (
                         <div
                           key={evt.id}
-                          className="bg-tg-bg-secondary rounded-2xl border border-tg-border/25 p-3.5 flex items-center justify-between gap-3 shadow-2xs hover:border-tg-border/50 transition-all"
+                          className="bg-tg-bg-secondary rounded-2xl border border-tg-border/25 p-3.5 flex items-center justify-between gap-3  hover:border-tg-border/50 transition-all"
                         >
                           <div className="flex items-center gap-3 flex-1 min-w-0">
                             <button
@@ -1471,7 +1475,7 @@ export default function CalendarScreen() {
                     className={clsx(
                       'py-2 px-1 text-center rounded-xl text-xs font-semibold border transition-all',
                       active
-                        ? 'bg-tg-blue text-white border-tg-blue shadow-sm'
+                        ? 'bg-tg-blue text-white border-tg-blue '
                         : 'bg-tg-bg-secondary text-tg-text border-tg-border/30'
                     )}
                   >
@@ -1484,7 +1488,7 @@ export default function CalendarScreen() {
 
           <button
             type="submit"
-            className="w-full py-3 rounded-xl bg-tg-blue text-white font-semibold text-sm active:scale-98 transition-transform shadow-md mt-2"
+            className="w-full py-3 rounded-xl bg-tg-blue text-white font-semibold text-sm active:scale-98 transition-transform  mt-2"
           >
             Create Event
           </button>
@@ -1492,11 +1496,15 @@ export default function CalendarScreen() {
       </BottomSheet>
 
       {/* ERP Bank Transactions Modal */}
-      <BankTransactionsModal
-        open={bankModalOpen}
-        onClose={() => setBankModalOpen(false)}
-        onSyncToCalendar={handleSyncBankToCalendar}
-      />
+      {bankModalOpen && (
+        <Suspense fallback={null}>
+          <BankTransactionsModal
+            open={bankModalOpen}
+            onClose={() => setBankModalOpen(false)}
+            onSyncToCalendar={handleSyncBankToCalendar}
+          />
+        </Suspense>
+      )}
     </div>
   );
 }

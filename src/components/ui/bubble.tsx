@@ -74,15 +74,7 @@ export const Bubble = React.forwardRef<HTMLDivElement, BubbleProps>(
         )}
         {...props}
       >
-        <div
-          className={clsx(
-            'relative max-w-full min-w-0',
-            variant !== 'ghost' &&
-              (showTail
-                ? 'filter drop-shadow-[0_1px_1.5px_rgba(0,0,0,0.08)] dark:drop-shadow-[0_1px_2px_rgba(0,0,0,0.3)]'
-                : 'shadow-sm')
-          )}
-        >
+        <div className="relative max-w-full min-w-0">
           <div
             data-slot="bubble-surface"
             style={

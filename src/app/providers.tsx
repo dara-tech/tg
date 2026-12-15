@@ -253,7 +253,7 @@ export function Providers({ children }: { children: React.ReactNode }) {
         caches.keys().then((keys) => keys.forEach((k) => caches.delete(k)));
       }
     } else {
-      navigator.serviceWorker.register('/sw.js').catch(() => {});
+      navigator.serviceWorker.register('/sw.js', { updateViaCache: 'none' }).catch(() => {});
     }
   }, []);
 

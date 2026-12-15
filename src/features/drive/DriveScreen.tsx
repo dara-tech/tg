@@ -250,7 +250,7 @@ export default function DriveScreen() {
           {/* Left: Back to Tools button */}
           <button
             onClick={() => router.push('/tools')}
-            className="w-8 h-8 rounded-full bg-tg-bg-secondary hover:bg-tg-surface border border-tg-border/30 text-tg-text flex items-center justify-center active:scale-95 transition-all shadow-xs z-10 cursor-pointer"
+            className="w-8 h-8 rounded-full bg-tg-bg-secondary hover:bg-tg-surface border border-tg-border/30 text-tg-text flex items-center justify-center active:scale-95 transition-all  z-10 cursor-pointer"
             title="Back to Tools"
             aria-label="Back to Tools"
           >
@@ -260,7 +260,7 @@ export default function DriveScreen() {
           {/* Center: Drive Switcher Trigger Button */}
           <button
             onClick={() => setDriveSheetOpen(true)}
-            className="flex items-center gap-1.5 px-3 py-1 rounded-full bg-tg-surface border border-tg-border/40 hover:bg-tg-bg-secondary active:scale-98 transition-all max-w-[220px] shadow-xs cursor-pointer"
+            className="flex items-center gap-1.5 px-3 py-1 rounded-full bg-tg-surface border border-tg-border/40 hover:bg-tg-bg-secondary active:scale-98 transition-all max-w-[220px]  cursor-pointer"
             title="Switch Storage Drive / Channel"
           >
             <img src="/icons/cloud-drive.png" alt="Cloud Drive" className="w-4 h-4 object-contain rounded-md shrink-0" />
@@ -275,7 +275,7 @@ export default function DriveScreen() {
             {activeDrive && (
               <button
                 onClick={() => setViewMode((p) => (p === 'grid' ? 'list' : 'grid'))}
-                className="w-8 h-8 rounded-full bg-tg-bg-secondary hover:bg-tg-surface border border-tg-border/30 text-tg-text flex items-center justify-center active:scale-95 transition-all shadow-xs cursor-pointer"
+                className="w-8 h-8 rounded-full bg-tg-bg-secondary hover:bg-tg-surface border border-tg-border/30 text-tg-text flex items-center justify-center active:scale-95 transition-all  cursor-pointer"
                 title={viewMode === 'grid' ? 'Switch to List View' : 'Switch to Grid View'}
               >
                 {viewMode === 'grid' ? <ListIcon className="w-4 h-4" /> : <LayoutGrid className="w-4 h-4" />}
@@ -284,7 +284,7 @@ export default function DriveScreen() {
 
             <button
               onClick={() => setAddChannelOpen(true)}
-              className="w-8 h-8 rounded-full bg-tg-blue hover:bg-tg-blue-dark text-white flex items-center justify-center active:scale-95 transition-all shadow-xs cursor-pointer"
+              className="w-8 h-8 rounded-full bg-tg-blue hover:bg-tg-blue-dark text-white flex items-center justify-center active:scale-95 transition-all  cursor-pointer"
               title="Add Storage Channel"
             >
               <Plus className="w-4 h-4 stroke-[2.5]" />
@@ -298,7 +298,7 @@ export default function DriveScreen() {
         /* Empty State: Zero Channels Connected (ZERO MOCKUPS) */
         <div className="flex-1 flex flex-col items-center justify-center px-6 py-12 text-center space-y-4">
           <div className="w-24 h-24 flex items-center justify-center mx-auto">
-            <img src="/icons/cloud-drive.png" alt="Cloud Drive" className="w-full h-full object-contain drop-shadow-md" />
+            <img src="/icons/cloud-drive.png" alt="Cloud Drive" className="w-full h-full object-contain " />
           </div>
 
           <div className="space-y-1.5 max-w-xs">
@@ -310,7 +310,7 @@ export default function DriveScreen() {
 
           <button
             onClick={() => setAddChannelOpen(true)}
-            className="px-5 py-2.5 rounded-xl bg-tg-blue hover:bg-tg-blue-dark text-white text-xs font-bold shadow-md active:scale-95 transition-all flex items-center gap-2 cursor-pointer"
+            className="px-5 py-2.5 rounded-xl bg-tg-blue hover:bg-tg-blue-dark text-white text-xs font-bold  active:scale-95 transition-all flex items-center gap-2 cursor-pointer"
           >
             <FolderPlus className="w-4 h-4" />
             <span>Connect Telegram Channel</span>
@@ -324,11 +324,11 @@ export default function DriveScreen() {
           )}
         >
           {/* Drive Storage Capacity Banner */}
-          <div className="shrink-0 bg-gradient-to-br from-amber-500/10 via-tg-surface to-tg-surface rounded-3xl p-4 border border-amber-500/20 shadow-xs space-y-3">
+          <div className="shrink-0 bg-gradient-to-br from-amber-500/10 via-tg-surface to-tg-surface rounded-3xl p-4 border border-amber-500/20  space-y-3">
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-2.5">
                 <div className="w-10 h-10 flex items-center justify-center shrink-0">
-                  <img src="/icons/cloud-drive.png" alt="Drive" className="w-full h-full object-contain drop-shadow-xs" />
+                  <img src="/icons/cloud-drive.png" alt="Drive" className="w-full h-full object-contain " />
                 </div>
                 <div>
                   <div className="flex items-center gap-1.5">
@@ -346,7 +346,7 @@ export default function DriveScreen() {
               <button
                 onClick={() => fileInputRef.current?.click()}
                 disabled={uploading}
-                className="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-tg-blue hover:bg-tg-blue-dark disabled:opacity-60 text-white text-xs font-bold active:scale-95 transition-all shadow-xs cursor-pointer"
+                className="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-tg-blue hover:bg-tg-blue-dark disabled:opacity-60 text-white text-xs font-bold active:scale-95 transition-all  cursor-pointer"
               >
                 {uploading ? (
                   <RefreshCw className="w-3.5 h-3.5 animate-spin" />
@@ -430,7 +430,7 @@ export default function DriveScreen() {
                   className={clsx(
                     'px-3 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap transition-all active:scale-95 cursor-pointer',
                     isSel
-                      ? 'bg-tg-text text-tg-bg font-bold shadow-xs'
+                      ? 'bg-tg-text text-tg-bg font-bold '
                       : 'bg-tg-surface text-tg-text-secondary hover:text-tg-text border border-tg-border/30'
                   )}
                 >
@@ -449,7 +449,7 @@ export default function DriveScreen() {
           ) : filteredFiles.length === 0 ? (
             <div className="flex-1 min-h-[460px] max-sm:min-h-[calc(100dvh-380px)] flex flex-col items-center justify-center text-center space-y-4 bg-tg-surface/40 rounded-3xl border border-tg-border/20 p-6">
               <div className="w-20 h-20 flex items-center justify-center mx-auto">
-                <img src="/icons/cloud-drive.png" alt="Cloud Drive" className="w-full h-full object-contain drop-shadow-sm" />
+                <img src="/icons/cloud-drive.png" alt="Cloud Drive" className="w-full h-full object-contain " />
               </div>
               <div className="space-y-1.5 max-w-xs">
                 <h3 className="text-sm font-bold text-tg-text">No Files Stored Yet</h3>
@@ -461,7 +461,7 @@ export default function DriveScreen() {
               </div>
               <button
                 onClick={() => fileInputRef.current?.click()}
-                className="px-5 py-2.5 rounded-xl bg-tg-blue text-white text-xs font-bold shadow-xs active:scale-95 transition-all inline-flex items-center gap-2 cursor-pointer"
+                className="px-5 py-2.5 rounded-xl bg-tg-blue text-white text-xs font-bold  active:scale-95 transition-all inline-flex items-center gap-2 cursor-pointer"
               >
                 <Upload className="w-4 h-4" />
                 <span>Upload to Channel</span>
@@ -474,10 +474,10 @@ export default function DriveScreen() {
                 <div
                   key={file.id}
                   onClick={() => setSelectedFile(file)}
-                  className="bg-tg-surface rounded-2xl p-3 border border-tg-border/30 hover:border-tg-blue/40 active:scale-98 transition-all flex flex-col justify-between group cursor-pointer shadow-2xs"
+                  className="bg-tg-surface rounded-2xl p-3 border border-tg-border/30 hover:border-tg-blue/40 active:scale-98 transition-all flex flex-col justify-between group cursor-pointer "
                 >
                   <div className="flex items-start justify-between">
-                    <div className="p-2 rounded-xl bg-tg-bg-secondary flex items-center justify-center shadow-2xs">
+                    <div className="p-2 rounded-xl bg-tg-bg-secondary flex items-center justify-center ">
                       {getFileIcon(file.category, file.extension)}
                     </div>
                     <span className="px-1.5 py-0.5 rounded-md text-[9px] font-bold uppercase font-mono bg-tg-bg-secondary text-tg-text-hint border border-tg-border/20">
@@ -562,12 +562,12 @@ export default function DriveScreen() {
                   className={clsx(
                     'p-3 rounded-2xl border transition-all flex items-center justify-between cursor-pointer active:scale-98',
                     isSel
-                      ? 'bg-tg-blue/10 border-tg-blue text-tg-blue shadow-xs'
+                      ? 'bg-tg-blue/10 border-tg-blue text-tg-blue '
                       : 'bg-tg-bg-secondary border-tg-border/30 hover:border-tg-border text-tg-text'
                   )}
                 >
                   <div className="flex items-center gap-3">
-                    <div className="w-10 h-10 rounded-xl bg-tg-surface flex items-center justify-center border border-tg-border/20 shadow-2xs font-bold text-xs text-tg-text">
+                    <div className="w-10 h-10 rounded-xl bg-tg-surface flex items-center justify-center border border-tg-border/20  font-bold text-xs text-tg-text">
                       {d.avatarLetters || 'CH'}
                     </div>
                     <div>
@@ -649,7 +649,7 @@ export default function DriveScreen() {
 
             <button
               onClick={handleCreateCustomDrive}
-              className="w-full py-2.5 rounded-xl bg-tg-blue hover:bg-tg-blue-dark text-white text-xs font-bold flex items-center justify-center gap-1.5 active:scale-98 transition-all shadow-xs cursor-pointer"
+              className="w-full py-2.5 rounded-xl bg-tg-blue hover:bg-tg-blue-dark text-white text-xs font-bold flex items-center justify-center gap-1.5 active:scale-98 transition-all  cursor-pointer"
             >
               <Plus className="w-4 h-4" />
               <span>Add as Storage Volume</span>
@@ -668,7 +668,7 @@ export default function DriveScreen() {
           <div className="p-4 space-y-4">
             {/* Header: Icon + Name */}
             <div className="flex flex-col items-center justify-center text-center py-2 space-y-2">
-              <div className="w-16 h-16 rounded-2xl bg-tg-bg-secondary p-3 flex items-center justify-center shadow-xs border border-tg-border/20">
+              <div className="w-16 h-16 rounded-2xl bg-tg-bg-secondary p-3 flex items-center justify-center  border border-tg-border/20">
                 {getFileIcon(selectedFile.category, selectedFile.extension)}
               </div>
               <div>
@@ -735,7 +735,7 @@ export default function DriveScreen() {
                     toast(`Failed to share "${selectedFile.name}"`, 'error');
                   }
                 }}
-                className="w-full py-2.5 rounded-xl bg-tg-blue hover:bg-tg-blue-dark text-white font-bold text-xs flex items-center justify-center gap-1.5 active:scale-98 transition-all cursor-pointer shadow-xs"
+                className="w-full py-2.5 rounded-xl bg-tg-blue hover:bg-tg-blue-dark text-white font-bold text-xs flex items-center justify-center gap-1.5 active:scale-98 transition-all cursor-pointer "
               >
                 <Share2 className="w-4 h-4" />
                 <span>Share to Telegram Chat</span>

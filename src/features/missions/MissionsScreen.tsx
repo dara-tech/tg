@@ -1310,7 +1310,7 @@ Rough Issues: ${activeMission.issues || 'none'}`;
 
       {teamModalOpen && activeMission && (
         <div className="fixed inset-0 z-50 bg-black/50 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="w-full max-w-md rounded-2xl bg-tg-bg border border-tg-border/20 p-4 space-y-3 shadow-xl">
+          <div className="w-full max-w-md rounded-2xl bg-tg-bg border border-tg-border/20 p-4 space-y-3 ">
             <div className="flex items-center justify-between">
               <h2 className="text-sm font-bold">Select Team from Telegram</h2>
               <button type="button" onClick={() => setTeamModalOpen(false)} aria-label="Close">

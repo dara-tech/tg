@@ -291,7 +291,7 @@ export function ActiveCallOverlay() {
               setShowSpeakerMenu(false);
               setShowPicker((v) => !v);
             }}
-            className="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-tg-surface border border-tg-border/40 text-tg-text text-xs font-medium active:scale-95 transition-transform shadow-sm"
+            className="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-tg-surface border border-tg-border/40 text-tg-text text-xs font-medium active:scale-95 transition-transform "
             aria-label="Switch Character"
           >
             <Users className="w-3.5 h-3.5 text-tg-blue" />
@@ -331,15 +331,15 @@ export function ActiveCallOverlay() {
             ref={ring1Ref}
             className={`absolute w-32 h-32 rounded-full border-2 pointer-events-none transition-colors duration-200 ${
               aiState === 'listening'
-                ? 'border-emerald-500/60 shadow-[0_0_20px_rgba(16,185,129,0.25)]'
-                : 'border-tg-blue/60 shadow-[0_0_20px_rgba(59,130,246,0.25)]'
+                ? 'border-emerald-500/60 '
+                : 'border-tg-blue/60 '
             }`}
             style={{ willChange: 'transform, opacity' }}
           />
 
           <div
             onClick={isAiCall && aiState === 'speaking' ? handleInterrupt : undefined}
-            className="relative w-32 h-32 rounded-full overflow-hidden border border-tg-border/30 shadow-2xl flex items-center justify-center cursor-pointer transition-transform active:scale-95 bg-tg-surface z-10"
+            className="relative w-32 h-32 rounded-full overflow-hidden border border-tg-border/30  flex items-center justify-center cursor-pointer transition-transform active:scale-95 bg-tg-surface z-10"
           >
             {isAiCall && customPersonaConfig?.avatarImage ? (
               <img
@@ -446,7 +446,7 @@ export function ActiveCallOverlay() {
 
       {/* Companion Switcher Modal */}
       {showPicker && isAiCall && (
-        <div className="w-full max-w-sm p-4 rounded-3xl bg-tg-bg-secondary border border-tg-border/30 shadow-2xl mb-4 z-30 animate-in fade-in duration-150">
+        <div className="w-full max-w-sm p-4 rounded-3xl bg-tg-bg-secondary border border-tg-border/30  mb-4 z-30 animate-in fade-in duration-150">
           <div className="flex items-center justify-between mb-3 px-1">
             <span className="text-xs font-semibold text-tg-text-hint">Companions</span>
             <button
@@ -529,7 +529,7 @@ export function ActiveCallOverlay() {
         {/* End Call */}
         <button
           onClick={handleEndCall}
-          className="w-18 h-18 w-[68px] h-[68px] rounded-full bg-tg-red hover:opacity-90 active:scale-90 flex items-center justify-center shadow-xl transition-all"
+          className="w-18 h-18 w-[68px] h-[68px] rounded-full bg-tg-red hover:opacity-90 active:scale-90 flex items-center justify-center  transition-all"
           aria-label="End Call"
         >
           <PhoneOff className="w-7 h-7 text-white" />
@@ -547,7 +547,7 @@ export function ActiveCallOverlay() {
             }}
             className={`w-14 h-14 rounded-full flex items-center justify-center active:scale-90 transition-all border ${
               speaker
-                ? 'bg-tg-surface border-tg-blue/40 text-tg-blue shadow-sm'
+                ? 'bg-tg-surface border-tg-blue/40 text-tg-blue '
                 : 'bg-tg-surface border-tg-border/30 text-tg-text-hint'
             }`}
             aria-label={speaker ? 'Mute speaker' : 'Unmute speaker'}
@@ -563,7 +563,7 @@ export function ActiveCallOverlay() {
                 e.stopPropagation();
                 setShowSpeakerMenu((v) => !v);
               }}
-              className="absolute -top-1 -right-1 w-5 h-5 rounded-full bg-tg-surface border border-tg-border/40 text-[10px] font-bold text-tg-text-secondary flex items-center justify-center hover:text-tg-blue shadow-sm"
+              className="absolute -top-1 -right-1 w-5 h-5 rounded-full bg-tg-surface border border-tg-border/40 text-[10px] font-bold text-tg-text-secondary flex items-center justify-center hover:text-tg-blue "
               title="Select audio output device"
             >
               {audioOutputs.length}
@@ -574,7 +574,7 @@ export function ActiveCallOverlay() {
           {showSpeakerMenu && (
             <div
               onClick={(e) => e.stopPropagation()}
-              className="absolute bottom-16 right-0 w-64 bg-tg-surface border border-tg-border/40 rounded-2xl p-2 shadow-2xl backdrop-blur-2xl z-30 animate-in fade-in slide-in-from-bottom-2 duration-150"
+              className="absolute bottom-16 right-0 w-64 bg-tg-surface border border-tg-border/40 rounded-2xl p-2  backdrop-blur-2xl z-30 animate-in fade-in slide-in-from-bottom-2 duration-150"
             >
               <div className="px-2 py-1.5 text-[11px] font-semibold text-tg-text-hint uppercase tracking-wider flex items-center justify-between border-b border-tg-border/20 mb-1">
                 <span>Audio Output</span>

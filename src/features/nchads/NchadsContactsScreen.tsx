@@ -859,7 +859,7 @@ export default function NchadsContactsScreen() {
       <button
         type="button"
         onClick={() => setAddOpen(true)}
-        className="fixed right-4 bottom-6 z-40 w-12 h-12 rounded-full bg-tg-blue text-white shadow-lg flex items-center justify-center active:scale-95 transition-transform"
+        className="fixed right-4 bottom-6 z-40 w-12 h-12 rounded-full bg-tg-blue text-white  flex items-center justify-center active:scale-95 transition-transform"
         title="Add Contact"
         aria-label="Add Contact"
       >

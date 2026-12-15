@@ -246,7 +246,7 @@ export const DailymotionHeader = memo(function DailymotionHeader({
 
         {/* ── Dropdown: Real-Time Suggestions OR Recent Searches ── */}
         {showDropdown && (isShowingSuggestions || isShowingRecent) && (
-          <div className="absolute top-[48px] left-3.5 right-3.5 z-40 bg-tg-surface border border-tg-border/40 rounded-2xl shadow-2xl overflow-hidden py-1.5 backdrop-blur-md">
+          <div className="absolute top-[48px] left-3.5 right-3.5 z-40 bg-tg-surface border border-tg-border/40 rounded-2xl  overflow-hidden py-1.5 backdrop-blur-md">
             {/* Header for Recent Searches */}
             {isShowingRecent && (
               <div className="px-3.5 py-1.5 flex items-center justify-between text-[11px] text-tg-text-hint border-b border-tg-border/15">
@@ -352,7 +352,7 @@ export const DailymotionHeader = memo(function DailymotionHeader({
         onClick={onLogoClick}
         className="flex items-center gap-2 group active:scale-95 transition-transform focus:outline-none"
       >
-        <div className="w-7 h-7 rounded-lg overflow-hidden flex items-center justify-center bg-white shadow-xs p-0.5">
+        <div className="w-7 h-7 rounded-lg overflow-hidden flex items-center justify-center bg-white  p-0.5">
           <img
             src="/icons/dailymotion.svg"
             alt="Dailymotion"
@@ -368,7 +368,7 @@ export const DailymotionHeader = memo(function DailymotionHeader({
       <div className="flex items-center gap-1.5">
         <button
           onClick={() => setIsSearchOpen(true)}
-          className="w-9 h-9 rounded-full bg-tg-surface border border-tg-border/30 flex items-center justify-center text-tg-text-secondary hover:text-tg-text active:scale-95 transition-transform shadow-xs"
+          className="w-9 h-9 rounded-full bg-tg-surface border border-tg-border/30 flex items-center justify-center text-tg-text-secondary hover:text-tg-text active:scale-95 transition-transform "
           aria-label="Search"
         >
           <Search className="w-4 h-4" />
@@ -376,7 +376,7 @@ export const DailymotionHeader = memo(function DailymotionHeader({
 
         <button
           onClick={onShuffle}
-          className="w-9 h-9 rounded-full bg-tg-surface border border-tg-border/30 flex items-center justify-center text-tg-text-secondary hover:text-tg-text active:scale-95 transition-transform shadow-xs"
+          className="w-9 h-9 rounded-full bg-tg-surface border border-tg-border/30 flex items-center justify-center text-tg-text-secondary hover:text-tg-text active:scale-95 transition-transform "
           aria-label="Shuffle popular"
           title="Shuffle videos"
         >

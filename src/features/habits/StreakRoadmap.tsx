@@ -100,7 +100,7 @@ export function StreakRoadmap({
     <>
       <div
         onClick={() => setShowFullMap(true)}
-        className="rounded-2xl bg-tg-surface border border-tg-border/20 p-3.5 space-y-3 shadow-sm cursor-pointer active:scale-[0.99] transition-transform"
+        className="rounded-2xl bg-tg-surface border border-tg-border/20 p-3.5 space-y-3  cursor-pointer active:scale-[0.99] transition-transform"
       >
         {/* Minimal Header */}
         <div className="flex items-center justify-between">
@@ -135,12 +135,12 @@ export function StreakRoadmap({
                   <img
                     src={m.iconUrl}
                     alt={m.title}
-                    className={`w-10 h-10 object-contain drop-shadow-md transition-all ${
+                    className={`w-10 h-10 object-contain  transition-all ${
                       unlocked ? 'opacity-100' : 'opacity-35 grayscale'
                     }`}
                   />
                   {unlocked && (
-                    <span className="absolute -top-0.5 -right-0.5 w-3.5 h-3.5 rounded-full bg-tg-blue text-white flex items-center justify-center shadow">
+                    <span className="absolute -top-0.5 -right-0.5 w-3.5 h-3.5 rounded-full bg-tg-blue text-white flex items-center justify-center ">
                       <Check className="w-2 h-2 stroke-[3]" />
                     </span>
                   )}
@@ -218,7 +218,7 @@ export function StreakRoadmap({
             </div>
 
             {/* Monthly Calendar Card */}
-            <div className="-mt-4 rounded-2xl bg-tg-surface border border-tg-border/15 p-4 shadow-sm space-y-3">
+            <div className="-mt-4 rounded-2xl bg-tg-surface border border-tg-border/15 p-4  space-y-3">
               <div className="text-center text-xs font-bold text-tg-text">
                 {new Date().toLocaleDateString('en-US', { month: 'long', year: 'numeric' })}
               </div>
@@ -316,7 +316,7 @@ export function StreakRoadmap({
                 const m = MILESTONES.find((item) => (item.day ?? 0) === selectedTarget);
                 if (!m) return null;
                 return (
-                  <div className="rounded-2xl bg-tg-surface border border-tg-border/15 p-3 flex items-center gap-3 shadow-sm">
+                  <div className="rounded-2xl bg-tg-surface border border-tg-border/15 p-3 flex items-center gap-3 ">
                     <img src={m.iconUrl} alt={m.title} className="w-9 h-9 object-contain shrink-0" />
                     <div className="min-w-0">
                       <div className="text-xs font-bold text-tg-text">
@@ -333,7 +333,7 @@ export function StreakRoadmap({
             <button
               type="button"
               onClick={() => setShowFullMap(false)}
-              className="w-full py-3.5 rounded-2xl bg-tg-blue text-white font-semibold text-sm shadow-sm active:scale-[0.99] transition-transform"
+              className="w-full py-3.5 rounded-2xl bg-tg-blue text-white font-semibold text-sm  active:scale-[0.99] transition-transform"
             >
               Back to Habit Tracker
             </button>

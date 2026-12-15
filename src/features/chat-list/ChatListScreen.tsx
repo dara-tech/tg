@@ -782,7 +782,7 @@ export default function ChatListScreen() {
             </button>
             <button
               onClick={() => setNewChatOpen(true)}
-              className="w-9 h-9 rounded-full bg-tg-blue flex items-center justify-center text-white active:opacity-80 active:scale-95 transition-all shadow-sm"
+              className="w-9 h-9 rounded-full bg-tg-blue flex items-center justify-center text-white active:opacity-80 active:scale-95 transition-all "
               aria-label="New Chat"
               title="New Chat"
             >
@@ -866,7 +866,7 @@ export default function ChatListScreen() {
                   onClick={() => setTab(t.id)}
                   className={`shrink-0 px-2.5 py-1.5 rounded-full text-[11.5px] flex items-center justify-center gap-1 transition-all ${
                     active
-                      ? 'bg-tg-surface text-tg-text font-semibold shadow-sm'
+                      ? 'bg-tg-surface text-tg-text font-semibold '
                       : 'text-tg-text-secondary font-medium active:opacity-70'
                   }`}
                 >
@@ -1044,7 +1044,7 @@ export default function ChatListScreen() {
             className="w-full max-w-[400px] max-h-[90vh] flex flex-col gap-2.5 animate-in fade-in zoom-in-95"
           >
             {/* Chat Preview Card */}
-            <div className="w-full bg-tg-bg rounded-3xl border border-tg-border/40 shadow-2xl overflow-hidden flex flex-col">
+            <div className="w-full bg-tg-bg rounded-3xl border border-tg-border/40  overflow-hidden flex flex-col">
               <button
                 onClick={() => {
                   const target = previewDialog.id;
@@ -1182,7 +1182,7 @@ export default function ChatListScreen() {
             </div>
 
             {/* Context Actions Card */}
-            <div className="w-full bg-tg-bg-secondary border border-tg-border/40 rounded-2xl overflow-hidden shadow-2xl divide-y divide-tg-border/35">
+            <div className="w-full bg-tg-bg-secondary border border-tg-border/40 rounded-2xl overflow-hidden  divide-y divide-tg-border/35">
               <button
                 onClick={async () => {
                   const d = previewDialog;

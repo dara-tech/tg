@@ -60,7 +60,7 @@ export default function PreartLoginView() {
       </header>
 
       <div className="flex-1 flex items-center justify-center p-4">
-        <div className="w-full max-w-md rounded-2xl border border-tg-border/15 bg-tg-surface shadow-sm p-6 space-y-5">
+        <div className="w-full max-w-md rounded-2xl border border-tg-border/15 bg-tg-surface  p-6 space-y-5">
           <div className="text-center space-y-1.5">
             <div className="w-12 h-12 mx-auto rounded-2xl bg-tg-blue/15 text-tg-blue flex items-center justify-center">
               <ShieldCheck className="w-6 h-6" />
@@ -150,7 +150,7 @@ export default function PreartLoginView() {
             <button
               type="submit"
               disabled={submitting}
-              className="w-full py-2.5 rounded-xl bg-tg-blue text-white font-medium text-sm shadow-sm hover:opacity-95 disabled:opacity-60 flex items-center justify-center gap-2 transition-opacity"
+              className="w-full py-2.5 rounded-xl bg-tg-blue text-white font-medium text-sm  hover:opacity-95 disabled:opacity-60 flex items-center justify-center gap-2 transition-opacity"
             >
               {submitting ? (
                 <>

@@ -106,7 +106,7 @@ export function MusicMiniPlayer() {
         opacity: swipeX < -40 ? Math.max(0.25, 1 + swipeX / 200) : 1,
       }}
     >
-      <div className="relative overflow-hidden bg-tg-surface/95 backdrop-blur-2xl rounded-2xl shadow-xl p-2 flex items-center justify-between gap-3">
+      <div className="relative overflow-hidden bg-tg-surface/95 backdrop-blur-2xl rounded-2xl  p-2 flex items-center justify-between gap-3">
         {/* Top Progress indicator line & Loading progress shimmer */}
         <div className="absolute top-0 left-0 right-0 h-[2.5px] bg-tg-surface overflow-hidden">
           {isTrackLoading ? (
@@ -164,7 +164,7 @@ export function MusicMiniPlayer() {
         >
           <button
             onClick={togglePlay}
-            className="w-9 h-9 rounded-full bg-tg-text text-tg-bg flex items-center justify-center active:scale-90 transition-all shadow-xs cursor-pointer"
+            className="w-9 h-9 rounded-full bg-tg-text text-tg-bg flex items-center justify-center active:scale-90 transition-all  cursor-pointer"
             aria-label={isPlaying ? 'Pause' : 'Play'}
           >
             {isTrackLoading ? (

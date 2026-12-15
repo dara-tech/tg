@@ -182,7 +182,7 @@ export function MusicFullPlayerModal() {
         <div className="w-full aspect-square max-w-[320px] sm:max-w-[360px] my-auto px-2">
           <div
             className={clsx(
-              'w-full h-full rounded-3xl overflow-hidden shadow-2xl transition-transform duration-500 relative',
+              'w-full h-full rounded-3xl overflow-hidden  transition-transform duration-500 relative',
               isPlaying ? 'scale-100' : 'scale-95 opacity-90'
             )}
           >
@@ -302,7 +302,7 @@ export function MusicFullPlayerModal() {
           {/* Large Play/Pause */}
           <button
             onClick={togglePlay}
-            className="w-16 h-16 rounded-full bg-tg-text text-tg-bg flex items-center justify-center active:scale-95 shadow-xl transition-all cursor-pointer"
+            className="w-16 h-16 rounded-full bg-tg-text text-tg-bg flex items-center justify-center active:scale-95  transition-all cursor-pointer"
             aria-label={isPlaying ? 'Pause' : 'Play'}
           >
             {isLoading || (isPlaying && currentTime === 0) ? (

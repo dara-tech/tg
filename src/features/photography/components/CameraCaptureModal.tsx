@@ -130,7 +130,7 @@ export const CameraCaptureModal: React.FC<CameraCaptureModalProps> = ({
           <button
             onClick={toggleFlash}
             className={`w-8 h-8 rounded-full flex items-center justify-center transition-all ${
-              flashOn ? 'bg-[#ffd60a] text-black shadow-sm' : 'bg-white/20 text-white'
+              flashOn ? 'bg-[#ffd60a] text-black ' : 'bg-white/20 text-white'
             }`}
             title="Torch Flash"
           >
@@ -142,7 +142,7 @@ export const CameraCaptureModal: React.FC<CameraCaptureModalProps> = ({
             onClick={() => setAutoLightOn((p) => !p)}
             className={`h-8 px-2 rounded-full flex items-center gap-1 text-[11px] font-bold transition-all ${
               autoLightOn
-                ? 'bg-amber-400 text-black shadow-sm'
+                ? 'bg-amber-400 text-black '
                 : 'bg-white/20 text-white/70'
             }`}
             title="Smart Auto HDR Light"
@@ -161,7 +161,7 @@ export const CameraCaptureModal: React.FC<CameraCaptureModalProps> = ({
       </div>
 
       {/* Main Viewfinder Box */}
-      <div className="relative w-full max-w-xl aspect-[3/4] sm:aspect-[4/3] rounded-3xl overflow-hidden bg-black border border-white/20 shadow-2xl flex items-center justify-center my-auto">
+      <div className="relative w-full max-w-xl aspect-[3/4] sm:aspect-[4/3] rounded-3xl overflow-hidden bg-black border border-white/20  flex items-center justify-center my-auto">
         {errorMsg ? (
           <div className="p-6 text-center text-white/80 space-y-2">
             <p className="text-sm font-bold text-rose-400">Camera Access Notice</p>
@@ -201,7 +201,7 @@ export const CameraCaptureModal: React.FC<CameraCaptureModalProps> = ({
       <div className="w-full max-w-xl flex items-center justify-around py-4 z-10">
         <button
           onClick={toggleCamera}
-          className="w-12 h-12 rounded-full bg-white/15 text-white flex items-center justify-center hover:bg-white/25 active:scale-95 transition-all shadow-md"
+          className="w-12 h-12 rounded-full bg-white/15 text-white flex items-center justify-center hover:bg-white/25 active:scale-95 transition-all "
           title="Switch Camera"
         >
           <SwitchCamera className="w-5 h-5" />
@@ -211,9 +211,9 @@ export const CameraCaptureModal: React.FC<CameraCaptureModalProps> = ({
         <button
           onClick={handleSnap}
           disabled={!!errorMsg}
-          className="w-20 h-20 rounded-full border-4 border-white p-1 flex items-center justify-center hover:scale-105 active:scale-95 transition-all shadow-2xl disabled:opacity-40"
+          className="w-20 h-20 rounded-full border-4 border-white p-1 flex items-center justify-center hover:scale-105 active:scale-95 transition-all  disabled:opacity-40"
         >
-          <div className="w-full h-full rounded-full bg-white active:bg-gray-200 transition-colors shadow-inner" />
+          <div className="w-full h-full rounded-full bg-white active:bg-gray-200 transition-colors " />
         </button>
 
         <div className="w-12" />

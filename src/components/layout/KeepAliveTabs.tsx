@@ -1,13 +1,17 @@
 'use client';
-import { useState, useEffect, lazy, Suspense } from 'react';
+import { useState, useEffect, Suspense } from 'react';
 import { usePathname } from 'next/navigation';
 import { useAuthStore } from '@/store/auth.store';
 import { DesktopChatSplit } from './DesktopChatSplit';
+import { ToolsScreen, CalendarScreen, SettingsScreen, AiScreen } from '@/app/lazyRoutes';
 
-import ToolsScreen from '@/features/tools/ToolsScreen';
-import CalendarScreen from '@/features/calendar/CalendarScreen';
-import SettingsScreen from '@/features/settings/SettingsScreen';
-import AiScreen from '@/features/ai/AiScreen';
+function TabFallback() {
+  return (
+    <div className="flex-1 min-h-0 flex items-center justify-center bg-tg-bg">
+      <div className="w-7 h-7 rounded-full border-2 border-tg-primary/20 border-t-tg-primary animate-spin" />
+    </div>
+  );
+}
 
 const TAB_PATHS = ['/dialogs', '/tools', '/contacts', '/ai', '/calendar', '/settings'] as const;
 type TabPath = (typeof TAB_PATHS)[number];
@@ -48,35 +52,35 @@ export function KeepAliveTabs({ children }: { children: React.ReactNode }) {
       )}
       {mounted['/tools'] && (
         <div className={activeTab === '/tools' ? 'flex-1 min-h-0 flex flex-col h-full' : 'hidden'}>
-          <Suspense fallback={null}>
+          <Suspense fallback={<TabFallback />}>
             <ToolsScreen />
           </Suspense>
         </div>
       )}
       {mounted['/contacts'] && (
         <div className={activeTab === '/contacts' ? 'flex-1 min-h-0 flex flex-col h-full' : 'hidden'}>
-          <Suspense fallback={null}>
+          <Suspense fallback={<TabFallback />}>
             <ToolsScreen />
           </Suspense>
         </div>
       )}
       {mounted['/ai'] && (
         <div className={activeTab === '/ai' ? 'flex-1 min-h-0 flex flex-col h-full' : 'hidden'}>
-          <Suspense fallback={null}>
+          <Suspense fallback={<TabFallback />}>
             <AiScreen />
           </Suspense>
         </div>
       )}
       {mounted['/calendar'] && (
         <div className={activeTab === '/calendar' ? 'flex-1 min-h-0 flex flex-col h-full' : 'hidden'}>
-          <Suspense fallback={null}>
+          <Suspense fallback={<TabFallback />}>
             <CalendarScreen />
           </Suspense>
         </div>
       )}
       {mounted['/settings'] && (
         <div className={activeTab === '/settings' ? 'flex-1 min-h-0 flex flex-col h-full' : 'hidden'}>
-          <Suspense fallback={null}>
+          <Suspense fallback={<TabFallback />}>
             <SettingsScreen />
           </Suspense>
         </div>

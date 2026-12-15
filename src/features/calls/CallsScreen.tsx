@@ -66,10 +66,10 @@ export default function CallsScreen() {
 
       <div className="flex-1 overflow-y-auto scrollbar-hide pb-4">
         {/* AI Voice Call Hero Banner */}
-        <div className="p-3 mx-4 my-2.5 rounded-2xl bg-gradient-to-r from-sky-500/15 via-indigo-500/15 to-purple-500/15 border border-sky-500/20 shadow-sm flex items-center justify-between gap-3">
+        <div className="p-3 mx-4 my-2.5 rounded-2xl bg-gradient-to-r from-sky-500/15 via-indigo-500/15 to-purple-500/15 border border-sky-500/20  flex items-center justify-between gap-3">
           <div className="flex items-center gap-3 min-w-0">
             <div
-              className="w-11 h-11 rounded-full overflow-hidden shrink-0 flex items-center justify-center text-sm font-bold shadow-md"
+              className="w-11 h-11 rounded-full overflow-hidden shrink-0 flex items-center justify-center text-sm font-bold "
               style={{
                 background: `linear-gradient(135deg, ${currentPersona.gradient.from}, ${currentPersona.gradient.to})`,
               }}
@@ -96,7 +96,7 @@ export default function CallsScreen() {
                 unlockAudioPlayback();
                 startAiCall();
               }}
-              className="px-3.5 py-1.5 rounded-full bg-tg-blue text-white text-xs font-semibold hover:opacity-90 active:scale-95 transition-all flex items-center gap-1 shadow-sm"
+              className="px-3.5 py-1.5 rounded-full bg-tg-blue text-white text-xs font-semibold hover:opacity-90 active:scale-95 transition-all flex items-center gap-1 "
             >
               <span>Call</span>
             </button>

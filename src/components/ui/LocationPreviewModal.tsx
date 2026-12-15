@@ -69,7 +69,7 @@ export function LocationPreviewModal({
     >
       <div
         onClick={(e) => e.stopPropagation()}
-        className="w-full max-w-[380px] bg-tg-bg-secondary border border-tg-border/40 rounded-[28px] shadow-2xl p-4 space-y-3.5"
+        className="w-full max-w-[380px] bg-tg-bg-secondary border border-tg-border/40 rounded-[28px]  p-4 space-y-3.5"
       >
         {/* Top Header: X | Location Preview */}
         <div className="flex items-center justify-between">
@@ -119,7 +119,7 @@ export function LocationPreviewModal({
             style={{ marginLeft: `${pan.x}px`, marginTop: `${pan.y}px` }}
           >
             {location.sender ? (
-              <div className="rounded-full p-0.5 bg-white shadow-xl">
+              <div className="rounded-full p-0.5 bg-white ">
                 <Avatar
                   letters={location.sender.letters}
                   color={location.sender.color}
@@ -132,7 +132,7 @@ export function LocationPreviewModal({
                 />
               </div>
             ) : (
-              <div className="w-10 h-10 rounded-full bg-tg-blue border-2 border-white shadow-xl flex items-center justify-center text-white">
+              <div className="w-10 h-10 rounded-full bg-tg-blue border-2 border-white  flex items-center justify-center text-white">
                 <MapPin className="w-5 h-5" />
               </div>
             )}
@@ -148,7 +148,7 @@ export function LocationPreviewModal({
             onPointerDown={(e) => e.stopPropagation()}
             className="absolute bottom-2.5 right-2.5 flex items-end gap-2 z-20"
           >
-            <div className="flex flex-col bg-[#1c232d]/85 backdrop-blur-md rounded-full border border-white/10 overflow-hidden shadow-lg">
+            <div className="flex flex-col bg-[#1c232d]/85 backdrop-blur-md rounded-full border border-white/10 overflow-hidden ">
               <button
                 type="button"
                 onClick={() => setZoom((z) => Math.min(maxZoom, z + 1))}
@@ -175,11 +175,11 @@ export function LocationPreviewModal({
                 const ratio = 1 - Math.max(0, Math.min(1, (e.clientY - rect.top) / rect.height));
                 setZoom(Math.round(minZoom + ratio * (maxZoom - minZoom)));
               }}
-              className="w-8 h-[74px] bg-[#1c232d]/85 backdrop-blur-md rounded-full border border-white/10 flex flex-col items-center justify-center py-2.5 cursor-pointer shadow-lg"
+              className="w-8 h-[74px] bg-[#1c232d]/85 backdrop-blur-md rounded-full border border-white/10 flex flex-col items-center justify-center py-2.5 cursor-pointer "
             >
               <div className="relative w-1 h-full bg-white/25 rounded-full">
                 <div
-                  className="absolute left-1/2 -translate-x-1/2 w-2.5 h-2.5 rounded-full bg-white shadow"
+                  className="absolute left-1/2 -translate-x-1/2 w-2.5 h-2.5 rounded-full bg-white "
                   style={{ bottom: `calc(${sliderPct}% - 5px)` }}
                 />
               </div>

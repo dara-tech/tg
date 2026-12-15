@@ -87,7 +87,7 @@ export const DailymotionPlayerView = memo(function DailymotionPlayerView({
   return (
     <div ref={playerContainerRef} className="flex flex-col w-full">
       {/* ── Sticky Top Video Player Area ── */}
-      <div className="sticky top-0 z-30 bg-black shadow-lg">
+      <div className="sticky top-0 z-30 bg-black ">
         {/* Top Control Bar */}
         <div className="flex items-center justify-between px-3 py-1.5 bg-black/80 backdrop-blur-md">
           <button
@@ -161,11 +161,11 @@ export const DailymotionPlayerView = memo(function DailymotionPlayerView({
               <img
                 src={currentVideo.channelAvatar}
                 alt={currentVideo.channel}
-                className="w-10 h-10 rounded-full object-cover shrink-0 ring-1 ring-tg-border/30 shadow-xs group-hover:opacity-90 transition-opacity bg-tg-surface"
+                className="w-10 h-10 rounded-full object-cover shrink-0 ring-1 ring-tg-border/30  group-hover:opacity-90 transition-opacity bg-tg-surface"
                 onError={() => setAvatarError(true)}
               />
             ) : (
-              <div className="w-10 h-10 rounded-full bg-gradient-to-br from-[#0066dc] to-sky-500 flex items-center justify-center text-white text-sm font-bold uppercase shadow-xs shrink-0 group-hover:ring-2 group-hover:ring-[#0066dc]/40 transition-all">
+              <div className="w-10 h-10 rounded-full bg-gradient-to-br from-[#0066dc] to-sky-500 flex items-center justify-center text-white text-sm font-bold uppercase  shrink-0 group-hover:ring-2 group-hover:ring-[#0066dc]/40 transition-all">
                 {currentVideo.channel.charAt(0) || 'D'}
               </div>
             )}
@@ -179,7 +179,7 @@ export const DailymotionPlayerView = memo(function DailymotionPlayerView({
 
           <button
             onClick={() => onToggleFavorite()}
-            className={`px-3.5 py-1.5 rounded-full text-xs font-bold transition-all shadow-xs active:scale-95 ${
+            className={`px-3.5 py-1.5 rounded-full text-xs font-bold transition-all  active:scale-95 ${
               isFavorite
                 ? 'bg-rose-500/15 text-rose-500 border border-rose-500/30'
                 : 'bg-tg-text text-tg-bg hover:opacity-90'
@@ -251,7 +251,7 @@ export const DailymotionPlayerView = memo(function DailymotionPlayerView({
               onClick={() => onPlayNextVideo(video)}
               className="flex gap-3 group cursor-pointer active:scale-[0.99] transition-transform rounded-xl p-1 hover:bg-tg-surface/40"
             >
-              <div className="relative w-36 aspect-video rounded-xl overflow-hidden bg-tg-surface shrink-0 border border-tg-border/20 shadow-xs">
+              <div className="relative w-36 aspect-video rounded-xl overflow-hidden bg-tg-surface shrink-0 border border-tg-border/20 ">
                 <img
                   src={video.thumbnail}
                   alt={video.title}
@@ -264,7 +264,7 @@ export const DailymotionPlayerView = memo(function DailymotionPlayerView({
                     e.currentTarget.src = `https://www.dailymotion.com/thumbnail/video/${video.id}`;
                   }}
                 />
-                <span className="absolute bottom-1 right-1 px-1.5 py-0.5 rounded bg-black/85 text-white text-[10px] font-bold shadow-sm">
+                <span className="absolute bottom-1 right-1 px-1.5 py-0.5 rounded bg-black/85 text-white text-[10px] font-bold ">
                   {video.duration}
                 </span>
               </div>

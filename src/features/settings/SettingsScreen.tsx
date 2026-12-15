@@ -77,7 +77,7 @@ function Toggle({ checked, onChange }: { checked: boolean; onChange: (v: boolean
       onClick={() => onChange(!checked)}
       className={`w-11 h-6 rounded-full transition-colors shrink-0 ${checked ? 'bg-tg-blue' : 'bg-tg-border'}`}
     >
-      <div className={`w-5 h-5 rounded-full bg-white shadow transition-transform ${checked ? 'translate-x-5' : 'translate-x-0.5'}`} />
+      <div className={`w-5 h-5 rounded-full bg-white  transition-transform ${checked ? 'translate-x-5' : 'translate-x-0.5'}`} />
     </button>
   );
 }
@@ -435,7 +435,7 @@ export default function SettingsScreen() {
 
       <div className="flex-1 overflow-y-auto scrollbar-hide px-4 space-y-4 pb-4">
         {/* Profile Hero Card */}
-        <div className="bg-tg-bg-secondary border border-tg-border/35 shadow-sm rounded-2xl p-4">
+        <div className="bg-tg-bg-secondary border border-tg-border/35  rounded-2xl p-4">
           <button
             onClick={() => setEditOpen(true)}
             className="w-full flex items-center gap-3.5 text-left active:opacity-80 transition-opacity"
@@ -527,7 +527,7 @@ export default function SettingsScreen() {
         {/* Inline Accent Color + Background Themes Card (Collapsed by default) */}
         <div
           ref={themeCardRef}
-          className={`${themeExpanded && !searchQuery ? '' : 'hidden'} bg-tg-bg-secondary border border-tg-border/20 shadow-sm rounded-2xl p-4 space-y-4`}
+          className={`${themeExpanded && !searchQuery ? '' : 'hidden'} bg-tg-bg-secondary border border-tg-border/20  rounded-2xl p-4 space-y-4`}
         >
           <button
             type="button"
@@ -575,15 +575,15 @@ export default function SettingsScreen() {
                 >
                   <div
                     className={`w-10 h-10 rounded-full p-[2px] flex items-center justify-center transition-all ${
-                      active ? 'border-2 border-tg-blue scale-105 shadow-sm' : 'border border-transparent'
+                      active ? 'border-2 border-tg-blue scale-105 ' : 'border border-transparent'
                     }`}
                   >
                     <div
-                      className="w-full h-full rounded-full overflow-hidden flex items-center justify-center relative shadow-inner"
+                      className="w-full h-full rounded-full overflow-hidden flex items-center justify-center relative "
                       style={{ backgroundColor: ACCENT_COLORS[id].primary }}
                     >
                       {active && (
-                        <div className="w-4 h-4 rounded-full bg-white/30 backdrop-blur-sm text-white flex items-center justify-center shadow-sm">
+                        <div className="w-4 h-4 rounded-full bg-white/30 backdrop-blur-sm text-white flex items-center justify-center ">
                           <Check className="w-2.5 h-2.5 stroke-[3]" />
                         </div>
                       )}
@@ -616,7 +616,7 @@ export default function SettingsScreen() {
                       style={{ borderRadius: '9999px' }}
                       className={`w-10 h-10 rounded-full p-[2px] flex items-center justify-center transition-all ${
                         active
-                          ? 'border-2 border-tg-blue scale-105 shadow-sm'
+                          ? 'border-2 border-tg-blue scale-105 '
                           : 'border border-tg-border/30 hover:border-tg-border/60'
                       }`}
                     >
@@ -625,7 +625,7 @@ export default function SettingsScreen() {
                         style={{ background: t.preview, borderRadius: '9999px' }}
                       >
                         {active && (
-                          <div className="w-4 h-4 rounded-full bg-tg-blue text-white flex items-center justify-center shadow-md">
+                          <div className="w-4 h-4 rounded-full bg-tg-blue text-white flex items-center justify-center ">
                             <Check className="w-2.5 h-2.5 stroke-[3]" />
                           </div>
                         )}
@@ -661,7 +661,7 @@ export default function SettingsScreen() {
                     <div
                       className={`w-full h-10 rounded-xl bg-tg-bg-tertiary flex items-end justify-center p-1.5 transition-all ${
                         active
-                          ? 'border-2 border-tg-blue shadow-sm'
+                          ? 'border-2 border-tg-blue '
                           : 'border border-tg-border/30 hover:border-tg-border/60'
                       }`}
                     >
@@ -750,7 +750,7 @@ export default function SettingsScreen() {
                     <div
                       className={`w-full h-11 rounded-xl bg-tg-bg-tertiary flex items-center justify-center p-1 transition-all ${
                         active
-                          ? 'border-2 border-tg-blue shadow-sm bg-tg-blue/5'
+                          ? 'border-2 border-tg-blue  bg-tg-blue/5'
                           : 'border border-tg-border/30 hover:border-tg-border/60'
                       }`}
                     >
@@ -793,7 +793,7 @@ export default function SettingsScreen() {
         {searchQuery ? (
           <div>
             <p className="text-tg-text-hint text-[13px] font-normal uppercase px-4 mb-2 tracking-tight">Results</p>
-            <div className="bg-tg-bg-secondary border border-tg-border/25 shadow-sm rounded-2xl overflow-hidden">
+            <div className="bg-tg-bg-secondary border border-tg-border/25  rounded-2xl overflow-hidden">
               {searchResults.length === 0 ? (
                 <p className="px-4 py-6 text-center text-sm text-tg-text-hint">No settings found</p>
               ) : (
@@ -824,7 +824,7 @@ export default function SettingsScreen() {
         ) : (
           <div>
             <p className="text-tg-text-hint text-[13px] font-normal uppercase px-4 mb-2 tracking-tight">More</p>
-            <div className="bg-tg-bg-secondary border border-tg-border/25 shadow-sm rounded-2xl overflow-hidden">
+            <div className="bg-tg-bg-secondary border border-tg-border/25  rounded-2xl overflow-hidden">
               {moreSettings.map((item, idx, arr) => (
                 <div key={item.id}>
                   <button
@@ -873,10 +873,10 @@ export default function SettingsScreen() {
               <Avatar
                 letters={name.trim().slice(0, 2).toUpperCase() || 'ME'}
                 size="xl"
-                className="shadow-md border-2 border-tg-border"
+                className=" border-2 border-tg-border"
               />
               <label
-                className="absolute -bottom-1 -right-1 p-2 rounded-full bg-tg-blue text-white shadow-lg cursor-pointer hover:bg-tg-blue-dark active:scale-95 transition-all"
+                className="absolute -bottom-1 -right-1 p-2 rounded-full bg-tg-blue text-white  cursor-pointer hover:bg-tg-blue-dark active:scale-95 transition-all"
                 title="Change Photo"
               >
                 <Camera className="w-4 h-4" />
@@ -1081,7 +1081,7 @@ export default function SettingsScreen() {
                         }}
                         className={`p-2.5 rounded-xl border text-left transition-all relative ${
                           active
-                            ? 'border-tg-blue bg-tg-blue/10 shadow-xs'
+                            ? 'border-tg-blue bg-tg-blue/10 '
                             : 'border-tg-border/60 hover:border-tg-border bg-tg-bg/50'
                         }`}
                       >
@@ -1147,7 +1147,7 @@ export default function SettingsScreen() {
                         onClick={() => ui.setVoiceModel(vm.id)}
                         className={`w-full p-2.5 rounded-xl border text-left transition-all ${
                           isSelected
-                            ? 'border-tg-blue bg-tg-blue/10 shadow-sm'
+                            ? 'border-tg-blue bg-tg-blue/10 '
                             : 'border-tg-border/70 hover:border-tg-border bg-tg-bg/50'
                         }`}
                       >
@@ -1264,7 +1264,7 @@ export default function SettingsScreen() {
               <span>{backingUp ? 'Backing up...' : 'Backup to Cloud Storage'}</span>
             </Button>
 
-            <label className="w-full py-2.5 px-4 rounded-xl bg-tg-bg-secondary border border-tg-border/40 hover:bg-tg-surface text-tg-text text-sm font-semibold flex items-center justify-center gap-2 cursor-pointer active:scale-[0.98] transition-all shadow-2xs">
+            <label className="w-full py-2.5 px-4 rounded-xl bg-tg-bg-secondary border border-tg-border/40 hover:bg-tg-surface text-tg-text text-sm font-semibold flex items-center justify-center gap-2 cursor-pointer active:scale-[0.98] transition-all ">
               <Download className="w-4 h-4 text-tg-blue" />
               <span>Restore from Backup (.json)</span>
               <input
@@ -1345,14 +1345,14 @@ export default function SettingsScreen() {
               blur={ui.chatWallpaperBlur}
             />
             <div className="relative z-10 flex justify-start">
-              <div className="bg-tg-bg-secondary/95 border border-tg-border/35 rounded-2xl rounded-bl-[4px] px-3 py-1.5 text-xs text-tg-text shadow-sm">
+              <div className="bg-tg-bg-secondary/95 border border-tg-border/35 rounded-2xl rounded-bl-[4px] px-3 py-1.5 text-xs text-tg-text ">
                 Look at this wallpaper!
               </div>
             </div>
             <div className="relative z-10 flex justify-end">
               <div
                 style={ui.bubbleColor ? { background: ui.bubbleColor } : undefined}
-                className={`${ui.bubbleColor ? '' : 'chat-go-gradient'} text-white rounded-2xl rounded-br-[4px] px-3 py-1.5 text-xs shadow-sm flex items-center gap-1.5`}
+                className={`${ui.bubbleColor ? '' : 'chat-go-gradient'} text-white rounded-2xl rounded-br-[4px] px-3 py-1.5 text-xs  flex items-center gap-1.5`}
               >
                 <span>Clean & sharp</span>
                 <TelegramTicks variant="double" className="w-3.5 h-3 text-sky-200 shrink-0" />
@@ -1412,7 +1412,7 @@ export default function SettingsScreen() {
                   <div
                     className={`w-full h-16 rounded-xl relative overflow-hidden flex items-center justify-center transition-all ${
                       active
-                        ? 'border-2 border-tg-blue shadow-sm'
+                        ? 'border-2 border-tg-blue '
                         : 'border border-tg-border/40 hover:border-tg-border/70'
                     }`}
                     style={{
@@ -1422,7 +1422,7 @@ export default function SettingsScreen() {
                   >
                     {!w.gradient && <span className="text-[11px] text-tg-text-hint">Default</span>}
                     {active && (
-                      <div className="w-6 h-6 rounded-full bg-tg-blue text-white flex items-center justify-center shadow">
+                      <div className="w-6 h-6 rounded-full bg-tg-blue text-white flex items-center justify-center ">
                         <Check className="w-3.5 h-3.5 stroke-[2.5]" />
                       </div>
                     )}
@@ -1827,7 +1827,7 @@ export default function SettingsScreen() {
                   setPanel(null);
                   ui.startAiCall();
                 }}
-                className="w-full py-3 px-4 rounded-xl bg-tg-blue text-white text-sm font-semibold active:opacity-80 transition-opacity flex items-center justify-center gap-2 shadow-sm"
+                className="w-full py-3 px-4 rounded-xl bg-tg-blue text-white text-sm font-semibold active:opacity-80 transition-opacity flex items-center justify-center gap-2 "
               >
                 <Phone className="w-4 h-4" />
                 <span>Start Voice Call</span>
@@ -1847,7 +1847,7 @@ export default function SettingsScreen() {
         <div className="p-5 space-y-3">
           <StreakRoadmap bestStreak={retentionDays} totalHours={Math.floor(diffSec / 3600)} />
 
-          <div className="bg-tg-bg-secondary border border-tg-border/20 shadow-sm rounded-2xl p-4 space-y-3">
+          <div className="bg-tg-bg-secondary border border-tg-border/20  rounded-2xl p-4 space-y-3">
             <div className="flex items-center justify-between gap-2">
               <div className="flex items-center gap-3 min-w-0">
                 <div className="w-9 h-9 rounded-full bg-amber-500/15 text-amber-500 flex items-center justify-center shrink-0">

@@ -454,7 +454,7 @@ export default function ProfileScreen() {
             {/* Bottom dark gradient + Name + 5 Glass Action Buttons */}
             <div className="absolute bottom-0 inset-x-0 bg-gradient-to-t from-black/85 via-black/45 to-transparent px-4 pt-12 pb-4 z-20 space-y-3">
               <div>
-                <h1 className="text-white text-2xl font-bold tracking-tight leading-tight drop-shadow-sm">
+                <h1 className="text-white text-2xl font-bold tracking-tight leading-tight ">
                   {display.name}
                 </h1>
                 <p className={clsx('text-sm mt-0.5', display.online ? 'text-sky-300 font-medium' : 'text-white/80')}>
@@ -744,7 +744,7 @@ export default function ProfileScreen() {
           <div
             onClick={(e) => e.stopPropagation()}
             className={clsx(
-              'absolute right-4 w-[235px] bg-tg-bg-secondary/95 backdrop-blur-xl border border-tg-border rounded-2xl shadow-2xl overflow-hidden',
+              'absolute right-4 w-[235px] bg-tg-bg-secondary/95 backdrop-blur-xl border border-tg-border rounded-2xl  overflow-hidden',
               hasHeroImage ? 'top-[372px]' : 'top-[290px]'
             )}
           >

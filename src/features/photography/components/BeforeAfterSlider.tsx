@@ -59,10 +59,10 @@ export const BeforeAfterSlider: React.FC<BeforeAfterSliderProps> = ({
 
       {/* Divider Bar */}
       <div
-        className="absolute top-0 bottom-0 w-0.5 bg-white shadow-[0_0_10px_rgba(0,0,0,0.8)] flex items-center justify-center -translate-x-1/2"
+        className="absolute top-0 bottom-0 w-0.5 bg-white  flex items-center justify-center -translate-x-1/2"
         style={{ left: `${sliderPos}%` }}
       >
-        <div className="w-7 h-7 rounded-full bg-white text-black font-bold text-[10px] flex items-center justify-center shadow-lg border border-gray-300">
+        <div className="w-7 h-7 rounded-full bg-white text-black font-bold text-[10px] flex items-center justify-center  border border-gray-300">
           ↔
         </div>
       </div>

@@ -116,11 +116,11 @@ export const DailymotionChannelView = memo(function DailymotionChannelView({
               <img
                 src={channelAvatar}
                 alt={channel.name}
-                className="w-20 h-20 min-w-[80px] min-h-[80px] max-w-[80px] max-h-[80px] rounded-full object-cover ring-4 ring-tg-bg shadow-2xl bg-tg-surface"
+                className="w-20 h-20 min-w-[80px] min-h-[80px] max-w-[80px] max-h-[80px] rounded-full object-cover ring-4 ring-tg-bg  bg-tg-surface"
                 onError={() => setAvatarError(true)}
               />
             ) : (
-              <div className="w-20 h-20 min-w-[80px] min-h-[80px] rounded-full bg-gradient-to-tr from-[#0066dc] to-sky-400 text-white font-bold text-2xl flex items-center justify-center ring-4 ring-tg-bg shadow-2xl">
+              <div className="w-20 h-20 min-w-[80px] min-h-[80px] rounded-full bg-gradient-to-tr from-[#0066dc] to-sky-400 text-white font-bold text-2xl flex items-center justify-center ring-4 ring-tg-bg ">
                 {channel.name.charAt(0).toUpperCase()}
               </div>
             )}
@@ -157,7 +157,7 @@ export const DailymotionChannelView = memo(function DailymotionChannelView({
         <div className="flex items-center justify-center gap-2.5 pt-1">
           <button
             onClick={() => setIsFollowed(!isFollowed)}
-            className={`px-6 py-2 rounded-full text-xs font-bold transition-all shadow-sm active:scale-95 flex items-center gap-1.5 ${
+            className={`px-6 py-2 rounded-full text-xs font-bold transition-all  active:scale-95 flex items-center gap-1.5 ${
               isFollowed
                 ? 'bg-tg-surface border border-tg-border/40 text-tg-text'
                 : 'bg-[#0066dc] text-white hover:bg-[#0052b3]'
@@ -175,7 +175,7 @@ export const DailymotionChannelView = memo(function DailymotionChannelView({
 
           <button
             onClick={handleShareChannel}
-            className="w-9 h-9 rounded-full bg-tg-surface border border-tg-border/30 text-tg-text flex items-center justify-center hover:bg-tg-surface/80 active:scale-95 transition-all shadow-sm"
+            className="w-9 h-9 rounded-full bg-tg-surface border border-tg-border/30 text-tg-text flex items-center justify-center hover:bg-tg-surface/80 active:scale-95 transition-all "
             aria-label="Share Channel"
           >
             {copiedLink ? (
@@ -253,7 +253,7 @@ export const DailymotionChannelView = memo(function DailymotionChannelView({
                 return (
                   <div
                     key={video.id}
-                    className="group rounded-2xl border border-tg-border/25 overflow-hidden bg-tg-surface/60 hover:bg-tg-surface/90 transition-all shadow-xs hover:shadow-md"
+                    className="group rounded-2xl border border-tg-border/25 overflow-hidden bg-tg-surface/60 hover:bg-tg-surface/90 transition-all  "
                   >
                     <div
                       onClick={() => onPlayVideo(video)}
@@ -269,11 +269,11 @@ export const DailymotionChannelView = memo(function DailymotionChannelView({
                         }}
                       />
                       <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-transparent to-transparent opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center">
-                        <div className="w-10 h-10 rounded-full bg-[#0066dc] text-white flex items-center justify-center shadow-lg transform scale-90 group-hover:scale-100 transition-transform">
+                        <div className="w-10 h-10 rounded-full bg-[#0066dc] text-white flex items-center justify-center  transform scale-90 group-hover:scale-100 transition-transform">
                           <Play className="w-5 h-5 fill-current ml-0.5" />
                         </div>
                       </div>
-                      <span className="absolute bottom-2 right-2 px-1.5 py-0.5 rounded-md text-[10px] font-bold bg-black/85 text-white shadow-md">
+                      <span className="absolute bottom-2 right-2 px-1.5 py-0.5 rounded-md text-[10px] font-bold bg-black/85 text-white ">
                         {video.duration}
                       </span>
                     </div>

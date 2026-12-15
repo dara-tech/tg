@@ -256,7 +256,7 @@ export default function ToolsScreen() {
       <div className="px-4 pt-3 pb-2.5 safe-top border-b border-tg-border/20 sticky top-0 bg-tg-bg/95 backdrop-blur-xl z-20">
         <div className="flex items-center justify-between mb-2.5">
           <div className="flex items-center gap-2.5">
-            <div className="w-10 h-10 rounded-2xl overflow-hidden shrink-0 border border-tg-border/20 flex items-center justify-center bg-tg-surface p-1 shadow-sm">
+            <div className="w-10 h-10 rounded-2xl overflow-hidden shrink-0 border border-tg-border/20 flex items-center justify-center bg-tg-surface p-1 ">
               <img
                 src="/icons/tool-gear.png"
                 alt="Tools Hub"
@@ -280,7 +280,7 @@ export default function ToolsScreen() {
 
           <button
             onClick={() => router.push('/settings')}
-            className="w-9 h-9 rounded-full bg-tg-surface border border-tg-border/40 flex items-center justify-center text-tg-text-secondary hover:text-tg-text active:scale-95 transition-all shadow-xs"
+            className="w-9 h-9 rounded-full bg-tg-surface border border-tg-border/40 flex items-center justify-center text-tg-text-secondary hover:text-tg-text active:scale-95 transition-all "
             aria-label="Settings"
             title="Configure Tools"
           >
@@ -382,7 +382,7 @@ export default function ToolsScreen() {
               }}
               className="flex flex-col items-center text-center group active:scale-95 transition-transform focus:outline-none"
             >
-              <div className="relative h-[74px] w-[74px] flex items-center justify-center rounded-[22px] bg-tg-surface p-3 shadow-[0_10px_24px_-16px_rgba(0,0,0,0.8)] transition-transform group-hover:scale-[1.04]">
+              <div className="relative h-[74px] w-[74px] flex items-center justify-center rounded-[22px] bg-tg-surface p-3  transition-transform group-hover:scale-[1.04]">
                 <img
                   src={customIcons[app.id] || app.iconSrc}
                   alt={app.name}

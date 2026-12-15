@@ -137,7 +137,7 @@ export function MusicLibraryView() {
       {/* ── Empty State (Borderless) ── */}
       {activeList.length === 0 ? (
         <div className="py-20 text-center space-y-3 bg-tg-surface/40 rounded-3xl p-6">
-          <div className="w-16 h-16 rounded-3xl bg-rose-500/10 text-rose-500 flex items-center justify-center mx-auto shadow-xs">
+          <div className="w-16 h-16 rounded-3xl bg-rose-500/10 text-rose-500 flex items-center justify-center mx-auto ">
             {subTab === 'telegram' ? (
               <Music className="w-8 h-8" />
             ) : subTab === 'favorites' ? (
@@ -183,7 +183,7 @@ export function MusicLibraryView() {
                 )}
               >
                 <div className="flex items-center gap-3 min-w-0 flex-1">
-                  <div className="relative w-12 h-12 rounded-xl overflow-hidden bg-tg-bg-secondary shrink-0 shadow-xs">
+                  <div className="relative w-12 h-12 rounded-xl overflow-hidden bg-tg-bg-secondary shrink-0 ">
                     {track.thumbnail ? (
                       <img
                         src={track.thumbnail}

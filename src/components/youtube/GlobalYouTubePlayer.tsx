@@ -72,7 +72,7 @@ export function GlobalYouTubePlayer() {
   if (playerMode === 'bar') {
     return (
       <div className="fixed bottom-[88px] left-3 right-3 sm:left-6 sm:right-6 max-w-sm mx-auto z-40 animate-in fade-in slide-in-from-bottom-2 duration-200">
-        <div className="bg-tg-surface/90 backdrop-blur-xl border border-tg-border/30 rounded-2xl p-2 shadow-xl flex items-center gap-2.5">
+        <div className="bg-tg-surface/90 backdrop-blur-xl border border-tg-border/30 rounded-2xl p-2  flex items-center gap-2.5">
           <div
             onClick={() => navigate('/youtube')}
             className="w-10 h-10 rounded-xl overflow-hidden bg-tg-bg-secondary shrink-0 relative cursor-pointer"
@@ -104,7 +104,7 @@ export function GlobalYouTubePlayer() {
           <div className="flex items-center gap-1 shrink-0">
             <button
               onClick={togglePlay}
-              className="w-8 h-8 rounded-full bg-tg-blue text-white flex items-center justify-center active:scale-95 transition-all shadow-sm"
+              className="w-8 h-8 rounded-full bg-tg-blue text-white flex items-center justify-center active:scale-95 transition-all "
               aria-label={isPlaying ? 'Pause' : 'Play'}
             >
               {isPlaying ? <Pause className="w-4 h-4 fill-current" /> : <Play className="w-4 h-4 fill-current ml-0.5" />}
@@ -133,7 +133,7 @@ export function GlobalYouTubePlayer() {
   // Mode 2: Native iOS PiP Floating Window
   // ──────────────────────────────────────────────
   return (
-    <div className="fixed bottom-[88px] right-3 sm:right-6 w-[240px] sm:w-[280px] rounded-2xl overflow-hidden bg-black shadow-2xl border border-tg-border/30 z-40 select-none animate-in fade-in zoom-in-95 duration-200">
+    <div className="fixed bottom-[88px] right-3 sm:right-6 w-[240px] sm:w-[280px] rounded-2xl overflow-hidden bg-black  border border-tg-border/30 z-40 select-none animate-in fade-in zoom-in-95 duration-200">
       {/* Native PiP Corner Controls */}
       <button
         onClick={closePlayer}

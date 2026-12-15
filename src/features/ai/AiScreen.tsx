@@ -299,7 +299,7 @@ export default function AiScreen() {
             {/* Left: Back button - circular, icon-only, theme-colored */}
             <button
               onClick={() => setActiveSubApp(null)}
-              className="w-8 h-8 rounded-full bg-tg-bg-secondary hover:bg-tg-surface border border-tg-border/30 text-tg-text flex items-center justify-center active:scale-95 transition-all shadow-xs z-10"
+              className="w-8 h-8 rounded-full bg-tg-bg-secondary hover:bg-tg-surface border border-tg-border/30 text-tg-text flex items-center justify-center active:scale-95 transition-all  z-10"
               title="Back"
               aria-label="Back"
             >
@@ -317,7 +317,7 @@ export default function AiScreen() {
             <div className="flex items-center gap-1.5 z-10">
               <button
                 onClick={() => router.push('/settings')}
-                className="w-8 h-8 rounded-full bg-tg-bg-secondary hover:bg-tg-surface border border-tg-border/30 text-tg-text flex items-center justify-center active:scale-95 transition-all shadow-xs"
+                className="w-8 h-8 rounded-full bg-tg-bg-secondary hover:bg-tg-surface border border-tg-border/30 text-tg-text flex items-center justify-center active:scale-95 transition-all "
                 title="Settings"
                 aria-label="Settings"
               >
@@ -356,7 +356,7 @@ export default function AiScreen() {
                 onClick={() => setActiveVoiceCategory(cat.id)}
                 className={`px-3 py-1 rounded-full text-xs font-semibold whitespace-nowrap transition-all ${
                   activeVoiceCategory === cat.id
-                    ? 'bg-tg-blue text-white shadow-xs'
+                    ? 'bg-tg-blue text-white '
                     : 'bg-tg-surface text-tg-text-secondary hover:text-tg-text border border-tg-border/20 active:scale-95'
                 }`}
               >
@@ -375,13 +375,13 @@ export default function AiScreen() {
                 key={character.id}
                 className={`p-3.5 rounded-2xl bg-tg-bg-secondary border transition-all ${
                   isCurrentSelected
-                    ? 'border-tg-blue/50 shadow-xs'
+                    ? 'border-tg-blue/50 '
                     : 'border-tg-border/25 hover:border-tg-border/50'
                 }`}
               >
                 <div className="flex items-center justify-between gap-3">
                   <div className="flex items-center gap-3 min-w-0">
-                    <div className="relative w-11 h-11 rounded-full overflow-hidden shrink-0 border border-tg-border/30 bg-tg-surface shadow-xs">
+                    <div className="relative w-11 h-11 rounded-full overflow-hidden shrink-0 border border-tg-border/30 bg-tg-surface ">
                       {character.avatar ? (
                         <img
                           src={character.avatar}
@@ -418,7 +418,7 @@ export default function AiScreen() {
                   <div className="flex items-center gap-1.5 shrink-0">
                     <button
                       onClick={() => handleStartCall(character)}
-                      className="py-1.5 px-3 rounded-full bg-tg-blue hover:bg-tg-blue/90 active:scale-95 text-white font-semibold text-xs flex items-center gap-1.5 shadow-xs transition-all"
+                      className="py-1.5 px-3 rounded-full bg-tg-blue hover:bg-tg-blue/90 active:scale-95 text-white font-semibold text-xs flex items-center gap-1.5  transition-all"
                       title={`Call ${character.name}`}
                     >
                       <Phone className="w-3.5 h-3.5 fill-current" />
@@ -452,7 +452,7 @@ export default function AiScreen() {
             {/* Left: Back button - circular, icon-only, theme-colored */}
             <button
               onClick={() => setActiveSubApp(null)}
-              className="w-8 h-8 rounded-full bg-tg-bg-secondary hover:bg-tg-surface border border-tg-border/30 text-tg-text flex items-center justify-center active:scale-95 transition-all shadow-xs z-10"
+              className="w-8 h-8 rounded-full bg-tg-bg-secondary hover:bg-tg-surface border border-tg-border/30 text-tg-text flex items-center justify-center active:scale-95 transition-all  z-10"
               title="Back"
               aria-label="Back"
             >
@@ -484,7 +484,7 @@ export default function AiScreen() {
                 onClick={() => handleTranslate(tab.id as any)}
                 className={`py-2 px-1 rounded-lg text-xs font-semibold text-center transition-all ${
                   activeTranslateTab === tab.id
-                    ? 'bg-tg-blue text-white shadow-xs'
+                    ? 'bg-tg-blue text-white '
                     : 'text-tg-text-secondary hover:text-tg-text'
                 }`}
               >
@@ -509,7 +509,7 @@ export default function AiScreen() {
             <button
               onClick={() => handleTranslate(activeTranslateTab)}
               disabled={isTranslating}
-              className="w-full py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 active:scale-[0.99] text-white font-bold text-xs flex items-center justify-center gap-1.5 shadow-xs transition-all disabled:opacity-50"
+              className="w-full py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 active:scale-[0.99] text-white font-bold text-xs flex items-center justify-center gap-1.5  transition-all disabled:opacity-50"
             >
               {isTranslating ? (
                 <>
@@ -561,7 +561,7 @@ export default function AiScreen() {
             {/* Left: Back button - circular, icon-only, theme-colored */}
             <button
               onClick={() => setActiveSubApp(null)}
-              className="w-8 h-8 rounded-full bg-tg-bg-secondary hover:bg-tg-surface border border-tg-border/30 text-tg-text flex items-center justify-center active:scale-95 transition-all shadow-xs z-10"
+              className="w-8 h-8 rounded-full bg-tg-bg-secondary hover:bg-tg-surface border border-tg-border/30 text-tg-text flex items-center justify-center active:scale-95 transition-all  z-10"
               title="Back"
               aria-label="Back"
             >
@@ -595,7 +595,7 @@ export default function AiScreen() {
             )}
 
             <div className="flex items-center gap-2">
-              <label className="flex-1 py-2.5 rounded-xl bg-tg-blue text-white font-bold text-xs flex items-center justify-center gap-1.5 shadow-xs active:scale-95 transition-all cursor-pointer">
+              <label className="flex-1 py-2.5 rounded-xl bg-tg-blue text-white font-bold text-xs flex items-center justify-center gap-1.5  active:scale-95 transition-all cursor-pointer">
                 {isScanningOcr ? (
                   <>
                     <RefreshCw className="w-4 h-4 animate-spin" />
@@ -660,7 +660,7 @@ export default function AiScreen() {
       <div className="px-4 pt-3 pb-2.5 safe-top border-b border-tg-border/20 sticky top-0 bg-tg-bg/95 backdrop-blur-xl z-20">
         <div className="flex items-center justify-between mb-2.5">
           <div className="flex items-center gap-2.5">
-            <div className="w-10 h-10 rounded-2xl overflow-hidden shrink-0 border border-tg-border/20 flex items-center justify-center bg-tg-surface p-1 shadow-sm">
+            <div className="w-10 h-10 rounded-2xl overflow-hidden shrink-0 border border-tg-border/20 flex items-center justify-center bg-tg-surface p-1 ">
               <img src="/icons/ai-brain.png" alt="AI Hub" className="w-full h-full object-contain" />
             </div>
             <div>
@@ -680,7 +680,7 @@ export default function AiScreen() {
 
           <button
             onClick={() => router.push('/settings')}
-            className="w-9 h-9 rounded-full bg-tg-surface border border-tg-border/40 flex items-center justify-center text-tg-text-secondary hover:text-tg-text active:scale-95 transition-all shadow-xs"
+            className="w-9 h-9 rounded-full bg-tg-surface border border-tg-border/40 flex items-center justify-center text-tg-text-secondary hover:text-tg-text active:scale-95 transition-all "
             aria-label="Settings"
             title="Configure AI"
           >
@@ -728,14 +728,14 @@ export default function AiScreen() {
               >
                 {/* Squircle Custom Icon Container */}
                 <div
-                  className={`relative w-16 h-16 rounded-[22px] p-2.5 shadow-sm border border-tg-border/30 bg-tg-surface ${
+                  className={`relative w-16 h-16 rounded-[22px] p-2.5  border border-tg-border/30 bg-tg-surface ${
                     app.hoverBorder || 'group-hover:border-tg-blue/50'
                   } transition-all flex items-center justify-center overflow-hidden`}
                 >
                   <img
                     src={app.customIconSrc}
                     alt={app.name}
-                    className="w-full h-full object-contain drop-shadow-xs group-hover:scale-105 transition-transform"
+                    className="w-full h-full object-contain  group-hover:scale-105 transition-transform"
                     onError={(e) => {
                       (e.currentTarget as HTMLElement).style.display = 'none';
                     }}

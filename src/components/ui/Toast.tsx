@@ -53,7 +53,7 @@ export function ToastContainer() {
           key={t.id}
           onClick={() => dismissToast(t.id)}
           className={clsx(
-            'pointer-events-auto cursor-pointer inline-flex items-center gap-2 px-3.5 py-2 rounded-full shadow-lg backdrop-blur-xl bg-tg-bg-secondary/95 text-tg-text border transition-all active:scale-95 duration-150 select-none max-w-full animate-toast-enter',
+            'pointer-events-auto cursor-pointer inline-flex items-center gap-2 px-3.5 py-2 rounded-full  backdrop-blur-xl bg-tg-bg-secondary/95 text-tg-text border transition-all active:scale-95 duration-150 select-none max-w-full animate-toast-enter',
             t.type === 'success' && 'border-emerald-500/40',
             t.type === 'error' && 'border-tg-red/40',
             t.type === 'info' && 'border-tg-border/60'

@@ -2,6 +2,10 @@ import type { Config } from 'tailwindcss';
 
 const config: Config = {
   content: ['./src/**/*.{ts,tsx}'],
+  corePlugins: {
+    boxShadow: false,
+    dropShadow: false,
+  },
   theme: {
     extend: {
       colors: {

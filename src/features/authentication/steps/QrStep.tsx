@@ -133,14 +133,14 @@ export function QrStep({ onBack, onNeedsPassword }: QrStepProps) {
       </div>
 
       {/* QR Container */}
-      <div className="relative w-60 h-60 rounded-2xl bg-white p-3 flex items-center justify-center shadow-lg">
+      <div className="relative w-60 h-60 rounded-2xl bg-white p-3 flex items-center justify-center ">
         {loading && !qrUrl ? (
           <Spinner className="w-8 h-8" />
         ) : qrUrl ? (
           <>
             <img src={qrUrl} alt="Telegram Login QR Code" className="w-full h-full object-contain rounded-lg" />
             <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
-              <div className="w-12 h-12 rounded-xl bg-tg-blue flex items-center justify-center shadow-md border-2 border-white">
+              <div className="w-12 h-12 rounded-xl bg-tg-blue flex items-center justify-center  border-2 border-white">
                 <svg viewBox="0 0 24 24" className="w-6 h-6 fill-white" style={{ marginRight: '1px', marginBottom: '1px' }}>
                   <path d="M9.78 18.65l.28-4.23 7.68-6.92c.34-.31-.07-.46-.52-.19L7.74 13.3 3.64 12c-.88-.25-.89-.86.2-1.3l15.97-6.16c.73-.33 1.43.18 1.15 1.3l-2.72 12.81c-.19.91-.74 1.13-1.5.71L12.6 16.3l-1.99 1.93c-.23.23-.42.42-.83.42z" />
                 </svg>

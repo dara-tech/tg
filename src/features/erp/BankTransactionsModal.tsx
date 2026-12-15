@@ -1059,7 +1059,7 @@ export function BankTransactionsModal({
     <BottomSheet open={open} onClose={onClose} title="ERP & Bank Transactions" maxWidth="sm:max-w-lg">
       <div className="p-4 space-y-4 max-h-[82vh] overflow-y-auto">
         {/* Top Cashflow Balance Hero */}
-        <div className="bg-gradient-to-br from-[#1C1C1E] to-[#2C2C2E] rounded-3xl p-5 text-white shadow-xl border border-white/10 relative overflow-hidden">
+        <div className="bg-gradient-to-br from-[#1C1C1E] to-[#2C2C2E] rounded-3xl p-5 text-white  border border-white/10 relative overflow-hidden">
           <div className="flex items-center justify-between pb-3 border-b border-white/10">
             <div className="flex items-center gap-2">
               <div className="w-8 h-8 rounded-full bg-emerald-500/20 text-emerald-400 flex items-center justify-center">
@@ -1074,7 +1074,7 @@ export function BankTransactionsModal({
                 onClick={() => setSelectedCurrency('USD')}
                 className={clsx(
                   'px-3 py-1 rounded-full text-xs font-bold transition-all',
-                  selectedCurrency === 'USD' ? 'bg-white text-black shadow-sm' : 'text-white/60 hover:text-white'
+                  selectedCurrency === 'USD' ? 'bg-white text-black ' : 'text-white/60 hover:text-white'
                 )}
               >
                 USD
@@ -1083,7 +1083,7 @@ export function BankTransactionsModal({
                 onClick={() => setSelectedCurrency('KHR')}
                 className={clsx(
                   'px-3 py-1 rounded-full text-xs font-bold transition-all',
-                  selectedCurrency === 'KHR' ? 'bg-white text-black shadow-sm' : 'text-white/60 hover:text-white'
+                  selectedCurrency === 'KHR' ? 'bg-white text-black ' : 'text-white/60 hover:text-white'
                 )}
               >
                 KHR
@@ -1158,7 +1158,7 @@ export function BankTransactionsModal({
 
           <button
             onClick={() => setAddSheetOpen(true)}
-            className="flex flex-col items-center justify-center gap-1.5 p-3 rounded-2xl bg-tg-blue text-white shadow-md active:scale-95 transition-all text-center"
+            className="flex flex-col items-center justify-center gap-1.5 p-3 rounded-2xl bg-tg-blue text-white  active:scale-95 transition-all text-center"
           >
             <div className="w-8 h-8 rounded-full bg-white/20 flex items-center justify-center">
               <Plus className="w-4 h-4 text-white" />
@@ -1174,7 +1174,7 @@ export function BankTransactionsModal({
               onClick={() => setActiveTab('all')}
               className={clsx(
                 'px-3 py-1 rounded-full text-xs font-bold transition-all',
-                activeTab === 'all' ? 'bg-tg-text text-tg-bg shadow-sm' : 'text-tg-text-secondary hover:text-tg-text'
+                activeTab === 'all' ? 'bg-tg-text text-tg-bg ' : 'text-tg-text-secondary hover:text-tg-text'
               )}
             >
               All ({transactions.length})
@@ -1183,7 +1183,7 @@ export function BankTransactionsModal({
               onClick={() => setActiveTab('credit')}
               className={clsx(
                 'px-3 py-1 rounded-full text-xs font-bold transition-all',
-                activeTab === 'credit' ? 'bg-emerald-500 text-white shadow-sm' : 'text-tg-text-secondary hover:text-tg-text'
+                activeTab === 'credit' ? 'bg-emerald-500 text-white ' : 'text-tg-text-secondary hover:text-tg-text'
               )}
             >
               Income (+)
@@ -1192,7 +1192,7 @@ export function BankTransactionsModal({
               onClick={() => setActiveTab('debit')}
               className={clsx(
                 'px-3 py-1 rounded-full text-xs font-bold transition-all',
-                activeTab === 'debit' ? 'bg-rose-500 text-white shadow-sm' : 'text-tg-text-secondary hover:text-tg-text'
+                activeTab === 'debit' ? 'bg-rose-500 text-white ' : 'text-tg-text-secondary hover:text-tg-text'
               )}
             >
               Expense (-)
@@ -1222,10 +1222,10 @@ export function BankTransactionsModal({
               return (
                 <div
                   key={tx.id}
-                  className="bg-tg-bg-secondary rounded-2xl border border-tg-border/25 hover:border-tg-border/50 p-3.5 shadow-xs transition-all flex items-start gap-3.5 group"
+                  className="bg-tg-bg-secondary rounded-2xl border border-tg-border/25 hover:border-tg-border/50 p-3.5  transition-all flex items-start gap-3.5 group"
                 >
                   {/* Real Bank Logo */}
-                  <div className="w-12 h-12 rounded-2xl bg-white flex items-center justify-center shrink-0 p-1.5 shadow-xs border border-black/5 overflow-hidden mt-0.5">
+                  <div className="w-12 h-12 rounded-2xl bg-white flex items-center justify-center shrink-0 p-1.5  border border-black/5 overflow-hidden mt-0.5">
                     {meta.logo ? (
                       <img
                         src={meta.logo}
@@ -1319,7 +1319,7 @@ export function BankTransactionsModal({
               className={clsx(
                 'py-2.5 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 transition-all',
                 type === 'credit'
-                  ? 'bg-emerald-500 text-white shadow-md'
+                  ? 'bg-emerald-500 text-white '
                   : 'text-tg-text-secondary hover:text-tg-text'
               )}
             >
@@ -1332,7 +1332,7 @@ export function BankTransactionsModal({
               className={clsx(
                 'py-2.5 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 transition-all',
                 type === 'debit'
-                  ? 'bg-rose-500 text-white shadow-md'
+                  ? 'bg-rose-500 text-white '
                   : 'text-tg-text-secondary hover:text-tg-text'
               )}
             >
@@ -1386,11 +1386,11 @@ export function BankTransactionsModal({
                     className={clsx(
                       'p-2.5 rounded-2xl border flex flex-col items-center justify-center gap-1.5 transition-all active:scale-95 text-center',
                       bank === b
-                        ? 'bg-tg-blue/15 border-tg-blue text-white shadow-xs'
+                        ? 'bg-tg-blue/15 border-tg-blue text-white '
                         : 'bg-tg-bg-secondary text-tg-text border-tg-border/30 hover:border-tg-border/60'
                     )}
                   >
-                    <div className="w-8 h-8 rounded-xl bg-white p-1 flex items-center justify-center shrink-0 shadow-2xs">
+                    <div className="w-8 h-8 rounded-xl bg-white p-1 flex items-center justify-center shrink-0 ">
                       {m.logo ? (
                         <img src={m.logo} alt={m.label} className="w-full h-full object-contain" />
                       ) : (
@@ -1442,7 +1442,7 @@ export function BankTransactionsModal({
 
           <button
             type="submit"
-            className="w-full py-3 rounded-xl bg-tg-blue text-white font-bold text-sm active:scale-98 transition-transform shadow-md mt-2"
+            className="w-full py-3 rounded-xl bg-tg-blue text-white font-bold text-sm active:scale-98 transition-transform  mt-2"
           >
             Save Bank Transaction
           </button>
@@ -1473,7 +1473,7 @@ export function BankTransactionsModal({
               className={clsx(
                 'py-2 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 transition-all',
                 importTab === 'paste'
-                  ? 'bg-tg-blue text-white shadow-sm'
+                  ? 'bg-tg-blue text-white '
                   : 'text-tg-text-secondary hover:text-tg-text'
               )}
             >
@@ -1486,7 +1486,7 @@ export function BankTransactionsModal({
               className={clsx(
                 'py-2 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 transition-all',
                 importTab === 'file'
-                  ? 'bg-tg-blue text-white shadow-sm'
+                  ? 'bg-tg-blue text-white '
                   : 'text-tg-text-secondary hover:text-tg-text'
               )}
             >
@@ -1632,7 +1632,7 @@ export function BankTransactionsModal({
               <button
                 type="button"
                 onClick={handleConfirmImport}
-                className="w-full py-3 rounded-xl bg-emerald-500 hover:bg-emerald-600 text-white font-bold text-sm active:scale-98 transition-transform shadow-md flex items-center justify-center gap-2 mt-2"
+                className="w-full py-3 rounded-xl bg-emerald-500 hover:bg-emerald-600 text-white font-bold text-sm active:scale-98 transition-transform  flex items-center justify-center gap-2 mt-2"
               >
                 <Check className="w-4 h-4" />
                 <span>Confirm & Import ({previewItems.length} Transactions)</span>

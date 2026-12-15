@@ -318,7 +318,7 @@ function PersonaEditor({ initial, onSave, onCancel }: EditorProps) {
       {/* Auto-Gen Dialog */}
       {aiModalOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-xs p-4">
-          <div className="w-full max-w-sm bg-tg-bg-secondary border border-tg-border/40 rounded-2xl p-4 space-y-4 shadow-2xl">
+          <div className="w-full max-w-sm bg-tg-bg-secondary border border-tg-border/40 rounded-2xl p-4 space-y-4 ">
             <div className="flex items-center justify-between">
               <p className="text-sm font-semibold text-tg-text">Auto-Generate Character</p>
               <button
@@ -350,7 +350,7 @@ function PersonaEditor({ initial, onSave, onCancel }: EditorProps) {
                 type="button"
                 onClick={handleAutoGen}
                 disabled={aiLoading || !aiPrompt.trim()}
-                className="px-4 py-1.5 rounded-lg bg-tg-blue text-white text-xs font-semibold disabled:opacity-50 flex items-center gap-1.5 shadow-sm"
+                className="px-4 py-1.5 rounded-lg bg-tg-blue text-white text-xs font-semibold disabled:opacity-50 flex items-center gap-1.5 "
               >
                 {aiLoading && <Loader2 className="w-3 h-3 animate-spin" />}
                 <span>{aiLoading ? 'Generating...' : 'Generate'}</span>
@@ -492,7 +492,7 @@ export function CustomPersonaManager({ onBack }: Props) {
       {/* Delete Modal */}
       {confirmDelete && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-xs p-4">
-          <div className="w-full max-w-xs bg-tg-bg-secondary border border-tg-border/40 rounded-2xl p-4 space-y-3 shadow-2xl">
+          <div className="w-full max-w-xs bg-tg-bg-secondary border border-tg-border/40 rounded-2xl p-4 space-y-3 ">
             <p className="font-semibold text-sm text-tg-text text-center">Delete Character?</p>
             <p className="text-xs text-tg-text-hint text-center">This cannot be undone.</p>
             <div className="flex gap-2 pt-1">
@@ -506,7 +506,7 @@ export function CustomPersonaManager({ onBack }: Props) {
               <button
                 type="button"
                 onClick={() => handleDelete(confirmDelete)}
-                className="flex-1 py-2 rounded-xl bg-tg-red text-xs font-semibold text-white shadow-sm"
+                className="flex-1 py-2 rounded-xl bg-tg-red text-xs font-semibold text-white "
               >
                 Delete
               </button>

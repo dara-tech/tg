@@ -18,7 +18,7 @@ export function DialogSkeletonList({ count = 8 }: { count?: number }) {
         const w = widths[i % widths.length];
         return (
           <div key={i} className="flex items-center gap-3 px-4 py-3">
-            <div className="w-12 h-12 rounded-full bg-tg-surface shimmer-effect shrink-0 shadow-sm" />
+            <div className="w-12 h-12 rounded-full bg-tg-surface shimmer-effect shrink-0 " />
             <div className="flex-1 min-w-0 space-y-2">
               <div className="flex justify-between items-center gap-4">
                 <div className={`h-3.5 bg-tg-surface rounded-md shimmer-effect ${w.title}`} />

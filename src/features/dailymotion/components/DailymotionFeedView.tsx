@@ -74,7 +74,7 @@ export const DailymotionFeedView = memo(function DailymotionFeedView({
               onClick={() => onChangeSort && onChangeSort('relevance')}
               className={`px-3 py-1 rounded-full text-[11px] font-semibold transition-all shrink-0 flex items-center gap-1 ${
                 currentSort === 'relevance'
-                  ? 'bg-[#0066dc] text-white shadow-xs'
+                  ? 'bg-[#0066dc] text-white '
                   : 'bg-tg-surface text-tg-text-secondary border border-tg-border/25 hover:text-tg-text'
               }`}
             >
@@ -87,7 +87,7 @@ export const DailymotionFeedView = memo(function DailymotionFeedView({
               onClick={() => onChangeSort && onChangeSort('visited')}
               className={`px-3 py-1 rounded-full text-[11px] font-semibold transition-all shrink-0 flex items-center gap-1 ${
                 currentSort === 'visited'
-                  ? 'bg-[#0066dc] text-white shadow-xs'
+                  ? 'bg-[#0066dc] text-white '
                   : 'bg-tg-surface text-tg-text-secondary border border-tg-border/25 hover:text-tg-text'
               }`}
             >
@@ -100,7 +100,7 @@ export const DailymotionFeedView = memo(function DailymotionFeedView({
               onClick={() => onChangeSort && onChangeSort('recent')}
               className={`px-3 py-1 rounded-full text-[11px] font-semibold transition-all shrink-0 flex items-center gap-1 ${
                 currentSort === 'recent'
-                  ? 'bg-[#0066dc] text-white shadow-xs'
+                  ? 'bg-[#0066dc] text-white '
                   : 'bg-tg-surface text-tg-text-secondary border border-tg-border/25 hover:text-tg-text'
               }`}
             >
@@ -174,9 +174,9 @@ export const DailymotionFeedView = memo(function DailymotionFeedView({
             return (
               <div
                 key={video.id}
-                className={`group rounded-2xl border transition-all duration-200 overflow-hidden bg-tg-surface/60 hover:bg-tg-surface/90 shadow-xs hover:shadow-md ${
+                className={`group rounded-2xl border transition-all duration-200 overflow-hidden bg-tg-surface/60 hover:bg-tg-surface/90   ${
                   isCurrent
-                    ? 'border-[#0066dc] ring-1 ring-[#0066dc]/40 shadow-md'
+                    ? 'border-[#0066dc] ring-1 ring-[#0066dc]/40 '
                     : 'border-tg-border/25 hover:border-tg-border/50'
                 }`}
               >
@@ -203,7 +203,7 @@ export const DailymotionFeedView = memo(function DailymotionFeedView({
 
                   {/* Crisp Duration Badge */}
                   {video.duration && (
-                    <span className="absolute bottom-2 right-2 px-1.5 py-0.5 rounded-md text-[10px] font-bold bg-black/85 backdrop-blur-md text-white tracking-wide shadow-md">
+                    <span className="absolute bottom-2 right-2 px-1.5 py-0.5 rounded-md text-[10px] font-bold bg-black/85 backdrop-blur-md text-white tracking-wide ">
                       {video.duration}
                     </span>
                   )}
@@ -229,13 +229,13 @@ export const DailymotionFeedView = memo(function DailymotionFeedView({
                       <img
                         src={video.channelAvatar}
                         alt={video.channel}
-                        className="w-9 h-9 min-w-[36px] min-h-[36px] rounded-full object-cover ring-1 ring-tg-border/30 hover:ring-[#0066dc]/60 transition-all shadow-xs bg-tg-surface"
+                        className="w-9 h-9 min-w-[36px] min-h-[36px] rounded-full object-cover ring-1 ring-tg-border/30 hover:ring-[#0066dc]/60 transition-all  bg-tg-surface"
                         onError={() => {
                           setFailedAvatars((prev) => ({ ...prev, [video.id]: true }));
                         }}
                       />
                     ) : (
-                      <div className="w-9 h-9 min-w-[36px] min-h-[36px] rounded-full bg-gradient-to-br from-[#0066dc] to-sky-500 flex items-center justify-center text-white text-xs font-bold uppercase ring-1 ring-tg-border/30 hover:ring-[#0066dc]/60 transition-all shadow-xs">
+                      <div className="w-9 h-9 min-w-[36px] min-h-[36px] rounded-full bg-gradient-to-br from-[#0066dc] to-sky-500 flex items-center justify-center text-white text-xs font-bold uppercase ring-1 ring-tg-border/30 hover:ring-[#0066dc]/60 transition-all ">
                         {video.channel.charAt(0) || 'D'}
                       </div>
                     )}

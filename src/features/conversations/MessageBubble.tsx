@@ -414,7 +414,7 @@ function VoicePlayer({
         onClick={handleTogglePlay}
         disabled={loading}
         className={clsx(
-          'w-10 h-10 rounded-full flex items-center justify-center shrink-0 transition-transform active:scale-90 shadow-sm focus:outline-none',
+          'w-10 h-10 rounded-full flex items-center justify-center shrink-0 transition-transform active:scale-90  focus:outline-none',
           isOut
             ? 'bg-white text-zinc-900 hover:bg-white/95'
             : 'bg-tg-blue text-white hover:bg-tg-blue/90'
@@ -688,7 +688,7 @@ function AlbumGrid({
       {!hasCaption && (
         <span
           suppressHydrationWarning
-          className="absolute bottom-2 right-2 px-2 py-0.5 rounded-full bg-black/60 backdrop-blur-md text-white/95 text-[10px] flex items-center gap-1 shadow-sm select-none pointer-events-none"
+          className="absolute bottom-2 right-2 px-2 py-0.5 rounded-full bg-black/60 backdrop-blur-md text-white/95 text-[10px] flex items-center gap-1  select-none pointer-events-none"
         >
           <span>{time}</span>
           {isOut && <StatusTick status={status ?? 'sent'} />}
@@ -867,7 +867,7 @@ function MediaContent({
                 <div className="w-5 h-5 border-2 border-white/30 border-t-white rounded-full animate-spin" />
               </div>
             ) : (
-              <div className="w-10 h-10 rounded-full bg-black/40 backdrop-blur-md flex items-center justify-center text-white/80 shadow-md">
+              <div className="w-10 h-10 rounded-full bg-black/40 backdrop-blur-md flex items-center justify-center text-white/80 ">
                 <ImageIcon className="w-5 h-5 opacity-80" />
               </div>
             )}
@@ -879,7 +879,7 @@ function MediaContent({
         {!hasCaption && (
           <span
             suppressHydrationWarning
-            className="absolute bottom-2 right-2 px-2 py-0.5 rounded-full bg-black/60 backdrop-blur-md text-white/95 text-[10px] flex items-center gap-1 shadow-sm select-none"
+            className="absolute bottom-2 right-2 px-2 py-0.5 rounded-full bg-black/60 backdrop-blur-md text-white/95 text-[10px] flex items-center gap-1  select-none"
           >
             <span>{time}</span>
             {isOut && <StatusTick status={status ?? 'sent'} />}
@@ -901,13 +901,13 @@ function MediaContent({
               loop
               muted
               playsInline
-              className="w-40 h-40 object-contain drop-shadow-md"
+              className="w-40 h-40 object-contain "
             />
           ) : (
             <img
               src={blobUrl}
               alt={media.fileName || 'Sticker'}
-              className="w-40 h-40 object-contain drop-shadow-md"
+              className="w-40 h-40 object-contain "
             />
           )
         ) : loading ? (
@@ -990,7 +990,7 @@ function MediaContent({
 
         {/* Circular glass play button */}
         <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
-          <div className="w-12 h-12 rounded-full bg-black/60 backdrop-blur-md border border-white/25 flex items-center justify-center text-white shadow-xl transition-transform group-hover/video:scale-105">
+          <div className="w-12 h-12 rounded-full bg-black/60 backdrop-blur-md border border-white/25 flex items-center justify-center text-white  transition-transform group-hover/video:scale-105">
             {loading ? (
               <div className="w-5 h-5 border-2 border-white/30 border-t-white rounded-full animate-spin" />
             ) : (
@@ -1007,7 +1007,7 @@ function MediaContent({
         {!hasCaption && (
           <span
             suppressHydrationWarning
-            className="absolute bottom-2 right-2 px-2 py-0.5 rounded-full bg-black/60 backdrop-blur-md text-white/95 text-[10px] flex items-center gap-1 shadow-sm select-none pointer-events-none"
+            className="absolute bottom-2 right-2 px-2 py-0.5 rounded-full bg-black/60 backdrop-blur-md text-white/95 text-[10px] flex items-center gap-1  select-none pointer-events-none"
           >
             <span>{time}</span>
             {isOut && <StatusTick status={status ?? 'sent'} />}
@@ -1070,7 +1070,7 @@ function MediaContent({
         type="button"
         onClick={() => onOpenLocation?.({ lat, long, title: (media as { title?: string }).title })}
         className={clsx(
-          'block relative w-[260px] h-[155px] overflow-hidden shadow-sm text-left focus:outline-none active:scale-[0.99] transition-transform',
+          'block relative w-[260px] h-[155px] overflow-hidden  text-left focus:outline-none active:scale-[0.99] transition-transform',
           isDarkMap ? 'bg-[#0f2936]' : 'bg-[#e8eef2]',
           hasBottom
             ? 'w-full rounded-t-[18px]'
@@ -1098,7 +1098,7 @@ function MediaContent({
           )}
         </div>
         <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
-          <div className="w-10 h-10 rounded-full bg-tg-blue border-2 border-white shadow-lg flex items-center justify-center text-white">
+          <div className="w-10 h-10 rounded-full bg-tg-blue border-2 border-white  flex items-center justify-center text-white">
             <MapPin className="w-5 h-5" />
           </div>
         </div>
@@ -1459,7 +1459,7 @@ export function MessageBubble({
             variant={isEdgeMedia ? 'ghost' : message.out ? 'default' : 'secondary'}
             hasTail={hasTail}
             className={clsx(
-              isEdgeMedia && 'shadow-none',
+              isEdgeMedia && '',
               hasCaption || hasReactions
                 ? isChannel
                   ? 'w-full max-w-full'
@@ -1591,13 +1591,13 @@ export function MessageBubble({
                         handleReact(r.emoji);
                       }}
                       className={clsx(
-                        'h-6 px-2.5 rounded-full text-xs flex items-center gap-1.5 transition-all active:scale-95 shadow-xs',
+                        'h-6 px-2.5 rounded-full text-xs flex items-center gap-1.5 transition-all active:scale-95 ',
                         message.out
                           ? r.chosen
-                            ? 'bg-white text-zinc-900 font-bold shadow-xs'
+                            ? 'bg-white text-zinc-900 font-bold '
                             : 'bg-black/15 hover:bg-black/25 text-white/95 border border-white/20'
                           : r.chosen
-                          ? 'bg-tg-blue/15 text-tg-blue border border-tg-blue/35 font-bold shadow-xs'
+                          ? 'bg-tg-blue/15 text-tg-blue border border-tg-blue/35 font-bold '
                           : 'bg-tg-surface/90 border border-tg-border/30 text-tg-text hover:bg-tg-surface'
                       )}
                     >

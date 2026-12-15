@@ -208,7 +208,7 @@ export function AttachmentSheet({
       />
 
       {/* Bottom Sheet matching Telegram iOS Attachment Sheet */}
-      <div className="relative w-full max-w-md bg-tg-bg border-t border-tg-border/35 rounded-t-[28px] shadow-2xl z-10 overflow-hidden flex flex-col h-[84dvh] max-h-[760px] animate-slide-up">
+      <div className="relative w-full max-w-md bg-tg-bg border-t border-tg-border/35 rounded-t-[28px]  z-10 overflow-hidden flex flex-col h-[84dvh] max-h-[760px] animate-slide-up">
         {/* TAB: LOCATION */}
         {activeTab === 'location' && (
           <div className="flex-1 min-h-0 flex flex-col bg-tg-bg-secondary">
@@ -241,18 +241,18 @@ export function AttachmentSheet({
               <div className="absolute top-3.5 inset-x-3.5 flex items-center justify-between z-10">
                 <button
                   onClick={resetAndClose}
-                  className="w-9 h-9 rounded-full bg-tg-bg-secondary/95 backdrop-blur-md shadow-md border border-tg-border/30 flex items-center justify-center text-tg-text active:scale-95 transition-transform"
+                  className="w-9 h-9 rounded-full bg-tg-bg-secondary/95 backdrop-blur-md  border border-tg-border/30 flex items-center justify-center text-tg-text active:scale-95 transition-transform"
                   aria-label="Close"
                 >
                   <X className="w-4 h-4" />
                 </button>
-                <span className="px-4 py-1.5 rounded-full bg-tg-bg-secondary/95 backdrop-blur-md shadow-md border border-tg-border/30 text-tg-text text-sm font-semibold">
+                <span className="px-4 py-1.5 rounded-full bg-tg-bg-secondary/95 backdrop-blur-md  border border-tg-border/30 text-tg-text text-sm font-semibold">
                   Location
                 </span>
                 <button
                   onClick={() => setSearchOpen((v) => !v)}
                   className={clsx(
-                    'w-9 h-9 rounded-full backdrop-blur-md shadow-md border border-tg-border/30 flex items-center justify-center active:scale-95 transition-transform',
+                    'w-9 h-9 rounded-full backdrop-blur-md  border border-tg-border/30 flex items-center justify-center active:scale-95 transition-transform',
                     searchOpen ? 'bg-tg-blue text-white' : 'bg-tg-bg-secondary/95 text-tg-text'
                   )}
                   aria-label="Search places"
@@ -264,10 +264,10 @@ export function AttachmentSheet({
               {/* Center Location Pin with cone */}
               <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
                 <div className="relative flex flex-col items-center">
-                  <div className="w-11 h-11 rounded-full bg-tg-blue border-[3px] border-white shadow-xl flex items-center justify-center text-white z-10">
+                  <div className="w-11 h-11 rounded-full bg-tg-blue border-[3px] border-white  flex items-center justify-center text-white z-10">
                     <MapPin className="w-5 h-5" />
                   </div>
-                  <div className="w-3 h-3 rounded-full bg-tg-blue border-2 border-white -mt-1.5 shadow z-10" />
+                  <div className="w-3 h-3 rounded-full bg-tg-blue border-2 border-white -mt-1.5  z-10" />
                   <div
                     className="w-12 h-7 -mt-2 opacity-35"
                     style={{
@@ -281,14 +281,14 @@ export function AttachmentSheet({
               <div className="absolute bottom-3 right-3 flex flex-col gap-2 z-10">
                 <button
                   onClick={() => setMapStyle((s) => (s === 'voyager' ? 'dark_all' : 'voyager'))}
-                  className="w-9 h-9 rounded-full bg-tg-bg-secondary/95 backdrop-blur-md shadow-md border border-tg-border/30 flex items-center justify-center text-tg-blue active:scale-95 transition-transform"
+                  className="w-9 h-9 rounded-full bg-tg-bg-secondary/95 backdrop-blur-md  border border-tg-border/30 flex items-center justify-center text-tg-blue active:scale-95 transition-transform"
                   aria-label="Switch map style"
                 >
                   <Layers className="w-4 h-4" />
                 </button>
                 <button
                   onClick={handleRecenter}
-                  className="w-9 h-9 rounded-full bg-tg-bg-secondary/95 backdrop-blur-md shadow-md border border-tg-border/30 flex items-center justify-center text-tg-blue active:scale-95 transition-transform"
+                  className="w-9 h-9 rounded-full bg-tg-bg-secondary/95 backdrop-blur-md  border border-tg-border/30 flex items-center justify-center text-tg-blue active:scale-95 transition-transform"
                   aria-label="Recenter GPS"
                 >
                   <Navigation className="w-4 h-4 fill-current" />
@@ -316,7 +316,7 @@ export function AttachmentSheet({
                 onClick={handleShareCurrentLocation}
                 className="w-full flex items-center gap-3.5 py-1.5 active:bg-tg-surface rounded-xl text-left transition-colors"
               >
-                <div className="w-10 h-10 rounded-full bg-tg-blue flex items-center justify-center text-white shrink-0 shadow-sm">
+                <div className="w-10 h-10 rounded-full bg-tg-blue flex items-center justify-center text-white shrink-0 ">
                   <MapPin className="w-5 h-5" />
                 </div>
                 <div className="min-w-0">
@@ -345,7 +345,7 @@ export function AttachmentSheet({
                         }}
                         className="w-full flex items-center gap-3.5 py-1 active:bg-tg-surface rounded-xl text-left transition-colors"
                       >
-                        <div className={`w-10 h-10 rounded-full ${p.color} flex items-center justify-center text-white shrink-0 shadow-sm`}>
+                        <div className={`w-10 h-10 rounded-full ${p.color} flex items-center justify-center text-white shrink-0 `}>
                           <IconComp className="w-4 h-4" />
                         </div>
                         <div className="min-w-0 flex-1">
@@ -366,7 +366,7 @@ export function AttachmentSheet({
           <div className="flex-1 min-h-0 flex flex-col bg-tg-bg-tertiary">
             {renderHeader('Gallery')}
             <div className="flex-1 flex flex-col items-center justify-center p-6">
-              <div className="w-full max-w-[320px] bg-tg-bg-secondary border border-tg-border/35 shadow-sm rounded-3xl p-7 flex flex-col items-center text-center gap-4">
+              <div className="w-full max-w-[320px] bg-tg-bg-secondary border border-tg-border/35  rounded-3xl p-7 flex flex-col items-center text-center gap-4">
                 <div className="w-16 h-16 rounded-2xl bg-tg-blue/15 text-tg-blue flex items-center justify-center">
                   <ImageIcon className="w-8 h-8" />
                 </div>
@@ -378,7 +378,7 @@ export function AttachmentSheet({
                 </div>
                 <Button
                   onClick={() => galleryRef.current?.click()}
-                  className="!w-auto px-7 rounded-full whitespace-nowrap chat-go-gradient shadow-md"
+                  className="!w-auto px-7 rounded-full whitespace-nowrap chat-go-gradient "
                 >
                   <Upload className="w-4 h-4 shrink-0" />
                   <span>Choose from Gallery</span>
@@ -393,7 +393,7 @@ export function AttachmentSheet({
           <div className="flex-1 min-h-0 flex flex-col bg-tg-bg-tertiary">
             {renderHeader('File')}
             <div className="flex-1 flex flex-col items-center justify-center p-6">
-              <div className="w-full max-w-[320px] bg-tg-bg-secondary border border-tg-border/35 shadow-sm rounded-3xl p-7 flex flex-col items-center text-center gap-4">
+              <div className="w-full max-w-[320px] bg-tg-bg-secondary border border-tg-border/35  rounded-3xl p-7 flex flex-col items-center text-center gap-4">
                 <div className="w-16 h-16 rounded-2xl bg-tg-blue/15 text-tg-blue flex items-center justify-center">
                   <FileText className="w-8 h-8" />
                 </div>
@@ -405,7 +405,7 @@ export function AttachmentSheet({
                 </div>
                 <Button
                   onClick={() => fileRef.current?.click()}
-                  className="!w-auto px-7 rounded-full whitespace-nowrap chat-go-gradient shadow-md"
+                  className="!w-auto px-7 rounded-full whitespace-nowrap chat-go-gradient "
                 >
                   <Upload className="w-4 h-4 shrink-0" />
                   <span>Browse Files</span>
@@ -424,7 +424,7 @@ export function AttachmentSheet({
                 <p className="text-tg-text-hint text-[11px] font-semibold uppercase tracking-wider px-1 mb-1.5">
                   Question
                 </p>
-                <div className="bg-tg-bg-secondary border border-tg-border/35 shadow-sm rounded-2xl overflow-hidden">
+                <div className="bg-tg-bg-secondary border border-tg-border/35  rounded-2xl overflow-hidden">
                   <input
                     value={question}
                     onChange={(e) => setQuestion(e.target.value)}
@@ -438,7 +438,7 @@ export function AttachmentSheet({
                 <p className="text-tg-text-hint text-[11px] font-semibold uppercase tracking-wider px-1 mb-1.5">
                   Answer Options
                 </p>
-                <div className="bg-tg-bg-secondary border border-tg-border/35 shadow-sm rounded-2xl divide-y divide-tg-border/35 overflow-hidden">
+                <div className="bg-tg-bg-secondary border border-tg-border/35  rounded-2xl divide-y divide-tg-border/35 overflow-hidden">
                   {pollOptions.map((opt, idx) => (
                     <div key={idx} className="flex items-center pr-2">
                       <input
@@ -478,7 +478,7 @@ export function AttachmentSheet({
 
               <Button
                 onClick={handleCreatePoll}
-                className="rounded-full chat-go-gradient shadow-md"
+                className="rounded-full chat-go-gradient "
               >
                 Send Poll
               </Button>
@@ -505,7 +505,7 @@ export function AttachmentSheet({
               {filteredContacts.length === 0 ? (
                 <p className="text-tg-text-hint text-sm text-center py-10">No contacts available</p>
               ) : (
-                <div className="bg-tg-bg-secondary border border-tg-border/35 shadow-sm rounded-2xl divide-y divide-tg-border/35 overflow-hidden">
+                <div className="bg-tg-bg-secondary border border-tg-border/35  rounded-2xl divide-y divide-tg-border/35 overflow-hidden">
                   {filteredContacts.map((c) => (
                     <button
                       key={c.id}

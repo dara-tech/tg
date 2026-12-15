@@ -84,7 +84,7 @@ export function FuelcastDashboardView({
         {/* Right Action Icons: Streak, Refresh, Avatar */}
         <div className="flex items-center gap-2.5">
           {/* Streak Badge */}
-          <div className="flex items-center gap-1 px-2.5 py-1 rounded-full bg-white/10 border border-white/15 text-xs font-bold text-white shadow-xs">
+          <div className="flex items-center gap-1 px-2.5 py-1 rounded-full bg-white/10 border border-white/15 text-xs font-bold text-white ">
             <Flame className="w-3.5 h-3.5 text-orange-500 fill-current" />
             <span>8</span>
           </div>
@@ -139,7 +139,7 @@ export function FuelcastDashboardView({
                   onClick={() => setActiveDateIndex(i)}
                   className={`flex flex-col items-center py-2 px-1 rounded-2xl transition-all ${
                     isActive
-                      ? 'bg-white text-black font-extrabold shadow-lg shadow-white/10'
+                      ? 'bg-white text-black font-extrabold  '
                       : 'text-white/60 hover:text-white hover:bg-white/5'
                   }`}
                 >
@@ -152,7 +152,7 @@ export function FuelcastDashboardView({
         </div>
 
         {/* ── Today at a Glance Card ── */}
-        <div className="bg-[#1c1c1e] border border-white/10 rounded-3xl p-5 shadow-2xl space-y-4">
+        <div className="bg-[#1c1c1e] border border-white/10 rounded-3xl p-5  space-y-4">
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-2">
               <span className="text-base">🚀</span>
@@ -285,7 +285,7 @@ export function FuelcastDashboardView({
           </div>
 
           {/* Putri Asadel Post Card */}
-          <div className="bg-[#1c1c1e] border border-white/10 rounded-3xl p-4 shadow-xl space-y-3">
+          <div className="bg-[#1c1c1e] border border-white/10 rounded-3xl p-4  space-y-3">
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-2.5">
                 <img
@@ -310,7 +310,7 @@ export function FuelcastDashboardView({
             </p>
 
             {/* Friend's Meal Photo */}
-            <div className="w-full h-40 rounded-2xl overflow-hidden border border-white/10 shadow-md">
+            <div className="w-full h-40 rounded-2xl overflow-hidden border border-white/10 ">
               <img
                 src="https://images.unsplash.com/photo-1540420773420-3366772f4999?w=800&auto=format&fit=crop&q=80"
                 alt="Post-run lunch"
@@ -369,7 +369,7 @@ export function FuelcastDashboardView({
         {/* Central Floating Orange Plus Button (Launches Scanner) */}
         <button
           onClick={onOpenScanner}
-          className="w-13 h-13 -mt-6 rounded-full bg-[#ff5c00] hover:bg-[#ff6e1a] text-white flex items-center justify-center shadow-xl shadow-orange-500/40 active:scale-95 transition-transform border-4 border-black"
+          className="w-13 h-13 -mt-6 rounded-full bg-[#ff5c00] hover:bg-[#ff6e1a] text-white flex items-center justify-center   active:scale-95 transition-transform border-4 border-black"
           aria-label="Scan Food"
         >
           <Plus className="w-6 h-6 stroke-[2.5]" />

@@ -118,13 +118,13 @@ export const YouTubeChannelView = memo(function YouTubeChannelView({
               <img
                 src={channelAvatar}
                 alt={channel.name}
-                className="w-20 h-20 min-w-[80px] min-h-[80px] max-w-[80px] max-h-[80px] rounded-full object-cover ring-4 ring-tg-bg shadow-2xl bg-tg-surface"
+                className="w-20 h-20 min-w-[80px] min-h-[80px] max-w-[80px] max-h-[80px] rounded-full object-cover ring-4 ring-tg-bg  bg-tg-surface"
                 onError={(e) => {
                   e.currentTarget.style.display = 'none';
                 }}
               />
             ) : (
-              <div className="w-20 h-20 min-w-[80px] min-h-[80px] rounded-full bg-gradient-to-tr from-rose-600 via-red-600 to-amber-600 text-white font-bold text-2xl flex items-center justify-center ring-4 ring-tg-bg shadow-2xl">
+              <div className="w-20 h-20 min-w-[80px] min-h-[80px] rounded-full bg-gradient-to-tr from-rose-600 via-red-600 to-amber-600 text-white font-bold text-2xl flex items-center justify-center ring-4 ring-tg-bg ">
                 {channel.name.charAt(0).toUpperCase()}
               </div>
             )}
@@ -163,7 +163,7 @@ export const YouTubeChannelView = memo(function YouTubeChannelView({
         <div className="flex items-center gap-2 pt-1 max-w-md mx-auto w-full">
           <button
             onClick={() => setIsSubscribed(!isSubscribed)}
-            className={`flex-1 py-2.5 rounded-full text-xs font-bold transition-all shadow-sm active:scale-[0.98] flex items-center justify-center gap-2 ${
+            className={`flex-1 py-2.5 rounded-full text-xs font-bold transition-all  active:scale-[0.98] flex items-center justify-center gap-2 ${
               isSubscribed
                 ? 'bg-tg-surface border border-tg-border/40 text-tg-text hover:bg-tg-surface/80'
                 : 'bg-tg-text text-tg-bg hover:opacity-90'
@@ -264,7 +264,7 @@ export const YouTubeChannelView = memo(function YouTubeChannelView({
 
                 <div
                   onClick={() => onPlayVideo(sortedVideos[0])}
-                  className="group rounded-2xl border border-tg-border/30 hover:border-tg-border/60 overflow-hidden bg-tg-surface/60 hover:bg-tg-surface/90 cursor-pointer transition-all duration-200 active:scale-[0.99] shadow-md"
+                  className="group rounded-2xl border border-tg-border/30 hover:border-tg-border/60 overflow-hidden bg-tg-surface/60 hover:bg-tg-surface/90 cursor-pointer transition-all duration-200 active:scale-[0.99] "
                 >
                   <div className="relative aspect-video w-full bg-black overflow-hidden">
                     <img
@@ -276,7 +276,7 @@ export const YouTubeChannelView = memo(function YouTubeChannelView({
                     />
                     <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-transparent to-transparent pointer-events-none" />
                     {sortedVideos[0].duration && (
-                      <span className="absolute bottom-2.5 right-2.5 px-2 py-0.5 rounded-md text-[11px] font-bold bg-black/85 backdrop-blur-md text-white tracking-wide shadow-md">
+                      <span className="absolute bottom-2.5 right-2.5 px-2 py-0.5 rounded-md text-[11px] font-bold bg-black/85 backdrop-blur-md text-white tracking-wide ">
                         {sortedVideos[0].duration}
                       </span>
                     )}
@@ -314,9 +314,9 @@ export const YouTubeChannelView = memo(function YouTubeChannelView({
                       <div
                         key={vid.id}
                         onClick={() => onPlayVideo(vid)}
-                        className="flex gap-3 cursor-pointer group p-2 rounded-2xl hover:bg-tg-surface/75 active:scale-[0.99] transition-all border border-tg-border/15 hover:border-tg-border/30 shadow-sm"
+                        className="flex gap-3 cursor-pointer group p-2 rounded-2xl hover:bg-tg-surface/75 active:scale-[0.99] transition-all border border-tg-border/15 hover:border-tg-border/30 "
                       >
-                        <div className="relative aspect-video w-36 rounded-xl overflow-hidden bg-black shrink-0 border border-tg-border/20 shadow-sm">
+                        <div className="relative aspect-video w-36 rounded-xl overflow-hidden bg-black shrink-0 border border-tg-border/20 ">
                           <img
                             src={vid.thumbnail}
                             alt={vid.title}
@@ -325,7 +325,7 @@ export const YouTubeChannelView = memo(function YouTubeChannelView({
                             loading="lazy"
                           />
                           {vid.duration && (
-                            <span className="absolute bottom-1.5 right-1.5 px-1.5 py-0.5 rounded text-[10px] font-bold bg-black/85 backdrop-blur-md text-white shadow">
+                            <span className="absolute bottom-1.5 right-1.5 px-1.5 py-0.5 rounded text-[10px] font-bold bg-black/85 backdrop-blur-md text-white ">
                               {vid.duration}
                             </span>
                           )}
@@ -392,7 +392,7 @@ export const YouTubeChannelView = memo(function YouTubeChannelView({
                 <div
                   key={video.id}
                   onClick={() => onPlayVideo(video)}
-                  className="group rounded-2xl border border-tg-border/20 hover:border-tg-border/50 overflow-hidden bg-tg-surface/40 hover:bg-tg-surface/75 cursor-pointer transition-all duration-200 active:scale-[0.99] shadow-sm hover:shadow-md"
+                  className="group rounded-2xl border border-tg-border/20 hover:border-tg-border/50 overflow-hidden bg-tg-surface/40 hover:bg-tg-surface/75 cursor-pointer transition-all duration-200 active:scale-[0.99]  "
                 >
                   {/* 16:9 Thumbnail with YouTube duration badge */}
                   <div className="relative aspect-video w-full bg-black overflow-hidden">
@@ -408,7 +408,7 @@ export const YouTubeChannelView = memo(function YouTubeChannelView({
                     <div className="absolute inset-0 bg-gradient-to-t from-black/50 via-transparent to-transparent pointer-events-none" />
 
                     {video.duration && (
-                      <span className="absolute bottom-2 right-2 px-1.5 py-0.5 rounded-md text-[10px] font-bold bg-black/85 backdrop-blur-md text-white tracking-wide shadow-md">
+                      <span className="absolute bottom-2 right-2 px-1.5 py-0.5 rounded-md text-[10px] font-bold bg-black/85 backdrop-blur-md text-white tracking-wide ">
                         {video.duration}
                       </span>
                     )}
@@ -442,7 +442,7 @@ export const YouTubeChannelView = memo(function YouTubeChannelView({
 
                       {/* Dropdown Options */}
                       {activeMenuVideoId === video.id && (
-                        <div className="absolute right-0 top-8 z-30 w-36 bg-tg-surface border border-tg-border/40 rounded-xl shadow-xl py-1 text-xs text-tg-text animate-in fade-in duration-150">
+                        <div className="absolute right-0 top-8 z-30 w-36 bg-tg-surface border border-tg-border/40 rounded-xl  py-1 text-xs text-tg-text animate-in fade-in duration-150">
                           <button
                             onClick={(e) => handleCopyVideoUrl(video.id, e)}
                             className="w-full px-3 py-2 text-left hover:bg-tg-bg-secondary flex items-center gap-2"

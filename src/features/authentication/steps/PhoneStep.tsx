@@ -66,7 +66,7 @@ export function PhoneStep({ onNext, onQr }: { onNext: () => void; onQr: () => vo
       <div className="mt-12 flex flex-col items-center">
         <div className="relative">
           <div className="absolute inset-0 rounded-full bg-tg-blue/35 blur-2xl scale-150" aria-hidden />
-          <div className="relative w-16 h-16 rounded-2xl bg-gradient-to-tr from-sky-500 to-tg-blue flex items-center justify-center shadow-lg shadow-sky-500/25">
+          <div className="relative w-16 h-16 rounded-2xl bg-gradient-to-tr from-sky-500 to-tg-blue flex items-center justify-center  ">
             <svg viewBox="0 0 24 24" className="w-8 h-8 fill-white" style={{ marginRight: '2px', marginBottom: '1px' }}>
               <path d="M9.78 18.65l.28-4.23 7.68-6.92c.34-.31-.07-.46-.52-.19L7.74 13.3 3.64 12c-.88-.25-.89-.86.2-1.3l15.97-6.16c.73-.33 1.43.18 1.15 1.3l-2.72 12.81c-.19.91-.74 1.13-1.5.71L12.6 16.3l-1.99 1.93c-.23.23-.42.42-.83.42z"/>
             </svg>

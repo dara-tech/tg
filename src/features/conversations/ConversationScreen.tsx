@@ -1559,7 +1559,7 @@ export default function ConversationScreen() {
         {groups.map((group, gIdx) => (
           <div key={`group-${group.runs[0]?.messages[0]?.id ?? gIdx}`}>
             <div className="flex items-center justify-center my-3">
-              <span data-date-divider="true" className="bg-tg-bg-secondary/90 border border-tg-border/35 shadow-sm text-tg-text-hint text-xs px-3 py-1 rounded-full">
+              <span data-date-divider="true" className="bg-tg-bg-secondary/90 border border-tg-border/35  text-tg-text-hint text-xs px-3 py-1 rounded-full">
                 {group.label}
               </span>
             </div>
@@ -1658,7 +1658,7 @@ export default function ConversationScreen() {
         </div>
 
         {loadingOlder && (
-          <div className="absolute top-2 left-1/2 -translate-x-1/2 z-20 pointer-events-none text-[11px] font-medium text-tg-text-secondary bg-tg-bg-secondary/90 backdrop-blur-md border border-tg-border/40 rounded-full px-2.5 py-1 shadow-sm">
+          <div className="absolute top-2 left-1/2 -translate-x-1/2 z-20 pointer-events-none text-[11px] font-medium text-tg-text-secondary bg-tg-bg-secondary/90 backdrop-blur-md border border-tg-border/40 rounded-full px-2.5 py-1 ">
             Loading…
           </div>
         )}
@@ -1667,7 +1667,7 @@ export default function ConversationScreen() {
         {showScrollBottom && (
           <button
             onClick={() => scrollToBottom('smooth')}
-            className="absolute bottom-3 right-3 w-10 h-10 rounded-full bg-tg-bg-secondary/95 backdrop-blur-md border border-tg-border/40 shadow-lg flex items-center justify-center text-tg-text active:scale-95 z-20 hover:bg-tg-bg-secondary"
+            className="absolute bottom-3 right-3 w-10 h-10 rounded-full bg-tg-bg-secondary/95 backdrop-blur-md border border-tg-border/40  flex items-center justify-center text-tg-text active:scale-95 z-20 hover:bg-tg-bg-secondary"
             aria-label="Scroll to bottom"
           >
             <ArrowDown className="w-4 h-4" />
@@ -1759,7 +1759,7 @@ export default function ConversationScreen() {
       {/* iOS Delete Message Modal */}
       {deleteTargetIds && (
         <div className="fixed inset-0 z-50 bg-black/55 backdrop-blur-sm flex items-center justify-center p-6 animate-fade-in">
-          <div className="w-full max-w-[280px] bg-tg-bg-secondary/95 backdrop-blur-xl border border-tg-border/40 rounded-2xl overflow-hidden shadow-2xl text-center">
+          <div className="w-full max-w-[280px] bg-tg-bg-secondary/95 backdrop-blur-xl border border-tg-border/40 rounded-2xl overflow-hidden  text-center">
             <div className="px-5 pt-5 pb-4">
               <h3 className="text-tg-text font-semibold text-base">Delete Message</h3>
               <p className="text-tg-text-secondary text-xs mt-1.5 leading-relaxed">

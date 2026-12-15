@@ -88,7 +88,7 @@ export function ProPanel({
         onClick={onClose}
         className="absolute inset-0 bg-black/55 backdrop-blur-[2px] animate-in fade-in duration-200 cursor-default"
       />
-      <div className="relative w-full max-h-[86vh] overflow-y-auto scrollbar-hide rounded-t-[28px] bg-[#141416]/95 backdrop-blur-xl border-t border-white/10 px-4 pt-2.5 pb-[max(env(safe-area-inset-bottom),18px)] shadow-[0_-12px_40px_rgba(0,0,0,0.55)] animate-in slide-in-from-bottom-4 duration-200">
+      <div className="relative w-full max-h-[86vh] overflow-y-auto scrollbar-hide rounded-t-[28px] bg-[#141416]/95 backdrop-blur-xl border-t border-white/10 px-4 pt-2.5 pb-[max(env(safe-area-inset-bottom),18px)]  animate-in slide-in-from-bottom-4 duration-200">
         <div className="w-9 h-1 rounded-full bg-white/25 mx-auto mb-3" />
 
         {/* Header */}

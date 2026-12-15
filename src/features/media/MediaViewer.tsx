@@ -236,7 +236,7 @@ export function MediaViewer({
         {/* Left: Close button */}
         <button
           onClick={onClose}
-          className="w-9 h-9 rounded-full bg-white/10 hover:bg-white/20 active:scale-95 backdrop-blur-md flex items-center justify-center text-white transition-all shadow-sm"
+          className="w-9 h-9 rounded-full bg-white/10 hover:bg-white/20 active:scale-95 backdrop-blur-md flex items-center justify-center text-white transition-all "
           aria-label="Close"
         >
           <X className="w-5 h-5" />
@@ -245,12 +245,12 @@ export function MediaViewer({
         {/* Center: Sender info & timestamp */}
         <div className="flex flex-col items-center justify-center text-center px-2 min-w-0 max-w-[55%]">
           {senderName && (
-            <span className="text-[14px] font-semibold text-white truncate max-w-full drop-shadow-sm">
+            <span className="text-[14px] font-semibold text-white truncate max-w-full ">
               {senderName}
             </span>
           )}
           {formattedDate && (
-            <span className="text-[11px] font-medium text-white/70 drop-shadow-sm">
+            <span className="text-[11px] font-medium text-white/70 ">
               {formattedDate}
             </span>
           )}
@@ -265,7 +265,7 @@ export function MediaViewer({
                 setScale((s) => (s > 1.2 ? 1 : 2.5));
                 setPan({ x: 0, y: 0 });
               }}
-              className="w-9 h-9 rounded-full bg-white/10 hover:bg-white/20 active:scale-95 backdrop-blur-md flex items-center justify-center text-white transition-all shadow-sm"
+              className="w-9 h-9 rounded-full bg-white/10 hover:bg-white/20 active:scale-95 backdrop-blur-md flex items-center justify-center text-white transition-all "
               aria-label="Zoom"
             >
               {scale > 1.2 ? <RotateCcw className="w-4 h-4" /> : <ZoomIn className="w-4 h-4" />}
@@ -274,7 +274,7 @@ export function MediaViewer({
 
           <button
             onClick={handleDownload}
-            className="w-9 h-9 rounded-full bg-white/10 hover:bg-white/20 active:scale-95 backdrop-blur-md flex items-center justify-center text-white transition-all shadow-sm"
+            className="w-9 h-9 rounded-full bg-white/10 hover:bg-white/20 active:scale-95 backdrop-blur-md flex items-center justify-center text-white transition-all "
             aria-label="Download"
           >
             <Download className="w-4 h-4" />
@@ -282,7 +282,7 @@ export function MediaViewer({
 
           <button
             onClick={handleShare}
-            className="w-9 h-9 rounded-full bg-white/10 hover:bg-white/20 active:scale-95 backdrop-blur-md flex items-center justify-center text-white transition-all shadow-sm"
+            className="w-9 h-9 rounded-full bg-white/10 hover:bg-white/20 active:scale-95 backdrop-blur-md flex items-center justify-center text-white transition-all "
             aria-label="Share"
           >
             <Share2 className="w-4 h-4" />
@@ -321,7 +321,7 @@ export function MediaViewer({
                 autoPlay
                 preload="auto"
                 controlsList="nodownload"
-                className="max-w-full max-h-[85vh] w-auto h-auto object-contain rounded-xl shadow-2xl select-auto"
+                className="max-w-full max-h-[85vh] w-auto h-auto object-contain rounded-xl  select-auto"
                 onClick={(e) => e.stopPropagation()}
                 onPlay={() => setShowControls(true)}
               />
@@ -339,7 +339,7 @@ export function MediaViewer({
       >
         {/* Caption (if present) */}
         {caption && (
-          <div className="max-w-xl mx-auto w-full mb-3 px-3 py-2 rounded-xl bg-black/40 backdrop-blur-md border border-white/10 flex items-start justify-between gap-2 shadow-lg">
+          <div className="max-w-xl mx-auto w-full mb-3 px-3 py-2 rounded-xl bg-black/40 backdrop-blur-md border border-white/10 flex items-start justify-between gap-2 ">
             <p className="text-[13px] text-white/95 leading-relaxed select-text overflow-y-auto max-h-[100px] break-words">
               {caption}
             </p>
@@ -364,7 +364,7 @@ export function MediaViewer({
               }}
               className="flex flex-col items-center gap-1 text-white/80 hover:text-white transition-colors active:scale-95"
             >
-              <div className="w-10 h-10 rounded-full bg-white/10 backdrop-blur-md flex items-center justify-center shadow-sm">
+              <div className="w-10 h-10 rounded-full bg-white/10 backdrop-blur-md flex items-center justify-center ">
                 <MessageSquare className="w-4 h-4" />
               </div>
               <span className="text-[11px] font-medium">Reply</span>
@@ -380,7 +380,7 @@ export function MediaViewer({
               }}
               className="flex flex-col items-center gap-1 text-white/80 hover:text-white transition-colors active:scale-95"
             >
-              <div className="w-10 h-10 rounded-full bg-white/10 backdrop-blur-md flex items-center justify-center shadow-sm">
+              <div className="w-10 h-10 rounded-full bg-white/10 backdrop-blur-md flex items-center justify-center ">
                 <Forward className="w-4 h-4" />
               </div>
               <span className="text-[11px] font-medium">Forward</span>
@@ -396,7 +396,7 @@ export function MediaViewer({
               }}
               className="flex flex-col items-center gap-1 text-rose-400/90 hover:text-rose-300 transition-colors active:scale-95"
             >
-              <div className="w-10 h-10 rounded-full bg-rose-500/20 backdrop-blur-md flex items-center justify-center shadow-sm">
+              <div className="w-10 h-10 rounded-full bg-rose-500/20 backdrop-blur-md flex items-center justify-center ">
                 <Trash2 className="w-4 h-4" />
               </div>
               <span className="text-[11px] font-medium">Delete</span>

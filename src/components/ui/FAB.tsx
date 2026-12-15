@@ -12,7 +12,7 @@ export function FAB({ onClick, icon, className }: FABProps) {
     <button
       onClick={onClick}
       className={clsx(
-        'absolute bottom-4 right-4 w-14 h-14 rounded-full chat-go-gradient shadow-xl',
+        'absolute bottom-4 right-4 w-14 h-14 rounded-full chat-go-gradient ',
         'flex items-center justify-center active:scale-95 transition-transform z-30 border border-white/15',
         className
       )}

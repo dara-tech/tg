@@ -42,11 +42,11 @@ export const TelegramShareSheet: React.FC<TelegramShareSheetProps> = ({
 
   return (
     <div className="fixed inset-0 z-[200] bg-black/80 backdrop-blur-md flex items-end sm:items-center justify-center p-0 sm:p-4 select-none animate-fadeIn">
-      <div className="bg-[#1c1c1e] text-white rounded-t-3xl sm:rounded-3xl border border-white/15 w-full max-w-md overflow-hidden shadow-2xl flex flex-col max-h-[88vh] safe-bottom">
+      <div className="bg-[#1c1c1e] text-white rounded-t-3xl sm:rounded-3xl border border-white/15 w-full max-w-md overflow-hidden  flex flex-col max-h-[88vh] safe-bottom">
         {/* Header (No Emojis) */}
         <div className="px-4 py-3.5 border-b border-white/10 flex items-center justify-between">
           <div className="flex items-center gap-2.5">
-            <div className="w-8 h-8 rounded-full bg-[#0088cc] flex items-center justify-center shadow-sm">
+            <div className="w-8 h-8 rounded-full bg-[#0088cc] flex items-center justify-center ">
               <Send className="w-4 h-4 text-white fill-current -ml-0.5" />
             </div>
             <h3 className="text-sm font-bold tracking-tight">Send to Telegram</h3>
@@ -90,7 +90,7 @@ export const TelegramShareSheet: React.FC<TelegramShareSheetProps> = ({
               }`}
             >
               <div
-                className={`w-5 h-5 rounded-full bg-black shadow-md transition-transform duration-200 ${
+                className={`w-5 h-5 rounded-full bg-black  transition-transform duration-200 ${
                   asDocument ? 'translate-x-5' : 'translate-x-0'
                 }`}
               />
@@ -177,7 +177,7 @@ export const TelegramShareSheet: React.FC<TelegramShareSheetProps> = ({
                         e.stopPropagation();
                         if (!isSending) handleSend(dialog);
                       }}
-                      className="h-8 min-w-[72px] px-3.5 rounded-full bg-[#0088cc] hover:bg-[#0088cc]/90 active:scale-95 text-white text-xs font-semibold flex items-center justify-center gap-1.5 transition-all shadow-xs disabled:opacity-50 cursor-pointer"
+                      className="h-8 min-w-[72px] px-3.5 rounded-full bg-[#0088cc] hover:bg-[#0088cc]/90 active:scale-95 text-white text-xs font-semibold flex items-center justify-center gap-1.5 transition-all  disabled:opacity-50 cursor-pointer"
                     >
                       {isSendingCurrent ? (
                         <RefreshCw className="w-3.5 h-3.5 text-white animate-spin" />

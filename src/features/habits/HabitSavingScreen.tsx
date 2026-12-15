@@ -112,7 +112,7 @@ export default function HabitSavingScreen() {
           <button
             type="button"
             onClick={() => navigate('/tools')}
-            className="w-8 h-8 rounded-full bg-tg-bg-secondary hover:bg-tg-surface border border-tg-border/30 text-tg-text flex items-center justify-center active:scale-95 transition-all shadow-xs z-10 cursor-pointer"
+            className="w-8 h-8 rounded-full bg-tg-bg-secondary hover:bg-tg-surface border border-tg-border/30 text-tg-text flex items-center justify-center active:scale-95 transition-all  z-10 cursor-pointer"
             aria-label="Back to Tools"
           >
             <ChevronLeft className="w-4 h-4 stroke-[2.5] -ml-0.5" />
@@ -125,7 +125,7 @@ export default function HabitSavingScreen() {
           <button
             type="button"
             onClick={() => navigate('/calendar')}
-            className="w-8 h-8 rounded-full bg-tg-bg-secondary hover:bg-tg-surface border border-tg-border/30 text-tg-blue flex items-center justify-center active:scale-95 transition-all shadow-xs z-10 cursor-pointer"
+            className="w-8 h-8 rounded-full bg-tg-bg-secondary hover:bg-tg-surface border border-tg-border/30 text-tg-blue flex items-center justify-center active:scale-95 transition-all  z-10 cursor-pointer"
             aria-label="Open Calendar"
             title="Open Calendar"
           >
@@ -142,7 +142,7 @@ export default function HabitSavingScreen() {
             onClick={() => setTab('habits')}
             className={`py-2 rounded-lg text-xs font-semibold transition-all flex items-center justify-center gap-1.5 ${
               tab === 'habits'
-                ? 'bg-tg-bg-secondary text-tg-blue shadow-xs'
+                ? 'bg-tg-bg-secondary text-tg-blue '
                 : 'text-tg-text-secondary hover:text-tg-text'
             }`}
           >
@@ -154,7 +154,7 @@ export default function HabitSavingScreen() {
             onClick={() => setTab('saving')}
             className={`py-2 rounded-lg text-xs font-semibold transition-all flex items-center justify-center gap-1.5 ${
               tab === 'saving'
-                ? 'bg-tg-bg-secondary text-tg-blue shadow-xs'
+                ? 'bg-tg-bg-secondary text-tg-blue '
                 : 'text-tg-text-secondary hover:text-tg-text'
             }`}
           >
@@ -219,7 +219,7 @@ export default function HabitSavingScreen() {
             <div className="space-y-2">
               {habits.length === 0 ? (
                 <div className="flex flex-col items-center justify-center py-12 px-6 text-center space-y-4">
-                  <div className="w-20 h-20 rounded-3xl bg-tg-surface border border-tg-border/40 flex items-center justify-center shadow-sm overflow-hidden">
+                  <div className="w-20 h-20 rounded-3xl bg-tg-surface border border-tg-border/40 flex items-center justify-center  overflow-hidden">
                     <img
                       src="/icons/habit-saving.jpg"
                       alt="Daily Habits"
@@ -378,7 +378,7 @@ export default function HabitSavingScreen() {
             <div className="space-y-2.5">
               {savingGoals.length === 0 && !showAddGoal ? (
                 <div className="flex flex-col items-center justify-center py-12 px-6 text-center space-y-4">
-                  <div className="w-20 h-20 rounded-3xl bg-tg-surface border border-tg-border/40 flex items-center justify-center shadow-sm overflow-hidden">
+                  <div className="w-20 h-20 rounded-3xl bg-tg-surface border border-tg-border/40 flex items-center justify-center  overflow-hidden">
                     <img
                       src="/icons/habit-saving.jpg"
                       alt="Saving Plan"
@@ -394,7 +394,7 @@ export default function HabitSavingScreen() {
                   <button
                     type="button"
                     onClick={() => setShowAddGoal(true)}
-                    className="px-5 py-2.5 rounded-full bg-tg-blue text-white text-xs font-bold flex items-center gap-1.5 active:scale-95 transition-transform shadow-sm"
+                    className="px-5 py-2.5 rounded-full bg-tg-blue text-white text-xs font-bold flex items-center gap-1.5 active:scale-95 transition-transform "
                   >
                     <Plus className="w-4 h-4" />
                     <span>Create Saving Goal</span>

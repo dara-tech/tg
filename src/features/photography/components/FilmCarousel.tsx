@@ -45,7 +45,7 @@ export function FilmCarousel({ value, onChange }: FilmCarouselProps) {
               style={{ backgroundColor: sim.dot, opacity: selected ? 1 : 0.7 }}
             />
             {selected ? (
-              <span className="h-7 px-3.5 rounded-full bg-white text-black text-[11px] font-bold tracking-wider uppercase flex items-center shadow-md">
+              <span className="h-7 px-3.5 rounded-full bg-white text-black text-[11px] font-bold tracking-wider uppercase flex items-center ">
                 {sim.name}
               </span>
             ) : (

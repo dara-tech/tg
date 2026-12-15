@@ -145,7 +145,7 @@ export default function MonthlySpendingScreen() {
           <button
             type="button"
             onClick={() => router.push('/tools')}
-            className="w-8 h-8 rounded-full bg-tg-bg-secondary hover:bg-tg-surface border border-tg-border/30 text-tg-text flex items-center justify-center active:scale-95 transition-all shadow-xs z-10 cursor-pointer"
+            className="w-8 h-8 rounded-full bg-tg-bg-secondary hover:bg-tg-surface border border-tg-border/30 text-tg-text flex items-center justify-center active:scale-95 transition-all  z-10 cursor-pointer"
             aria-label="Back to Tools"
           >
             <ChevronLeft className="w-4 h-4 stroke-[2.5] -ml-0.5" />
@@ -158,7 +158,7 @@ export default function MonthlySpendingScreen() {
           <button
             type="button"
             onClick={() => setShowAdd((v) => !v)}
-            className="w-8 h-8 rounded-full bg-tg-blue text-white flex items-center justify-center active:scale-95 transition-all shadow-xs z-10 cursor-pointer"
+            className="w-8 h-8 rounded-full bg-tg-blue text-white flex items-center justify-center active:scale-95 transition-all  z-10 cursor-pointer"
             aria-label="Add Expense"
           >
             {showAdd ? <X className="w-4 h-4" /> : <Plus className="w-4 h-4" />}

@@ -105,13 +105,13 @@ export function FuelcastResultView({
       {/* ── Content Body ── */}
       <div className="flex-1 px-4 py-4 space-y-5 max-w-lg mx-auto w-full pb-28">
         {/* Scanned Meal Photo with Badge */}
-        <div className="relative w-full h-52 rounded-3xl overflow-hidden border border-white/15 shadow-2xl">
+        <div className="relative w-full h-52 rounded-3xl overflow-hidden border border-white/15 ">
           <img
             src={mealPhotoUrl}
             alt="Scanned Meal"
             className="w-full h-full object-cover"
           />
-          <div className="absolute top-3 left-3 bg-black/75 backdrop-blur-md border border-white/20 px-3 py-1 rounded-full text-xs font-bold text-white shadow-lg flex items-center gap-1.5">
+          <div className="absolute top-3 left-3 bg-black/75 backdrop-blur-md border border-white/20 px-3 py-1 rounded-full text-xs font-bold text-white  flex items-center gap-1.5">
             <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
             <span>{items.length} Items Detected</span>
           </div>
@@ -136,7 +136,7 @@ export function FuelcastResultView({
             {items.map((item) => (
               <div
                 key={item.id}
-                className="bg-[#1c1c1e] border border-white/10 rounded-2xl p-3 flex flex-col justify-between relative group shadow-sm hover:border-white/20 transition-all"
+                className="bg-[#1c1c1e] border border-white/10 rounded-2xl p-3 flex flex-col justify-between relative group  hover:border-white/20 transition-all"
               >
                 <div className="flex items-start gap-2.5">
                   <img
@@ -192,7 +192,7 @@ export function FuelcastResultView({
         </div>
 
         {/* ── Total Meal Card ── */}
-        <div className="bg-[#1c1c1e] border border-white/10 rounded-3xl p-5 shadow-xl space-y-4">
+        <div className="bg-[#1c1c1e] border border-white/10 rounded-3xl p-5  space-y-4">
           <div className="flex items-start justify-between">
             <div className="flex items-center gap-2.5">
               <div className="w-9 h-9 rounded-2xl bg-orange-500/20 text-orange-500 flex items-center justify-center shrink-0">
@@ -214,7 +214,7 @@ export function FuelcastResultView({
           </div>
 
           {/* Segmented Colored Macro Progress Bar */}
-          <div className="w-full h-3 rounded-full bg-white/10 overflow-hidden flex shadow-inner">
+          <div className="w-full h-3 rounded-full bg-white/10 overflow-hidden flex ">
             <div
               style={{ width: `${carbsPct}%` }}
               className="h-full bg-[#ff5c00] transition-all"
@@ -258,7 +258,7 @@ export function FuelcastResultView({
         <div className="max-w-lg w-full">
           <button
             onClick={onLogMeal}
-            className="w-full py-4 rounded-full bg-[#ff5c00] hover:bg-[#ff6e1a] text-white font-extrabold text-base shadow-xl shadow-orange-500/25 active:scale-98 transition-all flex items-center justify-center gap-2"
+            className="w-full py-4 rounded-full bg-[#ff5c00] hover:bg-[#ff6e1a] text-white font-extrabold text-base   active:scale-98 transition-all flex items-center justify-center gap-2"
           >
             <span>Log This Meal</span>
           </button>
@@ -270,7 +270,7 @@ export function FuelcastResultView({
         <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-md flex items-center justify-center p-4">
           <form
             onSubmit={handleCreateCustomItem}
-            className="bg-[#1c1c1e] border border-white/15 rounded-3xl p-6 max-w-sm w-full space-y-4 shadow-2xl"
+            className="bg-[#1c1c1e] border border-white/15 rounded-3xl p-6 max-w-sm w-full space-y-4 "
           >
             <div className="flex items-center justify-between">
               <h3 className="text-base font-bold text-white">Add Custom Food Item</h3>

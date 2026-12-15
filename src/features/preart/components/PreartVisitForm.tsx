@@ -193,7 +193,7 @@ export default function PreartVisitForm({ siteCode, clinicId, vid, onBack, onSav
         <button
           type="button"
           onClick={onBack}
-          className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-tg-border/15 bg-tg-surface shadow-xs"
+          className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-tg-border/15 bg-tg-surface "
           aria-label="Back"
         >
           <ChevronLeft className="h-4 w-4" />

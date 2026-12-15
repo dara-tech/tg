@@ -31,7 +31,7 @@ function renderTabIcon(
           className={clsx(
             'w-7 h-7 object-contain transition-transform',
             active
-              ? 'scale-110 drop-shadow-md brightness-105'
+              ? 'scale-110  brightness-105'
               : 'opacity-80 hover:opacity-100 hover:scale-105'
           )}
         />
@@ -52,7 +52,7 @@ function renderTabIcon(
         strokeWidth={active ? 2.2 : 1.75}
       />
       {badgeCount > 0 && (
-        <span className="absolute -top-1.5 -right-2.5 min-w-[16px] h-4 px-1 rounded-full bg-[#ff3b30] text-white text-[9px] font-bold leading-none tabular-nums inline-flex items-center justify-center shadow-sm">
+        <span className="absolute -top-1.5 -right-2.5 min-w-[16px] h-4 px-1 rounded-full bg-[#ff3b30] text-white text-[9px] font-bold leading-none tabular-nums inline-flex items-center justify-center ">
           {badgeCount > 99 ? '99+' : badgeCount}
         </span>
       )}
@@ -173,7 +173,7 @@ export function BottomNav() {
   if (navStyle === 'pill') {
     return (
       <div className="shrink-0 w-full px-4 pt-0 -mb-1 pointer-events-none z-30" style={safeWrapperStyle}>
-        <nav className="max-w-md mx-auto w-full pointer-events-auto bg-tg-bg-secondary border border-tg-border/25 shadow-sm rounded-t-none rounded-b-[38px] overflow-hidden">
+        <nav className="max-w-md mx-auto w-full pointer-events-auto bg-tg-bg-secondary border border-tg-border/25  rounded-t-none rounded-b-[38px] overflow-hidden">
           <div className="flex items-stretch justify-around px-3 pt-2 pb-2">
             {TABS.map((tab) => {
               const active = isTabActive(tab.href);
@@ -183,7 +183,7 @@ export function BottomNav() {
                   href={tab.href}
                   prefetch
                   className={clsx(
-                    'flex-1 flex flex-col items-center justify-center gap-0.5 py-1.5 px-1 transition-all mx-0.5 border-0 shadow-none',
+                    'flex-1 flex flex-col items-center justify-center gap-0.5 py-1.5 px-1 transition-all mx-0.5 border-0 ',
                     active ? 'bg-tg-blue text-white rounded-2xl' : 'active:bg-tg-surface bg-transparent'
                   )}
                 >
@@ -215,7 +215,7 @@ export function BottomNav() {
                 key={tab.href}
                 href={tab.href}
                 prefetch
-                className="flex-1 flex flex-col items-center justify-center gap-0.5 py-1.5 px-2 rounded-xl transition-colors active:bg-tg-surface border-0 shadow-none"
+                className="flex-1 flex flex-col items-center justify-center gap-0.5 py-1.5 px-2 rounded-xl transition-colors active:bg-tg-surface border-0 "
               >
                 {renderTabIcon(tab, active, 'text-tg-blue', tab.href === '/dialogs' ? totalUnread : 0)}
                 <span className={clsx('text-[10px] font-semibold', active ? 'text-tg-blue' : 'text-tg-text-hint')}>
@@ -233,7 +233,7 @@ export function BottomNav() {
   if (navStyle === 'card') {
     return (
       <div className="shrink-0 w-full px-4 pt-0 -mb-1 pointer-events-none z-30" style={safeWrapperStyle}>
-        <nav className="max-w-md mx-auto w-full pointer-events-auto bg-tg-bg-secondary border border-tg-border/25 shadow-sm rounded-t-none rounded-b-[38px] overflow-hidden">
+        <nav className="max-w-md mx-auto w-full pointer-events-auto bg-tg-bg-secondary border border-tg-border/25  rounded-t-none rounded-b-[38px] overflow-hidden">
           <div className="flex items-stretch justify-around gap-1 px-3 pt-2 pb-2">
             {TABS.map((tab) => {
               const active = isTabActive(tab.href);
@@ -243,7 +243,7 @@ export function BottomNav() {
                   href={tab.href}
                   prefetch
                   className={clsx(
-                    'flex-1 flex flex-col items-center justify-center gap-0.5 py-1.5 px-2 transition-all border-0 shadow-none',
+                    'flex-1 flex flex-col items-center justify-center gap-0.5 py-1.5 px-2 transition-all border-0 ',
                     active ? 'bg-tg-blue text-white rounded-2xl' : 'active:bg-tg-surface bg-transparent'
                   )}
                 >
@@ -267,7 +267,7 @@ export function BottomNav() {
         className="shrink-0 w-full px-3 pt-0 z-30 pointer-events-none"
         style={{ paddingBottom: 'max(0px, calc(env(safe-area-inset-bottom, 0px) - 14px))' }}
       >
-        <nav className="max-w-md mx-auto w-full pointer-events-auto bg-tg-bg-secondary border border-tg-border/40 rounded-full overflow-hidden shadow-lg px-1.5 py-1">
+        <nav className="max-w-md mx-auto w-full pointer-events-auto bg-tg-bg-secondary border border-tg-border/40 rounded-full overflow-hidden  px-1.5 py-1">
           <div className="flex items-center justify-between">
             {TABS.map((tab) => {
               const active = isTabActive(tab.href);
@@ -278,7 +278,7 @@ export function BottomNav() {
                   prefetch
                   aria-label={tab.label}
                   className={clsx(
-                    'flex-1 flex flex-col items-center justify-center gap-0.5 py-1 rounded-full transition-all duration-200 border-0 shadow-none',
+                    'flex-1 flex flex-col items-center justify-center gap-0.5 py-1 rounded-full transition-all duration-200 border-0 ',
                     active ? 'bg-tg-blue text-white' : 'active:bg-tg-surface/60 bg-transparent'
                   )}
                 >
@@ -300,7 +300,7 @@ export function BottomNav() {
   /* ── MINIMAL ── */
   return (
     <div className="shrink-0 w-full px-4 pt-0 -mb-1 pointer-events-none z-30" style={safeWrapperStyle}>
-      <nav className="max-w-md mx-auto w-full pointer-events-auto bg-tg-bg-secondary border border-tg-border/25 shadow-sm rounded-t-none rounded-b-[38px] overflow-hidden">
+      <nav className="max-w-md mx-auto w-full pointer-events-auto bg-tg-bg-secondary border border-tg-border/25  rounded-t-none rounded-b-[38px] overflow-hidden">
         <div className="flex items-stretch justify-around px-3 pt-2 pb-2.5">
           {TABS.map((tab) => {
             const active = isTabActive(tab.href);
@@ -310,7 +310,7 @@ export function BottomNav() {
                 href={tab.href}
                 prefetch
                 aria-label={tab.label}
-                className="flex-1 flex flex-col items-center justify-center gap-1.5 py-1 px-1 transition-all active:scale-95 border-0 shadow-none bg-transparent"
+                className="flex-1 flex flex-col items-center justify-center gap-1.5 py-1 px-1 transition-all active:scale-95 border-0  bg-transparent"
               >
                 {renderTabIcon(tab, active, 'text-tg-text', tab.href === '/dialogs' ? totalUnread : 0)}
                 <span

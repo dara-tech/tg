@@ -749,7 +749,7 @@ export default function NotesScreen() {
         {/* AI Preview Modal */}
         {aiPreview && (
           <div className="fixed inset-0 z-50 flex items-end justify-center overflow-y-auto bg-black/60 p-4 backdrop-blur-sm sm:items-center">
-            <div className="my-auto max-h-[calc(100dvh-2rem)] w-full max-w-md space-y-4 overflow-y-auto rounded-3xl border border-tg-border/25 bg-tg-bg-secondary p-5 shadow-2xl">
+            <div className="my-auto max-h-[calc(100dvh-2rem)] w-full max-w-md space-y-4 overflow-y-auto rounded-3xl border border-tg-border/25 bg-tg-bg-secondary p-5 ">
               <div className="flex items-center justify-between">
                 <h3 className="text-sm font-bold capitalize text-tg-text">
                   AI {aiPreview.mode} preview
@@ -837,7 +837,7 @@ export default function NotesScreen() {
           <button
             type="button"
             onClick={() => router.push('/tools')}
-            className="w-8 h-8 rounded-full bg-tg-bg-secondary hover:bg-tg-surface border border-tg-border/30 text-tg-text flex items-center justify-center active:scale-95 transition-all shadow-xs z-10 cursor-pointer"
+            className="w-8 h-8 rounded-full bg-tg-bg-secondary hover:bg-tg-surface border border-tg-border/30 text-tg-text flex items-center justify-center active:scale-95 transition-all  z-10 cursor-pointer"
             aria-label="Back to Tools"
           >
             <ChevronLeft className="w-4 h-4 stroke-[2.5] -ml-0.5" />
@@ -851,7 +851,7 @@ export default function NotesScreen() {
             <button
               type="button"
               onClick={handleOpenDaily}
-              className="w-8 h-8 rounded-full bg-tg-bg-secondary hover:bg-tg-surface border border-tg-border/30 text-tg-blue flex items-center justify-center active:scale-95 transition-all shadow-xs cursor-pointer"
+              className="w-8 h-8 rounded-full bg-tg-bg-secondary hover:bg-tg-surface border border-tg-border/30 text-tg-blue flex items-center justify-center active:scale-95 transition-all  cursor-pointer"
               aria-label="Open Today's Daily Note"
               title="Open Today's Daily Note"
             >
@@ -860,7 +860,7 @@ export default function NotesScreen() {
             <button
               type="button"
               onClick={() => setViewMode((v) => (v === 'grid' ? 'list' : 'grid'))}
-              className="w-8 h-8 rounded-full bg-tg-bg-secondary hover:bg-tg-surface border border-tg-border/30 text-tg-text-secondary hover:text-tg-text flex items-center justify-center active:scale-95 transition-all shadow-xs cursor-pointer"
+              className="w-8 h-8 rounded-full bg-tg-bg-secondary hover:bg-tg-surface border border-tg-border/30 text-tg-text-secondary hover:text-tg-text flex items-center justify-center active:scale-95 transition-all  cursor-pointer"
               aria-label="Toggle view mode"
             >
               {viewMode === 'grid' ? (
@@ -913,7 +913,7 @@ export default function NotesScreen() {
               }}
               className={`px-3 py-1 rounded-full text-xs font-semibold whitespace-nowrap transition-all ${
                 tab === item.id && !selectedTag
-                  ? 'bg-tg-blue text-white shadow-xs'
+                  ? 'bg-tg-blue text-white '
                   : 'bg-tg-surface border border-tg-border/30 text-tg-text-secondary hover:text-tg-text'
               }`}
             >
@@ -928,7 +928,7 @@ export default function NotesScreen() {
               onClick={() => setSelectedTag((prev) => (prev === t ? null : t))}
               className={`px-2.5 py-1 rounded-full text-xs font-semibold whitespace-nowrap transition-all ${
                 selectedTag === t
-                  ? 'bg-tg-blue text-white shadow-xs'
+                  ? 'bg-tg-blue text-white '
                   : 'bg-tg-blue/10 text-tg-blue hover:bg-tg-blue/20'
               }`}
             >
@@ -943,7 +943,7 @@ export default function NotesScreen() {
         <div className="w-full pt-1">
           {filteredNotes.length === 0 ? (
             <div className="text-center py-16 px-4">
-              <div className="w-12 h-12 rounded-2xl bg-tg-surface border border-tg-border/30 flex items-center justify-center mx-auto mb-3 shadow-xs">
+              <div className="w-12 h-12 rounded-2xl bg-tg-surface border border-tg-border/30 flex items-center justify-center mx-auto mb-3 ">
                 <FileText className="w-5 h-5 text-tg-blue" />
               </div>
               <p className="text-sm font-semibold text-tg-text">
@@ -968,7 +968,7 @@ export default function NotesScreen() {
                   <div
                     key={note.id}
                     onClick={() => setActiveNoteId(note.id)}
-                    className={`group relative rounded-2xl border p-3.5 cursor-pointer transition-all active:scale-[0.99] shadow-xs ${style.card}`}
+                    className={`group relative rounded-2xl border p-3.5 cursor-pointer transition-all active:scale-[0.99]  ${style.card}`}
                   >
                     <div className="flex items-start justify-between gap-2">
                       <h2 className="font-semibold text-[13.5px] text-tg-text leading-snug line-clamp-1">
@@ -1080,7 +1080,7 @@ export default function NotesScreen() {
         <button
           type="button"
           onClick={() => handleCreateNote(true)}
-          className="h-11 px-3.5 rounded-full bg-tg-surface border border-tg-border/40 text-tg-text shadow-lg flex items-center gap-1.5 text-xs font-semibold hover:bg-tg-bg-secondary active:scale-95 transition-all cursor-pointer"
+          className="h-11 px-3.5 rounded-full bg-tg-surface border border-tg-border/40 text-tg-text  flex items-center gap-1.5 text-xs font-semibold hover:bg-tg-bg-secondary active:scale-95 transition-all cursor-pointer"
           title="New Checklist"
         >
           <CheckSquare className="w-4 h-4 text-tg-blue" />
@@ -1089,7 +1089,7 @@ export default function NotesScreen() {
         <button
           type="button"
           onClick={() => handleCreateNote(false)}
-          className="w-12 h-12 rounded-full bg-tg-blue hover:opacity-95 text-white shadow-lg flex items-center justify-center active:scale-95 transition-all cursor-pointer"
+          className="w-12 h-12 rounded-full bg-tg-blue hover:opacity-95 text-white  flex items-center justify-center active:scale-95 transition-all cursor-pointer"
           aria-label="New Note"
         >
           <Plus className="w-6 h-6" />

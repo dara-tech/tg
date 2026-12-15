@@ -169,7 +169,7 @@ export function NewChatModal({ open, onClose, onCreated }: NewChatModalProps) {
       />
 
       {/* Modal Card */}
-      <div className="relative w-full sm:max-w-md bg-tg-bg-secondary border-t sm:border border-tg-border/40 rounded-t-[28px] sm:rounded-3xl shadow-2xl z-10 overflow-hidden flex flex-col max-h-[92vh] sm:max-h-[85vh] animate-slide-up sm:animate-fade-in safe-bottom sm:pb-0">
+      <div className="relative w-full sm:max-w-md bg-tg-bg-secondary border-t sm:border border-tg-border/40 rounded-t-[28px] sm:rounded-3xl  z-10 overflow-hidden flex flex-col max-h-[92vh] sm:max-h-[85vh] animate-slide-up sm:animate-fade-in safe-bottom sm:pb-0">
         {/* iOS Drag Handle */}
         <div className="sm:hidden flex items-center justify-center pt-2.5 pb-1">
           <div className="w-10 h-1 rounded-full bg-tg-text-hint/30" />
@@ -219,7 +219,7 @@ export function NewChatModal({ open, onClose, onCreated }: NewChatModalProps) {
                   onClick={() => setView('group')}
                   className="w-full flex items-center gap-3.5 px-4 py-3 hover:bg-tg-surface active:bg-tg-surface/80 transition-colors"
                 >
-                  <div className="w-10 h-10 rounded-full bg-[#3390EC] flex items-center justify-center text-white shrink-0 shadow-sm">
+                  <div className="w-10 h-10 rounded-full bg-[#3390EC] flex items-center justify-center text-white shrink-0 ">
                     <Users className="w-5 h-5" />
                   </div>
                   <div className="flex-1 text-left">
@@ -235,7 +235,7 @@ export function NewChatModal({ open, onClose, onCreated }: NewChatModalProps) {
                   }}
                   className="w-full flex items-center gap-3.5 px-4 py-3 hover:bg-tg-surface active:bg-tg-surface/80 transition-colors"
                 >
-                  <div className="w-10 h-10 rounded-full bg-[#28B779] flex items-center justify-center text-white shrink-0 shadow-sm">
+                  <div className="w-10 h-10 rounded-full bg-[#28B779] flex items-center justify-center text-white shrink-0 ">
                     <Lock className="w-5 h-5" />
                   </div>
                   <div className="flex-1 text-left">
@@ -249,7 +249,7 @@ export function NewChatModal({ open, onClose, onCreated }: NewChatModalProps) {
                   onClick={() => setView('channel')}
                   className="w-full flex items-center gap-3.5 px-4 py-3 hover:bg-tg-surface active:bg-tg-surface/80 transition-colors"
                 >
-                  <div className="w-10 h-10 rounded-full bg-[#F28E2B] flex items-center justify-center text-white shrink-0 shadow-sm">
+                  <div className="w-10 h-10 rounded-full bg-[#F28E2B] flex items-center justify-center text-white shrink-0 ">
                     <Megaphone className="w-5 h-5" />
                   </div>
                   <div className="flex-1 text-left">
@@ -290,7 +290,7 @@ export function NewChatModal({ open, onClose, onCreated }: NewChatModalProps) {
                         }}
                         className="w-full flex items-center gap-3 px-4 py-2.5 hover:bg-tg-surface active:bg-tg-surface/80 transition-colors text-left"
                       >
-                        <div className="w-10 h-10 rounded-full bg-gradient-to-tr from-tg-blue to-cyan-400 flex items-center justify-center text-white font-semibold text-sm shrink-0 shadow-sm">
+                        <div className="w-10 h-10 rounded-full bg-gradient-to-tr from-tg-blue to-cyan-400 flex items-center justify-center text-white font-semibold text-sm shrink-0 ">
                           {initial}
                         </div>
                         <div className="flex-1 min-w-0">
@@ -346,7 +346,7 @@ export function NewChatModal({ open, onClose, onCreated }: NewChatModalProps) {
                 <button
                   type="button"
                   onClick={() => fileInputRef.current?.click()}
-                  className="relative w-24 h-24 rounded-full bg-tg-surface border-2 border-dashed border-tg-border/60 hover:border-tg-blue flex flex-col items-center justify-center text-tg-text-secondary active:scale-95 transition-all overflow-hidden group shadow-inner"
+                  className="relative w-24 h-24 rounded-full bg-tg-surface border-2 border-dashed border-tg-border/60 hover:border-tg-blue flex flex-col items-center justify-center text-tg-text-secondary active:scale-95 transition-all overflow-hidden group "
                 >
                   {avatarPreview ? (
                     <img src={avatarPreview} alt="Preview" className="w-full h-full object-cover" />
@@ -362,7 +362,7 @@ export function NewChatModal({ open, onClose, onCreated }: NewChatModalProps) {
               </div>
 
               {/* Input Group Card (iOS Telegram Style) */}
-              <div className="bg-tg-surface rounded-2xl border border-tg-border/40 overflow-hidden divide-y divide-tg-border/30 shadow-sm">
+              <div className="bg-tg-surface rounded-2xl border border-tg-border/40 overflow-hidden divide-y divide-tg-border/30 ">
                 <div className="px-4 py-3">
                   <input
                     ref={titleInputRef}
@@ -426,7 +426,7 @@ export function NewChatModal({ open, onClose, onCreated }: NewChatModalProps) {
             {/* Body */}
             <div className="flex-1 overflow-y-auto p-4 space-y-4">
               {/* Photo & Name Input Card */}
-              <div className="flex items-center gap-3.5 bg-tg-surface p-3.5 rounded-2xl border border-tg-border/40 shadow-sm">
+              <div className="flex items-center gap-3.5 bg-tg-surface p-3.5 rounded-2xl border border-tg-border/40 ">
                 <input
                   ref={fileInputRef}
                   type="file"
@@ -479,7 +479,7 @@ export function NewChatModal({ open, onClose, onCreated }: NewChatModalProps) {
                     No contacts available
                   </div>
                 ) : (
-                  <div className="divide-y divide-tg-border/15 bg-tg-surface rounded-2xl border border-tg-border/40 overflow-hidden shadow-sm">
+                  <div className="divide-y divide-tg-border/15 bg-tg-surface rounded-2xl border border-tg-border/40 overflow-hidden ">
                     {filteredContacts.map((contact) => {
                       const isSelected = selectedContactIds.includes(contact.id);
                       const fullName = `${contact.firstName} ${contact.lastName || ''}`.trim() || 'Telegram User';
@@ -498,7 +498,7 @@ export function NewChatModal({ open, onClose, onCreated }: NewChatModalProps) {
                           }}
                           className="w-full flex items-center gap-3 px-3.5 py-2.5 hover:bg-tg-bg-secondary active:bg-tg-bg-secondary/80 transition-colors text-left"
                         >
-                          <div className="w-9 h-9 rounded-full bg-gradient-to-tr from-tg-blue to-cyan-400 flex items-center justify-center text-white font-semibold text-xs shrink-0 shadow-sm">
+                          <div className="w-9 h-9 rounded-full bg-gradient-to-tr from-tg-blue to-cyan-400 flex items-center justify-center text-white font-semibold text-xs shrink-0 ">
                             {initial}
                           </div>
                           <div className="flex-1 min-w-0">

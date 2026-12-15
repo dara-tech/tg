@@ -108,9 +108,9 @@ export const YouTubeFeedView = memo(function YouTubeFeedView({
             return (
               <div
                 key={video.id}
-                className={`group rounded-2xl border transition-all duration-200 overflow-hidden bg-tg-surface/60 hover:bg-tg-surface/90 shadow-xs hover:shadow-md ${
+                className={`group rounded-2xl border transition-all duration-200 overflow-hidden bg-tg-surface/60 hover:bg-tg-surface/90   ${
                   isCurrent
-                    ? 'border-red-500 ring-1 ring-red-500/40 shadow-md'
+                    ? 'border-red-500 ring-1 ring-red-500/40 '
                     : 'border-tg-border/25 hover:border-tg-border/50'
                 }`}
               >
@@ -147,7 +147,7 @@ export const YouTubeFeedView = memo(function YouTubeFeedView({
 
                   {/* YouTube Crisp Duration Badge */}
                   {video.duration && (
-                    <span className="absolute bottom-2 right-2 px-1.5 py-0.5 rounded-md text-[10px] font-bold bg-black/85 backdrop-blur-md text-white tracking-wide shadow-md">
+                    <span className="absolute bottom-2 right-2 px-1.5 py-0.5 rounded-md text-[10px] font-bold bg-black/85 backdrop-blur-md text-white tracking-wide ">
                       {video.duration}
                     </span>
                   )}
@@ -172,13 +172,13 @@ export const YouTubeFeedView = memo(function YouTubeFeedView({
                       <img
                         src={video.channelAvatar}
                         alt={video.channel}
-                        className="w-9 h-9 min-w-[36px] min-h-[36px] rounded-full object-cover ring-1 ring-tg-border/30 hover:ring-red-500/60 transition-all shadow-xs bg-tg-surface"
+                        className="w-9 h-9 min-w-[36px] min-h-[36px] rounded-full object-cover ring-1 ring-tg-border/30 hover:ring-red-500/60 transition-all  bg-tg-surface"
                         onError={(e) => {
                           e.currentTarget.style.display = 'none';
                         }}
                       />
                     ) : (
-                      <div className="w-9 h-9 min-w-[36px] min-h-[36px] rounded-full bg-gradient-to-tr from-rose-500 to-amber-500 text-white font-bold text-xs flex items-center justify-center shadow-xs">
+                      <div className="w-9 h-9 min-w-[36px] min-h-[36px] rounded-full bg-gradient-to-tr from-rose-500 to-amber-500 text-white font-bold text-xs flex items-center justify-center ">
                         {video.channel.charAt(0).toUpperCase()}
                       </div>
                     )}
@@ -240,7 +240,7 @@ export const YouTubeFeedView = memo(function YouTubeFeedView({
       {displayedVideos.length > 0 && hasMore && (
         <div ref={sentinelRef} className="py-6 flex items-center justify-center">
           {isLoadingMore ? (
-            <div className="flex items-center gap-2 text-xs text-tg-text-hint bg-tg-surface/60 px-4 py-2 rounded-full border border-tg-border/20 shadow-xs">
+            <div className="flex items-center gap-2 text-xs text-tg-text-hint bg-tg-surface/60 px-4 py-2 rounded-full border border-tg-border/20 ">
               <Loader2 className="w-4 h-4 animate-spin text-red-500" />
               <span>កំពុងផ្ទុកវីដេអូបន្ថែម...</span>
             </div>

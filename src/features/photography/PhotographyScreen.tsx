@@ -1544,7 +1544,13 @@ export default function PhotographyScreen() {
 
             {/* Selfie screen fill light */}
             {screenFillLight && (
-              <div className="absolute inset-0 z-30 pointer-events-none border-[14px] sm:border-[22px] border-[#FFFDF5] shadow-[inset_0_0_100px_rgba(255,253,245,0.85)] animate-pulse" />
+              <div
+                className="absolute inset-0 z-30 pointer-events-none border-[14px] sm:border-[22px] border-[#FFFDF5] animate-pulse"
+                style={{
+                  background:
+                    'radial-gradient(ellipse at center, rgba(255,253,245,0) 40%, rgba(255,253,245,0.85) 100%)',
+                }}
+              />
             )}
 
             {/* Exposure compensation ruler */}
@@ -1579,7 +1585,7 @@ export default function PhotographyScreen() {
             {/* Camera offline fallback */}
             {cameraPermissionDenied && (
               <div className="absolute inset-0 z-30 flex flex-col items-center justify-center p-6 text-center bg-black text-white/80 space-y-4">
-                <div className="w-16 h-16 rounded-full bg-white/10 flex items-center justify-center text-white/70 border border-white/10 shadow-inner">
+                <div className="w-16 h-16 rounded-full bg-white/10 flex items-center justify-center text-white/70 border border-white/10 ">
                   <Camera className="w-8 h-8" />
                 </div>
                 <div className="space-y-1">
@@ -1592,7 +1598,7 @@ export default function PhotographyScreen() {
                   <button
                     type="button"
                     onClick={retryLiveFeed}
-                    className="w-full py-2.5 px-4 rounded-xl bg-[#FF453A] text-white font-bold text-xs flex items-center justify-center gap-2 shadow-md active:scale-95 transition-all cursor-pointer"
+                    className="w-full py-2.5 px-4 rounded-xl bg-[#FF453A] text-white font-bold text-xs flex items-center justify-center gap-2  active:scale-95 transition-all cursor-pointer"
                   >
                     <RefreshCw className="w-4 h-4" />
                     <span>Start Live Camera</span>
@@ -1760,7 +1766,7 @@ export default function PhotographyScreen() {
             <button
               type="button"
               onClick={() => router.push('/photos')}
-              className="w-12 h-12 rounded-xl overflow-hidden border-2 border-white/50 active:scale-90 transition-transform shadow-md bg-white/10 flex items-center justify-center shrink-0 cursor-pointer"
+              className="w-12 h-12 rounded-xl overflow-hidden border-2 border-white/50 active:scale-90 transition-transform  bg-white/10 flex items-center justify-center shrink-0 cursor-pointer"
               title="Open Photos"
               aria-label="Open Photos"
             >
@@ -1775,17 +1781,17 @@ export default function PhotographyScreen() {
               type="button"
               onClick={handleShutterPress}
               disabled={isDeveloping}
-              className="w-[72px] h-[72px] rounded-full border-[3.5px] border-white p-1 flex items-center justify-center active:scale-90 transition-transform shadow-2xl focus:outline-none shrink-0 relative disabled:opacity-60 cursor-pointer"
+              className="w-[72px] h-[72px] rounded-full border-[3.5px] border-white p-1 flex items-center justify-center active:scale-90 transition-transform  focus:outline-none shrink-0 relative disabled:opacity-60 cursor-pointer"
               aria-label="Take photograph"
             >
-              <div className="w-full h-full rounded-full bg-white active:bg-gray-200 transition-colors shadow-inner" />
+              <div className="w-full h-full rounded-full bg-white active:bg-gray-200 transition-colors " />
             </button>
 
             <button
               type="button"
               onClick={toggleCameraFacing}
               aria-label="Flip camera"
-              className="w-12 h-12 rounded-full bg-white/15 hover:bg-white/25 border border-white/15 text-white flex items-center justify-center active:scale-90 transition-all shadow-md shrink-0 cursor-pointer"
+              className="w-12 h-12 rounded-full bg-white/15 hover:bg-white/25 border border-white/15 text-white flex items-center justify-center active:scale-90 transition-all  shrink-0 cursor-pointer"
             >
               <SwitchCamera className="w-5 h-5" />
             </button>
@@ -1824,7 +1830,7 @@ export default function PhotographyScreen() {
                   type="button"
                   onClick={() => void handleExport()}
                   disabled={isExporting}
-                  className="h-9 px-3.5 rounded-full bg-[#FF453A] hover:bg-[#FF453A]/90 text-white text-xs font-bold flex items-center justify-center gap-1.5 active:scale-90 transition-all shadow-xs cursor-pointer shrink-0 border border-[#FF453A]/60"
+                  className="h-9 px-3.5 rounded-full bg-[#FF453A] hover:bg-[#FF453A]/90 text-white text-xs font-bold flex items-center justify-center gap-1.5 active:scale-90 transition-all  cursor-pointer shrink-0 border border-[#FF453A]/60"
                   title="Export composed photograph"
                 >
                   {isExporting ? (
@@ -1883,7 +1889,7 @@ export default function PhotographyScreen() {
                 <div className="relative max-h-full max-w-full flex items-center justify-center bg-black">
                   <canvas
                     ref={cameraCanvasRef}
-                    className="max-h-[72vh] max-w-full object-contain block mx-auto shadow-2xl"
+                    className="max-h-[72vh] max-w-full object-contain block mx-auto "
                   />
                 </div>
               )}
@@ -1892,14 +1898,14 @@ export default function PhotographyScreen() {
                 <div className="relative max-h-full max-w-full flex items-center justify-center bg-black">
                   <canvas
                     ref={depthCanvasRef}
-                    className="max-h-[72vh] max-w-full object-contain block mx-auto shadow-2xl"
+                    className="max-h-[72vh] max-w-full object-contain block mx-auto "
                   />
                 </div>
               )}
 
               {!isLiveCamera && !capturedImageSrc && (
                 <div className="w-full h-full flex flex-col items-center justify-center p-6 text-center bg-black text-white/80 space-y-4">
-                  <div className="w-16 h-16 rounded-full bg-white/10 flex items-center justify-center text-white/70 border border-white/10 shadow-inner">
+                  <div className="w-16 h-16 rounded-full bg-white/10 flex items-center justify-center text-white/70 border border-white/10 ">
                     <Camera className="w-8 h-8" />
                   </div>
                   <div className="space-y-1">
@@ -1912,7 +1918,7 @@ export default function PhotographyScreen() {
                     <button
                       type="button"
                       onClick={retryLiveFeed}
-                      className="w-full py-2.5 px-4 rounded-xl bg-[#FF453A] text-white font-bold text-xs flex items-center justify-center gap-2 shadow-md active:scale-95 transition-all cursor-pointer"
+                      className="w-full py-2.5 px-4 rounded-xl bg-[#FF453A] text-white font-bold text-xs flex items-center justify-center gap-2  active:scale-95 transition-all cursor-pointer"
                     >
                       <RefreshCw className="w-4 h-4" />
                       <span>Start Live Camera</span>
@@ -1978,7 +1984,7 @@ export default function PhotographyScreen() {
                     onClick={() => setSelectedCropIndex(idx)}
                     className={`py-1.5 px-3.5 rounded-full text-xs font-semibold flex items-center gap-2 transition-all active:scale-95 whitespace-nowrap cursor-pointer ${
                       isSel
-                        ? 'bg-[#FF453A] text-white font-extrabold shadow-md scale-105'
+                        ? 'bg-[#FF453A] text-white font-extrabold  scale-105'
                         : 'bg-white/10 text-white/70 hover:text-white border border-white/10'
                     }`}
                   >
@@ -2076,7 +2082,7 @@ export default function PhotographyScreen() {
             <button
               type="button"
               onClick={handleRetake}
-              className="w-12 h-12 rounded-full bg-white/15 hover:bg-white/25 text-white flex items-center justify-center active:scale-90 transition-transform shadow-md shrink-0 border border-white/15 cursor-pointer"
+              className="w-12 h-12 rounded-full bg-white/15 hover:bg-white/25 text-white flex items-center justify-center active:scale-90 transition-transform  shrink-0 border border-white/15 cursor-pointer"
               title="Retake photograph"
               aria-label="Retake photograph"
             >
@@ -2087,11 +2093,11 @@ export default function PhotographyScreen() {
               type="button"
               onClick={handleRetake}
               disabled={isExporting}
-              className="w-[72px] h-[72px] rounded-full border-[3.5px] border-white p-1 flex items-center justify-center active:scale-90 transition-transform shadow-2xl focus:outline-none shrink-0 relative cursor-pointer"
+              className="w-[72px] h-[72px] rounded-full border-[3.5px] border-white p-1 flex items-center justify-center active:scale-90 transition-transform  focus:outline-none shrink-0 relative cursor-pointer"
               aria-label="Retake photograph"
               title="Retake photograph"
             >
-              <div className="w-full h-full rounded-full bg-white active:bg-gray-200 transition-colors shadow-inner flex items-center justify-center">
+              <div className="w-full h-full rounded-full bg-white active:bg-gray-200 transition-colors  flex items-center justify-center">
                 <Camera className="w-6 h-6 text-black" />
               </div>
             </button>
@@ -2105,7 +2111,7 @@ export default function PhotographyScreen() {
                   router.push('/photos');
                 }
               }}
-              className="w-12 h-12 rounded-full flex items-center justify-center active:scale-90 transition-transform shadow-md shrink-0 border bg-[#0088cc] hover:bg-[#0088cc]/90 border-[#0088cc]/50 text-white cursor-pointer"
+              className="w-12 h-12 rounded-full flex items-center justify-center active:scale-90 transition-transform  shrink-0 border bg-[#0088cc] hover:bg-[#0088cc]/90 border-[#0088cc]/50 text-white cursor-pointer"
               title="Send to Telegram in full quality"
               aria-label="Send to Telegram in full quality"
             >

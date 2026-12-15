@@ -170,7 +170,7 @@ export function ForumTopicsView({
           <button
             type="button"
             onClick={onBack}
-            className="w-8 h-8 rounded-full bg-tg-bg-secondary hover:bg-tg-surface border border-tg-border/30 text-tg-text flex items-center justify-center active:scale-95 transition-all shadow-xs cursor-pointer"
+            className="w-8 h-8 rounded-full bg-tg-bg-secondary hover:bg-tg-surface border border-tg-border/30 text-tg-text flex items-center justify-center active:scale-95 transition-all  cursor-pointer"
             aria-label="Back to Chats"
           >
             <ChevronLeft className="w-4 h-4 stroke-[2.5] -ml-0.5" />
@@ -188,7 +188,7 @@ export function ForumTopicsView({
           <button
             type="button"
             onClick={() => setShowCreate((v) => !v)}
-            className="w-8 h-8 rounded-full bg-tg-bg-secondary hover:bg-tg-surface border border-tg-border/30 text-tg-blue flex items-center justify-center active:scale-95 transition-all shadow-xs cursor-pointer"
+            className="w-8 h-8 rounded-full bg-tg-bg-secondary hover:bg-tg-surface border border-tg-border/30 text-tg-blue flex items-center justify-center active:scale-95 transition-all  cursor-pointer"
             aria-label="New Topic"
             title="New Topic"
           >

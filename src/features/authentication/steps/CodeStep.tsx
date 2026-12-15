@@ -128,7 +128,7 @@ export function CodeStep({ onNext, onBack }: { onNext: () => void; onBack: () =>
       <div className="mt-12 flex flex-col items-center">
         <div className="relative">
           <div className="absolute inset-0 rounded-full bg-tg-blue/35 blur-2xl scale-150" aria-hidden />
-          <div className="relative w-16 h-16 rounded-2xl bg-gradient-to-tr from-sky-500 to-tg-blue flex items-center justify-center shadow-lg shadow-sky-500/25">
+          <div className="relative w-16 h-16 rounded-2xl bg-gradient-to-tr from-sky-500 to-tg-blue flex items-center justify-center  ">
             <svg className="w-8 h-8 text-white fill-none stroke-current" viewBox="0 0 24 24">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.75} d="M8 10h.01M12 10h.01M16 10h.01M9 16H5a2 2 0 01-2-2V6a2 2 0 012-2h14a2 2 0 012 2v8a2 2 0 01-2 2h-5l-5 5v-5z"/>
             </svg>

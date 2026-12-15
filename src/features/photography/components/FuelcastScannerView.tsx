@@ -137,7 +137,7 @@ export function FuelcastScannerView({
         <div className="absolute top-0 left-0 right-0 safe-top px-4 pt-3 pb-2 flex items-center justify-between z-30">
           <button
             onClick={onBack}
-            className="w-10 h-10 rounded-full bg-black/40 backdrop-blur-md border border-white/15 flex items-center justify-center text-white active:scale-95 transition-all shadow-md"
+            className="w-10 h-10 rounded-full bg-black/40 backdrop-blur-md border border-white/15 flex items-center justify-center text-white active:scale-95 transition-all "
             aria-label="Back"
           >
             <ArrowLeft className="w-5 h-5" />
@@ -146,7 +146,7 @@ export function FuelcastScannerView({
           {/* Fuelcast Header Pill */}
           <div
             onClick={onOpenDashboard}
-            className="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-black/40 backdrop-blur-md border border-white/15 cursor-pointer hover:bg-black/60 transition-all shadow-md"
+            className="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-black/40 backdrop-blur-md border border-white/15 cursor-pointer hover:bg-black/60 transition-all "
           >
             <div className="w-4 h-4 text-orange-500">
               <svg viewBox="0 0 40 40" fill="none" className="w-full h-full">
@@ -162,7 +162,7 @@ export function FuelcastScannerView({
 
           <button
             onClick={() => setShowHelpModal(true)}
-            className="w-10 h-10 rounded-full bg-black/40 backdrop-blur-md border border-white/15 flex items-center justify-center text-white active:scale-95 transition-all shadow-md"
+            className="w-10 h-10 rounded-full bg-black/40 backdrop-blur-md border border-white/15 flex items-center justify-center text-white active:scale-95 transition-all "
             aria-label="Help"
           >
             <HelpCircle className="w-5 h-5" />
@@ -189,7 +189,7 @@ export function FuelcastScannerView({
                     <div className="relative -translate-x-1/2 -translate-y-full mb-3 cursor-pointer group">
                       <div
                         onClick={onCapture}
-                        className="bg-black/75 backdrop-blur-xl border border-white/20 rounded-2xl p-2.5 shadow-2xl flex items-center gap-2.5 min-w-[210px] active:scale-95 transition-all"
+                        className="bg-black/75 backdrop-blur-xl border border-white/20 rounded-2xl p-2.5  flex items-center gap-2.5 min-w-[210px] active:scale-95 transition-all"
                       >
                         <img
                           src={item.image}
@@ -224,13 +224,13 @@ export function FuelcastScannerView({
                       {/* Stem pointer line to food */}
                       <div className="w-[1.5px] h-3 bg-white/60 mx-auto" />
                       {/* Anchor Dot */}
-                      <div className="w-3.5 h-3.5 rounded-full border-2 border-white bg-orange-500 mx-auto -mt-1 shadow-md shadow-orange-500/50 animate-pulse" />
+                      <div className="w-3.5 h-3.5 rounded-full border-2 border-white bg-orange-500 mx-auto -mt-1   animate-pulse" />
                     </div>
                   ) : (
                     /* Inactive Circular Target Pin */
                     <button
                       onClick={() => onSelectItem(item)}
-                      className="w-7 h-7 rounded-full bg-black/40 backdrop-blur-sm border-2 border-white flex items-center justify-center -translate-x-1/2 -translate-y-1/2 shadow-lg active:scale-125 transition-all group"
+                      className="w-7 h-7 rounded-full bg-black/40 backdrop-blur-sm border-2 border-white flex items-center justify-center -translate-x-1/2 -translate-y-1/2  active:scale-125 transition-all group"
                       aria-label={`Select ${item.name}`}
                     >
                       <div className="w-2 h-2 rounded-full bg-white group-hover:bg-orange-500 transition-colors" />
@@ -244,12 +244,12 @@ export function FuelcastScannerView({
 
         {/* ── Mode Pill Switcher (Scan Food | Barcode | Food Label) ── */}
         <div className="absolute bottom-[170px] left-0 right-0 flex justify-center z-30 px-4">
-          <div className="flex items-center gap-1 bg-black/60 backdrop-blur-xl border border-white/15 rounded-full p-1 shadow-2xl">
+          <div className="flex items-center gap-1 bg-black/60 backdrop-blur-xl border border-white/15 rounded-full p-1 ">
             <button
               onClick={() => setScanMode('food')}
               className={`flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold transition-all ${
                 scanMode === 'food'
-                  ? 'bg-white/20 text-white shadow-sm'
+                  ? 'bg-white/20 text-white '
                   : 'text-white/60 hover:text-white'
               }`}
             >
@@ -260,7 +260,7 @@ export function FuelcastScannerView({
               onClick={() => setScanMode('barcode')}
               className={`flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold transition-all ${
                 scanMode === 'barcode'
-                  ? 'bg-white/20 text-white shadow-sm'
+                  ? 'bg-white/20 text-white '
                   : 'text-white/60 hover:text-white'
               }`}
             >
@@ -271,7 +271,7 @@ export function FuelcastScannerView({
               onClick={() => setScanMode('label')}
               className={`flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold transition-all ${
                 scanMode === 'label'
-                  ? 'bg-white/20 text-white shadow-sm'
+                  ? 'bg-white/20 text-white '
                   : 'text-white/60 hover:text-white'
               }`}
             >
@@ -292,7 +292,7 @@ export function FuelcastScannerView({
                   onClick={() => onSelectItem(item)}
                   className={`flex items-center gap-2.5 p-2 rounded-2xl backdrop-blur-xl border transition-all cursor-pointer shrink-0 min-w-[200px] ${
                     isSelected
-                      ? 'bg-black/80 border-orange-500/60 shadow-lg shadow-orange-500/10'
+                      ? 'bg-black/80 border-orange-500/60  '
                       : 'bg-black/50 border-white/10 hover:border-white/25'
                   }`}
                 >
@@ -344,10 +344,10 @@ export function FuelcastScannerView({
         {/* Large Iconic Camera Shutter Button */}
         <button
           onClick={handleShutter}
-          className="w-20 h-20 rounded-full border-[3.5px] border-white p-1 flex items-center justify-center active:scale-90 transition-transform shadow-2xl focus:outline-none"
+          className="w-20 h-20 rounded-full border-[3.5px] border-white p-1 flex items-center justify-center active:scale-90 transition-transform  focus:outline-none"
           aria-label="Capture Food"
         >
-          <div className="w-full h-full rounded-full bg-white active:bg-orange-500 transition-colors shadow-inner" />
+          <div className="w-full h-full rounded-full bg-white active:bg-orange-500 transition-colors " />
         </button>
 
         {/* Flash Toggle */}
@@ -355,7 +355,7 @@ export function FuelcastScannerView({
           onClick={() => setFlashOn(!flashOn)}
           className={`w-12 h-12 rounded-full border flex items-center justify-center active:scale-95 transition-all ${
             flashOn
-              ? 'bg-[#ffd60a] border-[#ffd60a] text-black shadow-lg shadow-yellow-500/30'
+              ? 'bg-[#ffd60a] border-[#ffd60a] text-black  '
               : 'bg-white/10 border-white/15 text-white hover:bg-white/15'
           }`}
           aria-label="Toggle Flash"

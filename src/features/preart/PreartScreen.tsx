@@ -104,7 +104,7 @@ function PreartShell() {
           onClick={() =>
             activeModule === 'dashboard' ? navigate('/tools') : setActiveModule('dashboard')
           }
-          className="w-9 h-9 rounded-full bg-tg-surface border border-tg-border/15 flex items-center justify-center shadow-xs hover:opacity-80 transition-opacity shrink-0"
+          className="w-9 h-9 rounded-full bg-tg-surface border border-tg-border/15 flex items-center justify-center  hover:opacity-80 transition-opacity shrink-0"
           aria-label={activeModule === 'dashboard' ? 'Back to Tools' : 'Back to Dashboard'}
         >
           <ChevronLeft className="w-5 h-5" />
@@ -122,7 +122,7 @@ function PreartShell() {
           <button
             type="button"
             onClick={() => setSettingsModalOpen(true)}
-            className="w-9 h-9 rounded-full bg-tg-surface border border-tg-border/15 flex items-center justify-center shadow-xs hover:opacity-80 transition-opacity shrink-0"
+            className="w-9 h-9 rounded-full bg-tg-surface border border-tg-border/15 flex items-center justify-center  hover:opacity-80 transition-opacity shrink-0"
             aria-label="Module Settings"
           >
             <Settings className="w-4 h-4 text-tg-text-hint" />
@@ -131,7 +131,7 @@ function PreartShell() {
           <button
             type="button"
             onClick={() => setPatientSearchOpen((v) => !v)}
-            className={`w-9 h-9 rounded-full border flex items-center justify-center shadow-xs transition-colors shrink-0 ${
+            className={`w-9 h-9 rounded-full border flex items-center justify-center  transition-colors shrink-0 ${
               patientSearchOpen
                 ? 'bg-tg-blue text-white border-tg-blue'
                 : 'bg-tg-surface border-tg-border/15 hover:opacity-80'
@@ -149,7 +149,7 @@ function PreartShell() {
           <button
             type="button"
             onClick={() => setSiteModalOpen(true)}
-            className="w-full inline-flex items-center justify-between gap-1.5 px-3.5 py-2 rounded-full bg-tg-surface border border-tg-border/15 text-xs font-semibold shadow-xs hover:border-tg-blue/40 transition-colors truncate"
+            className="w-full inline-flex items-center justify-between gap-1.5 px-3.5 py-2 rounded-full bg-tg-surface border border-tg-border/15 text-xs font-semibold  hover:border-tg-blue/40 transition-colors truncate"
             aria-label="Select Site"
           >
             <span className="truncate">{siteCode || 'Cambodia'}</span>
@@ -158,7 +158,7 @@ function PreartShell() {
           <button
             type="button"
             onClick={() => setPeriodModalOpen(true)}
-            className="w-full inline-flex items-center justify-between gap-1.5 px-3.5 py-2 rounded-full bg-tg-surface border border-tg-border/15 text-xs font-semibold shadow-xs hover:border-tg-blue/40 transition-colors truncate"
+            className="w-full inline-flex items-center justify-between gap-1.5 px-3.5 py-2 rounded-full bg-tg-surface border border-tg-border/15 text-xs font-semibold  hover:border-tg-blue/40 transition-colors truncate"
             aria-label="Select Period"
           >
             <span className="truncate">
@@ -249,7 +249,7 @@ function PreartShell() {
                         active ? 'bg-tg-blue justify-end' : 'bg-tg-border/30 justify-start'
                       }`}
                     >
-                      <span className="w-5 h-5 rounded-full bg-white shadow-xs" />
+                      <span className="w-5 h-5 rounded-full bg-white " />
                     </span>
                   </button>
                 );

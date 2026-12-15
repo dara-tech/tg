@@ -16,6 +16,8 @@ import {
   Grip,
   Layers,
   SlidersHorizontal,
+  Cpu,
+  Sun,
 } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { toast } from '@/components/ui/Toast';
@@ -35,6 +37,7 @@ import {
   applyFilmToImageData,
   applyRecipeToLook,
   compileFilm,
+  getCineProfile,
   getFilmSim,
   loadFilmLook,
   loadRecipes,
@@ -48,6 +51,7 @@ import {
 } from './engine/films';
 import {
   applyExposureCompensation,
+  applyFocusDistance,
   applyZoomConstraint,
   clampToRange,
   listVideoInputs,
@@ -57,25 +61,44 @@ import {
   type VideoInputInfo,
 } from './engine/hardware';
 import { drawOverlays, makeVirtualExposure } from './engine/computational';
+import { formatShutterLabel, scoreSharpness } from './engine/cameraOs';
 import {
   applyFilmLocally,
   computeFilmInWorker,
+  computeFocusStack,
   computeHdrFuse,
+  computeLongExposure,
   computeNightStack,
+  computePortrait,
+  computeReflectionRemoval,
+  computeRelight,
+  computeSuperRes,
 } from './engine/captureCompute';
-import { analyzeScene, type SceneMode } from './engine/scene';
+import {
+  analyzeCompositionLive,
+  analyzeScene,
+  analyzeSceneInsight,
+  motionScore,
+  recommendedShutter,
+  sampleLumaGrid,
+  type CoachInfo,
+  type SceneInsight,
+  type SceneMode,
+} from './engine/scene';
 import { FilmCarousel } from './components/FilmCarousel';
 import { EvRuler } from './components/EvRuler';
 import { LiveHistogram } from './components/LiveHistogram';
 import { HorizonLevel } from './components/HorizonLevel';
 import { QMenuSheet } from './components/QMenuSheet';
 import { ProPanel } from './components/ProPanel';
+import { CameraOsSheet } from './components/CameraOsSheet';
+import { ReviewStudioSheet } from './components/ReviewStudioSheet';
 import { addPhoto, getLatestPhoto, subscribePhotos, type PhotoMeta } from './photoLibrary.service';
 import { uploadAndSendMedia } from '@/services/telegram.real';
 import type { NormalizedDialog } from '@/store/dialogs.store';
 
 type CameraMode = 'PHOTO' | 'RECOMPOSE' | '3D_CAMERA' | 'DEPTH';
-type DevelopStage = 'film' | 'hdr' | 'night';
+type DevelopStage = 'film' | 'hdr' | 'night' | 'burst' | 'long' | 'stack' | 'motion' | 'ai';
 
 interface BracketVariant {
   simId: FilmSimId;
@@ -86,6 +109,10 @@ interface BracketVariant {
 const ROLL_KEY = 'tg_film_roll_v1';
 const ROLL_SIZE = 36;
 const NIGHT_FRAMES = 6;
+const LONG_FRAMES = 10;
+const FOCUS_FRAMES = 5;
+const BURST_FRAMES = 6;
+const MOTION_FRAMES = 3;
 const COMPUTE_MAX_DIM = 1600;
 
 function sleep(ms: number): Promise<void> {
@@ -171,6 +198,19 @@ function imageDataToCanvas(data: ImageData): HTMLCanvasElement {
   return canvas;
 }
 
+/** Downscales (never upscales) a canvas so its longest side fits maxDim. */
+function capCanvas(src: HTMLCanvasElement, maxDim: number): HTMLCanvasElement {
+  const maxSide = Math.max(src.width, src.height);
+  if (maxSide <= maxDim) return src;
+  const k = maxDim / maxSide;
+  const out = document.createElement('canvas');
+  out.width = Math.max(1, Math.round(src.width * k));
+  out.height = Math.max(1, Math.round(src.height * k));
+  const ctx = out.getContext('2d', { willReadFrequently: true });
+  ctx?.drawImage(src, 0, 0, src.width, src.height, 0, 0, out.width, out.height);
+  return out;
+}
+
 export default function PhotographyScreen() {
   const router = useRouter();
   const nativeCameraInputRef = useRef<HTMLInputElement>(null);
@@ -208,6 +248,21 @@ export default function PhotographyScreen() {
   const [qOpen, setQOpen] = useState(false);
   const [proOpen, setProOpen] = useState(false);
   const [autoSceneMode, setAutoSceneMode] = useState<SceneMode>(null);
+
+  // CAMERA OS state
+  const [osOpen, setOsOpen] = useState(false);
+  const [sceneInsight, setSceneInsight] = useState<SceneInsight | null>(null);
+  const sceneInsightRef = useRef<SceneInsight | null>(null);
+  const [coachInfo, setCoachInfo] = useState<CoachInfo | null>(null);
+  const coachRef = useRef<CoachInfo | null>(null);
+  coachRef.current = coachInfo;
+  const [motionInfo, setMotionInfo] = useState<{ score: number; shutterLabel: string } | null>(null);
+  const prevGridRef = useRef<Uint8Array | null>(null);
+  const [studioOpen, setStudioOpen] = useState(false);
+  const [studioBusy, setStudioBusy] = useState(false);
+  const [relightActive, setRelightActive] = useState(false);
+  const relightBaseRef = useRef<string | null>(null);
+  const relightUrlRef = useRef<string | null>(null);
 
   // Horizon level
   const [tilt, setTilt] = useState<number | null>(null);
@@ -334,6 +389,8 @@ export default function PhotographyScreen() {
   hwEvRef.current = hwEv;
   const hwEvRangeRef = useRef<HwRange | null>(null);
   hwEvRangeRef.current = hwCaps?.exposureCompensation ?? null;
+  const hwCapsRef = useRef<HwCapabilities | null>(null);
+  hwCapsRef.current = hwCaps;
 
   const pinchDistanceRef = useRef<number | null>(null);
   const initialPinchZoomRef = useRef<number>(1.0);
@@ -581,19 +638,61 @@ export default function PhotographyScreen() {
       const img = ctx.getImageData(0, 0, cw, ch);
       frame++;
 
-      // Scene intelligence on the raw frame (~2 Hz): detects low light / high dynamic range
+      // AI Scene Intelligence on the raw frame (~2 Hz): scene class + Night/HDR detection
       if (now - lastSceneCheck > 450) {
         lastSceneCheck = now;
-        const scene = analyzeScene(img.data, cw, ch);
-        if (scene.mode !== sceneRef.current) {
-          sceneRef.current = scene.mode;
-          setAutoSceneMode(scene.mode);
+        const insight = analyzeSceneInsight(img.data, cw, ch);
+        sceneInsightRef.current = insight;
+        setSceneInsight((prev) =>
+          prev &&
+          prev.kind === insight.kind &&
+          prev.mode === insight.mode &&
+          Math.abs(prev.confidence - insight.confidence) < 0.05 &&
+          Math.abs(prev.meanLuma - insight.meanLuma) < 4
+            ? prev
+            : insight
+        );
+        if (insight.mode !== sceneRef.current) {
+          sceneRef.current = insight.mode;
+          setAutoSceneMode(insight.mode);
+        }
+
+        // Real-time Composition Coach
+        const lkScene = lookRef.current;
+        if (lkScene.coach) {
+          const nextCoach = analyzeCompositionLive(img.data, cw, ch);
+          setCoachInfo((prev) =>
+            prev &&
+            prev.tip === nextCoach.tip &&
+            prev.exposureHint === nextCoach.exposureHint &&
+            Math.abs(prev.subjectX - nextCoach.subjectX) < 0.025 &&
+            Math.abs(prev.subjectY - nextCoach.subjectY) < 0.025
+              ? prev
+              : nextCoach
+          );
+        } else if (coachRef.current) {
+          setCoachInfo(null);
+        }
+
+        // Motion Intelligence: frame-to-frame luma energy → shutter recommendation
+        const grid = sampleLumaGrid(img.data, cw, ch);
+        const prevGrid = prevGridRef.current;
+        prevGridRef.current = grid;
+        if (prevGrid) {
+          const score = motionScore(prevGrid, grid);
+          const shutterSec = recommendedShutter(score);
+          const shutterLabel = formatShutterLabel(shutterSec);
+          setMotionInfo((prev) =>
+            prev && Math.abs(prev.score - score) < 3 && prev.shutterLabel === shutterLabel
+              ? prev
+              : { score, shutterLabel }
+          );
         }
       }
 
       // Cache the compiled film LUTs between look changes
       let cached = filmCacheRef.current;
-      const sig = `${lk.sim}|${lk.ev}|${lk.grain}|${lk.shadow}|${lk.highlight}|${lk.wbShift}|${lk.color}|${lk.clarity}`;
+      const sig = `${lk.sim}|${lk.ev}|${lk.grain}|${lk.shadow}|${lk.highlight}|${lk.wbShift}|${lk.color}|${lk.clarity}|${lk.cine}|${lk.iso}|${lk.shutter}|${lk.kelvin}|${lk.log}|${lk.raw}`;
       if (!cached || cached.sig !== sig) {
         cached = { sig, film: compileFilm(lk) };
         filmCacheRef.current = cached;
@@ -620,8 +719,12 @@ export default function PhotographyScreen() {
         }
       }
 
-      if (lk.zebra || lk.peaking) {
-        drawOverlays(img.data, cw, ch, { zebra: lk.zebra, peaking: lk.peaking });
+      if (lk.zebra || lk.peaking || lk.falseColor) {
+        drawOverlays(img.data, cw, ch, {
+          zebra: lk.zebra,
+          peaking: lk.peaking,
+          falseColor: lk.falseColor,
+        });
       }
 
       ctx.putImageData(img, 0, 0);
@@ -665,6 +768,10 @@ export default function PhotographyScreen() {
       if (importedUrlRef.current) {
         URL.revokeObjectURL(importedUrlRef.current);
         importedUrlRef.current = null;
+      }
+      if (relightUrlRef.current) {
+        URL.revokeObjectURL(relightUrlRef.current);
+        relightUrlRef.current = null;
       }
       bracketVariantsRef.current.forEach((v) => URL.revokeObjectURL(v.url));
     };
@@ -945,6 +1052,114 @@ export default function PhotographyScreen() {
     return imageDataToCanvas(bufferToImageData(fused, src.width, src.height));
   };
 
+  /** Computational long exposure: accumulate a frame burst over the manual shutter duration. */
+  const captureLongBase = async (aspect: number, lookNow: FilmLook): Promise<HTMLCanvasElement | null> => {
+    setDevelopStage('long');
+    const duration = lookNow.shutter > 0 ? Math.max(0.6, Math.min(4, lookNow.shutter)) : 2.4;
+    const frames: ImageData[] = [];
+    const start = performance.now();
+    const interval = (duration * 1000) / LONG_FRAMES;
+    for (let i = 0; i < LONG_FRAMES; i++) {
+      if (i > 0) {
+        const wait = start + i * interval - performance.now();
+        if (wait > 0) await sleep(wait);
+        await waitForNextFrame(300);
+      }
+      setDevelopDetail(`${frames.length} / ${LONG_FRAMES} frames · ${duration.toFixed(1)}s`);
+      const frame = grabWorkingFrame(aspect);
+      if (!frame) {
+        if (frames.length === 0) return null;
+        break;
+      }
+      frames.push(frame);
+    }
+    if (!frames.length) return null;
+    const { width, height } = frames[0];
+    setDevelopDetail(lookNow.leMode === 'trails' ? 'Painting light trails...' : 'Smoothing motion...');
+    const merged =
+      frames.length === 1
+        ? frames[0].data.slice()
+        : await computeLongExposure(frames, width, height, lookNow.leMode);
+    return imageDataToCanvas(bufferToImageData(merged, width, height));
+  };
+
+  /** Focus stacking: bracket focus planes (hardware focusDistance when exposed) and fuse the sharpest regions. */
+  const captureFocusStackBase = async (aspect: number): Promise<HTMLCanvasElement | null> => {
+    setDevelopStage('stack');
+    const frames: ImageData[] = [];
+    const track = streamRef.current?.getVideoTracks()[0] ?? null;
+    const fdRange = hwCapsRef.current?.focusDistance ?? null;
+    if (fdRange && track) {
+      try {
+        const span = fdRange.max - fdRange.min;
+        for (let i = 0; i < FOCUS_FRAMES; i++) {
+          const t = FOCUS_FRAMES > 1 ? i / (FOCUS_FRAMES - 1) : 0.5;
+          await applyFocusDistance(track, fdRange.min + span * t);
+          await sleep(140);
+          await waitForNextFrame(420);
+          setDevelopDetail(`${frames.length} / ${FOCUS_FRAMES} focus planes`);
+          const frame = grabWorkingFrame(aspect);
+          if (!frame) {
+            if (frames.length === 0) return null;
+            break;
+          }
+          frames.push(frame);
+        }
+      } finally {
+        await applyFocusDistance(track, fdRange.min + (fdRange.max - fdRange.min) * 0.5);
+      }
+    } else {
+      // No manual focus constraint: capture a short stack and fuse by local sharpness
+      for (let i = 0; i < FOCUS_FRAMES; i++) {
+        if (i > 0) await waitForNextFrame(320);
+        setDevelopDetail(`${frames.length} / ${FOCUS_FRAMES} focus planes`);
+        const frame = grabWorkingFrame(aspect);
+        if (!frame) {
+          if (frames.length === 0) return null;
+          break;
+        }
+        frames.push(frame);
+      }
+    }
+    if (!frames.length) return null;
+    const { width, height } = frames[0];
+    setDevelopDetail('Merging focus planes...');
+    const merged =
+      frames.length === 1
+        ? frames[0].data.slice()
+        : await computeFocusStack(frames, width, height);
+    return imageDataToCanvas(bufferToImageData(merged, width, height));
+  };
+
+  /** Perfect Moment Detection / Motion Intelligence: quick burst, keep the sharpest frame. */
+  const captureBestOfBase = async (
+    aspect: number,
+    frameCount: number,
+    stage: 'burst' | 'motion'
+  ): Promise<{ canvas: HTMLCanvasElement; count: number; score: number } | null> => {
+    setDevelopStage(stage);
+    let bestData: ImageData | null = null;
+    let bestScore = -1;
+    let count = 0;
+    for (let i = 0; i < frameCount; i++) {
+      if (i > 0) await waitForNextFrame(340);
+      setDevelopDetail(`${count} / ${frameCount} ${stage === 'burst' ? 'burst' : 'motion'} frames`);
+      const frame = grabWorkingFrame(aspect);
+      if (!frame) {
+        if (!bestData) return null;
+        break;
+      }
+      count++;
+      const score = scoreSharpness(frame.data, frame.width, frame.height);
+      if (score > bestScore) {
+        bestScore = score;
+        bestData = frame;
+      }
+    }
+    if (!bestData) return null;
+    return { canvas: imageDataToCanvas(bestData), count, score: bestScore };
+  };
+
   const doCapture = async () => {
     if (captureInFlightRef.current) return;
     captureInFlightRef.current = true;
@@ -973,7 +1188,13 @@ export default function PhotographyScreen() {
         ? 'night'
         : currentLook.hdr
           ? 'hdr'
-          : 'film';
+          : currentLook.longExposure
+            ? 'long'
+            : currentLook.focusStack
+              ? 'stack'
+              : currentLook.burst
+                ? 'burst'
+                : 'film';
       let autoChosen = false;
       if (captureMode === 'film' && currentLook.smart) {
         const detected = probeSceneNow();
@@ -984,10 +1205,28 @@ export default function PhotographyScreen() {
       }
 
       let base: HTMLCanvasElement | null = null;
+      let motionPicked = false;
+      let burstInfo: { count: number; score: number } | null = null;
       if (captureMode === 'night') {
         base = await captureNightBase(currentLook.aspect);
       } else if (captureMode === 'hdr') {
         base = await captureHdrBase(currentLook.aspect);
+      } else if (captureMode === 'long') {
+        base = await captureLongBase(currentLook.aspect, currentLook);
+      } else if (captureMode === 'stack') {
+        base = await captureFocusStackBase(currentLook.aspect);
+      } else if (captureMode === 'burst') {
+        const bestMoment = await captureBestOfBase(currentLook.aspect, BURST_FRAMES, 'burst');
+        if (bestMoment) {
+          base = bestMoment.canvas;
+          burstInfo = { count: bestMoment.count, score: bestMoment.score };
+        }
+      } else if (currentLook.motion) {
+        const stabilized = await captureBestOfBase(currentLook.aspect, MOTION_FRAMES, 'motion');
+        if (stabilized) {
+          base = stabilized.canvas;
+          motionPicked = true;
+        }
       } else {
         setDevelopDetail('Capturing...');
         const raw = await captureRawFrame();
@@ -1007,6 +1246,36 @@ export default function PhotographyScreen() {
       if (!base) {
         toast('Capture failed', 'error');
         return;
+      }
+
+      // CAMERA OS AI compute stages (reflection removal → portrait bokeh) on the working base
+      const aiNotes: string[] = [];
+      if (currentLook.reflection || currentLook.portrait) {
+        setDevelopStage('ai');
+        base = capCanvas(base, COMPUTE_MAX_DIM);
+        const w0 = base.width;
+        const h0 = base.height;
+        let pixels = canvasToImageData(base);
+        if (pixels) {
+          if (currentLook.reflection) {
+            setDevelopDetail('Removing glass reflections...');
+            const cleaned = await computeReflectionRemoval(
+              pixels.data,
+              w0,
+              h0,
+              currentLook.reflectionStrength
+            );
+            pixels = bufferToImageData(cleaned, w0, h0);
+            aiNotes.push('De-reflect');
+          }
+          if (currentLook.portrait) {
+            setDevelopDetail('Rendering portrait depth...');
+            const rendered = await computePortrait(pixels.data, w0, h0, currentLook.bokehStrength);
+            pixels = bufferToImageData(rendered, w0, h0);
+            aiNotes.push('Portrait');
+          }
+          base = imageDataToCanvas(pixels);
+        }
       }
 
       const cw = base.width;
@@ -1052,7 +1321,7 @@ export default function PhotographyScreen() {
       const groupId = currentLook.bracket ? `bg_${Date.now().toString(36)}` : undefined;
 
       const variants: BracketVariant[] = [];
-      setDevelopDetail('Rendering film look...');
+      setDevelopDetail(currentLook.raw ? 'Saving ProRAW...' : 'Rendering film look...');
       for (const simId of simsToRender) {
         const simDef = getFilmSim(simId);
         const canvas = document.createElement('canvas');
@@ -1064,28 +1333,58 @@ export default function PhotographyScreen() {
         const variantLook: FilmLook =
           simId === currentLook.sim ? currentLook : { ...currentLook, sim: simId };
         const seed = ((Date.now() + variants.length * 7919) & 0xffff) || 1;
-        try {
+        if (!currentLook.raw) {
+          if (currentLook.log) setDevelopDetail('Rendering LOG profile...');
+          try {
+            const src = ctx.getImageData(0, 0, cw, ch);
+            const outData = await computeFilmInWorker(src.data, cw, ch, variantLook, seed);
+            ctx.putImageData(bufferToImageData(outData, cw, ch), 0, 0);
+          } catch {
+            const src = ctx.getImageData(0, 0, cw, ch);
+            applyFilmLocally(src.data, cw, ch, variantLook, seed);
+            ctx.putImageData(src, 0, 0);
+          }
+        }
+
+        let outCanvas: HTMLCanvasElement = canvas;
+        let outW = cw;
+        let outH = ch;
+        if (currentLook.superRes && !currentLook.raw) {
+          setDevelopDetail('Reconstructing detail ×2...');
           const src = ctx.getImageData(0, 0, cw, ch);
-          const outData = await computeFilmInWorker(src.data, cw, ch, variantLook, seed);
-          ctx.putImageData(bufferToImageData(outData, cw, ch), 0, 0);
-        } catch {
-          const src = ctx.getImageData(0, 0, cw, ch);
-          applyFilmLocally(src.data, cw, ch, variantLook, seed);
-          ctx.putImageData(src, 0, 0);
+          const hi = await computeSuperRes(src.data, cw, ch);
+          const hiCanvas = document.createElement('canvas');
+          hiCanvas.width = hi.width;
+          hiCanvas.height = hi.height;
+          const hctx = hiCanvas.getContext('2d');
+          if (hctx) {
+            hctx.putImageData(bufferToImageData(hi.data, hi.width, hi.height), 0, 0);
+            outCanvas = hiCanvas;
+            outW = hi.width;
+            outH = hi.height;
+          }
         }
 
         const blob = await new Promise<Blob | null>((resolve) =>
-          canvas.toBlob(resolve, 'image/jpeg', 0.94)
+          currentLook.raw
+            ? outCanvas.toBlob(resolve, 'image/png')
+            : outCanvas.toBlob(resolve, 'image/jpeg', 0.94)
         );
         if (!blob) continue;
+
+        const filmName = currentLook.raw
+          ? 'ProRAW'
+          : currentLook.log
+            ? `${simDef.name} LOG`
+            : simDef.name;
 
         try {
           await addPhoto({
             blob,
-            width: cw,
-            height: ch,
+            width: outW,
+            height: outH,
             filmSim: simDef.id,
-            filmName: simDef.name,
+            filmName,
             aspect: currentLook.aspect,
             source: 'camera',
             rollId,
@@ -1098,7 +1397,7 @@ export default function PhotographyScreen() {
 
         variants.push({
           simId: simDef.id,
-          simName: simDef.name,
+          simName: filmName,
           url: URL.createObjectURL(blob),
         });
       }
@@ -1114,20 +1413,23 @@ export default function PhotographyScreen() {
       setCapturedImageSrc(variants[0].url);
       setIsLiveCamera(false);
       setCameraMode('RECOMPOSE');
-      const prefix =
-        captureMode === 'night'
-          ? autoChosen
-            ? 'Night auto · '
-            : 'Night · '
-          : captureMode === 'hdr'
-            ? autoChosen
-              ? 'HDR auto · '
-              : 'HDR · '
-            : '';
+      const prefixParts: string[] = [];
+      if (captureMode === 'night') prefixParts.push(autoChosen ? 'Night auto' : 'Night');
+      else if (captureMode === 'hdr') prefixParts.push(autoChosen ? 'HDR auto' : 'HDR');
+      else if (captureMode === 'long')
+        prefixParts.push(currentLook.leMode === 'trails' ? 'Light trails' : 'Long exposure');
+      else if (captureMode === 'stack') prefixParts.push('Focus stack');
+      else if (captureMode === 'burst' && burstInfo) prefixParts.push(`Best moment ${burstInfo.count}f`);
+      else if (motionPicked) prefixParts.push('Motion stabilized');
+      if (currentLook.raw) prefixParts.push('ProRAW');
+      if (currentLook.log) prefixParts.push('LOG');
+      aiNotes.forEach((n) => prefixParts.push(n));
+      if (currentLook.superRes && !currentLook.raw) prefixParts.push('Super Res ×2');
+      const prefix = prefixParts.length ? `${prefixParts.join(' · ')} · ` : '';
       toast(
         variants.length > 1
           ? `${prefix}Bracketed ${variants.length} film looks · saved to Photos`
-          : `${prefix}${sim.name} · saved to Photos`,
+          : `${prefix}${currentLook.raw ? 'ProRAW' : sim.name} · saved to Photos`,
         'success'
       );
     } catch (err) {
@@ -1177,6 +1479,14 @@ export default function PhotographyScreen() {
       URL.revokeObjectURL(importedUrlRef.current);
       importedUrlRef.current = null;
     }
+    if (relightUrlRef.current) {
+      URL.revokeObjectURL(relightUrlRef.current);
+      relightUrlRef.current = null;
+    }
+    relightBaseRef.current = null;
+    setRelightActive(false);
+    setStudioOpen(false);
+    setStudioBusy(false);
     sourceImageRef.current = null;
     sourceCanvasRef.current = null;
     setBracketVariants([]);
@@ -1192,6 +1502,79 @@ export default function PhotographyScreen() {
     setIsAnalyzing(false);
     setIsLiveCamera(true);
     toast('Live camera ready for new shot', 'info');
+  };
+
+  // -------------------------------------------------------------
+  // CAMERA OS: assistant apply + AI relighting review studio
+  // -------------------------------------------------------------
+  const handleApplyAssistant = (settings: Partial<FilmLook>) => {
+    updateLook(settings);
+    toast('Camera settings applied', 'success');
+  };
+
+  const handleApplyRelight = async (opts: { dx: number; dy: number; intensity: number }) => {
+    if (studioBusy) return;
+    const baseSrc = relightBaseRef.current ?? capturedImageSrc;
+    if (!baseSrc) return;
+    if (!relightBaseRef.current) relightBaseRef.current = baseSrc;
+    setStudioBusy(true);
+    try {
+      const img = await new Promise<HTMLImageElement>((resolve, reject) => {
+        const el = new Image();
+        el.crossOrigin = 'anonymous';
+        el.onload = () => resolve(el);
+        el.onerror = () => reject(new Error('Image load failed'));
+        el.src = baseSrc;
+      });
+      const aspect = img.naturalWidth / Math.max(1, img.naturalHeight);
+      const canvas = fitCanvas(img, img.naturalWidth, img.naturalHeight, aspect, COMPUTE_MAX_DIM);
+      if (!canvas) throw new Error('Canvas unavailable');
+      const pixels = canvasToImageData(canvas);
+      if (!pixels) throw new Error('Canvas unavailable');
+      const relit = await computeRelight(
+        pixels.data,
+        canvas.width,
+        canvas.height,
+        opts.dx,
+        opts.dy,
+        opts.intensity
+      );
+      const out = document.createElement('canvas');
+      out.width = canvas.width;
+      out.height = canvas.height;
+      const octx = out.getContext('2d');
+      if (!octx) throw new Error('Canvas unavailable');
+      octx.putImageData(bufferToImageData(relit, out.width, out.height), 0, 0);
+      const blob = await new Promise<Blob | null>((resolve) =>
+        out.toBlob(resolve, 'image/jpeg', 0.94)
+      );
+      if (!blob) throw new Error('Encode failed');
+      const url = URL.createObjectURL(blob);
+      if (relightUrlRef.current) URL.revokeObjectURL(relightUrlRef.current);
+      relightUrlRef.current = url;
+      setCapturedImageSrc(url);
+      setRelightActive(true);
+      toast('Lighting rebalanced', 'success');
+    } catch (err) {
+      console.error('Relight failed:', err);
+      toast('Relight failed — try again', 'error');
+    } finally {
+      setStudioBusy(false);
+    }
+  };
+
+  const handleResetRelight = () => {
+    const baseSrc = relightBaseRef.current;
+    if (relightUrlRef.current) {
+      URL.revokeObjectURL(relightUrlRef.current);
+      relightUrlRef.current = null;
+    }
+    relightBaseRef.current = null;
+    setRelightActive(false);
+    if (baseSrc && baseSrc !== capturedImageSrc) {
+      setCapturedImageSrc(baseSrc);
+    }
+    toast('Original lighting restored', 'info');
   };
 
   // -------------------------------------------------------------
@@ -1493,10 +1876,25 @@ export default function PhotographyScreen() {
     'w-10 h-10 rounded-full backdrop-blur-md border flex items-center justify-center active:scale-90 transition-all cursor-pointer';
   const statusChip =
     'px-2.5 h-6 rounded-full backdrop-blur-md border text-[10px] font-mono font-bold flex items-center';
-  const manualCompute = look.hdr || look.night;
+  const manualCompute =
+    look.hdr || look.night || look.longExposure || look.focusStack || look.burst;
   const autoCompute: SceneMode = !manualCompute && look.smart ? autoSceneMode : null;
+  const cineProfile = getCineProfile(look.cine);
   const hasStatusChips =
-    look.roll || manualCompute || autoCompute !== null || look.zebra || look.peaking;
+    look.roll ||
+    manualCompute ||
+    autoCompute !== null ||
+    look.zebra ||
+    look.peaking ||
+    look.falseColor ||
+    look.raw ||
+    look.log ||
+    look.portrait ||
+    look.reflection ||
+    look.superRes ||
+    look.motion ||
+    look.cine !== 'none' ||
+    sceneInsight !== null;
   const retryLiveFeed = () => {
     if (isLiveCamera) void startLiveFeed();
     else setIsLiveCamera(true);
@@ -1576,7 +1974,15 @@ export default function PhotographyScreen() {
 
             <div className="flex justify-center items-center gap-2 mt-1.5">
               <span className="h-6 px-3 rounded-full bg-black/45 backdrop-blur-md border border-white/10 text-[10px] font-mono text-white/80 flex items-center pointer-events-none">
-                {focalMm}mm · EV {signedValue(look.ev, 1)}
+                {[
+                  `${focalMm}mm`,
+                  ...(look.iso > 0 ? [`ISO ${look.iso}`] : []),
+                  ...(look.shutter > 0 ? [formatShutterLabel(look.shutter)] : []),
+                  ...(look.kelvin > 0 ? [`${look.kelvin}K`] : []),
+                  ...(look.raw ? ['RAW'] : []),
+                  ...(look.log ? ['LOG'] : []),
+                  `EV ${signedValue(look.ev, 1)}`,
+                ].join(' · ')}
               </span>
               <button
                 type="button"
@@ -1586,6 +1992,15 @@ export default function PhotographyScreen() {
               >
                 <SlidersHorizontal className="w-3 h-3 text-[#FF453A]" />
                 <span>PRO</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setOsOpen(true)}
+                aria-label="Open Camera OS"
+                className="h-6 px-2.5 rounded-full bg-black/45 backdrop-blur-md border border-white/15 text-[10px] font-mono font-bold text-white/85 flex items-center gap-1 active:scale-95 transition-all cursor-pointer"
+              >
+                <Cpu className="w-3 h-3 text-[#FF453A]" />
+                <span>OS</span>
               </button>
             </div>
           </header>
@@ -1667,6 +2082,26 @@ export default function PhotographyScreen() {
             {/* Horizon level */}
             {look.level && <HorizonLevel tilt={tilt} />}
 
+            {/* Composition coach markers (subject vs target third) */}
+            {look.coach && coachInfo && !cameraPermissionDenied && (
+              <div className="absolute inset-0 z-[8] pointer-events-none">
+                <div
+                  className="absolute w-10 h-10 rounded-full border border-dashed border-white/75 -translate-x-1/2 -translate-y-1/2 transition-all duration-300"
+                  style={{
+                    left: `${coachInfo.targetX * 100}%`,
+                    top: `${coachInfo.targetY * 100}%`,
+                  }}
+                />
+                <div
+                  className="absolute w-2.5 h-2.5 rounded-full bg-[#FF453A] ring-2 ring-white/90 -translate-x-1/2 -translate-y-1/2 transition-all duration-300"
+                  style={{
+                    left: `${coachInfo.subjectX * 100}%`,
+                    top: `${coachInfo.subjectY * 100}%`,
+                  }}
+                />
+              </div>
+            )}
+
             {/* Tap-to-focus box */}
             {focusPoint && (
               <div
@@ -1675,6 +2110,23 @@ export default function PhotographyScreen() {
               />
             )}
             </div>
+
+            {/* Composition coach live tip */}
+            {look.coach && coachInfo && !cameraPermissionDenied && (
+              <div className="absolute top-3 right-3 z-20 max-w-[48%] rounded-xl bg-black/55 backdrop-blur-md border border-white/15 px-2.5 py-1.5 pointer-events-none">
+                <div className="flex items-center gap-1.5">
+                  <span className="text-[9px] font-mono font-bold uppercase tracking-widest text-[#FF453A]">
+                    COACH {coachInfo.score}
+                  </span>
+                  {coachInfo.exposureHint && (
+                    <span className="text-[9px] font-mono text-white/60 truncate">
+                      {coachInfo.exposureHint}
+                    </span>
+                  )}
+                </div>
+                <p className="text-[10px] text-white/85 leading-snug mt-0.5">{coachInfo.tip}</p>
+              </div>
+            )}
 
             {/* Selfie screen fill light */}
             {screenFillLight && (
@@ -1779,6 +2231,69 @@ export default function PhotographyScreen() {
                     PEAK
                   </span>
                 )}
+                {look.raw && (
+                  <span className={`${statusChip} bg-[#FF453A]/85 border-[#FF453A] text-white`}>
+                    RAW
+                  </span>
+                )}
+                {look.log && (
+                  <span className={`${statusChip} bg-[#FF453A]/85 border-[#FF453A] text-white`}>
+                    LOG
+                  </span>
+                )}
+                {look.falseColor && (
+                  <span className={`${statusChip} bg-black/55 border-white/15 text-white/85`}>
+                    FALSE COLOR
+                  </span>
+                )}
+                {look.longExposure && (
+                  <span className={`${statusChip} bg-[#FF453A]/85 border-[#FF453A] text-white`}>
+                    LONG {look.leMode === 'trails' ? 'TRAILS' : 'SMOOTH'} ·{' '}
+                    {formatShutterLabel(
+                      look.shutter > 0 ? Math.max(0.6, Math.min(4, look.shutter)) : 2.4
+                    )}
+                  </span>
+                )}
+                {look.focusStack && (
+                  <span className={`${statusChip} bg-[#FF453A]/85 border-[#FF453A] text-white`}>
+                    FOCUS STACK
+                  </span>
+                )}
+                {look.burst && (
+                  <span className={`${statusChip} bg-[#FF453A]/85 border-[#FF453A] text-white`}>
+                    BURST {BURST_FRAMES}
+                  </span>
+                )}
+                {look.portrait && (
+                  <span className={`${statusChip} bg-[#FF453A]/85 border-[#FF453A] text-white`}>
+                    PORTRAIT
+                  </span>
+                )}
+                {look.reflection && (
+                  <span className={`${statusChip} bg-[#FF453A]/85 border-[#FF453A] text-white`}>
+                    DE-REFLECT
+                  </span>
+                )}
+                {look.superRes && (
+                  <span className={`${statusChip} bg-[#FF453A]/85 border-[#FF453A] text-white`}>
+                    SUPER RES ×2
+                  </span>
+                )}
+                {look.motion && (
+                  <span className={`${statusChip} bg-black/55 border-white/15 text-white/85`}>
+                    MOTION{motionInfo ? ` · ${motionInfo.shutterLabel}` : ''}
+                  </span>
+                )}
+                {look.cine !== 'none' && (
+                  <span className={`${statusChip} bg-black/55 border-white/15 text-white/85`}>
+                    {cineProfile.name.toUpperCase()}
+                  </span>
+                )}
+                {sceneInsight && (
+                  <span className={`${statusChip} bg-black/55 border-white/15 text-white/85`}>
+                    {sceneInsight.label.toUpperCase()} {Math.round(sceneInsight.confidence * 100)}%
+                  </span>
+                )}
               </div>
             )}
 
@@ -1808,7 +2323,17 @@ export default function PhotographyScreen() {
                     ? 'Merging HDR exposures...'
                     : developStage === 'night'
                       ? `Stacking ${NIGHT_FRAMES} night frames...`
-                      : 'Developing film...'}
+                      : developStage === 'burst'
+                        ? 'Finding the perfect moment...'
+                        : developStage === 'long'
+                          ? 'Building long exposure...'
+                          : developStage === 'stack'
+                            ? 'Focus stacking...'
+                            : developStage === 'motion'
+                              ? 'Stabilizing motion...'
+                              : developStage === 'ai'
+                                ? 'AI processing...'
+                                : 'Developing film...'}
                 </span>
                 {developDetail && (
                   <span className="text-[10px] font-mono text-white/50">{developDetail}</span>
@@ -1951,6 +2476,19 @@ export default function PhotographyScreen() {
             </div>
 
             <div className="flex items-center justify-end shrink-0 z-10">
+              {capturedImageSrc && (
+                <button
+                  type="button"
+                  onClick={() => setStudioOpen(true)}
+                  disabled={isAnalyzing}
+                  className="h-9 px-3 mr-1.5 rounded-full bg-white/10 hover:bg-white/20 text-white text-xs font-bold flex items-center justify-center gap-1.5 active:scale-90 transition-all border border-white/15 cursor-pointer shrink-0 disabled:opacity-40"
+                  title="Open AI Relighting Studio"
+                  aria-label="Open AI Relighting Studio"
+                >
+                  <Sun className="w-3.5 h-3.5 text-[#FF453A]" />
+                  <span>Studio</span>
+                </button>
+              )}
               {capturedImageSrc && (
                 <button
                   type="button"
@@ -2300,6 +2838,28 @@ export default function PhotographyScreen() {
         grid={look.grid}
         onGridChange={(grid) => updateLook({ grid })}
         streamInfo={streamInfo}
+      />
+
+      {/* CAMERA OS */}
+      <CameraOsSheet
+        isOpen={osOpen && showLive && !cameraPermissionDenied}
+        onClose={() => setOsOpen(false)}
+        look={look}
+        onUpdate={updateLook}
+        scene={sceneInsight}
+        coach={coachInfo}
+        motion={motionInfo}
+        onApplyAssistant={handleApplyAssistant}
+      />
+
+      {/* AI Relighting review studio */}
+      <ReviewStudioSheet
+        isOpen={studioOpen && !showLive && Boolean(capturedImageSrc)}
+        onClose={() => setStudioOpen(false)}
+        onApply={(opts) => void handleApplyRelight(opts)}
+        onReset={handleResetRelight}
+        busy={studioBusy}
+        active={relightActive}
       />
 
       {/* Send to Telegram sheet */}

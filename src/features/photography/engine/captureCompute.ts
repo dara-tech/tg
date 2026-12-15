@@ -1,5 +1,14 @@
 import { fuseExposureBuffers, stackNightBuffers } from './computational';
 import { applyFilmToImageData, compileFilm, type FilmLook } from './films';
+import {
+  focusStackBuffers,
+  longExposeBuffers,
+  portraitBokeh,
+  relightBuffer,
+  removeReflections,
+  superResolve,
+  type LongExposureMode,
+} from './cameraOs';
 
 interface WorkerReply {
   id: number;
@@ -138,4 +147,130 @@ export function applyFilmLocally(
 ): Uint8ClampedArray {
   applyFilmToImageData(data, width, height, compileFilm(look), seed);
   return data;
+}
+
+// ---------------------------------------------------------------------------
+// CAMERA OS ops — worker first, inline fallback
+// ---------------------------------------------------------------------------
+
+/** Merge a burst into a computational long exposure ('smooth' | 'trails'). */
+export async function computeLongExposure(
+  frames: ImageData[],
+  width: number,
+  height: number,
+  mode: LongExposureMode
+): Promise<Uint8ClampedArray> {
+  try {
+    const reply = await callWorker({
+      type: 'long-exposure',
+      frames: frames.map((f) => f.data.buffer),
+      width,
+      height,
+      mode,
+    });
+    return new Uint8ClampedArray(reply.buffer as ArrayBuffer);
+  } catch {
+    return longExposeBuffers(
+      frames.map((f) => f.data),
+      width,
+      height,
+      mode
+    );
+  }
+}
+
+/** Fuse a focus bracket into an extended-depth-of-field frame. */
+export async function computeFocusStack(
+  frames: ImageData[],
+  width: number,
+  height: number
+): Promise<Uint8ClampedArray> {
+  try {
+    const reply = await callWorker({
+      type: 'focus-stack',
+      frames: frames.map((f) => f.data.buffer),
+      width,
+      height,
+    });
+    return new Uint8ClampedArray(reply.buffer as ArrayBuffer);
+  } catch {
+    return focusStackBuffers(
+      frames.map((f) => f.data),
+      width,
+      height
+    );
+  }
+}
+
+/** AI Portrait Engine: segmentation + natural background bokeh. */
+export async function computePortrait(
+  data: Uint8ClampedArray,
+  width: number,
+  height: number,
+  strength: number
+): Promise<Uint8ClampedArray> {
+  try {
+    const reply = await callWorker({ type: 'portrait', buffer: data.buffer, width, height, strength });
+    return new Uint8ClampedArray(reply.buffer as ArrayBuffer);
+  } catch {
+    return portraitBokeh(data, width, height, strength);
+  }
+}
+
+/** Reflection removal for shooting through glass. */
+export async function computeReflectionRemoval(
+  data: Uint8ClampedArray,
+  width: number,
+  height: number,
+  strength: number
+): Promise<Uint8ClampedArray> {
+  try {
+    const reply = await callWorker({ type: 'reflection', buffer: data.buffer, width, height, strength });
+    return new Uint8ClampedArray(reply.buffer as ArrayBuffer);
+  } catch {
+    return removeReflections(data, width, height, strength);
+  }
+}
+
+/** Super resolution 2× reconstruction. */
+export async function computeSuperRes(
+  data: Uint8ClampedArray,
+  width: number,
+  height: number
+): Promise<{ data: Uint8ClampedArray; width: number; height: number }> {
+  try {
+    const reply = await callWorker({ type: 'super-res', buffer: data.buffer, width, height });
+    return {
+      data: new Uint8ClampedArray(reply.buffer as ArrayBuffer),
+      width: reply.width ?? width * 2,
+      height: reply.height ?? height * 2,
+    };
+  } catch {
+    return superResolve(data, width, height);
+  }
+}
+
+/** AI relighting review operation. */
+export async function computeRelight(
+  data: Uint8ClampedArray,
+  width: number,
+  height: number,
+  dx: number,
+  dy: number,
+  intensity: number
+): Promise<Uint8ClampedArray> {
+  try {
+    const reply = await callWorker({
+      type: 'relight',
+      buffer: data.buffer,
+      width,
+      height,
+      dx,
+      dy,
+      intensity,
+    });
+    return new Uint8ClampedArray(reply.buffer as ArrayBuffer);
+  } catch {
+    return relightBuffer(data, width, height, dx, dy, intensity);
+  }
 }

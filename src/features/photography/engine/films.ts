@@ -160,6 +160,140 @@ export interface FilmLook {
   smart: boolean;
   /** viewfinder grid style */
   grid: GridStyle;
+
+  // ---- CAMERA OS: professional ----
+  /** ProRAW: bypass grading and save the ungraded frame as lossless PNG */
+  raw: boolean;
+  /** LOG: flat, low-contrast wide-latitude capture profile */
+  log: boolean;
+  /** live cinematic color science profile layered over the film sim */
+  cine: CineProfileId;
+  /** manual ISO (0 = auto), 100..3200 */
+  iso: number;
+  /** manual shutter seconds (0 = auto); also drives computational long exposure duration */
+  shutter: number;
+  /** manual white balance in Kelvin (0 = auto), 2500..9500 */
+  kelvin: number;
+  /** false colour exposure visualisation overlay (preview only) */
+  falseColor: boolean;
+  /** focus stacking: fuse sharpest regions across focus bracket */
+  focusStack: boolean;
+
+  // ---- CAMERA OS: computational + AI ----
+  /** computational long exposure from a frame burst */
+  longExposure: boolean;
+  /** long exposure blend: smooth = silky motion, trails = light painting */
+  leMode: 'smooth' | 'trails';
+  /** AI Portrait Engine: subject segmentation + natural background bokeh */
+  portrait: boolean;
+  /** background bokeh strength 0..100 */
+  bokehStrength: number;
+  /** reflection removal for glass */
+  reflection: boolean;
+  /** reflection removal strength 0..100 */
+  reflectionStrength: number;
+  /** super resolution 2× reconstruction on capture */
+  superRes: boolean;
+  /** Perfect Moment Detection: burst and keep the best frame */
+  burst: boolean;
+  /** Motion Intelligence: pick the sharpest frame from a quick burst */
+  motion: boolean;
+  /** Real-time Composition Coach overlay */
+  coach: boolean;
+}
+
+export type CineProfileId =
+  | 'none'
+  | 'teal-orange'
+  | 'bleach-bypass'
+  | 'warm-cinema'
+  | 'cool-noir'
+  | 'emerald';
+
+export interface CineProfile {
+  id: CineProfileId;
+  name: string;
+  short: string;
+  description: string;
+  contrastMul: number;
+  saturationMul: number;
+  blackLift: number;
+  shadowTint: [number, number, number];
+  highlightTint: [number, number, number];
+}
+
+/** Live Color Science — cinematic grading profiles previewed before capture. */
+export const CINE_PROFILES: CineProfile[] = [
+  {
+    id: 'none',
+    name: 'None',
+    short: 'OFF',
+    description: 'Film simulation only',
+    contrastMul: 1,
+    saturationMul: 1,
+    blackLift: 0,
+    shadowTint: [0, 0, 0],
+    highlightTint: [0, 0, 0],
+  },
+  {
+    id: 'teal-orange',
+    name: 'Teal & Orange',
+    short: 'T&O',
+    description: 'Blockbuster · teal shadows, warm skin',
+    contrastMul: 1.06,
+    saturationMul: 1.05,
+    blackLift: 0.01,
+    shadowTint: [-0.02, 0.012, 0.032],
+    highlightTint: [0.038, 0.014, -0.03],
+  },
+  {
+    id: 'bleach-bypass',
+    name: 'Bleach Bypass',
+    short: 'BYPASS',
+    description: 'Steel contrast, desaturated',
+    contrastMul: 1.16,
+    saturationMul: 0.62,
+    blackLift: 0,
+    shadowTint: [-0.004, 0, 0.008],
+    highlightTint: [0.01, 0.008, 0.004],
+  },
+  {
+    id: 'warm-cinema',
+    name: 'Warm Cinema',
+    short: 'WARM',
+    description: 'Golden-hour filmic warmth',
+    contrastMul: 1.04,
+    saturationMul: 1.02,
+    blackLift: 0.02,
+    shadowTint: [0.012, 0.004, -0.004],
+    highlightTint: [0.04, 0.02, -0.024],
+  },
+  {
+    id: 'cool-noir',
+    name: 'Cool Noir',
+    short: 'NOIR',
+    description: 'Cold shadows, muted palette',
+    contrastMul: 1.08,
+    saturationMul: 0.72,
+    blackLift: 0.015,
+    shadowTint: [-0.022, -0.006, 0.028],
+    highlightTint: [-0.01, 0, 0.012],
+  },
+  {
+    id: 'emerald',
+    name: 'Emerald',
+    short: 'EMR',
+    description: 'Lush greens, rich contrast',
+    contrastMul: 1.05,
+    saturationMul: 1.08,
+    blackLift: 0,
+    shadowTint: [-0.014, 0.018, 0.006],
+    highlightTint: [0.004, 0.02, -0.008],
+  },
+];
+
+export function getCineProfile(id: CineProfileId): CineProfile {
+  return CINE_PROFILES.find((p) => p.id === id) ?? CINE_PROFILES[0];
 }
 
 export const DEFAULT_FILM_LOOK: FilmLook = {
@@ -182,7 +316,34 @@ export const DEFAULT_FILM_LOOK: FilmLook = {
   night: false,
   smart: true,
   grid: 'thirds',
+  raw: false,
+  log: false,
+  cine: 'none',
+  iso: 0,
+  shutter: 0,
+  kelvin: 0,
+  falseColor: false,
+  focusStack: false,
+  longExposure: false,
+  leMode: 'smooth',
+  portrait: false,
+  bokehStrength: 65,
+  reflection: false,
+  reflectionStrength: 70,
+  superRes: false,
+  burst: false,
+  motion: false,
+  coach: false,
 };
+
+/** Stops shift produced by simulated manual exposure (clamped to ±2 stops). */
+export function manualExposureStops(iso: number, shutter: number): number {
+  const isoStops = iso > 0 ? Math.log2(iso / 100) : 0;
+  const shutterFactor = shutter > 0 ? Math.max(0.25, Math.min(4, 60 * shutter)) : 1;
+  const shutterStops = Math.log2(shutterFactor);
+  const total = isoStops + shutterStops;
+  return Math.max(-2, Math.min(2, total));
+}
 
 export interface CompiledFilm {
   lutR: Uint8Array;
@@ -202,14 +363,41 @@ export function getFilmSim(id: FilmSimId): FilmSim {
 
 export function compileFilm(look: FilmLook): CompiledFilm {
   const sim = getFilmSim(look.sim);
-  const gain = Math.pow(2, look.ev);
+  const cine = getCineProfile(look.cine);
+  const gain = Math.pow(2, look.ev + manualExposureStops(look.iso, look.shutter));
   const wb = look.wbShift / 4;
-  const warmR = 1 + wb * 0.16;
-  const warmB = 1 - wb * 0.16;
-  const contrast = Math.max(0.7, sim.contrast + look.clarity * 0.08);
+  const kelvinShift = look.kelvin > 0 ? (look.kelvin - 6500) / 6500 : 0;
+  const warmR = Math.max(0.6, Math.min(1.6, (1 + wb * 0.16) * (1 + kelvinShift * 0.35)));
+  const warmB = Math.max(0.6, Math.min(1.6, (1 - wb * 0.16) * (1 - kelvinShift * 0.35)));
+
+  // RAW bypasses the simulation entirely; LOG flattens contrast and saturation
+  const useNeutral = look.raw || look.log;
+  const baseContrast = look.raw ? 0.92 : look.log ? 0.6 : sim.contrast;
+  const baseSaturation = look.raw ? 1 : look.log ? 0.62 : sim.saturation;
+  const baseBlackLift = look.raw ? 0.01 : look.log ? 0.085 : sim.blackLift;
+  const baseChannel: [number, number, number] = useNeutral ? [1, 1, 1] : sim.channel;
+
+  const contrast = Math.max(
+    0.55,
+    (baseContrast + (look.raw ? 0 : look.clarity * 0.08)) * cine.contrastMul
+  );
   const shadowAmt = look.shadow * 0.11;
   const highlightAmt = look.highlight * 0.11;
-  const blackLift = sim.blackLift;
+  const blackLift = Math.max(0, Math.min(0.25, baseBlackLift + (useNeutral ? 0 : cine.blackLift)));
+  const shadowTint: [number, number, number] = useNeutral
+    ? [0, 0, 0]
+    : [
+        sim.shadowTint[0] + cine.shadowTint[0],
+        sim.shadowTint[1] + cine.shadowTint[1],
+        sim.shadowTint[2] + cine.shadowTint[2],
+      ];
+  const highlightTint: [number, number, number] = useNeutral
+    ? [0, 0, 0]
+    : [
+        sim.highlightTint[0] + cine.highlightTint[0],
+        sim.highlightTint[1] + cine.highlightTint[1],
+        sim.highlightTint[2] + cine.highlightTint[2],
+      ];
 
   const build = (channelGain: number): Uint8Array => {
     const lut = new Uint8Array(256);
@@ -231,13 +419,13 @@ export function compileFilm(look: FilmLook): CompiledFilm {
   };
 
   return {
-    lutR: build(sim.channel[0] * warmR),
-    lutG: build(sim.channel[1]),
-    lutB: build(sim.channel[2] * warmB),
-    saturation: Math.max(0, sim.saturation + look.color * 0.15),
-    mono: Boolean(sim.mono),
-    shadowTint: sim.shadowTint,
-    highlightTint: sim.highlightTint,
+    lutR: build(baseChannel[0] * warmR),
+    lutG: build(baseChannel[1]),
+    lutB: build(baseChannel[2] * warmB),
+    saturation: Math.max(0, (baseSaturation + (look.raw || look.log ? 0 : look.color * 0.15)) * cine.saturationMul),
+    mono: !useNeutral && Boolean(sim.mono),
+    shadowTint,
+    highlightTint,
     grainAmp: (look.grain / 100) * 0.16,
     grainBoost: sim.grainBoost ?? 1,
   };
@@ -424,6 +612,26 @@ export function loadFilmLook(): FilmLook {
     if (![0, 3, 10].includes(merged.timer)) merged.timer = 0;
     if (!GRID_STYLES.some((g) => g.id === merged.grid)) merged.grid = DEFAULT_FILM_LOOK.grid;
     if (typeof merged.smart !== 'boolean') merged.smart = DEFAULT_FILM_LOOK.smart;
+    if (!CINE_PROFILES.some((p) => p.id === merged.cine)) merged.cine = 'none';
+    if (merged.leMode !== 'smooth' && merged.leMode !== 'trails') merged.leMode = 'smooth';
+    const clampNum = (value: unknown, min: number, max: number, fallback: number) => {
+      const n = typeof value === 'number' && Number.isFinite(value) ? value : fallback;
+      return Math.max(min, Math.min(max, n));
+    };
+    merged.iso = clampNum(merged.iso, 0, 3200, 0);
+    merged.shutter = clampNum(merged.shutter, 0, 4, 0);
+    merged.kelvin = clampNum(merged.kelvin, 0, 9500, 0);
+    merged.bokehStrength = clampNum(merged.bokehStrength, 0, 100, 65);
+    merged.reflectionStrength = clampNum(merged.reflectionStrength, 0, 100, 70);
+    const boolKeys: Array<keyof FilmLook> = [
+      'raw', 'log', 'falseColor', 'focusStack', 'longExposure', 'portrait',
+      'reflection', 'superRes', 'burst', 'motion', 'coach',
+    ];
+    for (const key of boolKeys) {
+      if (typeof merged[key] !== 'boolean') {
+        (merged as Record<string, unknown>)[key] = DEFAULT_FILM_LOOK[key];
+      }
+    }
     return merged;
   } catch {
     return { ...DEFAULT_FILM_LOOK };

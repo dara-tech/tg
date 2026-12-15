@@ -39,6 +39,10 @@ export interface HwCapabilities {
   width: HwSpan | null;
   height: HwSpan | null;
   frameRate: HwSpan | null;
+  /** manual focus distance range (meters, 0 = far) when the sensor exposes it */
+  focusDistance: HwRange | null;
+  exposureTime: HwRange | null;
+  iso: HwRange | null;
 }
 
 const EMPTY_CAPS: HwCapabilities = {
@@ -51,6 +55,9 @@ const EMPTY_CAPS: HwCapabilities = {
   width: null,
   height: null,
   frameRate: null,
+  focusDistance: null,
+  exposureTime: null,
+  iso: null,
 };
 
 function toRange(value: unknown): HwRange | null {
@@ -103,6 +110,9 @@ export function readHwCapabilities(track: MediaStreamTrack | null): HwCapabiliti
       width: toSpan(caps.width),
       height: toSpan(caps.height),
       frameRate: toSpan(caps.frameRate),
+      focusDistance: toRange(caps.focusDistance),
+      exposureTime: toRange(caps.exposureTime),
+      iso: toRange(caps.iso),
     };
   } catch {
     return { ...EMPTY_CAPS };
@@ -199,6 +209,23 @@ export async function applyExposureCompensation(
   const target = clampToRange(caps.exposureCompensation, value ?? 0);
   try {
     await (track as any).applyConstraints({ advanced: [{ exposureCompensation: target }] });
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/** Sets manual focus distance (meters) when the device supports it — used for focus bracketing. */
+export async function applyFocusDistance(
+  track: MediaStreamTrack | null,
+  distance: number
+): Promise<boolean> {
+  if (!track || typeof (track as any).applyConstraints !== 'function') return false;
+  const caps = readHwCapabilities(track);
+  if (!caps.focusDistance) return false;
+  const target = clampToRange(caps.focusDistance, distance);
+  try {
+    await (track as any).applyConstraints({ advanced: [{ focusDistance: target }] });
     return true;
   } catch {
     return false;

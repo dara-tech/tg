@@ -265,16 +265,57 @@ function estimateMeanLuma(data: Uint8ClampedArray, count: number): number {
 export interface OverlayOptions {
   zebra: boolean;
   peaking: boolean;
+  falseColor?: boolean;
 }
 
-/** Paints preview-only pro aids in place: red focus-peaking edges and white highlight zebra stripes. */
+/** False colour exposure map: replaces the frame with IRE-zoned colours. */
+function paintFalseColor(data: Uint8ClampedArray, width: number, height: number) {
+  const total = width * height;
+  for (let i = 0, p = 0; i < total; i++, p += 4) {
+    const luma = (77 * data[p] + 150 * data[p + 1] + 29 * data[p + 2]) >> 8;
+    let r: number;
+    let g: number;
+    let b: number;
+    if (luma >= 244) {
+      // ≥95% clipped
+      r = 255; g = 36; b = 36;
+    } else if (luma >= 190) {
+      // 75–95% near clip
+      r = 255; g = 214; b = 0;
+    } else if (luma >= 140) {
+      // 55–75% light skin tones
+      r = 205; g = 205; b = 205;
+    } else if (luma >= 90) {
+      // 35–55% mid grey reference
+      r = 30; g = 200; b = 90;
+    } else if (luma >= 50) {
+      // 20–35% dark skin tones
+      r = 255; g = 116; b = 188;
+    } else if (luma >= 20) {
+      // 8–20% shadows
+      r = 44; g = 92; b = 255;
+    } else {
+      // <8% crushed blacks
+      r = 10; g = 16; b = 70;
+    }
+    data[p] = r;
+    data[p + 1] = g;
+    data[p + 2] = b;
+  }
+}
+
+/** Paints preview-only pro aids in place: false colour, red focus-peaking edges and white zebra stripes. */
 export function drawOverlays(
   data: Uint8ClampedArray,
   width: number,
   height: number,
   opts: OverlayOptions
 ) {
-  const { zebra, peaking } = opts;
+  const { zebra, peaking, falseColor } = opts;
+  if (falseColor) {
+    paintFalseColor(data, width, height);
+    return;
+  }
   if (!zebra && !peaking) return;
 
   const total = width * height;

@@ -226,6 +226,7 @@ export default function PhotographyScreen() {
   const [isLiveCamera, setIsLiveCamera] = useState<boolean>(true);
   const [cameraFacing, setCameraFacing] = useState<'user' | 'environment'>('environment');
   const [cameraPermissionDenied, setCameraPermissionDenied] = useState<boolean>(false);
+  const [cameraErrorKind, setCameraErrorKind] = useState<'denied' | 'offline' | null>(null);
   const [flashOn, setFlashOn] = useState<boolean>(false);
   const flashOnRef = useRef(flashOn);
   flashOnRef.current = flashOn;
@@ -263,6 +264,7 @@ export default function PhotographyScreen() {
   const [relightActive, setRelightActive] = useState(false);
   const relightBaseRef = useRef<string | null>(null);
   const relightUrlRef = useRef<string | null>(null);
+  const preserveSourceSwapRef = useRef(false);
 
   // Horizon level
   const [tilt, setTilt] = useState<number | null>(null);
@@ -463,6 +465,7 @@ export default function PhotographyScreen() {
   // -------------------------------------------------------------
   const startLiveFeed = useCallback(async () => {
     setCameraPermissionDenied(false);
+    setCameraErrorKind(null);
     setIsLiveCamera(true);
     const seq = ++feedSeqRef.current;
 
@@ -571,7 +574,13 @@ export default function PhotographyScreen() {
     } catch (err: any) {
       if (seq !== feedSeqRef.current) return;
       console.warn('Real camera offline or denied:', err);
-      setIsLiveCamera(false);
+      const name = err && typeof err.name === 'string' ? err.name : '';
+      setCameraErrorKind(
+        name === 'NotAllowedError' || name === 'PermissionDeniedError' || name === 'SecurityError'
+          ? 'denied'
+          : 'offline'
+      );
+      setIsLiveCamera(true);
       setCameraPermissionDenied(true);
     }
   }, [cameraFacing]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -788,10 +797,17 @@ export default function PhotographyScreen() {
   useEffect(() => {
     if (!capturedImageSrc) return;
 
+    // Relight swaps only refresh the source pixels; keep crop choice, candidates and depth.
+    const preserveAnalysis = preserveSourceSwapRef.current;
+    preserveSourceSwapRef.current = false;
+
     let isCancelled = false;
     sourceImageRef.current = null;
     sourceCanvasRef.current = null;
-    setCustomCrop(null);
+    if (!preserveAnalysis) {
+      setCustomCrop(null);
+      setIsAnalyzing(true);
+    }
     const img = new Image();
     img.crossOrigin = 'anonymous';
     img.onerror = () => {
@@ -801,7 +817,6 @@ export default function PhotographyScreen() {
     };
     img.src = capturedImageSrc;
 
-    setIsAnalyzing(true);
     img.onload = async () => {
       if (isCancelled) return;
       sourceImageRef.current = img;
@@ -812,6 +827,11 @@ export default function PhotographyScreen() {
       const ctx = sCanvas.getContext('2d');
       if (ctx) ctx.drawImage(img, 0, 0);
       sourceCanvasRef.current = sCanvas;
+
+      if (preserveAnalysis) {
+        setIsAnalyzing(false);
+        return;
+      }
 
       try {
         const result = await analyzeImage(img);
@@ -867,7 +887,7 @@ export default function PhotographyScreen() {
       },
       cameraCanvasRef.current
     );
-  }, [cameraMode, virtualPanX, virtualPanY, virtualZoom, virtualTilt, depthIntensity, depthResult, showLive]);
+  }, [cameraMode, virtualPanX, virtualPanY, virtualZoom, virtualTilt, depthIntensity, depthResult, showLive, capturedImageSrc]);
 
   // -------------------------------------------------------------
   // 5. Render depth heatmap canvas
@@ -876,7 +896,7 @@ export default function PhotographyScreen() {
     if (cameraMode === 'DEPTH' && depthResult && depthCanvasRef.current && !showLive) {
       renderDepthMapToCanvas(depthResult, depthCanvasRef.current);
     }
-  }, [cameraMode, depthResult, showLive]);
+  }, [cameraMode, depthResult, showLive, capturedImageSrc]);
 
   // -------------------------------------------------------------
   // Capture helpers: raw frames → computational merge → film look → Photos
@@ -1319,14 +1339,15 @@ export default function PhotographyScreen() {
       }
 
       const simIdx = FILM_SIMS.findIndex((s) => s.id === currentLook.sim);
-      const simsToRender: FilmSimId[] = currentLook.bracket
+      const bracketActive = currentLook.bracket && !currentLook.raw;
+      const simsToRender: FilmSimId[] = bracketActive
         ? ([
             currentLook.sim,
             FILM_SIMS[(simIdx + 1) % FILM_SIMS.length].id,
             FILM_SIMS[(simIdx + 2) % FILM_SIMS.length].id,
           ] as FilmSimId[])
         : [currentLook.sim];
-      const groupId = currentLook.bracket ? `bg_${Date.now().toString(36)}` : undefined;
+      const groupId = bracketActive ? `bg_${Date.now().toString(36)}` : undefined;
 
       const variants: BracketVariant[] = [];
       setDevelopDetail(currentLook.raw ? 'Saving ProRAW...' : 'Rendering film look...');
@@ -1518,6 +1539,7 @@ export default function PhotographyScreen() {
       relightUrlRef.current = null;
     }
     relightBaseRef.current = null;
+    preserveSourceSwapRef.current = false;
     setRelightActive(false);
     setStudioOpen(false);
     setStudioBusy(false);
@@ -1561,9 +1583,17 @@ export default function PhotographyScreen() {
         el.onerror = () => reject(new Error('Image load failed'));
         el.src = baseSrc;
       });
-      const aspect = img.naturalWidth / Math.max(1, img.naturalHeight);
-      const canvas = fitCanvas(img, img.naturalWidth, img.naturalHeight, aspect, COMPUTE_MAX_DIM);
-      if (!canvas) throw new Error('Canvas unavailable');
+      const srcW = img.naturalWidth || img.width;
+      const srcH = img.naturalHeight || img.height;
+      // Full-resolution relight with a pixel budget so large sensors stay within memory.
+      const RELIGHT_MAX_PIXELS = 12_000_000;
+      const scale = Math.min(1, Math.sqrt(RELIGHT_MAX_PIXELS / Math.max(1, srcW * srcH)));
+      const canvas = document.createElement('canvas');
+      canvas.width = Math.max(1, Math.round(srcW * scale));
+      canvas.height = Math.max(1, Math.round(srcH * scale));
+      const rctx = canvas.getContext('2d', { willReadFrequently: true });
+      if (!rctx) throw new Error('Canvas unavailable');
+      rctx.drawImage(img, 0, 0, canvas.width, canvas.height);
       const pixels = canvasToImageData(canvas);
       if (!pixels) throw new Error('Canvas unavailable');
       const relit = await computeRelight(
@@ -1581,12 +1611,13 @@ export default function PhotographyScreen() {
       if (!octx) throw new Error('Canvas unavailable');
       octx.putImageData(bufferToImageData(relit, out.width, out.height), 0, 0);
       const blob = await new Promise<Blob | null>((resolve) =>
-        out.toBlob(resolve, 'image/jpeg', 0.94)
+        out.toBlob(resolve, 'image/jpeg', 0.98)
       );
       if (!blob) throw new Error('Encode failed');
       const url = URL.createObjectURL(blob);
       if (relightUrlRef.current) URL.revokeObjectURL(relightUrlRef.current);
       relightUrlRef.current = url;
+      preserveSourceSwapRef.current = true;
       setCapturedImageSrc(url);
       setRelightActive(true);
       toast('Lighting rebalanced', 'success');
@@ -1607,6 +1638,7 @@ export default function PhotographyScreen() {
     relightBaseRef.current = null;
     setRelightActive(false);
     if (baseSrc && baseSrc !== capturedImageSrc) {
+      preserveSourceSwapRef.current = true;
       setCapturedImageSrc(baseSrc);
     }
     toast('Original lighting restored', 'info');
@@ -1727,6 +1759,14 @@ export default function PhotographyScreen() {
     if (importedUrlRef.current) URL.revokeObjectURL(importedUrlRef.current);
     importedUrlRef.current = url;
     bracketVariantsRef.current.forEach((v) => URL.revokeObjectURL(v.url));
+    if (relightUrlRef.current) {
+      URL.revokeObjectURL(relightUrlRef.current);
+      relightUrlRef.current = null;
+    }
+    relightBaseRef.current = null;
+    preserveSourceSwapRef.current = false;
+    setRelightActive(false);
+    setStudioOpen(false);
     setBracketVariants([]);
     setActiveVariantIdx(0);
     setIsLiveCamera(false);
@@ -2229,9 +2269,13 @@ export default function PhotographyScreen() {
                   <Camera className="w-8 h-8" />
                 </div>
                 <div className="space-y-1">
-                  <h3 className="text-sm font-bold text-white tracking-wide">Live Camera Ready</h3>
+                  <h3 className="text-sm font-bold text-white tracking-wide">
+                    {cameraErrorKind === 'denied' ? 'Camera Access Needed' : 'Camera Unavailable'}
+                  </h3>
                   <p className="text-xs text-white/50 max-w-xs leading-relaxed">
-                    Start the live camera to shoot with film simulations, or import a photo from Photos.
+                    {cameraErrorKind === 'denied'
+                      ? 'Allow camera access for this browser in Settings, then try again — or open Photos to import a shot.'
+                      : 'No camera feed was found. Check that no other app is using the camera, then try again — or open Photos to import a shot.'}
                   </p>
                 </div>
                 <div className="flex flex-col sm:flex-row items-center gap-2.5 pt-2 w-full max-w-xs">
@@ -2241,7 +2285,7 @@ export default function PhotographyScreen() {
                     className="w-full py-2.5 px-4 rounded-xl bg-[#FF453A] text-white font-bold text-xs flex items-center justify-center gap-2  active:scale-95 transition-all cursor-pointer"
                   >
                     <RefreshCw className="w-4 h-4" />
-                    <span>Start Live Camera</span>
+                    <span>{cameraErrorKind === 'denied' ? 'Try Again' : 'Start Live Camera'}</span>
                   </button>
                   <button
                     type="button"
@@ -2344,6 +2388,8 @@ export default function PhotographyScreen() {
           </div>
 
           {/* Quick control row */}
+          {!cameraPermissionDenied && (
+            <>
           <div className="shrink-0 px-4 pt-2 pb-1 flex items-center justify-center gap-3 z-20">
             <button
               type="button"
@@ -2397,15 +2443,17 @@ export default function PhotographyScreen() {
             <button
               type="button"
               onClick={() => updateLook({ bracket: !look.bracket })}
+              disabled={look.raw}
               aria-label="Film bracketing"
+              title={look.raw ? 'Film bracketing is unavailable with ProRAW' : 'Film bracketing'}
               className={`${thumbRowButton} relative ${
-                look.bracket
+                look.bracket && !look.raw
                   ? 'bg-[#FF453A]/20 border-[#FF453A]/60 text-[#FF453A]'
                   : 'bg-white/10 border-white/10 text-white/85'
-              }`}
+              } ${look.raw ? 'opacity-40' : ''}`}
             >
               <Layers className="w-4.5 h-4.5" />
-              {look.bracket && (
+              {look.bracket && !look.raw && (
                 <span className="absolute -top-1 -right-1 w-4 h-4 rounded-full bg-[#FF453A] text-white text-[8px] font-bold flex items-center justify-center">
                   3
                 </span>
@@ -2448,6 +2496,8 @@ export default function PhotographyScreen() {
               <SwitchCamera className="w-5 h-5" />
             </button>
           </footer>
+            </>
+          )}
         </>
       ) : (
         // ============================================================
@@ -2629,6 +2679,15 @@ export default function PhotographyScreen() {
                     key={variant.simId}
                     type="button"
                     onClick={() => {
+                      if (idx === activeVariantIdx) return;
+                      if (relightUrlRef.current) {
+                        URL.revokeObjectURL(relightUrlRef.current);
+                        relightUrlRef.current = null;
+                      }
+                      relightBaseRef.current = null;
+                      setRelightActive(false);
+                      setStudioOpen(false);
+                      preserveSourceSwapRef.current = false;
                       setActiveVariantIdx(idx);
                       setCapturedImageSrc(variant.url);
                     }}

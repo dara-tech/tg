@@ -264,7 +264,7 @@ export function CameraOsSheet({
                 title="ProRAW"
                 detail="Skips grading · saves ungraded lossless PNG"
                 on={look.raw}
-                onToggle={() => onUpdate({ raw: !look.raw })}
+                onToggle={() => onUpdate({ raw: !look.raw, ...(look.raw ? {} : { bracket: false }) })}
               />
               <ToggleRow
                 title="LOG profile"

@@ -22,7 +22,7 @@ export const TelegramShareSheet: React.FC<TelegramShareSheetProps> = ({
   const dialogs = useDialogsStore((s) => s.dialogs);
   const [searchQuery, setSearchQuery] = useState('');
   const [asDocument, setAsDocument] = useState(true); // Default to FULL QUALITY (100% RAW)
-  const [caption, setCaption] = useState('AI Smart Camera Pro Shot');
+  const [caption, setCaption] = useState('');
   const [selectedDialogId, setSelectedDialogId] = useState<string | null>(null);
 
   const filteredDialogs = useMemo(() => {

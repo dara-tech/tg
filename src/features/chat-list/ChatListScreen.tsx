@@ -289,6 +289,23 @@ export default function ChatListScreen() {
       return next;
     });
   };
+  const [chatHighlightBlur, setChatHighlightBlur] = useState<Record<string, number>>(() => {
+    try {
+      const raw = localStorage.getItem('tg_chat_highlight_blur_v1');
+      return raw ? (JSON.parse(raw) as Record<string, number>) : {};
+    } catch {
+      return {};
+    }
+  });
+  const setDialogHighlightBlur = (dialogId: string, blur: number) => {
+    setChatHighlightBlur((prev) => {
+      const next = { ...prev, [dialogId]: blur };
+      try {
+        localStorage.setItem('tg_chat_highlight_blur_v1', JSON.stringify(next));
+      } catch {}
+      return next;
+    });
+  };
   const [previewMessages, setPreviewMessages] = useState<RealMessageItem[]>([]);
   const [previewLoading, setPreviewLoading] = useState(false);
   const [editMode, setEditMode] = useState(false);
@@ -679,6 +696,7 @@ export default function ChatListScreen() {
         onPrefetch={prefetchFromRow}
         onLongPress={longPressFromRow}
         highlightColor={chatHighlights[dialog.id]}
+        highlightBlur={chatHighlightBlur[dialog.id]}
       />
       {showDivider && <div className="ml-20 border-b border-tg-border/60" />}
     </div>
@@ -1345,7 +1363,6 @@ export default function ChatListScreen() {
                         reader.onload = () => {
                           if (typeof reader.result === 'string') {
                             setDialogHighlight(previewDialog.id, reader.result);
-                            setPreviewDialog(null);
                           }
                         };
                         reader.readAsDataURL(file);
@@ -1367,6 +1384,25 @@ export default function ChatListScreen() {
                   )}
                 </div>
               </div>
+              {(chatHighlights[previewDialog.id]?.startsWith('data:image') ||
+                chatHighlights[previewDialog.id]?.startsWith('http')) && (
+                <div className="px-4 pb-3 -mt-1 flex items-center gap-3">
+                  <span className="text-xs text-tg-text-secondary shrink-0">Blur</span>
+                  <input
+                    type="range"
+                    min={0}
+                    max={30}
+                    step={1}
+                    value={chatHighlightBlur[previewDialog.id] ?? 10}
+                    onChange={(e) => setDialogHighlightBlur(previewDialog.id, Number(e.target.value))}
+                    className="flex-1 accent-tg-blue"
+                    aria-label="Highlight background blur"
+                  />
+                  <span className="text-[11px] font-mono text-tg-text-secondary tabular-nums w-9 text-right">
+                    {chatHighlightBlur[previewDialog.id] ?? 10}px
+                  </span>
+                </div>
+              )}
               <button
                 onClick={async () => {
                   const d = previewDialog;
@@ -1568,6 +1604,7 @@ const DialogRow = memo(function DialogRow({
   onPrefetch,
   onLongPress,
   highlightColor,
+  highlightBlur = 10,
 }: {
   dialog: RealDialogItem;
   isSaved?: boolean;
@@ -1577,6 +1614,7 @@ const DialogRow = memo(function DialogRow({
   onPrefetch?: (dialog: RealDialogItem) => void;
   onLongPress: (dialog: RealDialogItem) => void;
   highlightColor?: string;
+  highlightBlur?: number;
 }) {
   const { ref: rowRef, inView } = useInView<HTMLDivElement>('320px');
   const [isExpanded, setIsExpanded] = useState(false);
@@ -1630,6 +1668,8 @@ const DialogRow = memo(function DialogRow({
             ? 'var(--hl-neutral, #8E8E93)'
             : highlightColor,
       } as CSSProperties)
+    : isImageHighlight
+    ? ({ '--hl-img-blur': `${highlightBlur}px` } as CSSProperties)
     : undefined;
 
   return (

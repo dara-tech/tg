@@ -1,5 +1,5 @@
 'use client';
-import React, { useState, useEffect, useRef, useCallback } from 'react';
+import React, { useState, useEffect, useLayoutEffect, useRef, useCallback } from 'react';
 import {
   ChevronLeft,
   Zap,
@@ -176,7 +176,10 @@ export default function PhotographyScreen() {
   const nativeCameraInputRef = useRef<HTMLInputElement>(null);
   const videoRef = useRef<HTMLVideoElement>(null);
   const previewCanvasRef = useRef<HTMLCanvasElement>(null);
+  const viewfinderRef = useRef<HTMLDivElement>(null);
+  const frameRef = useRef<HTMLDivElement>(null);
   const histBinsRef = useRef<Float32Array>(new Float32Array(96));
+  const [viewfinderBox, setViewfinderBox] = useState<{ w: number; h: number } | null>(null);
 
   // Camera state
   const [cameraMode, setCameraMode] = useState<CameraMode>('PHOTO');
@@ -286,6 +289,12 @@ export default function PhotographyScreen() {
   const [analysis, setAnalysis] = useState<Awaited<ReturnType<typeof analyzeImage>> | null>(null);
   const [candidates, setCandidates] = useState<CropCandidate[]>([]);
   const [selectedCropIndex, setSelectedCropIndex] = useState<number>(0);
+  const [customCrop, setCustomCrop] = useState<{
+    x: number;
+    y: number;
+    width: number;
+    height: number;
+  } | null>(null);
   const [depthResult, setDepthResult] = useState<DepthResult | null>(null);
 
   // 3D Virtual Camera Parameters
@@ -349,9 +358,31 @@ export default function PhotographyScreen() {
   } | null>(null);
   const sceneRef = useRef<SceneMode>(null);
 
-  const selectedCrop = candidates[selectedCropIndex] || null;
+  const selectedCrop: CropCandidate | null = (() => {
+    const base = candidates[selectedCropIndex] || candidates[0] || null;
+    if (!base) return null;
+    if (!customCrop) return base;
+    return {
+      ...base,
+      ...customCrop,
+      id: 'crop_custom',
+      presetName: 'Custom Crop',
+      description: 'Manual crop',
+    };
+  })();
   const sim = getFilmSim(look.sim);
   const showLive = isLiveCamera && !capturedImageSrc;
+  const frameSize = (() => {
+    if (!viewfinderBox || viewfinderBox.w <= 0 || viewfinderBox.h <= 0) return null;
+    const aspect = look.aspect > 0 ? look.aspect : 4 / 3;
+    let fw = viewfinderBox.w;
+    let fh = fw / aspect;
+    if (fh > viewfinderBox.h) {
+      fh = viewfinderBox.h;
+      fw = fh * aspect;
+    }
+    return { w: Math.max(1, Math.round(fw)), h: Math.max(1, Math.round(fh)) };
+  })();
   const activeLens = lenses.find((l) => l.deviceId === activeDeviceId);
   const focalMm = Math.round(24 * lensFocalBase(activeLens) * opticalZoom);
   const zoomRangeMin = hwCaps?.zoom ? Math.min(1, hwCaps.zoom.min) : 1;
@@ -600,6 +631,35 @@ export default function PhotographyScreen() {
     return () => cancelAnimationFrame(raf);
   }, [previewActive]);
 
+  // Track live viewfinder geometry so the capture frame can be letterboxed to the active aspect
+  useLayoutEffect(() => {
+    if (!showLive) return;
+    const el = viewfinderRef.current;
+    if (!el) return;
+    const measure = () => {
+      const rect = el.getBoundingClientRect();
+      setViewfinderBox((prev) => {
+        const w = Math.round(rect.width);
+        const h = Math.round(rect.height);
+        if (prev && prev.w === w && prev.h === h) return prev;
+        return { w, h };
+      });
+    };
+    measure();
+    let ro: ResizeObserver | null = null;
+    if (typeof ResizeObserver !== 'undefined') {
+      ro = new ResizeObserver(measure);
+      ro.observe(el);
+    }
+    window.addEventListener('resize', measure);
+    window.addEventListener('orientationchange', measure);
+    return () => {
+      ro?.disconnect();
+      window.removeEventListener('resize', measure);
+      window.removeEventListener('orientationchange', measure);
+    };
+  }, [showLive]);
+
   useEffect(() => {
     return () => {
       if (importedUrlRef.current) {
@@ -619,6 +679,7 @@ export default function PhotographyScreen() {
     let isCancelled = false;
     sourceImageRef.current = null;
     sourceCanvasRef.current = null;
+    setCustomCrop(null);
     const img = new Image();
     img.crossOrigin = 'anonymous';
     img.onerror = () => {
@@ -648,6 +709,7 @@ export default function PhotographyScreen() {
         const crops = generateCompositionSuggestions(result, look.aspect);
         setCandidates(crops);
         setSelectedCropIndex(0);
+        setCustomCrop(null);
 
         const depth = estimateDepth(sCanvas, result);
         setDepthResult(depth);
@@ -1124,6 +1186,7 @@ export default function PhotographyScreen() {
     setCandidates([]);
     setDepthResult(null);
     setSelectedCropIndex(0);
+    setCustomCrop(null);
     setCameraMode('PHOTO');
     setCountdown(null);
     setIsAnalyzing(false);
@@ -1227,9 +1290,12 @@ export default function PhotographyScreen() {
   // Tap-to-focus on viewfinder
   const handleViewfinderTap = (e: React.MouseEvent<HTMLDivElement>) => {
     if (!showLive) return;
-    const rect = e.currentTarget.getBoundingClientRect();
+    const target = frameRef.current;
+    if (!target) return;
+    const rect = target.getBoundingClientRect();
     const x = e.clientX - rect.left;
     const y = e.clientY - rect.top;
+    if (x < 0 || y < 0 || x > rect.width || y > rect.height) return;
     setFocusPoint({ x, y });
     setTimeout(() => setFocusPoint(null), 1800);
   };
@@ -1526,11 +1592,12 @@ export default function PhotographyScreen() {
 
           {/* Viewfinder */}
           <div
+            ref={viewfinderRef}
             onClick={handleViewfinderTap}
             onTouchStart={handleTouchStart}
             onTouchMove={handleTouchMove}
             onTouchEnd={handleTouchEnd}
-            className="flex-1 min-h-0 relative overflow-hidden bg-black select-none"
+            className="flex-1 min-h-0 relative overflow-hidden bg-black select-none flex items-center justify-center"
           >
             <video
               ref={videoRef}
@@ -1539,14 +1606,25 @@ export default function PhotographyScreen() {
               autoPlay
               className="absolute inset-0 w-full h-full object-cover opacity-0 pointer-events-none"
             />
-            <canvas
-              ref={previewCanvasRef}
-              className="absolute inset-0 w-full h-full object-cover"
-              aria-label="Film viewfinder preview"
-            />
+            {/* Capture frame: letterboxed to the active aspect ratio, matching the saved crop */}
+            <div
+              ref={frameRef}
+              data-capture-frame="true"
+              className="relative shrink-0 overflow-hidden bg-black outline outline-1 -outline-offset-1 outline-white/15"
+              style={
+                frameSize
+                  ? { width: frameSize.w, height: frameSize.h }
+                  : { width: '100%', height: '100%' }
+              }
+            >
+              <canvas
+                ref={previewCanvasRef}
+                className="absolute inset-0 w-full h-full object-cover"
+                aria-label="Film viewfinder preview"
+              />
 
-            {/* Composition grid */}
-            {look.grid !== 'off' && (
+              {/* Composition grid */}
+              {look.grid !== 'off' && (
               <svg
                 className="absolute inset-0 w-full h-full pointer-events-none z-[5]"
                 viewBox="0 0 100 100"
@@ -1589,6 +1667,15 @@ export default function PhotographyScreen() {
             {/* Horizon level */}
             {look.level && <HorizonLevel tilt={tilt} />}
 
+            {/* Tap-to-focus box */}
+            {focusPoint && (
+              <div
+                className="absolute w-16 h-16 border-[1.5px] border-[#FF453A] rounded-sm pointer-events-none -translate-x-1/2 -translate-y-1/2 animate-in zoom-in-75 duration-100 z-20"
+                style={{ left: focusPoint.x, top: focusPoint.y }}
+              />
+            )}
+            </div>
+
             {/* Selfie screen fill light */}
             {screenFillLight && (
               <div
@@ -1612,14 +1699,6 @@ export default function PhotographyScreen() {
               <div className="absolute left-3 bottom-[66px] z-20">
                 <LiveHistogram binsRef={histBinsRef} active={previewActive} />
               </div>
-            )}
-
-            {/* Tap-to-focus box */}
-            {focusPoint && (
-              <div
-                className="absolute w-16 h-16 border-[1.5px] border-[#FF453A] rounded-sm pointer-events-none -translate-x-1/2 -translate-y-1/2 animate-in zoom-in-75 duration-100 z-20"
-                style={{ left: focusPoint.x, top: focusPoint.y }}
-              />
             )}
 
             {/* Film simulation carousel */}
@@ -1918,6 +1997,8 @@ export default function PhotographyScreen() {
                     crop={selectedCrop}
                     analysis={analysis}
                     gridType={look.grid === 'diagonal' ? 'thirds' : look.grid}
+                    editable={!isAnalyzing && candidates.length > 0}
+                    onCropChange={(next) => setCustomCrop(next)}
                   />
                 </div>
               )}
@@ -1981,6 +2062,12 @@ export default function PhotographyScreen() {
                   </div>
                 </div>
               )}
+
+              {!isLiveCamera && cameraMode === 'RECOMPOSE' && candidates.length > 0 && !isAnalyzing && (
+                <div className="absolute bottom-3 left-1/2 -translate-x-1/2 z-30 pointer-events-none px-3 h-7 rounded-full bg-black/60 backdrop-blur-md border border-white/10 flex items-center text-[10px] font-semibold text-white/70 whitespace-nowrap">
+                  Drag frame to move · corners to resize
+                </div>
+              )}
             </div>
           </div>
 
@@ -2017,8 +2104,13 @@ export default function PhotographyScreen() {
           {/* AI framing recommendations */}
           {!isLiveCamera && cameraMode === 'RECOMPOSE' && candidates.length > 0 && (
             <div className="px-4 py-2 flex items-center justify-center gap-2 overflow-x-auto scrollbar-hide z-20 bg-black shrink-0">
+              {customCrop && (
+                <span className="py-1.5 px-3.5 rounded-full text-xs font-extrabold flex items-center gap-2 bg-[#FF453A] text-white scale-105 whitespace-nowrap">
+                  Custom
+                </span>
+              )}
               {candidates.map((c, idx) => {
-                const isSel = selectedCropIndex === idx;
+                const isSel = !customCrop && selectedCropIndex === idx;
                 const displayName = c.presetName
                   .replace(' Symmetry', '')
                   .replace(' Narrative', '')
@@ -2028,7 +2120,10 @@ export default function PhotographyScreen() {
                   <button
                     key={c.id}
                     type="button"
-                    onClick={() => setSelectedCropIndex(idx)}
+                    onClick={() => {
+                      setSelectedCropIndex(idx);
+                      setCustomCrop(null);
+                    }}
                     className={`py-1.5 px-3.5 rounded-full text-xs font-semibold flex items-center gap-2 transition-all active:scale-95 whitespace-nowrap cursor-pointer ${
                       isSel
                         ? 'bg-[#FF453A] text-white font-extrabold  scale-105'

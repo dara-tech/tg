@@ -1450,3 +1450,205 @@ textarea,
     text-decoration: underline;
   }
 }
+
+/* =========================================
+   CHAT ROW HIGHLIGHT — theme-aware
+   Color/image highlight from the chat preview sheet rendered through the
+   active BG theme: tint wash + left accent bar, theme-tuned ring/glow, and
+   a light scrim for custom images on light themes.
+   ========================================= */
+:root {
+  --hl-neutral: #9CA3AF;
+}
+[data-theme='white'],
+[data-theme='zen'],
+[data-theme='clay'],
+[data-theme='cream'],
+[data-theme='manga'] {
+  --hl-neutral: #8E8E93;
+}
+
+.dialog-row-hl {
+  --hl: var(--tg-blue);
+  --hl-bar-w: 3px;
+  --hl-bar-shadow: none;
+  --hl-ring: none;
+  --hl-wash: linear-gradient(
+    135deg,
+    color-mix(in srgb, var(--hl) 30%, transparent) 0%,
+    color-mix(in srgb, var(--hl) 10%, transparent) 60%,
+    transparent 100%
+  );
+}
+.dialog-row-hl > .dialog-row-hl-wash {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  background: var(--hl-wash);
+}
+.dialog-row-hl > :not(.dialog-row-hl-wash) {
+  position: relative;
+  z-index: 1;
+}
+.dialog-row-hl::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  pointer-events: none;
+  box-shadow: var(--hl-ring);
+}
+.dialog-row-hl::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 9px;
+  bottom: 9px;
+  width: var(--hl-bar-w);
+  border-radius: 0 999px 999px 0;
+  background: var(--hl);
+  box-shadow: var(--hl-bar-shadow);
+  z-index: 2;
+  pointer-events: none;
+}
+
+[data-theme='white'] .dialog-row-hl,
+[data-theme='zen'] .dialog-row-hl,
+[data-theme='clay'] .dialog-row-hl,
+[data-theme='cream'] .dialog-row-hl {
+  --hl-wash: linear-gradient(
+    135deg,
+    color-mix(in srgb, var(--hl) 16%, #fff) 0%,
+    color-mix(in srgb, var(--hl) 6%, #fff) 58%,
+    transparent 100%
+  );
+  --hl-ring: inset 0 0 0 1px color-mix(in srgb, var(--hl) 32%, transparent);
+}
+[data-theme='manga'] .dialog-row-hl {
+  --hl-wash: linear-gradient(
+    135deg,
+    color-mix(in srgb, var(--hl) 24%, #fff) 0%,
+    color-mix(in srgb, var(--hl) 9%, #fff) 62%,
+    #fff 100%
+  );
+  --hl-ring: inset 0 0 0 1.5px #000;
+}
+[data-theme='bento'] .dialog-row-hl {
+  --hl-wash: linear-gradient(
+    135deg,
+    color-mix(in srgb, var(--hl) 34%, transparent) 0%,
+    color-mix(in srgb, var(--hl) 12%, transparent) 62%,
+    transparent 100%
+  );
+  --hl-ring: inset 0 1px 0 rgba(255, 255, 255, 0.12);
+  --hl-bar-shadow: 0 0 10px var(--hl);
+}
+[data-theme='liquid'] .dialog-row-hl {
+  --hl-wash: linear-gradient(
+    135deg,
+    color-mix(in srgb, var(--hl) 38%, transparent) 0%,
+    color-mix(in srgb, var(--hl) 13%, transparent) 62%,
+    transparent 100%
+  );
+  --hl-ring: inset 0 1px 0 rgba(255, 255, 255, 0.18);
+  --hl-bar-shadow: 0 0 12px var(--hl);
+}
+[data-theme='cyber'] .dialog-row-hl {
+  --hl-wash: linear-gradient(
+    135deg,
+    color-mix(in srgb, var(--hl) 34%, transparent) 0%,
+    color-mix(in srgb, var(--hl) 11%, transparent) 62%,
+    transparent 100%
+  );
+  --hl-bar-shadow: 0 0 10px var(--hl);
+}
+
+.dialog-row-hl-img {
+  --img-scrim: linear-gradient(
+    90deg,
+    rgba(0, 0, 0, 0.55) 0%,
+    rgba(0, 0, 0, 0.35) 55%,
+    rgba(0, 0, 0, 0.14) 100%
+  );
+}
+.dialog-row-hl-img > .dialog-row-hl-photo {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  background-size: cover;
+  background-position: center;
+  background-image: var(--hl-img);
+  filter: blur(10px);
+  transform: scale(1.1);
+  opacity: 0.85;
+}
+.dialog-row-hl-img > .dialog-row-hl-scrim {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  background: var(--img-scrim);
+}
+.dialog-row-hl-img > :not(.dialog-row-hl-photo):not(.dialog-row-hl-scrim) {
+  position: relative;
+  z-index: 1;
+}
+[data-theme='white'] .dialog-row-hl-img,
+[data-theme='zen'] .dialog-row-hl-img {
+  --img-scrim: linear-gradient(
+    90deg,
+    rgba(250, 249, 246, 0.95) 0%,
+    rgba(250, 249, 246, 0.82) 55%,
+    rgba(250, 249, 246, 0.22) 100%
+  );
+}
+[data-theme='clay'] .dialog-row-hl-img {
+  --img-scrim: linear-gradient(
+    90deg,
+    rgba(241, 245, 249, 0.95) 0%,
+    rgba(241, 245, 249, 0.82) 55%,
+    rgba(241, 245, 249, 0.22) 100%
+  );
+}
+[data-theme='cream'] .dialog-row-hl-img {
+  --img-scrim: linear-gradient(
+    90deg,
+    rgba(250, 247, 242, 0.95) 0%,
+    rgba(250, 247, 242, 0.82) 55%,
+    rgba(250, 247, 242, 0.22) 100%
+  );
+}
+[data-theme='manga'] .dialog-row-hl-img {
+  --img-scrim: linear-gradient(
+    90deg,
+    rgba(255, 255, 255, 0.95) 0%,
+    rgba(255, 255, 255, 0.82) 55%,
+    rgba(255, 255, 255, 0.22) 100%
+  );
+}
+[data-theme='bento'] .dialog-row-hl-img {
+  --img-scrim: linear-gradient(
+    90deg,
+    rgba(9, 9, 11, 0.88) 0%,
+    rgba(9, 9, 11, 0.62) 52%,
+    rgba(9, 9, 11, 0.26) 100%
+  );
+}
+[data-theme='liquid'] .dialog-row-hl-img {
+  --img-scrim: linear-gradient(
+    90deg,
+    rgba(8, 12, 20, 0.88) 0%,
+    rgba(8, 12, 20, 0.62) 52%,
+    rgba(8, 12, 20, 0.26) 100%
+  );
+}
+[data-theme='cyber'] .dialog-row-hl-img {
+  --img-scrim: linear-gradient(
+    90deg,
+    rgba(10, 11, 13, 0.88) 0%,
+    rgba(10, 11, 13, 0.62) 52%,
+    rgba(10, 11, 13, 0.26) 100%
+  );
+}

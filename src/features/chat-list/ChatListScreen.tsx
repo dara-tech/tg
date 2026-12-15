@@ -3,7 +3,7 @@ import { ChannelsService } from '@/services/channels.service';
 import { call as mtprotoCall } from '@/core/telegram/mtproto.client';
 
 const forumPreviewCache = new Map<string, string[]>();
-import { useState, useEffect, useRef, useCallback, useMemo, memo } from 'react';
+import { useState, useEffect, useRef, useCallback, useMemo, memo, type CSSProperties } from 'react';
 import { useRouter } from 'next/navigation';
 import { useInView } from '@/hooks/useInView';
 import clsx from 'clsx';
@@ -1268,6 +1268,33 @@ export default function ChatListScreen() {
               <div className="px-4 py-3 flex items-center justify-between gap-2">
                 <span className="text-sm text-tg-text">Highlight</span>
                 <div className="flex items-center gap-1.5 flex-wrap justify-end">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setDialogHighlight(previewDialog.id, 'theme');
+                      setPreviewDialog(null);
+                    }}
+                    className={`w-6 h-6 rounded-full bg-gradient-to-br from-[#0A84FF] to-[#6366F1] text-white text-[9px] font-extrabold flex items-center justify-center border-2 transition-transform active:scale-90 ${
+                      chatHighlights[previewDialog.id] === 'theme' ? 'border-tg-text scale-110' : 'border-transparent'
+                    }`}
+                    title="Theme accent"
+                    aria-label="Theme accent highlight"
+                  >
+                    A
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setDialogHighlight(previewDialog.id, 'gray');
+                      setPreviewDialog(null);
+                    }}
+                    className={`w-6 h-6 rounded-full border-2 transition-transform active:scale-90 ${
+                      chatHighlights[previewDialog.id] === 'gray' ? 'border-tg-text scale-110' : 'border-transparent'
+                    }`}
+                    style={{ backgroundColor: 'var(--hl-neutral, #8E8E93)' }}
+                    title="Simple gray"
+                    aria-label="Simple gray highlight"
+                  />
                   {['#f59e0b', '#10b981', '#0ea5e9', '#f43f5e', '#8b5cf6', '#f97316'].map((col) => (
                     <button
                       key={col}
@@ -1277,7 +1304,7 @@ export default function ChatListScreen() {
                         setPreviewDialog(null);
                       }}
                       className={`w-6 h-6 rounded-full border-2 transition-transform active:scale-90 ${
-                        chatHighlights[previewDialog.id] === col ? 'border-white scale-110' : 'border-transparent'
+                        chatHighlights[previewDialog.id] === col ? 'border-tg-text scale-110' : 'border-transparent'
                       }`}
                       style={{ backgroundColor: col }}
                       aria-label={`Highlight ${col}`}
@@ -1593,6 +1620,17 @@ const DialogRow = memo(function DialogRow({
   const isImageHighlight =
     Boolean(highlightColor) &&
     (highlightColor!.startsWith('data:image') || highlightColor!.startsWith('http'));
+  const isColorHighlight = Boolean(highlightColor) && !isImageHighlight;
+  const highlightStyle: CSSProperties | undefined = isColorHighlight
+    ? ({
+        '--hl':
+          highlightColor === 'theme'
+            ? 'var(--tg-blue)'
+            : highlightColor === 'gray'
+            ? 'var(--hl-neutral, #8E8E93)'
+            : highlightColor,
+      } as CSSProperties)
+    : undefined;
 
   return (
     <div
@@ -1600,13 +1638,7 @@ const DialogRow = memo(function DialogRow({
       role="button"
       tabIndex={0}
       data-dialog-row="true"
-      style={
-        highlightColor && !isImageHighlight
-          ? {
-              background: `linear-gradient(135deg, ${highlightColor}22 0%, ${highlightColor}0a 70%, transparent 100%)`,
-            }
-          : undefined
-      }
+      style={highlightStyle}
       onClick={() => onOpen(dialog)}
       onKeyDown={(e) => {
         if (e.key === 'Enter' || e.key === ' ') {
@@ -1624,16 +1656,22 @@ const DialogRow = memo(function DialogRow({
       }}
       onTouchEnd={clearRowTimers}
       onTouchMove={clearRowTimers}
-      className="dialog-row w-full flex items-start gap-3 px-4 py-2 active:bg-tg-surface/60 transition-colors relative overflow-hidden text-left cursor-pointer select-none"
+      className={clsx(
+        'dialog-row w-full flex items-start gap-3 px-4 py-2 active:bg-tg-surface/60 transition-colors relative overflow-hidden text-left cursor-pointer select-none',
+        isColorHighlight && 'dialog-row-hl',
+        isImageHighlight && 'dialog-row-hl-img'
+      )}
     >
+      {isColorHighlight && <span aria-hidden className="dialog-row-hl-wash" />}
       {isImageHighlight && (
-        <div
-          aria-hidden
-          className="pointer-events-none absolute inset-0 bg-cover bg-center blur-md scale-110 opacity-75"
-          style={{
-            backgroundImage: `linear-gradient(90deg, rgba(0,0,0,0.12), rgba(0,0,0,0.18)), url(${highlightColor})`,
-          }}
-        />
+        <>
+          <span
+            aria-hidden
+            className="dialog-row-hl-photo"
+            style={{ '--hl-img': `url(${highlightColor})` } as CSSProperties}
+          />
+          <span aria-hidden className="dialog-row-hl-scrim" />
+        </>
       )}
       {editMode && (
         <div

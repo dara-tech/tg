@@ -328,6 +328,11 @@ export default function PhotographyScreen() {
   const [isDeveloping, setIsDeveloping] = useState<boolean>(false);
   const [developStage, setDevelopStage] = useState<DevelopStage>('film');
   const [developDetail, setDevelopDetail] = useState<string>('');
+  const [captureStats, setCaptureStats] = useState<{
+    totalMs: number;
+    frames: number;
+    mode: string;
+  } | null>(null);
   const [countdown, setCountdown] = useState<number | null>(null);
   const [bracketVariants, setBracketVariants] = useState<BracketVariant[]>([]);
   const [activeVariantIdx, setActiveVariantIdx] = useState<number>(0);
@@ -1183,6 +1188,7 @@ export default function PhotographyScreen() {
         toast('Camera is warming up — try again', 'info');
         return;
       }
+      const startedAt = performance.now();
 
       let captureMode: DevelopStage = currentLook.night
         ? 'night'
@@ -1247,6 +1253,7 @@ export default function PhotographyScreen() {
         toast('Capture failed', 'error');
         return;
       }
+      const baseMs = performance.now() - startedAt;
 
       // CAMERA OS AI compute stages (reflection removal → portrait bokeh) on the working base
       const aiNotes: string[] = [];
@@ -1277,6 +1284,7 @@ export default function PhotographyScreen() {
           base = imageDataToCanvas(pixels);
         }
       }
+      const aiMs = performance.now() - startedAt - baseMs;
 
       const cw = base.width;
       const ch = base.height;
@@ -1407,6 +1415,32 @@ export default function PhotographyScreen() {
         return;
       }
 
+      const totalMs = performance.now() - startedAt;
+      const frames =
+        captureMode === 'night'
+          ? NIGHT_FRAMES
+          : captureMode === 'hdr'
+            ? 3
+            : captureMode === 'long'
+              ? LONG_FRAMES
+              : captureMode === 'stack'
+                ? FOCUS_FRAMES
+                : captureMode === 'burst'
+                  ? burstInfo?.count ?? BURST_FRAMES
+                  : motionPicked
+                    ? MOTION_FRAMES
+                    : 1;
+      setCaptureStats({ totalMs, frames, mode: captureMode });
+      console.debug('[capture] timing', {
+        mode: captureMode,
+        autoChosen,
+        frames,
+        baseMs: Math.round(baseMs),
+        aiMs: Math.round(aiMs),
+        renderMs: Math.round(totalMs - baseMs - aiMs),
+        totalMs: Math.round(totalMs),
+      });
+
       bracketVariants.forEach((v) => URL.revokeObjectURL(v.url));
       setBracketVariants(variants);
       setActiveVariantIdx(0);
@@ -1487,6 +1521,7 @@ export default function PhotographyScreen() {
     setRelightActive(false);
     setStudioOpen(false);
     setStudioBusy(false);
+    setCaptureStats(null);
     sourceImageRef.current = null;
     sourceCanvasRef.current = null;
     setBracketVariants([]);
@@ -1875,26 +1910,53 @@ export default function PhotographyScreen() {
   const thumbRowButton =
     'w-10 h-10 rounded-full backdrop-blur-md border flex items-center justify-center active:scale-90 transition-all cursor-pointer';
   const statusChip =
-    'px-2.5 h-6 rounded-full backdrop-blur-md border text-[10px] font-mono font-bold flex items-center';
+    'px-2 h-[22px] rounded-full backdrop-blur-md border text-[9px] font-mono font-bold tracking-wide flex items-center max-w-full whitespace-nowrap overflow-hidden text-ellipsis';
   const manualCompute =
     look.hdr || look.night || look.longExposure || look.focusStack || look.burst;
   const autoCompute: SceneMode = !manualCompute && look.smart ? autoSceneMode : null;
   const cineProfile = getCineProfile(look.cine);
-  const hasStatusChips =
-    look.roll ||
-    manualCompute ||
-    autoCompute !== null ||
-    look.zebra ||
-    look.peaking ||
-    look.falseColor ||
-    look.raw ||
-    look.log ||
-    look.portrait ||
-    look.reflection ||
-    look.superRes ||
-    look.motion ||
-    look.cine !== 'none' ||
-    sceneInsight !== null;
+  const rollChip = look.roll ? `ROLL ${String(roll.count).padStart(2, '0')}/${ROLL_SIZE}` : null;
+  const captureChip = look.night
+    ? `NIGHT ${NIGHT_FRAMES}`
+    : look.hdr
+      ? 'HDR'
+      : look.longExposure
+        ? `LONG ${look.leMode === 'trails' ? 'TRAILS' : 'SMOOTH'} ${formatShutterLabel(
+            look.shutter > 0 ? Math.max(0.6, Math.min(4, look.shutter)) : 2.4
+          )}`
+        : look.focusStack
+          ? 'FOCUS STACK'
+          : look.burst
+            ? `BURST ${BURST_FRAMES}`
+            : autoCompute === 'hdr'
+              ? 'HDR AUTO'
+              : autoCompute === 'night'
+                ? 'NIGHT AUTO'
+                : null;
+  const autoCaptureChip = captureChip === 'HDR AUTO' || captureChip === 'NIGHT AUTO';
+  const stackTags: string[] = [];
+  if (look.raw) stackTags.push('RAW');
+  if (look.log) stackTags.push('LOG');
+  if (look.portrait) stackTags.push('PORTRAIT');
+  if (look.reflection) stackTags.push('DE-REFLECT');
+  if (look.superRes) stackTags.push('SUPER RES ×2');
+  if (look.motion) stackTags.push(`MOTION${motionInfo ? ` ${motionInfo.shutterLabel}` : ''}`);
+  if (look.cine !== 'none') stackTags.push(cineProfile.name.toUpperCase());
+  const stackChip =
+    stackTags.length === 0
+      ? null
+      : stackTags.length === 1
+        ? stackTags[0]
+        : `${stackTags[0]} +${stackTags.length - 1}`;
+  const aidTags: string[] = [];
+  if (look.zebra) aidTags.push('ZEBRA');
+  if (look.peaking) aidTags.push('PEAK');
+  if (look.falseColor) aidTags.push('FALSE COLOR');
+  const aidChip = aidTags.length ? aidTags.join(' · ') : null;
+  const sceneChip = sceneInsight
+    ? `${sceneInsight.label.toUpperCase()} ${Math.round(sceneInsight.confidence * 100)}%`
+    : null;
+  const hasStatusChips = Boolean(rollChip || captureChip || stackChip || aidChip || sceneChip);
   const retryLiveFeed = () => {
     if (isLiveCamera) void startLiveFeed();
     else setIsLiveCamera(true);
@@ -2193,105 +2255,44 @@ export default function PhotographyScreen() {
               </div>
             )}
 
-            {/* Active mode chips (roll / computational / pro aids) */}
+            {/* Active mode chips: capture mode, compute stack summary, pro aids, scene */}
             {hasStatusChips && !cameraPermissionDenied && (
-              <div className="absolute top-3 left-3 z-20 flex flex-wrap gap-1.5 pointer-events-none max-w-[72%]">
-                {look.roll && (
+              <div className="absolute top-3 left-3 z-20 flex flex-wrap items-center gap-1 pointer-events-none max-w-[66%]">
+                {rollChip && (
                   <span className={`${statusChip} bg-black/55 border-white/15 text-white/85`}>
-                    ROLL {String(roll.count).padStart(2, '0')}/{ROLL_SIZE}
+                    {rollChip}
                   </span>
                 )}
-                {look.hdr && (
-                  <span className={`${statusChip} bg-[#FF453A]/85 border-[#FF453A] text-white`}>
-                    HDR
+                {captureChip && (
+                  <span
+                    className={`${statusChip} ${
+                      autoCaptureChip
+                        ? 'bg-[#FF453A]/20 border-[#FF453A]/60 text-[#FF453A]'
+                        : 'bg-[#FF453A]/85 border-[#FF453A] text-white'
+                    }`}
+                  >
+                    {captureChip}
                   </span>
                 )}
-                {look.night && (
-                  <span className={`${statusChip} bg-[#FF453A]/85 border-[#FF453A] text-white`}>
-                    NIGHT {NIGHT_FRAMES}
+                {stackChip && (
+                  <span
+                    className={`${statusChip} bg-[#FF453A]/15 border-[#FF453A]/45 text-[#FF453A]`}
+                    title={stackTags.join(' · ')}
+                  >
+                    {stackChip}
                   </span>
                 )}
-                {autoCompute === 'hdr' && (
-                  <span className={`${statusChip} bg-[#FF453A]/20 border-[#FF453A]/60 text-[#FF453A]`}>
-                    HDR AUTO
+                {aidChip && (
+                  <span
+                    className={`${statusChip} bg-black/55 border-white/15 text-white/85`}
+                    title={aidChip}
+                  >
+                    {aidChip}
                   </span>
                 )}
-                {autoCompute === 'night' && (
-                  <span className={`${statusChip} bg-[#FF453A]/20 border-[#FF453A]/60 text-[#FF453A]`}>
-                    NIGHT AUTO
-                  </span>
-                )}
-                {look.zebra && (
+                {sceneChip && (
                   <span className={`${statusChip} bg-black/55 border-white/15 text-white/85`}>
-                    ZEBRA
-                  </span>
-                )}
-                {look.peaking && (
-                  <span className={`${statusChip} bg-black/55 border-white/15 text-white/85`}>
-                    PEAK
-                  </span>
-                )}
-                {look.raw && (
-                  <span className={`${statusChip} bg-[#FF453A]/85 border-[#FF453A] text-white`}>
-                    RAW
-                  </span>
-                )}
-                {look.log && (
-                  <span className={`${statusChip} bg-[#FF453A]/85 border-[#FF453A] text-white`}>
-                    LOG
-                  </span>
-                )}
-                {look.falseColor && (
-                  <span className={`${statusChip} bg-black/55 border-white/15 text-white/85`}>
-                    FALSE COLOR
-                  </span>
-                )}
-                {look.longExposure && (
-                  <span className={`${statusChip} bg-[#FF453A]/85 border-[#FF453A] text-white`}>
-                    LONG {look.leMode === 'trails' ? 'TRAILS' : 'SMOOTH'} ·{' '}
-                    {formatShutterLabel(
-                      look.shutter > 0 ? Math.max(0.6, Math.min(4, look.shutter)) : 2.4
-                    )}
-                  </span>
-                )}
-                {look.focusStack && (
-                  <span className={`${statusChip} bg-[#FF453A]/85 border-[#FF453A] text-white`}>
-                    FOCUS STACK
-                  </span>
-                )}
-                {look.burst && (
-                  <span className={`${statusChip} bg-[#FF453A]/85 border-[#FF453A] text-white`}>
-                    BURST {BURST_FRAMES}
-                  </span>
-                )}
-                {look.portrait && (
-                  <span className={`${statusChip} bg-[#FF453A]/85 border-[#FF453A] text-white`}>
-                    PORTRAIT
-                  </span>
-                )}
-                {look.reflection && (
-                  <span className={`${statusChip} bg-[#FF453A]/85 border-[#FF453A] text-white`}>
-                    DE-REFLECT
-                  </span>
-                )}
-                {look.superRes && (
-                  <span className={`${statusChip} bg-[#FF453A]/85 border-[#FF453A] text-white`}>
-                    SUPER RES ×2
-                  </span>
-                )}
-                {look.motion && (
-                  <span className={`${statusChip} bg-black/55 border-white/15 text-white/85`}>
-                    MOTION{motionInfo ? ` · ${motionInfo.shutterLabel}` : ''}
-                  </span>
-                )}
-                {look.cine !== 'none' && (
-                  <span className={`${statusChip} bg-black/55 border-white/15 text-white/85`}>
-                    {cineProfile.name.toUpperCase()}
-                  </span>
-                )}
-                {sceneInsight && (
-                  <span className={`${statusChip} bg-black/55 border-white/15 text-white/85`}>
-                    {sceneInsight.label.toUpperCase()} {Math.round(sceneInsight.confidence * 100)}%
+                    {sceneChip}
                   </span>
                 )}
               </div>
@@ -2469,10 +2470,19 @@ export default function PhotographyScreen() {
               </button>
             </div>
 
-            <div className="absolute left-1/2 -translate-x-1/2 flex items-center gap-1.5 z-10">
+            <div className="absolute left-1/2 -translate-x-1/2 flex items-center gap-2 z-10">
               <div className="h-9 px-3 rounded-full bg-white/15 text-white/90 text-[11px] font-bold tracking-wider font-mono border border-white/15 flex items-center justify-center shrink-0">
                 {capturedImageSrc ? 'REVIEW' : 'CAMERA'}
               </div>
+              {capturedImageSrc && captureStats && (
+                <span
+                  className="text-[9px] font-mono text-white/45 tabular-nums whitespace-nowrap"
+                  title={`${captureStats.mode} · ${captureStats.frames} frame${captureStats.frames === 1 ? '' : 's'} · ${Math.round(captureStats.totalMs)}ms`}
+                >
+                  {(captureStats.totalMs / 1000).toFixed(1)}s
+                  {captureStats.frames > 1 ? ` · ${captureStats.frames}f` : ''}
+                </span>
+              )}
             </div>
 
             <div className="flex items-center justify-end shrink-0 z-10">

@@ -7,6 +7,7 @@ import {
   type FilmLook,
 } from './films';
 import {
+  beautyRetouch,
   focusStackBuffers,
   longExposeBuffers,
   portraitBokeh,
@@ -15,6 +16,7 @@ import {
   superResolve,
   type LongExposureMode,
 } from './cameraOs';
+import { depthBlurBuffer, type DepthField } from './depthBlur';
 
 const ctx: any = self;
 
@@ -75,6 +77,34 @@ ctx.onmessage = (ev: MessageEvent) => {
       ctx.postMessage(
         { id: msg.id, ok: true, buffer: out.data.buffer, width: out.width, height: out.height },
         [out.data.buffer]
+      );
+    } else if (msg.type === 'beauty') {
+      const data = new Uint8ClampedArray(msg.buffer as ArrayBuffer);
+      const out = beautyRetouch(
+        data,
+        msg.width as number,
+        msg.height as number,
+        msg.smooth as number,
+        msg.tone as number
+      );
+      ctx.postMessage(
+        { id: msg.id, ok: true, buffer: out.buffer, width: msg.width, height: msg.height },
+        [out.buffer]
+      );
+    } else if (msg.type === 'depth-blur') {
+      const data = new Uint8ClampedArray(msg.buffer as ArrayBuffer);
+      const depth = msg.depth as DepthField;
+      const out = depthBlurBuffer(
+        data,
+        msg.width as number,
+        msg.height as number,
+        depth,
+        msg.strength as number,
+        msg.focus as number
+      );
+      ctx.postMessage(
+        { id: msg.id, ok: true, buffer: out.buffer, width: msg.width, height: msg.height },
+        [out.buffer]
       );
     } else if (msg.type === 'relight') {
       const data = new Uint8ClampedArray(msg.buffer as ArrayBuffer);

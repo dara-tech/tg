@@ -24,7 +24,7 @@ import { toast } from '@/components/ui/Toast';
 import type { CropCandidate, DepthResult } from './types';
 import { analyzeImage } from './engine/analysis';
 import { generateCompositionSuggestions } from './engine/composition';
-import { estimateDepth, renderDepthMapToCanvas } from './engine/depth';
+import { estimateDepth, renderDepthBlurToCanvas, renderDepthMapToCanvas } from './engine/depth';
 import { renderVirtualCamera } from './engine/camera';
 import { exportComposedPhotograph, getComposedPhotographBlob } from './engine/export';
 import { CompositionGrid } from './components/CompositionGrid';
@@ -65,6 +65,8 @@ import { drawOverlays, makeVirtualExposure } from './engine/computational';
 import { formatShutterLabel, scoreSharpness } from './engine/cameraOs';
 import {
   applyFilmLocally,
+  computeBeauty,
+  computeDepthBlur,
   computeFilmInWorker,
   computeFocusStack,
   computeHdrFuse,
@@ -365,6 +367,16 @@ export default function PhotographyScreen() {
   const [virtualZoom, setVirtualZoom] = useState<number>(1.06);
   const [virtualTilt, setVirtualTilt] = useState<number>(0);
   const [depthIntensity, setDepthIntensity] = useState<number>(0.85);
+
+  // Review depth-of-field controls
+  const [depthView, setDepthView] = useState<'map' | 'blur'>('map');
+  const [dofStrength, setDofStrength] = useState<number>(55);
+  const [dofFocus, setDofFocus] = useState<number>(0.72);
+  const [dofBusy, setDofBusy] = useState<boolean>(false);
+  const [dofApplied, setDofApplied] = useState<boolean>(false);
+  const depthBlurCanvasRef = useRef<HTMLCanvasElement | null>(null);
+  const dofBaseUrlRef = useRef<string | null>(null);
+  const dofUrlRef = useRef<string | null>(null);
 
   const [isExporting, setIsExporting] = useState<boolean>(false);
   const [isTelegramShareOpen, setIsTelegramShareOpen] = useState<boolean>(false);
@@ -798,6 +810,10 @@ export default function PhotographyScreen() {
         URL.revokeObjectURL(relightUrlRef.current);
         relightUrlRef.current = null;
       }
+      if (dofUrlRef.current) {
+        URL.revokeObjectURL(dofUrlRef.current);
+        dofUrlRef.current = null;
+      }
       if (compareOriginalUrlRef.current) {
         URL.revokeObjectURL(compareOriginalUrlRef.current);
         compareOriginalUrlRef.current = null;
@@ -917,13 +933,39 @@ export default function PhotographyScreen() {
   }, [cameraMode, virtualPanX, virtualPanY, virtualZoom, virtualTilt, depthIntensity, depthResult, showLive, capturedImageSrc, sourceVersion]);
 
   // -------------------------------------------------------------
-  // 5. Render depth heatmap canvas
+  // S. Render depth heatmap canvas + live depth-of-field preview
   // -------------------------------------------------------------
   useEffect(() => {
-    if (cameraMode === 'DEPTH' && depthResult && depthCanvasRef.current && !showLive) {
+    if (
+      cameraMode === 'DEPTH' &&
+      depthView === 'map' &&
+      depthResult &&
+      depthCanvasRef.current &&
+      !showLive
+    ) {
       renderDepthMapToCanvas(depthResult, depthCanvasRef.current);
     }
-  }, [cameraMode, depthResult, showLive, capturedImageSrc]);
+  }, [cameraMode, depthView, depthResult, showLive, capturedImageSrc, sourceVersion]);
+
+  useEffect(() => {
+    if (
+      cameraMode !== 'DEPTH' ||
+      depthView !== 'blur' ||
+      !depthResult ||
+      !depthBlurCanvasRef.current ||
+      showLive ||
+      !sourceImageRef.current
+    ) {
+      return;
+    }
+    renderDepthBlurToCanvas(
+      sourceImageRef.current,
+      depthResult,
+      depthBlurCanvasRef.current,
+      dofStrength,
+      dofFocus
+    );
+  }, [cameraMode, depthView, depthResult, dofStrength, dofFocus, showLive, capturedImageSrc, sourceVersion]);
 
   // -------------------------------------------------------------
   // Capture helpers: raw frames → computational merge → film look → Photos
@@ -1414,9 +1456,9 @@ export default function PhotographyScreen() {
       }
       const baseMs = performance.now() - startedAt;
 
-      // CAMERA OS AI compute stages (reflection removal → portrait bokeh) on the working base
+      // CAMERA OS AI compute stages (reflection removal → beauty → portrait bokeh) on the working base
       const aiNotes: string[] = [];
-      if (currentLook.reflection || currentLook.portrait) {
+      if (currentLook.reflection || currentLook.beauty || currentLook.portrait) {
         setDevelopStage('ai');
         const w0 = base.width;
         const h0 = base.height;
@@ -1432,6 +1474,18 @@ export default function PhotographyScreen() {
             );
             pixels = bufferToImageData(cleaned, w0, h0);
             aiNotes.push('De-reflect');
+          }
+          if (currentLook.beauty) {
+            setDevelopDetail('Enhancing skin tones...');
+            const retouched = await computeBeauty(
+              pixels.data,
+              w0,
+              h0,
+              currentLook.beautyStrength,
+              currentLook.beautyTone
+            );
+            pixels = bufferToImageData(retouched, w0, h0);
+            aiNotes.push('Beauty');
           }
           if (currentLook.portrait) {
             setDevelopDetail('Rendering portrait depth...');
@@ -1543,6 +1597,21 @@ export default function PhotographyScreen() {
       });
 
       bracketVariants.forEach((v) => URL.revokeObjectURL(v.url));
+      if (relightUrlRef.current) {
+        URL.revokeObjectURL(relightUrlRef.current);
+        relightUrlRef.current = null;
+      }
+      if (dofUrlRef.current) {
+        URL.revokeObjectURL(dofUrlRef.current);
+        dofUrlRef.current = null;
+      }
+      relightBaseRef.current = null;
+      dofBaseUrlRef.current = null;
+      preserveSourceSwapRef.current = false;
+      setRelightActive(false);
+      setDofApplied(false);
+      setDofBusy(false);
+      setDepthView('map');
       bracketVariantsRef.current = variants;
       setBracketVariants(variants);
       setActiveVariantIdx(0);
@@ -1720,9 +1789,16 @@ export default function PhotographyScreen() {
       URL.revokeObjectURL(relightUrlRef.current);
       relightUrlRef.current = null;
     }
-    relightBaseRef.current = null;
+    if (dofUrlRef.current) {
+      URL.revokeObjectURL(dofUrlRef.current);
+      dofUrlRef.current = null;
+    }
+    dofBaseUrlRef.current = null;
     preserveSourceSwapRef.current = false;
     setRelightActive(false);
+    setDofApplied(false);
+    setDofBusy(false);
+    setDepthView('map');
     setStudioOpen(false);
     setStudioBusy(false);
     setCaptureStats(null);
@@ -1825,6 +1901,80 @@ export default function PhotographyScreen() {
       setCapturedImageSrc(baseSrc);
     }
     toast('Original lighting restored', 'info');
+  };
+
+  const handleApplyDepthBlur = async () => {
+    if (dofBusy || !depthResult) return;
+    const baseSrc = dofBaseUrlRef.current ?? capturedImageSrc;
+    if (!baseSrc) return;
+    if (!dofBaseUrlRef.current) dofBaseUrlRef.current = baseSrc;
+    setDofBusy(true);
+    try {
+      const img = await new Promise<HTMLImageElement>((resolve, reject) => {
+        const el = new Image();
+        el.crossOrigin = 'anonymous';
+        el.onload = () => resolve(el);
+        el.onerror = () => reject(new Error('Image load failed'));
+        el.src = baseSrc;
+      });
+      const srcW = img.naturalWidth || img.width;
+      const srcH = img.naturalHeight || img.height;
+      const DOF_MAX_PIXELS = 12_000_000;
+      const scale = Math.min(1, Math.sqrt(DOF_MAX_PIXELS / Math.max(1, srcW * srcH)));
+      const canvas = document.createElement('canvas');
+      canvas.width = Math.max(1, Math.round(srcW * scale));
+      canvas.height = Math.max(1, Math.round(srcH * scale));
+      const rctx = canvas.getContext('2d', { willReadFrequently: true });
+      if (!rctx) throw new Error('Canvas unavailable');
+      rctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+      const pixels = canvasToImageData(canvas);
+      if (!pixels) throw new Error('Canvas unavailable');
+      const blurred = await computeDepthBlur(
+        pixels.data,
+        canvas.width,
+        canvas.height,
+        { width: depthResult.width, height: depthResult.height, values: depthResult.values },
+        dofStrength,
+        dofFocus
+      );
+      const out = document.createElement('canvas');
+      out.width = canvas.width;
+      out.height = canvas.height;
+      const octx = out.getContext('2d');
+      if (!octx) throw new Error('Canvas unavailable');
+      octx.putImageData(bufferToImageData(blurred, out.width, out.height), 0, 0);
+      const blob = await new Promise<Blob | null>((resolve) =>
+        out.toBlob(resolve, 'image/jpeg', 0.98)
+      );
+      if (!blob) throw new Error('Encode failed');
+      const url = URL.createObjectURL(blob);
+      if (dofUrlRef.current) URL.revokeObjectURL(dofUrlRef.current);
+      dofUrlRef.current = url;
+      preserveSourceSwapRef.current = true;
+      setCapturedImageSrc(url);
+      setDofApplied(true);
+      toast('Depth of field applied', 'success');
+    } catch (err) {
+      console.error('Depth blur failed:', err);
+      toast('Depth blur failed — try again', 'error');
+    } finally {
+      setDofBusy(false);
+    }
+  };
+
+  const handleResetDepthBlur = () => {
+    const baseSrc = dofBaseUrlRef.current;
+    if (dofUrlRef.current) {
+      URL.revokeObjectURL(dofUrlRef.current);
+      dofUrlRef.current = null;
+    }
+    dofBaseUrlRef.current = null;
+    setDofApplied(false);
+    if (baseSrc && baseSrc !== capturedImageSrc) {
+      preserveSourceSwapRef.current = true;
+      setCapturedImageSrc(baseSrc);
+    }
+    toast('Depth of field removed', 'info');
   };
 
   // -------------------------------------------------------------
@@ -1955,6 +2105,10 @@ export default function PhotographyScreen() {
       URL.revokeObjectURL(relightUrlRef.current);
       relightUrlRef.current = null;
     }
+    if (dofUrlRef.current) {
+      URL.revokeObjectURL(dofUrlRef.current);
+      dofUrlRef.current = null;
+    }
     if (compareOriginalUrlRef.current) {
       URL.revokeObjectURL(compareOriginalUrlRef.current);
       compareOriginalUrlRef.current = null;
@@ -1964,8 +2118,12 @@ export default function PhotographyScreen() {
     comparingRef.current = false;
     setComparing(false);
     relightBaseRef.current = null;
+    dofBaseUrlRef.current = null;
     preserveSourceSwapRef.current = false;
     setRelightActive(false);
+    setDofApplied(false);
+    setDofBusy(false);
+    setDepthView('map');
     setStudioOpen(false);
     bracketVariantsRef.current = [];
     setBracketVariants([]);
@@ -2179,6 +2337,7 @@ export default function PhotographyScreen() {
   if (look.raw) stackTags.push('RAW');
   if (look.log) stackTags.push('LOG');
   if (look.portrait) stackTags.push('PORTRAIT');
+  if (look.beauty) stackTags.push('BEAUTY');
   if (look.reflection) stackTags.push('DE-REFLECT');
   if (look.superRes) stackTags.push('SUPER RES ×2');
   if (look.motion) stackTags.push(`MOTION${motionInfo ? ` ${motionInfo.shutterLabel}` : ''}`);
@@ -2952,7 +3111,7 @@ export default function PhotographyScreen() {
               {!isLiveCamera && cameraMode === 'DEPTH' && (
                 <div className="relative max-h-full max-w-full flex items-center justify-center rounded-[22px] overflow-hidden bg-[#0C0C0E]">
                   <canvas
-                    ref={depthCanvasRef}
+                    ref={depthView === 'map' ? depthCanvasRef : depthBlurCanvasRef}
                     className="max-h-[min(72vh,calc(100dvh-420px))] max-w-full object-contain block mx-auto rounded-[22px]"
                   />
                 </div>
@@ -3038,8 +3197,16 @@ export default function PhotographyScreen() {
                           URL.revokeObjectURL(relightUrlRef.current);
                           relightUrlRef.current = null;
                         }
+                        if (dofUrlRef.current) {
+                          URL.revokeObjectURL(dofUrlRef.current);
+                          dofUrlRef.current = null;
+                        }
                         relightBaseRef.current = null;
+                        dofBaseUrlRef.current = null;
                         setRelightActive(false);
+                        setDofApplied(false);
+                        setDofBusy(false);
+                        setDepthView('map');
                         setStudioOpen(false);
                         preserveSourceSwapRef.current = false;
                         setActiveVariantIdx(idx);
@@ -3219,6 +3386,100 @@ export default function PhotographyScreen() {
                     {depthIntensity.toFixed(2)}
                   </span>
                 </div>
+              </div>
+            )}
+
+            {/* Review depth-of-field deck */}
+            {!isLiveCamera && cameraMode === 'DEPTH' && (
+              <div className="flex flex-col gap-2 pt-0.5">
+                <div className="grid grid-cols-2 gap-0.5 bg-[#17171A] rounded-[13px] p-[3px]">
+                  {([
+                    { id: 'map', label: 'Depth map' },
+                    { id: 'blur', label: 'Field blur' },
+                  ] as const).map((v) => {
+                    const active = depthView === v.id;
+                    return (
+                      <button
+                        key={v.id}
+                        type="button"
+                        aria-pressed={active}
+                        onClick={() => setDepthView(v.id)}
+                        className={`h-8 rounded-[10px] text-[11px] tracking-tight transition-colors cursor-pointer ${
+                          active
+                            ? 'bg-[#2A2A2E] text-white font-bold'
+                            : 'bg-transparent text-[#8E8E93] hover:text-white/80 font-semibold'
+                        }`}
+                      >
+                        {v.label}
+                      </button>
+                    );
+                  })}
+                </div>
+                {depthView === 'blur' && (
+                  <div className="flex flex-col gap-1.5">
+                    <div className="flex items-center gap-2.5">
+                      <span className="text-[11px] font-semibold text-[#C7C7CC] w-[70px] shrink-0">Focus plane</span>
+                      <input
+                        type="range"
+                        min="0.1"
+                        max="0.95"
+                        step="0.01"
+                        value={dofFocus}
+                        onChange={(e) => setDofFocus(parseFloat(e.target.value))}
+                        aria-label="Focus plane"
+                        className="review-range flex-1"
+                        style={{ '--p': `${((dofFocus - 0.1) / 0.85) * 100}%` } as React.CSSProperties}
+                      />
+                      <span className="text-[10.5px] font-mono text-[#8E8E93] tabular-nums text-right w-[46px] shrink-0">
+                        {dofFocus < 0.4 ? 'Far' : dofFocus < 0.65 ? 'Mid' : 'Near'}
+                      </span>
+                    </div>
+                    <div className="flex items-center gap-2.5">
+                      <span className="text-[11px] font-semibold text-[#C7C7CC] w-[70px] shrink-0">Blur strength</span>
+                      <input
+                        type="range"
+                        min="0"
+                        max="100"
+                        step="5"
+                        value={dofStrength}
+                        onChange={(e) => setDofStrength(parseFloat(e.target.value))}
+                        aria-label="Blur strength"
+                        className="review-range flex-1"
+                        style={{ '--p': `${dofStrength}%` } as React.CSSProperties}
+                      />
+                      <span className="text-[10.5px] font-mono text-[#8E8E93] tabular-nums text-right w-[46px] shrink-0">
+                        {dofStrength}%
+                      </span>
+                    </div>
+                    <div className="flex items-center gap-2 pt-0.5">
+                      <button
+                        type="button"
+                        onClick={() => void handleApplyDepthBlur()}
+                        disabled={dofBusy || !depthResult || !capturedImageSrc}
+                        className="flex-1 h-9 rounded-full bg-[#FF453A] hover:bg-[#FF453A]/90 text-white text-[12px] font-bold flex items-center justify-center gap-1.5 active:scale-[0.98] transition-all cursor-pointer disabled:opacity-50"
+                      >
+                        {dofBusy ? (
+                          <>
+                            <span className="w-3.5 h-3.5 rounded-full border-2 border-white/40 border-t-white animate-spin" />
+                            <span>Applying…</span>
+                          </>
+                        ) : (
+                          <span>{dofApplied ? 'Apply again' : 'Apply depth blur'}</span>
+                        )}
+                      </button>
+                      {dofApplied && (
+                        <button
+                          type="button"
+                          onClick={handleResetDepthBlur}
+                          disabled={dofBusy}
+                          className="h-9 px-4 rounded-full bg-[#1C1C1F] hover:bg-[#252529] text-white/80 hover:text-white text-[12px] font-bold active:scale-95 transition-all cursor-pointer disabled:opacity-50"
+                        >
+                          Reset
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                )}
               </div>
             )}
 

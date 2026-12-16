@@ -516,6 +516,34 @@ export function CameraOsSheet({
             </div>
 
             <div className="rounded-2xl bg-white/[0.05] border border-white/10 p-3.5">
+              <SectionLabel>AI Beauty Engine</SectionLabel>
+              <ToggleRow
+                title="Beauty"
+                detail="Skin smoothing · tone illumination · natural texture"
+                on={look.beauty}
+                onToggle={() => onUpdate({ beauty: !look.beauty })}
+              />
+              <SliderRow
+                label="Skin smooth"
+                value={look.beautyStrength}
+                min={0}
+                max={100}
+                step={5}
+                display={`${look.beautyStrength}%`}
+                onChange={(beautyStrength) => onUpdate({ beautyStrength })}
+              />
+              <SliderRow
+                label="Tone glow"
+                value={look.beautyTone}
+                min={0}
+                max={100}
+                step={5}
+                display={`${look.beautyTone}%`}
+                onChange={(beautyTone) => onUpdate({ beautyTone })}
+              />
+            </div>
+
+            <div className="rounded-2xl bg-white/[0.05] border border-white/10 p-3.5">
               <SectionLabel>AI Portrait Engine</SectionLabel>
               <ToggleRow
                 title="Portrait engine"

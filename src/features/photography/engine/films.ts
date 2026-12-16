@@ -190,6 +190,12 @@ export interface FilmLook {
   portrait: boolean;
   /** background bokeh strength 0..100 */
   bokehStrength: number;
+  /** AI Beauty Engine: skin smoothing + tone enhancement */
+  beauty: boolean;
+  /** beauty skin smoothing strength 0..100 */
+  beautyStrength: number;
+  /** beauty tone/glow enhancement 0..100 */
+  beautyTone: number;
   /** reflection removal for glass */
   reflection: boolean;
   /** reflection removal strength 0..100 */
@@ -331,6 +337,9 @@ export const DEFAULT_FILM_LOOK: FilmLook = {
   leMode: 'smooth',
   portrait: false,
   bokehStrength: 65,
+  beauty: false,
+  beautyStrength: 60,
+  beautyTone: 45,
   reflection: false,
   reflectionStrength: 70,
   superRes: false,
@@ -680,10 +689,12 @@ export function loadFilmLook(): FilmLook {
     merged.shutter = clampNum(merged.shutter, 0, 4, 0);
     merged.kelvin = clampNum(merged.kelvin, 0, 9500, 0);
     merged.bokehStrength = clampNum(merged.bokehStrength, 0, 100, 65);
+    merged.beautyStrength = clampNum(merged.beautyStrength, 0, 100, 60);
+    merged.beautyTone = clampNum(merged.beautyTone, 0, 100, 45);
     merged.reflectionStrength = clampNum(merged.reflectionStrength, 0, 100, 70);
     merged.detail = clampNum(merged.detail, 0, 100, DEFAULT_FILM_LOOK.detail);
     const boolKeys: Array<keyof FilmLook> = [
-      'raw', 'log', 'falseColor', 'focusStack', 'longExposure', 'portrait',
+      'raw', 'log', 'falseColor', 'focusStack', 'longExposure', 'portrait', 'beauty',
       'reflection', 'superRes', 'burst', 'motion', 'coach',
     ];
     for (const key of boolKeys) {

@@ -7,6 +7,7 @@ import {
   type FilmLook,
 } from './films';
 import {
+  beautyRetouch,
   focusStackBuffers,
   longExposeBuffers,
   portraitBokeh,
@@ -15,6 +16,7 @@ import {
   superResolve,
   type LongExposureMode,
 } from './cameraOs';
+import { depthBlurBuffer, type DepthField } from './depthBlur';
 
 interface WorkerReply {
   id: number;
@@ -254,6 +256,55 @@ export async function computeSuperRes(
     };
   } catch {
     return superResolve(data, width, height);
+  }
+}
+
+/** AI Beauty Engine: skin smoothing + tone enhancement. */
+export async function computeBeauty(
+  data: Uint8ClampedArray,
+  width: number,
+  height: number,
+  smooth: number,
+  tone: number
+): Promise<Uint8ClampedArray> {
+  try {
+    const reply = await callWorker({
+      type: 'beauty',
+      buffer: data.buffer,
+      width,
+      height,
+      smooth,
+      tone,
+    });
+    return new Uint8ClampedArray(reply.buffer as ArrayBuffer);
+  } catch {
+    return beautyRetouch(data, width, height, smooth, tone);
+  }
+}
+
+/** Review-depth lens blur driven by the estimated depth field. */
+export async function computeDepthBlur(
+  data: Uint8ClampedArray,
+  width: number,
+  height: number,
+  depth: DepthField,
+  strength: number,
+  focus: number
+): Promise<Uint8ClampedArray> {
+  const depthPayload = { width: depth.width, height: depth.height, values: depth.values };
+  try {
+    const reply = await callWorker({
+      type: 'depth-blur',
+      buffer: data.buffer,
+      width,
+      height,
+      depth: depthPayload,
+      strength,
+      focus,
+    });
+    return new Uint8ClampedArray(reply.buffer as ArrayBuffer);
+  } catch {
+    return depthBlurBuffer(data, width, height, depthPayload, strength, focus);
   }
 }
 

@@ -1,4 +1,5 @@
 import type { DepthResult, ImageAnalysis } from '../types';
+import { depthBlurBuffer } from './depthBlur';
 
 /**
  * Depth Estimation Engine:
@@ -146,6 +147,50 @@ export function renderDepthMapToCanvas(
   }
 
   ctx.putImageData(imgData, 0, 0);
+}
+
+/**
+ * Renders a fast depth-of-field lens blur preview of the source frame into
+ * `targetCanvas`, capped to a preview edge so slider scrubbing stays smooth.
+ */
+export function renderDepthBlurToCanvas(
+  source: HTMLImageElement | HTMLCanvasElement,
+  depth: DepthResult,
+  targetCanvas: HTMLCanvasElement,
+  strength: number,
+  focus: number,
+  maxEdge = 960
+) {
+  const srcW =
+    source instanceof HTMLImageElement
+      ? source.naturalWidth || source.width
+      : source.width;
+  const srcH =
+    source instanceof HTMLImageElement
+      ? source.naturalHeight || source.height
+      : source.height;
+  if (!srcW || !srcH) return;
+  const scale = Math.min(1, maxEdge / Math.max(srcW, srcH));
+  const w = Math.max(1, Math.round(srcW * scale));
+  const h = Math.max(1, Math.round(srcH * scale));
+  if (targetCanvas.width !== w) targetCanvas.width = w;
+  if (targetCanvas.height !== h) targetCanvas.height = h;
+  const ctx = targetCanvas.getContext('2d', { willReadFrequently: true });
+  if (!ctx) return;
+  ctx.drawImage(source, 0, 0, w, h);
+  if (strength <= 0.01) return;
+  const imgData = ctx.getImageData(0, 0, w, h);
+  const out = depthBlurBuffer(
+    imgData.data,
+    w,
+    h,
+    { width: depth.width, height: depth.height, values: depth.values },
+    strength,
+    focus
+  );
+  const outData = ctx.createImageData(w, h);
+  outData.data.set(out);
+  ctx.putImageData(outData, 0, 0);
 }
 
 /**

@@ -519,7 +519,7 @@ export function CameraOsSheet({
               <SectionLabel>AI Beauty Engine</SectionLabel>
               <ToggleRow
                 title="Beauty"
-                detail="Skin smoothing · tone illumination · natural texture"
+                detail="Face-mesh retouch · skin texture · under-eye · smile lines · eyes · teeth"
                 on={look.beauty}
                 onToggle={() => onUpdate({ beauty: !look.beauty })}
               />
@@ -533,6 +533,15 @@ export function CameraOsSheet({
                 onChange={(beautyStrength) => onUpdate({ beautyStrength })}
               />
               <SliderRow
+                label="Texture"
+                value={look.beautyTexture}
+                min={0}
+                max={100}
+                step={5}
+                display={`${look.beautyTexture}%`}
+                onChange={(beautyTexture) => onUpdate({ beautyTexture })}
+              />
+              <SliderRow
                 label="Tone glow"
                 value={look.beautyTone}
                 min={0}
@@ -540,6 +549,42 @@ export function CameraOsSheet({
                 step={5}
                 display={`${look.beautyTone}%`}
                 onChange={(beautyTone) => onUpdate({ beautyTone })}
+              />
+              <SliderRow
+                label="Under-eye"
+                value={look.beautyUnderEye}
+                min={0}
+                max={100}
+                step={5}
+                display={`${look.beautyUnderEye}%`}
+                onChange={(beautyUnderEye) => onUpdate({ beautyUnderEye })}
+              />
+              <SliderRow
+                label="Smile lines"
+                value={look.beautySmile}
+                min={0}
+                max={100}
+                step={5}
+                display={`${look.beautySmile}%`}
+                onChange={(beautySmile) => onUpdate({ beautySmile })}
+              />
+              <SliderRow
+                label="Eye brilliance"
+                value={look.beautyEyes}
+                min={0}
+                max={100}
+                step={5}
+                display={`${look.beautyEyes}%`}
+                onChange={(beautyEyes) => onUpdate({ beautyEyes })}
+              />
+              <SliderRow
+                label="Teeth"
+                value={look.beautyTeeth}
+                min={0}
+                max={100}
+                step={5}
+                display={`${look.beautyTeeth}%`}
+                onChange={(beautyTeeth) => onUpdate({ beautyTeeth })}
               />
             </div>
 

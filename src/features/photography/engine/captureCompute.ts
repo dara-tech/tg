@@ -8,6 +8,10 @@ import {
 } from './films';
 import {
   beautyRetouch,
+  type BeautyFace,
+  type BeautyOptions,
+} from './beauty';
+import {
   focusStackBuffers,
   longExposeBuffers,
   portraitBokeh,
@@ -259,13 +263,13 @@ export async function computeSuperRes(
   }
 }
 
-/** AI Beauty Engine: skin smoothing + tone enhancement. */
+/** Face-mesh Beauty retouch: landmark-masked frequency separation + regional enhancement. */
 export async function computeBeauty(
   data: Uint8ClampedArray,
   width: number,
   height: number,
-  smooth: number,
-  tone: number
+  options: Partial<BeautyOptions>,
+  faces?: BeautyFace[]
 ): Promise<Uint8ClampedArray> {
   try {
     const reply = await callWorker({
@@ -273,12 +277,12 @@ export async function computeBeauty(
       buffer: data.buffer,
       width,
       height,
-      smooth,
-      tone,
+      options,
+      faces: faces ?? null,
     });
     return new Uint8ClampedArray(reply.buffer as ArrayBuffer);
   } catch {
-    return beautyRetouch(data, width, height, smooth, tone);
+    return beautyRetouch(data, width, height, options, faces);
   }
 }
 

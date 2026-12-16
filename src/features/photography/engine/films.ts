@@ -196,6 +196,16 @@ export interface FilmLook {
   beautyStrength: number;
   /** beauty tone/glow enhancement 0..100 */
   beautyTone: number;
+  /** beauty texture retention 0..100 (0 = full smooth base, 100 = keep skin detail) */
+  beautyTexture: number;
+  /** under-eye brightening 0..100 */
+  beautyUnderEye: number;
+  /** smile-line softening 0..100 */
+  beautySmile: number;
+  /** eye brilliance 0..100 */
+  beautyEyes: number;
+  /** teeth whitening 0..100 */
+  beautyTeeth: number;
   /** reflection removal for glass */
   reflection: boolean;
   /** reflection removal strength 0..100 */
@@ -340,6 +350,11 @@ export const DEFAULT_FILM_LOOK: FilmLook = {
   beauty: false,
   beautyStrength: 60,
   beautyTone: 45,
+  beautyTexture: 60,
+  beautyUnderEye: 35,
+  beautySmile: 30,
+  beautyEyes: 25,
+  beautyTeeth: 15,
   reflection: false,
   reflectionStrength: 70,
   superRes: false,
@@ -691,6 +706,11 @@ export function loadFilmLook(): FilmLook {
     merged.bokehStrength = clampNum(merged.bokehStrength, 0, 100, 65);
     merged.beautyStrength = clampNum(merged.beautyStrength, 0, 100, 60);
     merged.beautyTone = clampNum(merged.beautyTone, 0, 100, 45);
+    merged.beautyTexture = clampNum(merged.beautyTexture, 0, 100, 60);
+    merged.beautyUnderEye = clampNum(merged.beautyUnderEye, 0, 100, 35);
+    merged.beautySmile = clampNum(merged.beautySmile, 0, 100, 30);
+    merged.beautyEyes = clampNum(merged.beautyEyes, 0, 100, 25);
+    merged.beautyTeeth = clampNum(merged.beautyTeeth, 0, 100, 15);
     merged.reflectionStrength = clampNum(merged.reflectionStrength, 0, 100, 70);
     merged.detail = clampNum(merged.detail, 0, 100, DEFAULT_FILM_LOOK.detail);
     const boolKeys: Array<keyof FilmLook> = [

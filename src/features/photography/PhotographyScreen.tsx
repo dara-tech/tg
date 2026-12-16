@@ -62,7 +62,16 @@ import {
   type VideoInputInfo,
 } from './engine/hardware';
 import { drawOverlays, makeVirtualExposure } from './engine/computational';
-import { beautyRetouch, formatShutterLabel, scoreSharpness } from './engine/cameraOs';
+import { formatShutterLabel, scoreSharpness } from './engine/cameraOs';
+import {
+  beautyOptionsFromLook,
+  beautyRetouch,
+  type BeautyFace,
+} from './engine/beauty';
+import {
+  detectFaceLandmarks,
+  preloadFaceLandmarks,
+} from './engine/faceLandmarks';
 import {
   applyFilmLocally,
   computeBeauty,
@@ -211,6 +220,14 @@ export default function PhotographyScreen() {
   const beautyHoldRef = useRef(false);
   const beautyHoldTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [beautyHolding, setBeautyHolding] = useState(false);
+  const liveFacesRef = useRef<BeautyFace[] | undefined>(undefined);
+  const faceDetectBusyRef = useRef(false);
+  const faceDetectLastRef = useRef(0);
+  const [faceEngineState, setFaceEngineState] = useState<
+    'idle' | 'loading' | 'ready' | 'fallback'
+  >('idle');
+  const faceEngineStateRef = useRef(faceEngineState);
+  faceEngineStateRef.current = faceEngineState;
   const [viewfinderBox, setViewfinderBox] = useState<{ w: number; h: number } | null>(null);
 
   // Camera state
@@ -234,6 +251,15 @@ export default function PhotographyScreen() {
   useEffect(() => {
     saveFilmLook(look);
   }, [look]);
+
+  // Lazy-load the on-device face mesh tracker the first time Beauty is switched on
+  useEffect(() => {
+    if (!look.beauty || faceEngineState !== 'idle') return;
+    setFaceEngineState('loading');
+    preloadFaceLandmarks()
+      .then(() => setFaceEngineState('ready'))
+      .catch(() => setFaceEngineState('fallback'));
+  }, [look.beauty, faceEngineState]);
 
   // Recipes
   const [recipes, setRecipes] = useState<FilmRecipe[]>(() => loadRecipes());
@@ -730,10 +756,40 @@ export default function PhotographyScreen() {
         }
       }
 
-      // Live Beauty preview (same kernel as capture), applied before the film look
-      if (lk.beauty && !beautyHoldRef.current) {
-        const retouched = beautyRetouch(img.data, cw, ch, lk.beautyStrength, lk.beautyTone);
-        if (retouched !== img.data) img.data.set(retouched);
+      // Live Beauty preview: face-mesh landmarks run in a worker (~6 Hz), same kernel as capture
+      if (lk.beauty) {
+        if (faceEngineStateRef.current === 'ready') {
+          if (!faceDetectBusyRef.current && now - faceDetectLastRef.current > 170) {
+            faceDetectBusyRef.current = true;
+            faceDetectLastRef.current = now;
+            detectFaceLandmarks(img.data, cw, ch)
+              .then((faces) => {
+                liveFacesRef.current = faces;
+                faceDetectBusyRef.current = false;
+              })
+              .catch(() => {
+                faceDetectBusyRef.current = false;
+                liveFacesRef.current = undefined;
+                if (faceEngineStateRef.current !== 'fallback') {
+                  faceEngineStateRef.current = 'fallback';
+                  setFaceEngineState('fallback');
+                }
+              });
+          }
+        }
+        if (!beautyHoldRef.current) {
+          const meshReady =
+            faceEngineStateRef.current === 'ready' && liveFacesRef.current !== undefined;
+          beautyRetouch(
+            img.data,
+            cw,
+            ch,
+            beautyOptionsFromLook(lk),
+            meshReady ? liveFacesRef.current : undefined
+          );
+        }
+      } else {
+        liveFacesRef.current = undefined;
       }
 
       // Cache the compiled film LUTs between look changes
@@ -1490,13 +1546,20 @@ export default function PhotographyScreen() {
             aiNotes.push('De-reflect');
           }
           if (currentLook.beauty) {
+            let faces: BeautyFace[] | undefined;
+            try {
+              setDevelopDetail('Mapping face landmarks...');
+              faces = await detectFaceLandmarks(pixels.data, w0, h0);
+            } catch {
+              faces = undefined;
+            }
             setDevelopDetail('Enhancing skin tones...');
             const retouched = await computeBeauty(
               pixels.data,
               w0,
               h0,
-              currentLook.beautyStrength,
-              currentLook.beautyTone
+              beautyOptionsFromLook(currentLook),
+              faces
             );
             pixels = bufferToImageData(retouched, w0, h0);
             aiNotes.push('Beauty');
@@ -2947,7 +3010,13 @@ export default function PhotographyScreen() {
                 <div className="flex items-baseline gap-2 min-w-0">
                   <span className="text-sm font-bold text-white tracking-tight">Beauty</span>
                   <span className="text-[11px] font-medium text-[#8E8E93] whitespace-nowrap">
-                    {look.beauty ? (beautyHolding ? 'Original preview' : 'Live preview') : 'Off · original preview'}
+                    {look.beauty
+                      ? beautyHolding
+                        ? 'Original preview'
+                        : faceEngineState === 'loading'
+                          ? 'Loading face map…'
+                          : 'Live preview'
+                      : 'Off · original preview'}
                   </span>
                 </div>
                 <button
@@ -2990,6 +3059,31 @@ export default function PhotographyScreen() {
                 />
                 <span className="text-[11px] font-semibold text-[#8E8E93] text-right tabular-nums">
                   {look.beautyStrength}%
+                </span>
+              </div>
+              <div
+                className={`grid grid-cols-[78px_1fr_34px] items-center gap-2.5 h-7 transition-opacity ${
+                  look.beauty ? '' : 'opacity-40'
+                }`}
+              >
+                <label htmlFor="beauty-texture" className="text-[11.5px] font-semibold text-[#C7C7CC] whitespace-nowrap">
+                  Texture
+                </label>
+                <input
+                  id="beauty-texture"
+                  type="range"
+                  min={0}
+                  max={100}
+                  step={5}
+                  value={look.beautyTexture}
+                  disabled={!look.beauty}
+                  onChange={(e) => updateLook({ beautyTexture: parseFloat(e.target.value) })}
+                  className="review-range"
+                  style={{ '--p': `${look.beautyTexture}%` } as React.CSSProperties}
+                  aria-label="Texture"
+                />
+                <span className="text-[11px] font-semibold text-[#8E8E93] text-right tabular-nums">
+                  {look.beautyTexture}%
                 </span>
               </div>
               <div

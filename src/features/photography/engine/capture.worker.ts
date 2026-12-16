@@ -6,8 +6,8 @@ import {
   detailSharpenAmount,
   type FilmLook,
 } from './films';
+import { beautyRetouch } from './beauty';
 import {
-  beautyRetouch,
   focusStackBuffers,
   longExposeBuffers,
   portraitBokeh,
@@ -84,8 +84,8 @@ ctx.onmessage = (ev: MessageEvent) => {
         data,
         msg.width as number,
         msg.height as number,
-        msg.smooth as number,
-        msg.tone as number
+        msg.options,
+        msg.faces ?? undefined
       );
       ctx.postMessage(
         { id: msg.id, ok: true, buffer: out.buffer, width: msg.width, height: msg.height },

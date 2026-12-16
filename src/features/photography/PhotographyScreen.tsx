@@ -62,7 +62,7 @@ import {
   type VideoInputInfo,
 } from './engine/hardware';
 import { drawOverlays, makeVirtualExposure } from './engine/computational';
-import { formatShutterLabel, scoreSharpness } from './engine/cameraOs';
+import { beautyRetouch, formatShutterLabel, scoreSharpness } from './engine/cameraOs';
 import {
   applyFilmLocally,
   computeBeauty,
@@ -208,6 +208,9 @@ export default function PhotographyScreen() {
   const viewfinderRef = useRef<HTMLDivElement>(null);
   const frameRef = useRef<HTMLDivElement>(null);
   const histBinsRef = useRef<Float32Array>(new Float32Array(96));
+  const beautyHoldRef = useRef(false);
+  const beautyHoldTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const [beautyHolding, setBeautyHolding] = useState(false);
   const [viewfinderBox, setViewfinderBox] = useState<{ w: number; h: number } | null>(null);
 
   // Camera state
@@ -653,7 +656,9 @@ export default function PhotographyScreen() {
       const vh = v.videoHeight;
       const dz = digitalZoomRef.current;
       const crop = dz > 1.01 ? calculateSensorCrop(vw, vh, dz) : { sx: 0, sy: 0, sw: vw, sh: vh };
-      const maxW = 560;
+      const lk = lookRef.current;
+      // Beauty live preview runs each frame; a slightly smaller preview buffer keeps it smooth.
+      const maxW = lk.beauty ? 420 : 560;
       const scale = Math.min(1, maxW / crop.sw);
       const cw = Math.max(2, Math.round(crop.sw * scale));
       const ch = Math.max(2, Math.round(crop.sh * scale));
@@ -670,7 +675,6 @@ export default function PhotographyScreen() {
         ctx.drawImage(v, 0, 0, cw, ch);
       }
 
-      const lk = lookRef.current;
       const img = ctx.getImageData(0, 0, cw, ch);
       frame++;
 
@@ -724,6 +728,12 @@ export default function PhotographyScreen() {
               : { score, shutterLabel }
           );
         }
+      }
+
+      // Live Beauty preview (same kernel as capture), applied before the film look
+      if (lk.beauty && !beautyHoldRef.current) {
+        const retouched = beautyRetouch(img.data, cw, ch, lk.beautyStrength, lk.beautyTone);
+        if (retouched !== img.data) img.data.set(retouched);
       }
 
       // Cache the compiled film LUTs between look changes
@@ -821,6 +831,10 @@ export default function PhotographyScreen() {
       if (comparePressTimerRef.current) {
         clearTimeout(comparePressTimerRef.current);
         comparePressTimerRef.current = null;
+      }
+      if (beautyHoldTimerRef.current) {
+        clearTimeout(beautyHoldTimerRef.current);
+        beautyHoldTimerRef.current = null;
       }
       if (focusTimerRef.current) {
         clearTimeout(focusTimerRef.current);
@@ -2480,6 +2494,43 @@ export default function PhotographyScreen() {
     else setIsLiveCamera(true);
   };
 
+  const beginBeautyHold = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (!lookRef.current.beauty) return;
+    if (e.pointerType === 'mouse' && e.button !== 0) return;
+    try {
+      e.currentTarget.setPointerCapture(e.pointerId);
+    } catch {
+      /* capture unavailable */
+    }
+    if (beautyHoldTimerRef.current) clearTimeout(beautyHoldTimerRef.current);
+    beautyHoldTimerRef.current = setTimeout(() => {
+      beautyHoldTimerRef.current = null;
+      if (!lookRef.current.beauty) return;
+      beautyHoldRef.current = true;
+      setBeautyHolding(true);
+    }, 180);
+  };
+
+  const endBeautyHold = (e?: React.PointerEvent<HTMLDivElement>) => {
+    if (e) {
+      try {
+        if (e.currentTarget.hasPointerCapture(e.pointerId)) {
+          e.currentTarget.releasePointerCapture(e.pointerId);
+        }
+      } catch {
+        /* capture unavailable */
+      }
+    }
+    if (beautyHoldTimerRef.current) {
+      clearTimeout(beautyHoldTimerRef.current);
+      beautyHoldTimerRef.current = null;
+    }
+    if (beautyHoldRef.current) {
+      beautyHoldRef.current = false;
+      setBeautyHolding(false);
+    }
+  };
+
   return (
     <div
       data-camera-screen="true"
@@ -2605,6 +2656,16 @@ export default function PhotographyScreen() {
             <div
               ref={frameRef}
               data-capture-frame="true"
+              onPointerDown={beginBeautyHold}
+              onPointerUp={endBeautyHold}
+              onPointerCancel={endBeautyHold}
+              onPointerLeave={endBeautyHold}
+              onLostPointerCapture={() => {
+                if (beautyHoldRef.current) {
+                  beautyHoldRef.current = false;
+                  setBeautyHolding(false);
+                }
+              }}
               className="relative shrink-0 overflow-hidden bg-black outline outline-1 -outline-offset-1 outline-white/15"
               style={
                 frameSize
@@ -2690,6 +2751,13 @@ export default function PhotographyScreen() {
               />
             )}
             </div>
+
+            {/* Beauty original comparison badge */}
+            {beautyHolding && look.beauty && (
+              <span className="absolute top-3 left-1/2 -translate-x-1/2 z-30 h-6 px-2.5 rounded-full bg-black/60 backdrop-blur-md text-white/90 text-[9px] font-bold tracking-[0.08em] uppercase flex items-center pointer-events-none">
+                Original
+              </span>
+            )}
 
             {/* Composition coach live tip */}
             {look.coach && coachInfo && !cameraPermissionDenied && (
@@ -2864,6 +2932,100 @@ export default function PhotographyScreen() {
               </div>
             )}
           </div>
+
+          {/* Beauty live adjustment tray */}
+          {!cameraPermissionDenied && (
+            <div
+              className="shrink-0 z-20 bg-[#101013] rounded-t-[26px] px-4 pt-2 pb-3.5 flex flex-col gap-2"
+              onClick={(e) => e.stopPropagation()}
+              onTouchStart={(e) => e.stopPropagation()}
+              onTouchMove={(e) => e.stopPropagation()}
+              onTouchEnd={(e) => e.stopPropagation()}
+            >
+              <div className="w-[34px] h-1 rounded-full bg-[#2A2A2E] mx-auto mb-0.5" />
+              <div className="flex items-center justify-between min-h-[30px]">
+                <div className="flex items-baseline gap-2 min-w-0">
+                  <span className="text-sm font-bold text-white tracking-tight">Beauty</span>
+                  <span className="text-[11px] font-medium text-[#8E8E93] whitespace-nowrap">
+                    {look.beauty ? (beautyHolding ? 'Original preview' : 'Live preview') : 'Off · original preview'}
+                  </span>
+                </div>
+                <button
+                  type="button"
+                  role="switch"
+                  aria-checked={look.beauty}
+                  aria-label="Beauty"
+                  onClick={() => updateLook({ beauty: !look.beauty })}
+                  className={`relative w-[46px] h-7 rounded-full transition-colors active:scale-95 cursor-pointer shrink-0 ${
+                    look.beauty ? 'bg-[#FF453A]' : 'bg-[#2A2A2E]'
+                  }`}
+                >
+                  <span
+                    className={`absolute top-0.5 left-0.5 w-6 h-6 rounded-full bg-white transition-transform ${
+                      look.beauty ? 'translate-x-[18px]' : 'translate-x-0'
+                    }`}
+                  />
+                </button>
+              </div>
+              <div
+                className={`grid grid-cols-[78px_1fr_34px] items-center gap-2.5 h-7 transition-opacity ${
+                  look.beauty ? '' : 'opacity-40'
+                }`}
+              >
+                <label htmlFor="beauty-smooth" className="text-[11.5px] font-semibold text-[#C7C7CC] whitespace-nowrap">
+                  Skin smooth
+                </label>
+                <input
+                  id="beauty-smooth"
+                  type="range"
+                  min={0}
+                  max={100}
+                  step={5}
+                  value={look.beautyStrength}
+                  disabled={!look.beauty}
+                  onChange={(e) => updateLook({ beautyStrength: parseFloat(e.target.value) })}
+                  className="review-range"
+                  style={{ '--p': `${look.beautyStrength}%` } as React.CSSProperties}
+                  aria-label="Skin smooth"
+                />
+                <span className="text-[11px] font-semibold text-[#8E8E93] text-right tabular-nums">
+                  {look.beautyStrength}%
+                </span>
+              </div>
+              <div
+                className={`grid grid-cols-[78px_1fr_34px] items-center gap-2.5 h-7 transition-opacity ${
+                  look.beauty ? '' : 'opacity-40'
+                }`}
+              >
+                <label htmlFor="beauty-tone" className="text-[11.5px] font-semibold text-[#C7C7CC] whitespace-nowrap">
+                  Tone glow
+                </label>
+                <input
+                  id="beauty-tone"
+                  type="range"
+                  min={0}
+                  max={100}
+                  step={5}
+                  value={look.beautyTone}
+                  disabled={!look.beauty}
+                  onChange={(e) => updateLook({ beautyTone: parseFloat(e.target.value) })}
+                  className="review-range"
+                  style={{ '--p': `${look.beautyTone}%` } as React.CSSProperties}
+                  aria-label="Tone glow"
+                />
+                <span className="text-[11px] font-semibold text-[#8E8E93] text-right tabular-nums">
+                  {look.beautyTone}%
+                </span>
+              </div>
+              <p
+                className={`text-center text-[11px] font-medium text-[#6E6E73] transition-opacity ${
+                  look.beauty ? '' : 'opacity-0'
+                }`}
+              >
+                Press and hold the photo to compare with original
+              </p>
+            </div>
+          )}
 
           {/* Quick control row */}
           {!cameraPermissionDenied && (

@@ -5,6 +5,11 @@
  * as inline on the main thread. Everything here operates on RGBA buffers.
  */
 import type { FilmLook } from './films';
+import {
+  estimateAlignmentsFromLumas,
+  warpFrameBilinear,
+  warpLumaBilinear,
+} from './align';
 
 function clamp(v: number, min: number, max: number): number {
   return v < min ? min : v > max ? max : v;
@@ -179,42 +184,50 @@ export function longExposeBuffers(
     return out;
   }
 
-  // Smooth: two-pass mean with outlier rejection (moving objects/people vanish)
-  const sumR = new Float32Array(count);
-  const sumG = new Float32Array(count);
-  const sumB = new Float32Array(count);
-  const sumL = new Float32Array(count);
-  const sumSqL = new Float32Array(count);
+  // Smooth: align hand-held drift, then two-pass mean with outlier rejection
+  const lumas: Uint8Array[] = [];
   for (let f = 0; f < n; f++) {
     const d = frames[f];
+    const luma = new Uint8Array(count);
     for (let i = 0, p = 0; i < count; i++, p += 4) {
-      const r = d[p];
-      const g = d[p + 1];
-      const b = d[p + 2];
-      const l = (77 * r + 150 * g + 29 * b) >> 8;
-      sumR[i] += r;
-      sumG[i] += g;
-      sumB[i] += b;
-      sumL[i] += l;
-      sumSqL[i] += l * l;
+      luma[i] = (77 * d[p] + 150 * d[p + 1] + 29 * d[p + 2]) >> 8;
     }
+    lumas.push(luma);
+  }
+  const shifts = estimateAlignmentsFromLumas(lumas, width, height, 0, 0.05);
+  const meanL = new Float32Array(count);
+  const tolL = new Float32Array(count);
+  for (let f = 0; f < n; f++) {
+    const l = warpLumaBilinear(lumas[f], width, height, shifts[f].dx, shifts[f].dy);
+    for (let i = 0; i < count; i++) {
+      const v = l[i];
+      meanL[i] += v;
+      tolL[i] += v * v;
+    }
+  }
+  lumas.length = 0;
+  const invN = 1 / n;
+  for (let i = 0; i < count; i++) {
+    const mean = meanL[i] * invN;
+    const variance = tolL[i] * invN - mean * mean;
+    meanL[i] = mean;
+    tolL[i] = Math.max(20, Math.sqrt(variance > 0 ? variance : 0) * 2.2);
   }
   const accR = new Float32Array(count);
   const accG = new Float32Array(count);
   const accB = new Float32Array(count);
   const accW = new Float32Array(count);
   for (let f = 0; f < n; f++) {
-    const d = frames[f];
+    const d = warpFrameBilinear(frames[f], width, height, shifts[f].dx, shifts[f].dy);
     for (let i = 0, p = 0; i < count; i++, p += 4) {
       const r = d[p];
       const g = d[p + 1];
       const b = d[p + 2];
       const l = (77 * r + 150 * g + 29 * b) >> 8;
-      const mean = sumL[i] / n;
-      const std = Math.sqrt(Math.max(0, sumSqL[i] / n - mean * mean));
-      const tol = Math.max(20, std * 2.2);
-      const dev = Math.abs(l - mean);
-      const w = dev > tol * 1.6 ? 0.06 : dev > tol ? 0.4 : 1;
+      const dev = l - meanL[i];
+      const tol = tolL[i];
+      const adev = dev < 0 ? -dev : dev;
+      const w = adev > tol * 1.6 ? 0.06 : adev > tol ? 0.4 : 1;
       accR[i] += r * w;
       accG[i] += g * w;
       accB[i] += b * w;
@@ -253,14 +266,28 @@ export function focusStackBuffers(
     return out;
   }
 
-  const grads: Uint16Array[] = [];
+  const lumas: Uint8Array[] = [];
   for (let f = 0; f < n; f++) {
     const d = frames[f];
     const luma = new Uint8Array(count);
     for (let i = 0, p = 0; i < count; i++, p += 4) {
       luma[i] = (77 * d[p] + 150 * d[p + 1] + 29 * d[p + 2]) >> 8;
     }
-    const g = new Uint16Array(count);
+    lumas.push(luma);
+  }
+  const shifts = estimateAlignmentsFromLumas(lumas, width, height, 0, 0.04);
+  lumas.length = 0;
+
+  const accR = new Float32Array(count);
+  const accG = new Float32Array(count);
+  const accB = new Float32Array(count);
+  const accW = new Float32Array(count);
+  for (let f = 0; f < n; f++) {
+    const d = warpFrameBilinear(frames[f], width, height, shifts[f].dx, shifts[f].dy);
+    const luma = new Uint8Array(count);
+    for (let i = 0, p = 0; i < count; i++, p += 4) {
+      luma[i] = (77 * d[p] + 150 * d[p + 1] + 29 * d[p + 2]) >> 8;
+    }
     for (let y = 0; y < height; y++) {
       const row = y * width;
       const up = y > 0 ? row - width : row;
@@ -269,27 +296,15 @@ export function focusStackBuffers(
         const i = row + x;
         const gx = Math.abs(luma[x < width - 1 ? i + 1 : i] - luma[x > 0 ? i - 1 : i]);
         const gy = Math.abs(luma[down + x] - luma[up + x]);
-        g[i] = gx + gy;
+        const gv = gx + gy;
+        // Sharp pixels dominate; flat areas average for noise reduction
+        const w = gv * gv * 0.01 + 1;
+        const p = i * 4;
+        accR[i] += d[p] * w;
+        accG[i] += d[p + 1] * w;
+        accB[i] += d[p + 2] * w;
+        accW[i] += w;
       }
-    }
-    grads.push(g);
-  }
-
-  const accR = new Float32Array(count);
-  const accG = new Float32Array(count);
-  const accB = new Float32Array(count);
-  const accW = new Float32Array(count);
-  for (let f = 0; f < n; f++) {
-    const d = frames[f];
-    const g = grads[f];
-    for (let i = 0, p = 0; i < count; i++, p += 4) {
-      const gv = g[i];
-      // Sharp pixels dominate; flat areas average for noise reduction
-      const w = gv * gv * 0.01 + 1;
-      accR[i] += d[p] * w;
-      accG[i] += d[p + 1] * w;
-      accB[i] += d[p + 2] * w;
-      accW[i] += w;
     }
   }
   for (let i = 0, p = 0; i < count; i++, p += 4) {

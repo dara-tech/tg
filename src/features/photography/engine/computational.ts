@@ -4,12 +4,14 @@
  * The buffer functions are pure (no DOM access) so they can run inside the
  * capture Web Worker as well as on the main thread as a fallback.
  */
+import {
+  estimateAlignmentsFromFrames,
+  estimateAlignmentsFromLumas,
+  pickMedianLumaIndex,
+  warpFrameBilinear,
+} from './align';
 
-function clampIdx(v: number, max: number): number {
-  return v < 0 ? 0 : v > max ? max : v;
-}
-
-/** Mertens-style exposure fusion (well-exposedness × contrast × saturation). */
+/** Mertens-style exposure fusion (well-exposedness × contrast × saturation) with sub-pixel alignment. */
 export function fuseExposureBuffers(
   frames: Uint8ClampedArray[],
   width: number,
@@ -23,13 +25,18 @@ export function fuseExposureBuffers(
     return out;
   }
 
+  const refIndex = pickMedianLumaIndex(frames, width, height);
+  const shifts = estimateAlignmentsFromFrames(frames, width, height, refIndex, 0.06);
+
   const accR = new Float32Array(count);
   const accG = new Float32Array(count);
   const accB = new Float32Array(count);
   const accW = new Float32Array(count);
   const sigma2 = 2 * 0.22 * 0.22;
 
-  for (const d of frames) {
+  for (let f = 0; f < frames.length; f++) {
+    const shift = shifts[f];
+    const d = warpFrameBilinear(frames[f], width, height, shift.dx, shift.dy);
     for (let y = 0; y < height; y++) {
       const upRow = y > 0 ? -width : 0;
       const downRow = y < height - 1 ? width : 0;
@@ -93,49 +100,113 @@ export function makeVirtualExposure(src: Uint8ClampedArray, gamma: number): Uint
   return out;
 }
 
-function buildProjections(
-  luma: Uint8Array,
-  width: number,
-  height: number,
-  col: Float32Array,
-  row: Float32Array
-) {
-  for (let y = 0; y < height; y++) {
-    const off = y * width;
-    let rsum = 0;
-    for (let x = 0; x < width; x++) {
-      const v = luma[off + x];
-      rsum += v;
-      col[x] += v;
+function estimateSharpnessLuma(luma: Uint8Array, width: number, height: number): number {
+  const step = Math.max(2, Math.round(Math.min(width, height) / 270));
+  let sum = 0;
+  let n = 0;
+  for (let y = step; y < height - step; y += step) {
+    const row = y * width;
+    for (let x = step; x < width - step; x += step) {
+      const i = row + x;
+      sum +=
+        Math.abs(luma[i + 1] - luma[i - 1]) + Math.abs(luma[i + width] - luma[i - width]);
+      n++;
     }
-    row[y] = rsum;
   }
-  const invH = 1 / Math.max(1, height);
-  const invW = 1 / Math.max(1, width);
-  for (let x = 0; x < width; x++) col[x] *= invH;
-  for (let y = 0; y < height; y++) row[y] *= invW;
+  return n ? sum / n : 0;
 }
 
-function findBestShift(base: Float32Array, cur: Float32Array, maxShift: number): number {
-  const len = base.length;
-  let best = 0;
-  let bestErr = Infinity;
-  for (let s = -maxShift; s <= maxShift; s++) {
-    const start = Math.max(0, -s);
-    const end = Math.min(len, len - s);
-    const overlap = end - start;
-    if (overlap < 16) continue;
-    let err = 0;
-    for (let i = start; i < end; i++) {
-      err += Math.abs(base[i] - cur[i + s]);
-    }
-    err /= overlap;
-    if (err < bestErr) {
-      bestErr = err;
-      best = s;
+/** Robust sensor-noise estimate (luma sigma) from the low percentile of adjacent-pixel diffs. */
+function estimateNoiseSigma(luma: Uint8Array, width: number, height: number): number {
+  const stepX = Math.max(1, Math.floor(width / 128));
+  const stepY = Math.max(1, Math.floor(height / 128));
+  const diffs: number[] = [];
+  for (let y = stepY; y < height - stepY; y += stepY) {
+    const row = y * width;
+    for (let x = stepX; x < width - stepX; x += stepX) {
+      const i = row + x;
+      diffs.push(Math.abs(luma[i + 1] - luma[i]));
+      diffs.push(Math.abs(luma[i + width] - luma[i]));
     }
   }
-  return best;
+  if (diffs.length < 16) return 6;
+  diffs.sort((a, b) => a - b);
+  const p25 = diffs[Math.floor(diffs.length * 0.25)];
+  const sigma = p25 / (0.3186 * 1.4142);
+  return Math.max(1.5, Math.min(28, sigma));
+}
+
+function alignTrust(confidence: number): number {
+  const t = Math.max(0, Math.min(1, (confidence - 0.2) / 0.55));
+  return 0.35 + 0.65 * t;
+}
+
+/** Edge-preserving bilateral pass for residual low-light noise (rolling-row memory, in place). */
+function denoiseBilateralRGBA(
+  data: Uint8ClampedArray,
+  width: number,
+  height: number,
+  strength: number,
+  rangeSigma: number
+) {
+  if (strength <= 0.02) return;
+  const rowLen = width * 4;
+  let prev = new Uint8ClampedArray(rowLen);
+  let cur = new Uint8ClampedArray(rowLen);
+  let nxt = new Uint8ClampedArray(rowLen);
+  cur.set(data.subarray(0, rowLen));
+  prev.set(cur);
+  const lut = new Float32Array(256);
+  const denom = 2 * rangeSigma * rangeSigma;
+  for (let d = 0; d < 256; d++) lut[d] = Math.exp(-(d * d) / denom);
+
+  for (let y = 0; y < height; y++) {
+    const nextStart = Math.min(height - 1, y + 1) * rowLen;
+    nxt.set(data.subarray(nextStart, nextStart + rowLen));
+    const outRow = y * rowLen;
+    for (let x = 0; x < width; x++) {
+      const q = x * 4;
+      const cr = cur[q];
+      const cg = cur[q + 1];
+      const cb = cur[q + 2];
+      const lC = (77 * cr + 150 * cg + 29 * cb) >> 8;
+      let sr = cr * 4;
+      let sg = cg * 4;
+      let sb = cb * 4;
+      let sw = 4;
+      for (let ky = -1; ky <= 1; ky++) {
+        const row = ky < 0 ? prev : ky === 0 ? cur : nxt;
+        for (let kx = -1; kx <= 1; kx++) {
+          if (kx !== 0 && ky !== 0) continue;
+          if (kx === 0 && ky === 0) continue;
+          let nx = x + kx;
+          if (nx < 0) nx = 0;
+          else if (nx >= width) nx = width - 1;
+          const t = nx * 4;
+          const nr = row[t];
+          const ng = row[t + 1];
+          const nb = row[t + 2];
+          const lN = (77 * nr + 150 * ng + 29 * nb) >> 8;
+          let d = lN - lC;
+          if (d < 0) d = -d;
+          const wt = 2 * lut[d];
+          sr += nr * wt;
+          sg += ng * wt;
+          sb += nb * wt;
+          sw += wt;
+        }
+      }
+      const inv = 1 / sw;
+      const o = outRow + q;
+      data[o] = cr + (sr * inv - cr) * strength;
+      data[o + 1] = cg + (sg * inv - cg) * strength;
+      data[o + 2] = cb + (sb * inv - cb) * strength;
+    }
+    const tmp = prev;
+    prev = cur;
+    cur = nxt;
+    nxt = tmp;
+  }
 }
 
 /** Adaptive tone lift for dark stacked frames — computational long-exposure feel. */
@@ -159,10 +230,11 @@ function applyNightLift(data: Uint8ClampedArray, count: number, meanLuma: number
 
 /**
  * Hand-held night stacking:
- * 1. Estimate global translation between frames from luminance projections.
- * 2. Normalize frame brightness to the base frame.
- * 3. Weighted temporal average that damps moving pixels (reduces ghosting).
- * 4. Lift dark results with an adaptive gamma curve.
+ * 1. Sub-pixel global alignment to the sharpest frame (edge-map NCC pyramid).
+ * 2. Bilinear warping and robust brightness normalization.
+ * 3. Noise-adaptive temporal weighting that suppresses ghosts and moving subjects.
+ * 4. Edge-preserving bilateral cleanup of residual chroma/luma noise.
+ * 5. Adaptive tone lift for dark results.
  */
 export function stackNightBuffers(
   frames: Uint8ClampedArray[],
@@ -191,51 +263,60 @@ export function stackNightBuffers(
     lumas.push(l);
     means.push(sum / Math.max(1, count));
   }
-  const baseLuma = lumas[0];
-  const baseMean = Math.max(1, means[0]);
 
-  const colBase = new Float32Array(width);
-  const rowBase = new Float32Array(height);
-  buildProjections(baseLuma, width, height, colBase, rowBase);
-  const shifts: Array<[number, number]> = [[0, 0]];
-  const maxShiftX = Math.max(2, Math.round(width * 0.03));
-  const maxShiftY = Math.max(2, Math.round(height * 0.03));
-  for (let f = 1; f < n; f++) {
-    const colCur = new Float32Array(width);
-    const rowCur = new Float32Array(height);
-    buildProjections(lumas[f], width, height, colCur, rowCur);
-    shifts.push([
-      findBestShift(colBase, colCur, maxShiftX),
-      findBestShift(rowBase, rowCur, maxShiftY),
-    ]);
+  let refIndex = 0;
+  let bestSharpness = -1;
+  for (let f = 0; f < n; f++) {
+    const sharpness = estimateSharpnessLuma(lumas[f], width, height);
+    if (sharpness > bestSharpness) {
+      bestSharpness = sharpness;
+      refIndex = f;
+    }
+  }
+  const baseLuma = lumas[refIndex];
+  const baseMean = Math.max(1, means[refIndex]);
+  const shifts = estimateAlignmentsFromLumas(lumas, width, height, refIndex, 0.06);
+  lumas.length = 0;
+
+  const noiseSigma = estimateNoiseSigma(baseLuma, width, height);
+  const tau = Math.max(10, Math.min(46, noiseSigma * 2.4));
+  const diffWeight = new Float32Array(256);
+  for (let d = 0; d < 256; d++) {
+    const nd = d / tau;
+    let w = Math.exp(-nd * nd);
+    if (nd > 2.4) w *= 0.1;
+    diffWeight[d] = Math.max(0.0005, w);
   }
 
   const accR = new Float32Array(count);
   const accG = new Float32Array(count);
   const accB = new Float32Array(count);
   const accW = new Float32Array(count);
+  const refFrame = frames[refIndex];
+  for (let i = 0, p = 0; i < count; i++, p += 4) {
+    accR[i] = refFrame[p];
+    accG[i] = refFrame[p + 1];
+    accB[i] = refFrame[p + 2];
+    accW[i] = 1;
+  }
   for (let f = 0; f < n; f++) {
-    const d = frames[f];
-    const luma = lumas[f];
-    const dx = shifts[f][0];
-    const dy = shifts[f][1];
+    if (f === refIndex) continue;
+    const shift = shifts[f];
+    const d = warpFrameBilinear(frames[f], width, height, shift.dx, shift.dy);
     const gain = Math.min(1.5, Math.max(0.7, baseMean / Math.max(1, means[f])));
-    for (let y = 0; y < height; y++) {
-      const sy = clampIdx(y + dy, height - 1);
-      const rowOut = y * width;
-      const rowIn = sy * width;
-      for (let x = 0; x < width; x++) {
-        const idx = rowOut + x;
-        const sx = clampIdx(x + dx, width - 1);
-        const sIdx = rowIn + sx;
-        const diff = Math.abs(luma[sIdx] - baseLuma[idx]);
-        const w = diff > 48 ? 0.12 : diff > 24 ? 0.5 : 1;
-        const p = sIdx * 4;
-        accR[idx] += d[p] * gain * w;
-        accG[idx] += d[p + 1] * gain * w;
-        accB[idx] += d[p + 2] * gain * w;
-        accW[idx] += w;
-      }
+    const trust = alignTrust(shift.confidence);
+    for (let i = 0, p = 0; i < count; i++, p += 4) {
+      const sr = d[p];
+      const sg = d[p + 1];
+      const sb = d[p + 2];
+      const l = (77 * sr + 150 * sg + 29 * sb) >> 8;
+      const diff = Math.abs(l * gain - baseLuma[i]);
+      const w = diffWeight[diff < 255 ? diff | 0 : 255] * trust;
+      const gw = gain * w;
+      accR[i] += sr * gw;
+      accG[i] += sg * gw;
+      accB[i] += sb * gw;
+      accW[i] += w;
     }
   }
 
@@ -251,7 +332,22 @@ export function stackNightBuffers(
     out[p + 3] = 255;
     sumLuma += (77 * r + 150 * g + 29 * b) / 256;
   }
-  return applyNightLift(out, count, sumLuma / Math.max(1, count));
+
+  const denoiseStrength = Math.min(
+    0.55,
+    Math.max(0, (0.18 + noiseSigma / 45) * Math.sqrt(4 / n))
+  );
+  if (denoiseStrength > 0.03) {
+    denoiseBilateralRGBA(
+      out,
+      width,
+      height,
+      denoiseStrength,
+      Math.max(10, Math.min(40, noiseSigma * 2.2))
+    );
+  }
+  const meanLuma = denoiseStrength > 0.03 ? estimateMeanLuma(out, count) : sumLuma / Math.max(1, count);
+  return applyNightLift(out, count, meanLuma);
 }
 
 function estimateMeanLuma(data: Uint8ClampedArray, count: number): number {

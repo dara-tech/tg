@@ -113,7 +113,6 @@ const LONG_FRAMES = 10;
 const FOCUS_FRAMES = 5;
 const BURST_FRAMES = 6;
 const MOTION_FRAMES = 3;
-const COMPUTE_MAX_DIM = 1600;
 
 function sleep(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));
@@ -198,19 +197,6 @@ function imageDataToCanvas(data: ImageData): HTMLCanvasElement {
   return canvas;
 }
 
-/** Downscales (never upscales) a canvas so its longest side fits maxDim. */
-function capCanvas(src: HTMLCanvasElement, maxDim: number): HTMLCanvasElement {
-  const maxSide = Math.max(src.width, src.height);
-  if (maxSide <= maxDim) return src;
-  const k = maxDim / maxSide;
-  const out = document.createElement('canvas');
-  out.width = Math.max(1, Math.round(src.width * k));
-  out.height = Math.max(1, Math.round(src.height * k));
-  const ctx = out.getContext('2d', { willReadFrequently: true });
-  ctx?.drawImage(src, 0, 0, src.width, src.height, 0, 0, out.width, out.height);
-  return out;
-}
-
 export default function PhotographyScreen() {
   const router = useRouter();
   const nativeCameraInputRef = useRef<HTMLInputElement>(null);
@@ -269,6 +255,7 @@ export default function PhotographyScreen() {
   // Review compare (original vs current) and photo frame
   const [compareOriginalSrc, setCompareOriginalSrc] = useState<string | null>(null);
   const compareOriginalUrlRef = useRef<string | null>(null);
+  const compareBuildTokenRef = useRef(0);
   const [comparing, setComparing] = useState(false);
   const comparingRef = useRef(false);
   const [compareSplit, setCompareSplit] = useState(42);
@@ -788,6 +775,7 @@ export default function PhotographyScreen() {
 
   useEffect(() => {
     return () => {
+      compareBuildTokenRef.current++;
       if (importedUrlRef.current) {
         URL.revokeObjectURL(importedUrlRef.current);
         importedUrlRef.current = null;
@@ -965,7 +953,7 @@ export default function PhotographyScreen() {
   const grabWorkingFrame = (aspect: number): ImageData | null => {
     const frame = grabVideoFrame();
     if (!frame) return null;
-    const cropped = fitCanvas(frame, frame.width, frame.height, aspect, COMPUTE_MAX_DIM);
+    const cropped = fitCanvas(frame, frame.width, frame.height, aspect, Infinity);
     frame.width = 0;
     frame.height = 0;
     if (!cropped) return null;
@@ -1076,7 +1064,7 @@ export default function PhotographyScreen() {
     setDevelopDetail('Capturing frame...');
     const raw = await captureRawFrame();
     if (!raw) return null;
-    const cropped = fitCanvas(raw, raw.width, raw.height, aspect, COMPUTE_MAX_DIM);
+    const cropped = fitCanvas(raw, raw.width, raw.height, aspect, Infinity);
     if ('close' in raw) {
       try {
         (raw as ImageBitmap).close();
@@ -1296,7 +1284,6 @@ export default function PhotographyScreen() {
       const aiNotes: string[] = [];
       if (currentLook.reflection || currentLook.portrait) {
         setDevelopStage('ai');
-        base = capCanvas(base, COMPUTE_MAX_DIM);
         const w0 = base.width;
         const h0 = base.height;
         let pixels = canvasToImageData(base);
@@ -1367,6 +1354,7 @@ export default function PhotographyScreen() {
       const groupId = bracketActive ? `bg_${Date.now().toString(36)}` : undefined;
 
       const variants: BracketVariant[] = [];
+      const librarySaves: Array<() => Promise<PhotoMeta>> = [];
       setDevelopDetail(currentLook.raw ? 'Saving ProRAW...' : 'Rendering film look...');
       for (const simId of simsToRender) {
         const simDef = getFilmSim(simId);
@@ -1424,8 +1412,8 @@ export default function PhotographyScreen() {
             ? `${simDef.name} LOG`
             : simDef.name;
 
-        try {
-          await addPhoto({
+        librarySaves.push(() =>
+          addPhoto({
             blob,
             width: outW,
             height: outH,
@@ -1436,10 +1424,8 @@ export default function PhotographyScreen() {
             rollId,
             rollFrame,
             bracketGroupId: groupId,
-          });
-        } catch (e) {
-          console.warn('Failed to save photo to library:', e);
-        }
+          })
+        );
 
         variants.push({
           simId: simDef.id,
@@ -1452,27 +1438,6 @@ export default function PhotographyScreen() {
         toast('Capture failed', 'error');
         return;
       }
-
-      let compareSrc: string | null = null;
-      if (base && !currentLook.raw) {
-        try {
-          const preview = fitCanvas(base, base.width, base.height, base.width / Math.max(1, base.height), 1400);
-          const previewBlob = preview
-            ? await new Promise<Blob | null>((resolve) => preview.toBlob(resolve, 'image/jpeg', 0.82))
-            : null;
-          if (previewBlob) compareSrc = URL.createObjectURL(previewBlob);
-        } catch (e) {
-          console.warn('Failed to build compare original preview:', e);
-        }
-      }
-      if (compareOriginalUrlRef.current) {
-        URL.revokeObjectURL(compareOriginalUrlRef.current);
-        compareOriginalUrlRef.current = null;
-      }
-      compareOriginalUrlRef.current = compareSrc;
-      setCompareOriginalSrc(compareSrc);
-      comparingRef.current = false;
-      setComparing(false);
 
       const totalMs = performance.now() - startedAt;
       const frames =
@@ -1506,6 +1471,55 @@ export default function PhotographyScreen() {
       setCapturedImageSrc(variants[0].url);
       setIsLiveCamera(false);
       setCameraMode('RECOMPOSE');
+
+      // Library persistence and the compare original preview run after the review UI is shown.
+      if (librarySaves.length) {
+        void Promise.all(
+          librarySaves.map((save) =>
+            save().catch((e) => {
+              console.warn('Failed to save photo to library:', e);
+              return null;
+            })
+          )
+        );
+      }
+      const compareToken = ++compareBuildTokenRef.current;
+      comparingRef.current = false;
+      setComparing(false);
+      const baseForCompare = base;
+      if (!currentLook.raw && baseForCompare) {
+        void (async () => {
+          try {
+            const preview = fitCanvas(
+              baseForCompare,
+              baseForCompare.width,
+              baseForCompare.height,
+              baseForCompare.width / Math.max(1, baseForCompare.height),
+              1400
+            );
+            const previewBlob = preview
+              ? await new Promise<Blob | null>((resolve) => preview.toBlob(resolve, 'image/jpeg', 0.82))
+              : null;
+            if (compareBuildTokenRef.current !== compareToken) return;
+            const compareSrc = previewBlob ? URL.createObjectURL(previewBlob) : null;
+            if (compareOriginalUrlRef.current) {
+              URL.revokeObjectURL(compareOriginalUrlRef.current);
+              compareOriginalUrlRef.current = null;
+            }
+            compareOriginalUrlRef.current = compareSrc;
+            setCompareOriginalSrc(compareSrc);
+          } catch (e) {
+            console.warn('Failed to build compare original preview:', e);
+          }
+        })();
+      } else {
+        if (compareOriginalUrlRef.current) {
+          URL.revokeObjectURL(compareOriginalUrlRef.current);
+          compareOriginalUrlRef.current = null;
+        }
+        setCompareOriginalSrc(null);
+      }
+
       const prefixParts: string[] = [];
       if (captureMode === 'night') prefixParts.push(autoChosen ? 'Night auto' : 'Night');
       else if (captureMode === 'hdr') prefixParts.push(autoChosen ? 'HDR auto' : 'HDR');
@@ -1567,6 +1581,7 @@ export default function PhotographyScreen() {
   };
 
   const handleRetake = () => {
+    compareBuildTokenRef.current++;
     bracketVariantsRef.current.forEach((v) => URL.revokeObjectURL(v.url));
     if (compareOriginalUrlRef.current) {
       URL.revokeObjectURL(compareOriginalUrlRef.current);
@@ -1817,6 +1832,7 @@ export default function PhotographyScreen() {
       URL.revokeObjectURL(compareOriginalUrlRef.current);
       compareOriginalUrlRef.current = null;
     }
+    compareBuildTokenRef.current++;
     setCompareOriginalSrc(null);
     comparingRef.current = false;
     setComparing(false);
@@ -2748,10 +2764,10 @@ export default function PhotographyScreen() {
             )}
 
             {isAnalyzing && (
-              <div className="absolute inset-0 bg-black/70 backdrop-blur-xs z-40 flex flex-col items-center justify-center gap-3">
-                <div className="w-10 h-10 rounded-full border-2 border-white/20 border-t-[#FF453A] animate-spin" />
-                <span className="text-xs font-mono tracking-widest text-[#FF453A] font-bold uppercase">
-                  Analyzing Saliency &amp; Depth...
+              <div className="absolute top-3 left-1/2 -translate-x-1/2 z-40 pointer-events-none h-7 px-3 rounded-full bg-black/70 backdrop-blur-md flex items-center gap-2">
+                <div className="w-3 h-3 rounded-full border-[1.5px] border-white/25 border-t-[#FF453A] animate-spin" />
+                <span className="text-[10px] font-semibold tracking-wide text-white/75 whitespace-nowrap">
+                  Analyzing framing...
                 </span>
               </div>
             )}

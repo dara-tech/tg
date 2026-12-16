@@ -19,6 +19,7 @@ import {
   Sun,
   Moon,
   Cpu,
+  Scan,
 } from 'lucide-react';
 import clsx from 'clsx';
 import {
@@ -38,6 +39,7 @@ type TileId =
   | 'wb'
   | 'color'
   | 'clarity'
+  | 'detail'
   | 'aspect'
   | 'level'
   | 'timer'
@@ -179,6 +181,7 @@ export function QMenuSheet({
     { id: 'wb', label: 'WB', value: wbLabel, Icon: Thermometer, engaged: look.wbShift !== 0 },
     { id: 'color', label: 'Color', value: signedValue(look.color), Icon: Droplet, engaged: look.color !== 0 },
     { id: 'clarity', label: 'Clarity', value: signedValue(look.clarity), Icon: Aperture, engaged: look.clarity !== 0 },
+    { id: 'detail', label: 'Detail', value: look.detail === 0 ? 'Off' : String(look.detail), Icon: Scan, engaged: look.detail > 0 },
     { id: 'aspect', label: 'Aspect', value: aspectLabel, Icon: RectangleHorizontal, engaged: Math.abs(look.aspect - 4 / 3) > 0.01 },
     { id: 'level', label: 'Level', value: look.level ? 'On' : 'Off', Icon: SquareDashed, engaged: look.level },
     { id: 'timer', label: 'Timer', value: look.timer === 0 ? 'Off' : `${look.timer}s`, Icon: Timer, engaged: look.timer !== 0 },
@@ -358,6 +361,17 @@ export function QMenuSheet({
               step={1}
               display={signedValue(look.clarity)}
               onChange={(clarity) => onUpdate({ clarity })}
+            />
+          )}
+          {activeTile === 'detail' && (
+            <SliderRow
+              label="Detail sharpening"
+              value={look.detail}
+              min={0}
+              max={100}
+              step={5}
+              display={look.detail === 0 ? 'Off' : String(look.detail)}
+              onChange={(detail) => onUpdate({ detail })}
             />
           )}
           {activeTile === 'aspect' && (

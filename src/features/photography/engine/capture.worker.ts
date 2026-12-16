@@ -1,5 +1,11 @@
 import { fuseExposureBuffers, stackNightBuffers } from './computational';
-import { applyFilmToImageData, compileFilm, type FilmLook } from './films';
+import {
+  applyDetailSharpen,
+  applyFilmToImageData,
+  compileFilm,
+  detailSharpenAmount,
+  type FilmLook,
+} from './films';
 import {
   focusStackBuffers,
   longExposeBuffers,
@@ -31,8 +37,10 @@ ctx.onmessage = (ev: MessageEvent) => {
       const data = new Uint8ClampedArray(msg.buffer as ArrayBuffer);
       const width = msg.width as number;
       const height = msg.height as number;
-      const film = compileFilm(msg.look as FilmLook);
+      const look = msg.look as FilmLook;
+      const film = compileFilm(look);
       applyFilmToImageData(data, width, height, film, msg.seed as number);
+      applyDetailSharpen(data, width, height, detailSharpenAmount(look));
       ctx.postMessage(
         { id: msg.id, ok: true, buffer: data.buffer, width, height },
         [data.buffer]

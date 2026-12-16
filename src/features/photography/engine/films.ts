@@ -138,6 +138,8 @@ export interface FilmLook {
   color: number;
   /** midtone contrast -2..+2 */
   clarity: number;
+  /** output detail sharpening 0..100 */
+  detail: number;
   /** capture aspect ratio */
   aspect: number;
   /** horizon level overlay */
@@ -305,6 +307,7 @@ export const DEFAULT_FILM_LOOK: FilmLook = {
   wbShift: 0,
   color: 0,
   clarity: 0,
+  detail: 40,
   aspect: 4 / 3,
   level: false,
   timer: 0,
@@ -510,6 +513,58 @@ export function applyFilmToImageData(
   }
 }
 
+/** Luma unsharp mask applied to the final capture (not the live preview). */
+export function applyDetailSharpen(
+  data: Uint8ClampedArray,
+  width: number,
+  height: number,
+  amount: number
+) {
+  const strength = Math.max(0, Math.min(1.2, amount));
+  if (strength <= 0 || width < 3 || height < 3) return;
+  const rowLen = width * 4;
+  let prev = new Float32Array(width);
+  let cur = new Float32Array(width);
+  let next = new Float32Array(width);
+  const readLuma = (row: Float32Array, y: number) => {
+    const base = y * rowLen;
+    for (let x = 0; x < width; x++) {
+      const i = base + x * 4;
+      row[x] = 0.299 * data[i] + 0.587 * data[i + 1] + 0.114 * data[i + 2];
+    }
+  };
+  readLuma(cur, 0);
+  prev.set(cur);
+  for (let y = 0; y < height; y++) {
+    if (y + 1 < height) readLuma(next, y + 1);
+    else next.set(cur);
+    const base = y * rowLen;
+    for (let x = 0; x < width; x++) {
+      const l = x > 0 ? cur[x - 1] : cur[x];
+      const r = x + 1 < width ? cur[x + 1] : cur[x];
+      const blur = (prev[x] + next[x] + l + r) * 0.25;
+      const diff = cur[x] - blur;
+      const mag = Math.abs(diff);
+      if (mag <= 1.5) continue;
+      const delta = (diff > 0 ? 1 : -1) * (mag - 1.5) * strength;
+      const i = base + x * 4;
+      data[i] = data[i] + delta;
+      data[i + 1] = data[i + 1] + delta;
+      data[i + 2] = data[i + 2] + delta;
+    }
+    const swap = prev;
+    prev = cur;
+    cur = next;
+    next = swap;
+  }
+}
+
+export function detailSharpenAmount(look: FilmLook): number {
+  if (look.raw || look.log) return 0;
+  const detail = typeof look.detail === 'number' && Number.isFinite(look.detail) ? look.detail : 0;
+  return (Math.max(0, Math.min(100, detail)) / 100) * 0.85;
+}
+
 export function applyFilmToCanvas(
   canvas: HTMLCanvasElement,
   look: FilmLook,
@@ -546,6 +601,7 @@ export interface FilmRecipe {
   wbShift: number;
   color: number;
   clarity: number;
+  detail?: number;
 }
 
 const RECIPES_KEY = 'tg_film_recipes_v1';
@@ -563,6 +619,7 @@ export function recipeFromLook(name: string, look: FilmLook): FilmRecipe {
     wbShift: look.wbShift,
     color: look.color,
     clarity: look.clarity,
+    detail: look.detail,
   };
 }
 
@@ -577,6 +634,7 @@ export function applyRecipeToLook(look: FilmLook, recipe: FilmRecipe): FilmLook 
     wbShift: recipe.wbShift,
     color: recipe.color,
     clarity: recipe.clarity,
+    detail: recipe.detail ?? DEFAULT_FILM_LOOK.detail,
   };
 }
 
@@ -623,6 +681,7 @@ export function loadFilmLook(): FilmLook {
     merged.kelvin = clampNum(merged.kelvin, 0, 9500, 0);
     merged.bokehStrength = clampNum(merged.bokehStrength, 0, 100, 65);
     merged.reflectionStrength = clampNum(merged.reflectionStrength, 0, 100, 70);
+    merged.detail = clampNum(merged.detail, 0, 100, DEFAULT_FILM_LOOK.detail);
     const boolKeys: Array<keyof FilmLook> = [
       'raw', 'log', 'falseColor', 'focusStack', 'longExposure', 'portrait',
       'reflection', 'superRes', 'burst', 'motion', 'coach',

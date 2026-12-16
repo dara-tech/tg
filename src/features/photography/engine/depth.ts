@@ -7,11 +7,15 @@ import type { DepthResult, ImageAnalysis } from '../types';
  * and high-frequency edge focal sharpness.
  */
 export function estimateDepth(
-  canvas: HTMLCanvasElement,
+  canvas: HTMLImageElement | HTMLCanvasElement,
   analysis: ImageAnalysis
 ): DepthResult {
   const dWidth = 160;
-  const dHeight = Math.max(32, Math.round(160 * (canvas.height / canvas.width)));
+  const srcW =
+    canvas instanceof HTMLImageElement ? canvas.naturalWidth || canvas.width : canvas.width;
+  const srcH =
+    canvas instanceof HTMLImageElement ? canvas.naturalHeight || canvas.height : canvas.height;
+  const dHeight = Math.max(32, Math.round(160 * (srcH / Math.max(1, srcW))));
 
   const offscreen = document.createElement('canvas');
   offscreen.width = dWidth;

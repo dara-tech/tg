@@ -52,6 +52,7 @@ import {
 import {
   applyExposureCompensation,
   applyFocusDistance,
+  applyTapFocus,
   applyZoomConstraint,
   clampToRange,
   listVideoInputs,
@@ -340,6 +341,8 @@ export default function PhotographyScreen() {
 
   // Tap-to-focus coordinates
   const [focusPoint, setFocusPoint] = useState<{ x: number; y: number } | null>(null);
+  const focusTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const bracketRenderTokenRef = useRef(0);
 
   // Active captured / loaded image
   const [capturedImageSrc, setCapturedImageSrc] = useState<string | null>(null);
@@ -354,6 +357,7 @@ export default function PhotographyScreen() {
     height: number;
   } | null>(null);
   const [depthResult, setDepthResult] = useState<DepthResult | null>(null);
+  const [sourceVersion, setSourceVersion] = useState<number>(0);
 
   // 3D Virtual Camera Parameters
   const [virtualPanX, setVirtualPanX] = useState<number>(0);
@@ -409,7 +413,6 @@ export default function PhotographyScreen() {
   const sendingRef = useRef(false);
   const importedUrlRef = useRef<string | null>(null);
   const bracketVariantsRef = useRef(bracketVariants);
-  bracketVariantsRef.current = bracketVariants;
   const lastZoomSubmitRef = useRef(0);
   const lastHwZoomReqRef = useRef<number | null>(null);
   const filmCacheRef = useRef<{
@@ -476,6 +479,7 @@ export default function PhotographyScreen() {
       const attempts: MediaTrackConstraints[] = deviceId
         ? [
             { deviceId: { exact: deviceId }, width: { ideal: 4032 }, height: { ideal: 3024 } },
+            { deviceId: { exact: deviceId }, width: { ideal: 1920 }, height: { ideal: 1080 } },
             { deviceId: { exact: deviceId } },
           ]
         : [
@@ -489,6 +493,16 @@ export default function PhotographyScreen() {
               facingMode: { ideal: cameraFacing },
               width: { ideal: 1920 },
               height: { ideal: 1440 },
+            },
+            {
+              facingMode: { ideal: cameraFacing },
+              width: { ideal: 1920 },
+              height: { ideal: 1080 },
+            },
+            {
+              facingMode: { ideal: cameraFacing },
+              width: { ideal: 1280 },
+              height: { ideal: 720 },
             },
             { facingMode: { ideal: cameraFacing } },
             {},
@@ -792,6 +806,11 @@ export default function PhotographyScreen() {
         clearTimeout(comparePressTimerRef.current);
         comparePressTimerRef.current = null;
       }
+      if (focusTimerRef.current) {
+        clearTimeout(focusTimerRef.current);
+        focusTimerRef.current = null;
+      }
+      bracketRenderTokenRef.current++;
       bracketVariantsRef.current.forEach((v) => URL.revokeObjectURL(v.url));
     };
   }, []);
@@ -825,13 +844,7 @@ export default function PhotographyScreen() {
     img.onload = async () => {
       if (isCancelled) return;
       sourceImageRef.current = img;
-
-      const sCanvas = document.createElement('canvas');
-      sCanvas.width = img.naturalWidth || img.width;
-      sCanvas.height = img.naturalHeight || img.height;
-      const ctx = sCanvas.getContext('2d');
-      if (ctx) ctx.drawImage(img, 0, 0);
-      sourceCanvasRef.current = sCanvas;
+      setSourceVersion((v) => v + 1);
 
       if (preserveAnalysis) {
         setIsAnalyzing(false);
@@ -848,7 +861,7 @@ export default function PhotographyScreen() {
         setSelectedCropIndex(0);
         setCustomCrop(null);
 
-        const depth = estimateDepth(sCanvas, result);
+        const depth = estimateDepth(img, result);
         setDepthResult(depth);
 
         if (depthCanvasRef.current) {
@@ -870,18 +883,27 @@ export default function PhotographyScreen() {
   // 4. Render 3D virtual camera parallax canvas
   // -------------------------------------------------------------
   useEffect(() => {
-    if (
-      cameraMode !== '3D_CAMERA' ||
-      !sourceCanvasRef.current ||
-      !depthResult ||
-      !cameraCanvasRef.current ||
-      showLive
-    ) {
+    if (cameraMode !== '3D_CAMERA' || !depthResult || !cameraCanvasRef.current || showLive) {
       return;
+    }
+    let srcCanvas = sourceCanvasRef.current;
+    if (!srcCanvas) {
+      const img = sourceImageRef.current;
+      if (!img) return;
+      const w = img.naturalWidth || img.width;
+      const h = img.naturalHeight || img.height;
+      if (!w || !h) return;
+      srcCanvas = document.createElement('canvas');
+      srcCanvas.width = w;
+      srcCanvas.height = h;
+      const sctx = srcCanvas.getContext('2d');
+      if (!sctx) return;
+      sctx.drawImage(img, 0, 0, w, h);
+      sourceCanvasRef.current = srcCanvas;
     }
 
     renderVirtualCamera(
-      sourceCanvasRef.current,
+      srcCanvas,
       depthResult,
       {
         x: virtualPanX,
@@ -892,7 +914,7 @@ export default function PhotographyScreen() {
       },
       cameraCanvasRef.current
     );
-  }, [cameraMode, virtualPanX, virtualPanY, virtualZoom, virtualTilt, depthIntensity, depthResult, showLive, capturedImageSrc]);
+  }, [cameraMode, virtualPanX, virtualPanY, virtualZoom, virtualTilt, depthIntensity, depthResult, showLive, capturedImageSrc, sourceVersion]);
 
   // -------------------------------------------------------------
   // 5. Render depth heatmap canvas
@@ -984,13 +1006,30 @@ export default function PhotographyScreen() {
 
   const captureRawFrame = async (): Promise<HTMLCanvasElement | ImageBitmap | null> => {
     const dz = digitalZoomRef.current;
-    if (streamRef.current && dz <= 1.01) {
+    if (streamRef.current) {
       const track = streamRef.current.getVideoTracks()[0];
       if (track && typeof (window as any).ImageCapture === 'function') {
         try {
           const capturer = new (window as any).ImageCapture(track);
           const photoBlob = await capturer.takePhoto();
-          return await createImageBitmap(photoBlob);
+          const bitmap = await createImageBitmap(photoBlob);
+          if (dz > 1.01) {
+            const crop = calculateSensorCrop(bitmap.width, bitmap.height, dz);
+            const zoomed = document.createElement('canvas');
+            zoomed.width = Math.max(1, Math.round(crop.sw));
+            zoomed.height = Math.max(1, Math.round(crop.sh));
+            const zctx = zoomed.getContext('2d', { willReadFrequently: true });
+            if (zctx) {
+              zctx.drawImage(bitmap, crop.sx, crop.sy, crop.sw, crop.sh, 0, 0, zoomed.width, zoomed.height);
+              try {
+                bitmap.close();
+              } catch {
+                // ignore
+              }
+              return zoomed;
+            }
+          }
+          return bitmap;
         } catch (e) {
           console.warn('ImageCapture.takePhoto unavailable, falling back to frame grab:', e);
         }
@@ -1190,9 +1229,104 @@ export default function PhotographyScreen() {
     return { canvas: imageDataToCanvas(bestData), count, score: bestScore };
   };
 
+  const renderFilmVariant = async (
+    base: HTMLCanvasElement,
+    cw: number,
+    ch: number,
+    currentLook: FilmLook,
+    simId: FilmSimId,
+    seed: number
+  ): Promise<{
+    variant: BracketVariant;
+    blob: Blob;
+    width: number;
+    height: number;
+    simName: string;
+  } | null> => {
+    const simDef = getFilmSim(simId);
+    const variantLook: FilmLook =
+      simId === currentLook.sim ? currentLook : { ...currentLook, sim: simId };
+    let outCanvas: HTMLCanvasElement | null = null;
+    let outW = cw;
+    let outH = ch;
+
+    if (currentLook.raw) {
+      outCanvas = base;
+    } else {
+      if (currentLook.log) setDevelopDetail('Rendering LOG profile...');
+      let pixels: Uint8ClampedArray | null = null;
+      const src = canvasToImageData(base);
+      if (src) {
+        try {
+          pixels = await computeFilmInWorker(src.data, cw, ch, variantLook, seed);
+        } catch {
+          const fallback =
+            src.data.byteLength > 0 ? src.data : canvasToImageData(base)?.data;
+          if (fallback) {
+            applyFilmLocally(fallback, cw, ch, variantLook, seed);
+            pixels = fallback;
+          }
+        }
+      }
+      if (pixels) {
+        if (currentLook.superRes) {
+          setDevelopDetail('Reconstructing detail ×2...');
+          const hi = await computeSuperRes(pixels, cw, ch);
+          const hiCanvas = document.createElement('canvas');
+          hiCanvas.width = hi.width;
+          hiCanvas.height = hi.height;
+          const hctx = hiCanvas.getContext('2d');
+          if (hctx) {
+            hctx.putImageData(bufferToImageData(hi.data, hi.width, hi.height), 0, 0);
+            outCanvas = hiCanvas;
+            outW = hi.width;
+            outH = hi.height;
+          }
+        }
+        if (!outCanvas) {
+          const canvas = document.createElement('canvas');
+          canvas.width = cw;
+          canvas.height = ch;
+          const ctx = canvas.getContext('2d');
+          if (ctx) {
+            ctx.putImageData(bufferToImageData(pixels, cw, ch), 0, 0);
+            outCanvas = canvas;
+          }
+        }
+      }
+    }
+    if (!outCanvas) return null;
+
+    const blob = await new Promise<Blob | null>((resolve) =>
+      currentLook.raw
+        ? outCanvas!.toBlob(resolve, 'image/png')
+        : outCanvas!.toBlob(resolve, 'image/jpeg', 0.97)
+    );
+    if (!blob) return null;
+
+    const filmName = currentLook.raw
+      ? 'ProRAW'
+      : currentLook.log
+        ? `${simDef.name} LOG`
+        : simDef.name;
+
+    return {
+      variant: {
+        simId: simDef.id,
+        simName: filmName,
+        url: URL.createObjectURL(blob),
+      },
+      blob,
+      width: outW,
+      height: outH,
+      simName: filmName,
+    };
+  };
+
   const doCapture = async () => {
     if (captureInFlightRef.current) return;
     captureInFlightRef.current = true;
+    const renderToken = ++bracketRenderTokenRef.current;
 
     setShutterFlashing(true);
     setTimeout(() => setShutterFlashing(false), 120);
@@ -1353,91 +1487,34 @@ export default function PhotographyScreen() {
         : [currentLook.sim];
       const groupId = bracketActive ? `bg_${Date.now().toString(36)}` : undefined;
 
-      const variants: BracketVariant[] = [];
-      const librarySaves: Array<() => Promise<PhotoMeta>> = [];
-      setDevelopDetail(currentLook.raw ? 'Saving ProRAW...' : 'Rendering film look...');
-      for (const simId of simsToRender) {
-        const simDef = getFilmSim(simId);
-        const canvas = document.createElement('canvas');
-        canvas.width = cw;
-        canvas.height = ch;
-        const ctx = canvas.getContext('2d', { willReadFrequently: true });
-        if (!ctx) continue;
-        ctx.drawImage(base, 0, 0);
-        const variantLook: FilmLook =
-          simId === currentLook.sim ? currentLook : { ...currentLook, sim: simId };
-        const seed = ((Date.now() + variants.length * 7919) & 0xffff) || 1;
-        if (!currentLook.raw) {
-          if (currentLook.log) setDevelopDetail('Rendering LOG profile...');
-          try {
-            const src = ctx.getImageData(0, 0, cw, ch);
-            const outData = await computeFilmInWorker(src.data, cw, ch, variantLook, seed);
-            ctx.putImageData(bufferToImageData(outData, cw, ch), 0, 0);
-          } catch {
-            const src = ctx.getImageData(0, 0, cw, ch);
-            applyFilmLocally(src.data, cw, ch, variantLook, seed);
-            ctx.putImageData(src, 0, 0);
-          }
-        }
-
-        let outCanvas: HTMLCanvasElement = canvas;
-        let outW = cw;
-        let outH = ch;
-        if (currentLook.superRes && !currentLook.raw) {
-          setDevelopDetail('Reconstructing detail ×2...');
-          const src = ctx.getImageData(0, 0, cw, ch);
-          const hi = await computeSuperRes(src.data, cw, ch);
-          const hiCanvas = document.createElement('canvas');
-          hiCanvas.width = hi.width;
-          hiCanvas.height = hi.height;
-          const hctx = hiCanvas.getContext('2d');
-          if (hctx) {
-            hctx.putImageData(bufferToImageData(hi.data, hi.width, hi.height), 0, 0);
-            outCanvas = hiCanvas;
-            outW = hi.width;
-            outH = hi.height;
-          }
-        }
-
-        const blob = await new Promise<Blob | null>((resolve) =>
-          currentLook.raw
-            ? outCanvas.toBlob(resolve, 'image/png')
-            : outCanvas.toBlob(resolve, 'image/jpeg', 0.94)
-        );
-        if (!blob) continue;
-
-        const filmName = currentLook.raw
-          ? 'ProRAW'
-          : currentLook.log
-            ? `${simDef.name} LOG`
-            : simDef.name;
-
-        librarySaves.push(() =>
-          addPhoto({
-            blob,
-            width: outW,
-            height: outH,
-            filmSim: simDef.id,
-            filmName,
-            aspect: currentLook.aspect,
-            source: 'camera',
-            rollId,
-            rollFrame,
-            bracketGroupId: groupId,
-          })
-        );
-
-        variants.push({
-          simId: simDef.id,
-          simName: filmName,
-          url: URL.createObjectURL(blob),
+      const buildLibrarySave = (rendered: {
+        variant: BracketVariant;
+        blob: Blob;
+        width: number;
+        height: number;
+      }) => () =>
+        addPhoto({
+          blob: rendered.blob,
+          width: rendered.width,
+          height: rendered.height,
+          filmSim: rendered.variant.simId,
+          filmName: rendered.variant.simName,
+          aspect: currentLook.aspect,
+          source: 'camera',
+          rollId,
+          rollFrame,
+          bracketGroupId: groupId,
         });
-      }
 
-      if (!variants.length) {
+      setDevelopDetail(currentLook.raw ? 'Saving ProRAW...' : 'Rendering film look...');
+      const firstSeed = (Date.now() & 0xffff) || 1;
+      const first = await renderFilmVariant(base, cw, ch, currentLook, simsToRender[0], firstSeed);
+      if (!first) {
         toast('Capture failed', 'error');
         return;
       }
+      const variants: BracketVariant[] = [first.variant];
+      const librarySaves: Array<() => Promise<PhotoMeta>> = [buildLibrarySave(first)];
 
       const totalMs = performance.now() - startedAt;
       const frames =
@@ -1466,13 +1543,14 @@ export default function PhotographyScreen() {
       });
 
       bracketVariants.forEach((v) => URL.revokeObjectURL(v.url));
+      bracketVariantsRef.current = variants;
       setBracketVariants(variants);
       setActiveVariantIdx(0);
       setCapturedImageSrc(variants[0].url);
       setIsLiveCamera(false);
       setCameraMode('RECOMPOSE');
 
-      // Library persistence and the compare original preview run after the review UI is shown.
+      // Library persistence, extra bracket renders and compare preview run after the review UI is shown.
       if (librarySaves.length) {
         void Promise.all(
           librarySaves.map((save) =>
@@ -1482,6 +1560,44 @@ export default function PhotographyScreen() {
             })
           )
         );
+      }
+      if (simsToRender.length > 1) {
+        void (async () => {
+          for (let i = 1; i < simsToRender.length; i++) {
+            if (bracketRenderTokenRef.current !== renderToken) return;
+            const simId = simsToRender[i];
+            const seed = ((Date.now() + i * 7919) & 0xffff) || 1;
+            let rendered: Awaited<ReturnType<typeof renderFilmVariant>> = null;
+            try {
+              rendered = await renderFilmVariant(base, cw, ch, currentLook, simId, seed);
+            } catch (e) {
+              console.warn('Bracket variant failed:', e);
+              continue;
+            }
+            if (!rendered) continue;
+            if (bracketRenderTokenRef.current !== renderToken) {
+              URL.revokeObjectURL(rendered.variant.url);
+              return;
+            }
+            const nextVariants = [...bracketVariantsRef.current, rendered.variant];
+            bracketVariantsRef.current = nextVariants;
+            setBracketVariants(nextVariants);
+            void addPhoto({
+              blob: rendered.blob,
+              width: rendered.width,
+              height: rendered.height,
+              filmSim: rendered.variant.simId,
+              filmName: rendered.variant.simName,
+              aspect: currentLook.aspect,
+              source: 'camera',
+              rollId,
+              rollFrame,
+              bracketGroupId: groupId,
+            }).catch((e) => {
+              console.warn('Failed to save bracket variant:', e);
+            });
+          }
+        })();
       }
       const compareToken = ++compareBuildTokenRef.current;
       comparingRef.current = false;
@@ -1534,8 +1650,8 @@ export default function PhotographyScreen() {
       if (currentLook.superRes && !currentLook.raw) prefixParts.push('Super Res ×2');
       const prefix = prefixParts.length ? `${prefixParts.join(' · ')} · ` : '';
       toast(
-        variants.length > 1
-          ? `${prefix}Bracketed ${variants.length} film looks · saved to Photos`
+        simsToRender.length > 1
+          ? `${prefix}Bracketed ${simsToRender.length} film looks · saved to Photos`
           : `${prefix}${currentLook.raw ? 'ProRAW' : sim.name} · saved to Photos`,
         'success'
       );
@@ -1582,6 +1698,7 @@ export default function PhotographyScreen() {
 
   const handleRetake = () => {
     compareBuildTokenRef.current++;
+    bracketRenderTokenRef.current++;
     bracketVariantsRef.current.forEach((v) => URL.revokeObjectURL(v.url));
     if (compareOriginalUrlRef.current) {
       URL.revokeObjectURL(compareOriginalUrlRef.current);
@@ -1611,6 +1728,7 @@ export default function PhotographyScreen() {
     setCaptureStats(null);
     sourceImageRef.current = null;
     sourceCanvasRef.current = null;
+    bracketVariantsRef.current = [];
     setBracketVariants([]);
     setActiveVariantIdx(0);
     setCapturedImageSrc(null);
@@ -1812,7 +1930,15 @@ export default function PhotographyScreen() {
     const y = e.clientY - rect.top;
     if (x < 0 || y < 0 || x > rect.width || y > rect.height) return;
     setFocusPoint({ x, y });
-    setTimeout(() => setFocusPoint(null), 1800);
+    const track = streamRef.current?.getVideoTracks()[0] ?? null;
+    if (track) {
+      void applyTapFocus(track, x / Math.max(1, rect.width), y / Math.max(1, rect.height));
+    }
+    if (focusTimerRef.current) clearTimeout(focusTimerRef.current);
+    focusTimerRef.current = setTimeout(() => {
+      setFocusPoint(null);
+      focusTimerRef.current = null;
+    }, 1800);
   };
 
   // Import from native 48MP camera or gallery (saved into Photos library)
@@ -1820,6 +1946,7 @@ export default function PhotographyScreen() {
     const file = e.target.files?.[0];
     e.target.value = '';
     if (!file) return;
+    bracketRenderTokenRef.current++;
     const url = URL.createObjectURL(file);
     if (importedUrlRef.current) URL.revokeObjectURL(importedUrlRef.current);
     importedUrlRef.current = url;
@@ -1840,6 +1967,7 @@ export default function PhotographyScreen() {
     preserveSourceSwapRef.current = false;
     setRelightActive(false);
     setStudioOpen(false);
+    bracketVariantsRef.current = [];
     setBracketVariants([]);
     setActiveVariantIdx(0);
     setIsLiveCamera(false);
@@ -2896,7 +3024,7 @@ export default function PhotographyScreen() {
           {/* Bottom control panel */}
           <section className="z-30 shrink-0 bg-[#101013] rounded-t-[26px] px-3.5 pt-3 pb-[max(env(safe-area-inset-bottom),18px)] flex flex-col gap-2.5">
             {/* Film bracket variants */}
-            {!isLiveCamera && bracketVariants.length > 1 && (
+            {!isLiveCamera && bracketVariants.length > 0 && look.bracket && !look.raw && (
               <div className="flex items-center gap-2 overflow-x-auto scrollbar-hide py-0.5">
                 {bracketVariants.map((variant, idx) => {
                   const isSel = activeVariantIdx === idx;

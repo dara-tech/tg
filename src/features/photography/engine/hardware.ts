@@ -231,3 +231,50 @@ export async function applyFocusDistance(
     return false;
   }
 }
+
+/** Triggers a focus/exposure point pulse where the sensor exposes focus or metering points. */
+export async function applyTapFocus(
+  track: MediaStreamTrack | null,
+  x: number,
+  y: number
+): Promise<boolean> {
+  if (!track || typeof (track as any).applyConstraints !== 'function') return false;
+  const caps = readHwCapabilities(track);
+  const nx = Math.max(0, Math.min(1, x));
+  const ny = Math.max(0, Math.min(1, y));
+  let applied = false;
+  const point = [{ x: nx, y: ny }];
+  if (caps.focusMode) {
+    try {
+      await (track as any).applyConstraints({
+        advanced: [{ focusMode: 'single-shot', pointsOfInterest: point }],
+      });
+      applied = true;
+    } catch {
+      try {
+        await (track as any).applyConstraints({ advanced: [{ focusMode: 'single-shot' }] });
+        applied = true;
+      } catch {
+        // single-shot focus not accepted
+      }
+    }
+  }
+  if (!applied) {
+    try {
+      await (track as any).applyConstraints({
+        advanced: [{ pointsOfInterest: point }],
+      });
+      applied = true;
+    } catch {
+      // metering points not exposed
+    }
+  }
+  if (applied && caps.focusMode) {
+    setTimeout(() => {
+      (track as any)
+        .applyConstraints({ advanced: [{ focusMode: 'continuous' }] })
+        .catch(() => {});
+    }, 1400);
+  }
+  return applied;
+}

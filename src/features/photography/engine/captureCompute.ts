@@ -1,5 +1,11 @@
 import { fuseExposureBuffers, stackNightBuffers } from './computational';
-import { applyFilmToImageData, compileFilm, type FilmLook } from './films';
+import {
+  applyDetailSharpen,
+  applyFilmToImageData,
+  compileFilm,
+  detailSharpenAmount,
+  type FilmLook,
+} from './films';
 import {
   focusStackBuffers,
   longExposeBuffers,
@@ -146,6 +152,7 @@ export function applyFilmLocally(
   seed: number
 ): Uint8ClampedArray {
   applyFilmToImageData(data, width, height, compileFilm(look), seed);
+  applyDetailSharpen(data, width, height, detailSharpenAmount(look));
   return data;
 }
 

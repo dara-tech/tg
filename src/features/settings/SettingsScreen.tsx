@@ -27,6 +27,7 @@ import {
   Bot,
   Volume2,
   Flame,
+  Heart,
   ShieldAlert,
   RotateCcw,
   Download,
@@ -42,6 +43,7 @@ import {
   getRetentionDays,
   getRetentionHours,
   useRetentionStore,
+  type ReleaseEvent,
 } from '@/store/retention.store';
 import { StreakRoadmap } from '@/features/habits/StreakRoadmap';
 import { toDateKey } from '@/store/habitSaving.store';
@@ -71,6 +73,19 @@ type PanelId = 'notifications' | 'apps' | 'privacy' | 'storage' | 'appearance' |
 
 const LANGUAGES = ['English', 'ភាសាខ្មែរ', '日本語', '한국어', '中文'];
 
+const STREAK_TRIGGERS = ['Urge', 'Stress', 'Late night', 'Alone'];
+
+function formatReleaseWhen(at: number): string {
+  const d = new Date(at);
+  const now = new Date();
+  const a = new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
+  const b = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
+  const days = Math.max(0, Math.round((b - a) / 86400000));
+  if (days === 0) return 'Today';
+  if (days === 1) return 'Yesterday';
+  return `${days} days ago`;
+}
+
 function Toggle({ checked, onChange }: { checked: boolean; onChange: (v: boolean) => void }) {
   return (
     <button
@@ -92,6 +107,8 @@ export default function SettingsScreen() {
   const themeCardRef = useRef<HTMLDivElement | null>(null);
   const [settingsQuery, setSettingsQuery] = useState('');
   const [sosOpen, setSosOpen] = useState(false);
+  const [streakAction, setStreakAction] = useState<'intimacy' | 'relapse' | null>(null);
+  const [streakTrigger, setStreakTrigger] = useState<string | null>(null);
   const [backingUp, setBackingUp] = useState(false);
   const disabledApps = useAppManagerStore((s) => s.disabledApps);
   const customIcons = useAppManagerStore((s) => s.customIcons);
@@ -104,9 +121,15 @@ export default function SettingsScreen() {
 
   const retentionStart = useRetentionStore((s) => s.startDate);
   const retentionCheckIns = useRetentionStore((s) => s.checkIns);
+  const retentionRelapses = useRetentionStore((s) => s.relapses);
+  const retentionBestStreak = useRetentionStore((s) => s.bestStreakDays);
+  const retentionReleaseEvents = useRetentionStore((s) => s.releaseEvents);
+  const retentionHardMode = useRetentionStore((s) => s.hardMode);
   const startRetention = useRetentionStore((s) => s.startStreak);
   const checkInRetention = useRetentionStore((s) => s.checkInToday);
   const resetRetention = useRetentionStore((s) => s.resetStreak);
+  const logIntimacyRetention = useRetentionStore((s) => s.logIntimacy);
+  const setRetentionHardMode = useRetentionStore((s) => s.setHardMode);
 
   useEffect(() => {
     if (!retentionStart) return;
@@ -122,6 +145,44 @@ export default function SettingsScreen() {
   const retentionSecs = diffSec % 60;
   const nextMilestone = getNextMilestone(retentionDays);
   const checkedInToday = retentionCheckIns.includes(todayKey);
+  const bestRetentionDays = Math.max(retentionBestStreak, retentionDays);
+  const hardModeResetsIntimacy = retentionHardMode && !!retentionStart;
+  const releaseHistory: ReleaseEvent[] =
+    retentionReleaseEvents && retentionReleaseEvents.length > 0
+      ? retentionReleaseEvents
+      : (retentionRelapses ?? []).map((r, i) => ({
+          id: `legacy-${i}`,
+          type: 'relapse' as const,
+          date: r.date,
+          at: new Date(`${r.date}T12:00:00`).getTime(),
+          day: 0,
+          brokeStreak: true,
+          trigger: r.trigger,
+        }));
+  const lastReleaseLabel = releaseHistory.length > 0 ? formatReleaseWhen(releaseHistory[0].at) : null;
+
+  const openIntimacyConfirm = () => {
+    setStreakTrigger(null);
+    setStreakAction('intimacy');
+  };
+  const openRelapseConfirm = () => {
+    setStreakTrigger(null);
+    setStreakAction('relapse');
+  };
+  const confirmIntimacyLog = () => {
+    logIntimacyRetention();
+    setStreakAction(null);
+    toast(
+      hardModeResetsIntimacy ? 'Intimacy logged · streak reset (hard mode)' : 'Intimacy logged · streak kept',
+      hardModeResetsIntimacy ? 'info' : 'success'
+    );
+  };
+  const confirmRelapseReset = () => {
+    resetRetention(streakTrigger || undefined);
+    setStreakAction(null);
+    setStreakTrigger(null);
+    toast('Streak reset. Keep going—every day counts.', 'info');
+  };
 
   useEffect(() => {
     if (!breathActive) return;
@@ -1840,12 +1901,16 @@ export default function SettingsScreen() {
       {/* Discipline Streak BottomSheet */}
       <BottomSheet
         open={panel === 'streak'}
-        onClose={() => setPanel(null)}
+        onClose={() => {
+          setStreakAction(null);
+          setStreakTrigger(null);
+          setPanel(null);
+        }}
         title="Discipline streak"
         maxWidth="sm:max-w-md"
       >
         <div className="p-5 space-y-3">
-          <StreakRoadmap bestStreak={retentionDays} totalHours={Math.floor(diffSec / 3600)} />
+          <StreakRoadmap bestStreak={bestRetentionDays} totalHours={Math.floor(diffSec / 3600)} />
 
           <div className="bg-tg-bg-secondary border border-tg-border/20  rounded-2xl p-4 space-y-3">
             <div className="flex items-center justify-between gap-2">
@@ -1862,6 +1927,17 @@ export default function SettingsScreen() {
                   ) : (
                     <p className="text-tg-text text-sm font-bold">00d : 00h : 00m : 00s</p>
                   )}
+                  <p className="mt-0.5 truncate text-[10.5px] font-medium text-tg-text-hint">
+                    Best <span className="font-semibold text-tg-text-secondary">{bestRetentionDays}d</span>
+                    {' · '}
+                    {lastReleaseLabel ? (
+                      <>
+                        Last release <span className="font-semibold text-tg-text-secondary">{lastReleaseLabel}</span>
+                      </>
+                    ) : (
+                      'No releases yet'
+                    )}
+                  </p>
                 </div>
               </div>
 
@@ -1922,6 +1998,122 @@ export default function SettingsScreen() {
             </div>
           </div>
 
+          <div>
+            <div className="flex items-baseline justify-between px-0.5 pb-1.5">
+              <span className="text-[10px] font-bold uppercase tracking-[0.14em] text-tg-text-secondary">
+                Log a release
+              </span>
+              <span className="text-[10px] font-medium text-tg-text-hint">
+                {retentionHardMode ? 'Hard mode · all releases reset' : 'Only relapse resets'}
+              </span>
+            </div>
+            <div className="grid grid-cols-2 gap-2">
+              <button
+                type="button"
+                onClick={openIntimacyConfirm}
+                className="flex items-center gap-2.5 rounded-2xl p-2.5 text-left bg-tg-blue/10 border border-tg-blue/25 active:scale-[0.98] transition-transform"
+              >
+                <span className="w-8 h-8 rounded-full bg-tg-blue/15 text-tg-blue flex items-center justify-center shrink-0">
+                  <Heart className="w-4 h-4" />
+                </span>
+                <span className="min-w-0">
+                  <span className="block text-[12.5px] font-bold leading-tight text-tg-text">Intimacy</span>
+                  <span className="mt-0.5 block truncate text-[9.5px] font-medium text-tg-text-secondary">
+                    {retentionHardMode ? 'Hard mode · resets' : 'Partner · keeps streak'}
+                  </span>
+                </span>
+              </button>
+              <button
+                type="button"
+                onClick={openRelapseConfirm}
+                className="flex items-center gap-2.5 rounded-2xl p-2.5 text-left bg-rose-500/10 border border-rose-500/20 active:scale-[0.98] transition-transform"
+              >
+                <span className="w-8 h-8 rounded-full bg-rose-500/15 text-rose-500 flex items-center justify-center shrink-0">
+                  <RotateCcw className="w-4 h-4" />
+                </span>
+                <span className="min-w-0">
+                  <span className="block text-[12.5px] font-bold leading-tight text-tg-text">Relapse</span>
+                  <span className="mt-0.5 block truncate text-[9.5px] font-medium text-tg-text-secondary">
+                    Resets to Day 0
+                  </span>
+                </span>
+              </button>
+            </div>
+          </div>
+
+          <div>
+            <div className="flex items-baseline justify-between px-0.5 pb-1.5">
+              <span className="text-[10px] font-bold uppercase tracking-[0.14em] text-tg-text-secondary">Recent</span>
+              <span className="text-[10px] font-medium text-tg-text-hint">
+                {releaseHistory.length} event{releaseHistory.length === 1 ? '' : 's'}
+              </span>
+            </div>
+            {releaseHistory.length === 0 ? (
+              <div className="rounded-2xl bg-tg-surface px-3 py-3 text-center text-[11px] font-medium text-tg-text-hint">
+                No releases logged yet
+              </div>
+            ) : (
+              <div className="overflow-hidden rounded-2xl bg-tg-surface">
+                {releaseHistory.slice(0, 3).map((ev, idx) => {
+                  const isIntimacy = ev.type === 'intimacy';
+                  const note = ev.brokeStreak
+                    ? ev.day > 0
+                      ? `${ev.day}d lost`
+                      : 'reset'
+                    : ev.day > 0
+                      ? `kept ${ev.day}d`
+                      : 'kept';
+                  return (
+                    <div
+                      key={ev.id}
+                      className={`flex items-center gap-2.5 px-3 py-2.5 ${idx > 0 ? 'border-t border-tg-text-secondary/15' : ''}`}
+                    >
+                      <span
+                        className={`w-7 h-7 rounded-full flex items-center justify-center shrink-0 ${
+                          isIntimacy ? 'bg-tg-blue/15 text-tg-blue' : 'bg-rose-500/15 text-rose-500'
+                        }`}
+                      >
+                        {isIntimacy ? <Heart className="w-3.5 h-3.5" /> : <RotateCcw className="w-3.5 h-3.5" />}
+                      </span>
+                      <span className="min-w-0 flex-1 truncate text-xs font-semibold text-tg-text">
+                        {isIntimacy ? 'Intimacy with partner' : 'Relapse'}
+                      </span>
+                      <span className="shrink-0 whitespace-nowrap text-[10px] font-medium text-tg-text-secondary">
+                        {formatReleaseWhen(ev.at)} ·{' '}
+                        <b className={ev.brokeStreak ? 'font-bold text-rose-500' : 'font-bold text-tg-blue'}>{note}</b>
+                      </span>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+
+          <div className="flex items-center justify-between gap-2.5 rounded-2xl bg-tg-bg-secondary border border-tg-border/20 px-3 py-2.5">
+            <div className="min-w-0">
+              <div className="text-[12.5px] font-semibold text-tg-text">Hard mode</div>
+              <div className="mt-0.5 text-[10px] font-medium text-tg-text-secondary">
+                Partner intimacy resets too
+              </div>
+            </div>
+            <button
+              type="button"
+              role="switch"
+              aria-checked={retentionHardMode}
+              aria-label="Hard mode"
+              onClick={() => setRetentionHardMode(!retentionHardMode)}
+              className={`relative h-6 w-10 shrink-0 rounded-full transition-colors ${
+                retentionHardMode ? 'bg-tg-blue' : 'bg-tg-border'
+              }`}
+            >
+              <span
+                className={`absolute left-0.5 top-0.5 h-5 w-5 rounded-full bg-white transition-transform ${
+                  retentionHardMode ? 'translate-x-4' : 'translate-x-0'
+                }`}
+              />
+            </button>
+          </div>
+
           <button
             type="button"
             onClick={() => setPanel(null)}
@@ -1929,6 +2121,132 @@ export default function SettingsScreen() {
           >
             Done
           </button>
+        </div>
+      </BottomSheet>
+
+      {/* Confirm Intimacy BottomSheet */}
+      <BottomSheet
+        open={streakAction === 'intimacy'}
+        onClose={() => setStreakAction(null)}
+        showCloseButton={false}
+        maxWidth="sm:max-w-md"
+      >
+        <div className="space-y-4 p-5 pb-7">
+          <div className="flex flex-col items-center gap-1.5 px-2 text-center">
+            <div className="mb-1 flex h-[52px] w-[52px] items-center justify-center rounded-full bg-tg-blue/15 text-tg-blue">
+              <Heart className="h-6 w-6" />
+            </div>
+            <h3 className="text-[17px] font-bold tracking-tight text-tg-text">Log intimacy with partner?</h3>
+            <p className="max-w-[295px] text-[12.5px] leading-relaxed text-tg-text-secondary">
+              {hardModeResetsIntimacy
+                ? 'Hard mode is on, so intimacy with a partner resets your discipline streak to Day 0.'
+                : 'Sex with a partner keeps your discipline streak running. Only a relapse resets it.'}
+            </p>
+          </div>
+          <div
+            className={`flex items-center justify-between gap-2.5 rounded-2xl border px-3 py-2.5 ${
+              hardModeResetsIntimacy ? 'border-rose-500/25 bg-tg-bg' : 'border-tg-blue/25 bg-tg-bg'
+            }`}
+          >
+            <span className="text-[11px] font-medium text-tg-text-secondary">Streak after logging</span>
+            <span
+              className={`flex items-center gap-1 text-xs font-bold ${
+                hardModeResetsIntimacy ? 'text-rose-500' : 'text-tg-blue'
+              }`}
+            >
+              {hardModeResetsIntimacy ? (
+                <RotateCcw className="h-3.5 w-3.5" />
+              ) : (
+                <Check className="h-3.5 w-3.5" />
+              )}
+              {hardModeResetsIntimacy ? '0 days · reset' : `${retentionDays} days · kept`}
+            </span>
+          </div>
+          <div className="space-y-1">
+            <button
+              type="button"
+              onClick={confirmIntimacyLog}
+              className={`h-[46px] w-full rounded-2xl text-[13.5px] font-bold text-white transition-transform active:scale-[0.99] ${
+                hardModeResetsIntimacy ? 'bg-[#FF453A]' : 'bg-tg-blue'
+              }`}
+            >
+              {hardModeResetsIntimacy ? 'Log & reset streak' : 'Keep streak & log'}
+            </button>
+            <button
+              type="button"
+              onClick={() => setStreakAction(null)}
+              className="h-10 w-full text-[12.5px] font-semibold text-tg-text-secondary transition-opacity active:opacity-60"
+            >
+              Cancel
+            </button>
+          </div>
+        </div>
+      </BottomSheet>
+
+      {/* Confirm Relapse BottomSheet */}
+      <BottomSheet
+        open={streakAction === 'relapse'}
+        onClose={() => {
+          setStreakAction(null);
+          setStreakTrigger(null);
+        }}
+        showCloseButton={false}
+        maxWidth="sm:max-w-md"
+      >
+        <div className="space-y-3.5 p-5 pb-7">
+          <div className="flex flex-col items-center gap-1.5 px-2 text-center">
+            <div className="mb-1 flex h-[52px] w-[52px] items-center justify-center rounded-full bg-rose-500/15 text-rose-500">
+              <RotateCcw className="h-6 w-6" />
+            </div>
+            <h3 className="text-[17px] font-bold tracking-tight text-tg-text">Reset streak to Day 0?</h3>
+            <p className="max-w-[295px] text-[12.5px] leading-relaxed text-tg-text-secondary">
+              {retentionStart
+                ? `This ends your ${retentionDays}-day discipline streak. Your best of ${bestRetentionDays} ${
+                    bestRetentionDays === 1 ? 'day is' : 'days are'
+                  } saved, and today is logged as a relapse.`
+                : 'Your streak will start fresh at Day 0, and today is logged as a relapse.'}
+            </p>
+          </div>
+          <div>
+            <p className="mb-1.5 px-0.5 text-[10.5px] font-semibold text-tg-text-secondary">
+              What happened? (optional)
+            </p>
+            <div className="flex flex-wrap gap-1.5">
+              {STREAK_TRIGGERS.map((t) => (
+                <button
+                  key={t}
+                  type="button"
+                  onClick={() => setStreakTrigger((v) => (v === t ? null : t))}
+                  className={`h-[30px] rounded-full border px-3 text-[11.5px] font-semibold transition-colors ${
+                    streakTrigger === t
+                      ? 'border-transparent bg-rose-500/15 text-rose-500'
+                      : 'border-tg-border/40 text-tg-text-secondary'
+                  }`}
+                >
+                  {t}
+                </button>
+              ))}
+            </div>
+          </div>
+          <div className="space-y-1">
+            <button
+              type="button"
+              onClick={confirmRelapseReset}
+              className="h-[46px] w-full rounded-2xl bg-[#FF453A] text-[13.5px] font-bold text-white transition-transform active:scale-[0.99]"
+            >
+              Reset to Day 0
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setStreakAction(null);
+                setStreakTrigger(null);
+              }}
+              className="h-10 w-full text-[12.5px] font-semibold text-tg-text-secondary transition-opacity active:opacity-60"
+            >
+              Cancel
+            </button>
+          </div>
         </div>
       </BottomSheet>
 

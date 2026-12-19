@@ -7,15 +7,33 @@ export interface RelapseLog {
   trigger?: string;
 }
 
+export type ReleaseEventType = 'intimacy' | 'relapse';
+
+export interface ReleaseEvent {
+  id: string;
+  type: ReleaseEventType;
+  date: string; // YYYY-MM-DD
+  at: number;
+  day: number; // streak length at the time of logging
+  brokeStreak: boolean;
+  trigger?: string;
+}
+
 interface RetentionState {
   startDate: number | null;
   bestStreakDays: number;
   checkIns: string[]; // YYYY-MM-DD
   relapses: RelapseLog[];
+  releaseEvents: ReleaseEvent[];
+  hardMode: boolean;
   startStreak: () => void;
   checkInToday: () => void;
   resetStreak: (trigger?: string) => void;
+  logIntimacy: () => void;
+  setHardMode: (on: boolean) => void;
 }
+
+const MAX_RELEASE_EVENTS = 50;
 
 export function getRetentionDays(startDate: number | null): number {
   if (!startDate) return 0;
@@ -45,6 +63,8 @@ export const useRetentionStore = create<RetentionState>()(
       bestStreakDays: 0,
       checkIns: [],
       relapses: [],
+      releaseEvents: [],
+      hardMode: false,
       startStreak: () => {
         const todayKey = toDateKey(new Date());
         set((s) => ({
@@ -65,13 +85,44 @@ export const useRetentionStore = create<RetentionState>()(
       resetStreak: (trigger) => {
         const { startDate, bestStreakDays } = get();
         const currentDays = getRetentionDays(startDate);
-        const todayKey = toDateKey(new Date());
+        const now = Date.now();
+        const todayKey = toDateKey(new Date(now));
+        const event: ReleaseEvent = {
+          id: `rel-${now}-${Math.random().toString(36).slice(2, 6)}`,
+          type: 'relapse',
+          date: todayKey,
+          at: now,
+          day: currentDays,
+          brokeStreak: true,
+          trigger,
+        };
         set((s) => ({
-          startDate: Date.now(),
+          startDate: now,
           bestStreakDays: Math.max(bestStreakDays, currentDays),
           relapses: [{ date: todayKey, trigger }, ...s.relapses.slice(0, 29)],
+          releaseEvents: [event, ...s.releaseEvents].slice(0, MAX_RELEASE_EVENTS),
         }));
       },
+      logIntimacy: () => {
+        const { startDate, bestStreakDays, hardMode } = get();
+        const currentDays = getRetentionDays(startDate);
+        const now = Date.now();
+        const breaks = hardMode && !!startDate;
+        const event: ReleaseEvent = {
+          id: `rel-${now}-${Math.random().toString(36).slice(2, 6)}`,
+          type: 'intimacy',
+          date: toDateKey(new Date(now)),
+          at: now,
+          day: currentDays,
+          brokeStreak: breaks,
+        };
+        set((s) => ({
+          startDate: breaks ? now : s.startDate,
+          bestStreakDays: Math.max(bestStreakDays, currentDays),
+          releaseEvents: [event, ...s.releaseEvents].slice(0, MAX_RELEASE_EVENTS),
+        }));
+      },
+      setHardMode: (on) => set({ hardMode: on }),
     }),
     {
       name: 'tg-retention',

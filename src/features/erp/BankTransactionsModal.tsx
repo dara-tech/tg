@@ -47,44 +47,117 @@ const STORAGE_KEY = 'tg_bank_transactions_v1';
 const SYNC_CONFIG_KEY = 'tg_calendar_sync_config_v2';
 
 export const KHMER_MONTH_INDEX_MAP: Record<string, number> = {
-  'មករា': 0, 'កុម្ភៈ': 1, 'មីនា': 2, 'មេសា': 3, 'ឧសភា': 4, 'មិថុនា': 5,
+  'មករា': 0, 'កុម្ភៈ': 1, 'កុម្ភះ': 1, 'មីនា': 2, 'មិនា': 2, 'មេសា': 3, 'ឧសភា': 4, 'មិថុនា': 5,
   'កក្កដា': 6, 'សីហា': 7, 'កញ្ញា': 8, 'តុលា': 9, 'វិច្ឆិកា': 10, 'ធ្នូ': 11,
 };
 
-export function parseKhmerDate(str: string): string {
-  if (!str) return format(new Date(), 'yyyy-MM-dd');
-  const clean = String(str).trim();
+const EN_MONTH_INDEX_MAP: Record<string, number> = {
+  jan: 0, january: 0, feb: 1, february: 1, mar: 2, march: 2, apr: 3, april: 3, may: 4,
+  jun: 5, june: 5, jul: 6, july: 6, aug: 7, august: 7, sep: 8, sept: 8, september: 8,
+  oct: 9, october: 9, nov: 10, november: 10, dec: 11, december: 11,
+};
 
-  // Handle Excel serial date numbers (e.g. 46360)
+const KHMER_DIGITS = '០១២៣៤៥៦៧៨៩';
+
+function normalizeDigits(input: string): string {
+  return input.replace(/[០-៩]/g, (ch) => String(KHMER_DIGITS.indexOf(ch)));
+}
+
+function toIsoYmd(year: unknown, month: unknown, day: unknown): string | null {
+  const y = Number(year);
+  const m = Number(month);
+  const d = Number(day);
+  if (!Number.isInteger(y) || !Number.isInteger(m) || !Number.isInteger(d)) return null;
+  if (y < 1900 || y > 2200 || m < 1 || m > 12 || d < 1 || d > 31) return null;
+  return `${y}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+}
+
+function parseDateValue(value: unknown): string | null {
+  if (value instanceof Date) {
+    if (isNaN(value.getTime())) return null;
+    return toIsoYmd(value.getFullYear(), value.getMonth() + 1, value.getDate());
+  }
+  if (typeof value === 'number') {
+    if (value >= 20000 && value <= 80000) {
+      const serial = XLSX.SSF.parse_date_code(value);
+      if (serial && serial.y && serial.m && serial.d) return toIsoYmd(serial.y, serial.m, serial.d);
+    }
+    return null;
+  }
+  const clean = normalizeDigits(String(value ?? '').trim());
+  if (!clean) return null;
+
+  // Handle Excel serial date numbers (e.g. 46360 or 46360.5)
   if (/^\d{5}(\.\d+)?$/.test(clean)) {
     const serial = parseFloat(clean);
     const parsed = XLSX.SSF.parse_date_code(serial);
     if (parsed && parsed.y && parsed.m && parsed.d) {
-      return `${parsed.y}-${String(parsed.m).padStart(2, '0')}-${String(parsed.d).padStart(2, '0')}`;
+      return toIsoYmd(parsed.y, parsed.m, parsed.d);
     }
   }
 
   const parts = clean.split(/\s+/);
-  if (parts.length >= 3 && KHMER_MONTH_INDEX_MAP[parts[1]] !== undefined) {
-    const day = parts[0].padStart(2, '0');
-    const month = String(KHMER_MONTH_INDEX_MAP[parts[1]] + 1).padStart(2, '0');
-    const year = parts[2].slice(0, 4);
-    return `${year}-${month}-${day}`;
+
+  // Khmer date: "01 កុម្ភៈ 2026" (optionally followed by a time)
+  if (parts.length >= 3) {
+    const monthKey = parts[1].replace(/^ខែ/, '');
+    if (KHMER_MONTH_INDEX_MAP[monthKey] !== undefined) {
+      const year = parts[2].slice(0, 4);
+      return toIsoYmd(year, KHMER_MONTH_INDEX_MAP[monthKey] + 1, parts[0].replace(/[^\d]/g, ''));
+    }
+  }
+
+  // English month names: "01-Dec-2026", "Dec 01, 2026", "01 Dec 26"
+  const tokens = clean.replace(/[.,]/g, ' ').split(/[\s\-/]+/).filter(Boolean);
+  if (tokens.length >= 3) {
+    const monthTokenIdx = tokens.findIndex((t) => EN_MONTH_INDEX_MAP[t.toLowerCase()] !== undefined);
+    if (monthTokenIdx >= 0) {
+      const month = EN_MONTH_INDEX_MAP[tokens[monthTokenIdx].toLowerCase()] + 1;
+      const nums = tokens
+        .filter((_, i) => i !== monthTokenIdx)
+        .map((t) => t.replace(/[^\d]/g, ''))
+        .filter(Boolean);
+      if (nums.length >= 2) {
+        const [a, b] = nums;
+        const year = a.length === 4 ? a : b.length <= 2 ? `20${b}` : b;
+        const day = a.length === 4 ? b : a;
+        const iso = toIsoYmd(year, month, day);
+        if (iso) return iso;
+      }
+    }
   }
 
   // Strip trailing time component if present (e.g. "04/12/2026 14:05:00")
   const dateOnly = parts[0];
   if (dateOnly.includes('-')) {
     const p = dateOnly.split('-');
-    if (p.length === 3 && p[0].length === 4) return `${p[0]}-${p[1].padStart(2, '0')}-${p[2].padStart(2, '0')}`;
-    if (p.length === 3 && p[2].length === 4) return `${p[2]}-${p[1].padStart(2, '0')}-${p[0].padStart(2, '0')}`;
+    if (p.length === 3 && p[0].length === 4) return toIsoYmd(p[0], p[1], p[2]);
+    if (p.length === 3) return toIsoYmd(p[2].length <= 2 ? `20${p[2]}` : p[2], p[1], p[0]);
   }
   if (dateOnly.includes('/')) {
     const p = dateOnly.split('/');
-    if (p.length === 3 && p[2].length === 4) return `${p[2]}-${p[1].padStart(2, '0')}-${p[0].padStart(2, '0')}`;
-    if (p.length === 3 && p[0].length === 4) return `${p[0]}-${p[1].padStart(2, '0')}-${p[2].padStart(2, '0')}`;
+    if (p.length === 3 && p[0].length === 4) return toIsoYmd(p[0], p[1], p[2]);
+    if (p.length === 3) return toIsoYmd(p[2].length <= 2 ? `20${p[2]}` : p[2], p[1], p[0]);
   }
-  return clean;
+  if (dateOnly.includes('.')) {
+    const p = dateOnly.split('.');
+    if (p.length === 3 && /^\d+$/.test(p[0]) && /^\d+$/.test(p[1]) && /^\d+$/.test(p[2])) {
+      if (p[0].length === 4) return toIsoYmd(p[0], p[1], p[2]);
+      return toIsoYmd(p[2].length <= 2 ? `20${p[2]}` : p[2], p[1], p[0]);
+    }
+  }
+  if (/^\d{8}$/.test(dateOnly)) {
+    return toIsoYmd(dateOnly.slice(0, 4), dateOnly.slice(4, 6), dateOnly.slice(6, 8));
+  }
+  return null;
+}
+
+export function parseKhmerDate(str: string | number | Date): string {
+  if (str === null || str === undefined) return format(new Date(), 'yyyy-MM-dd');
+  if (typeof str === 'string' && !str.trim()) return format(new Date(), 'yyyy-MM-dd');
+  const parsed = parseDateValue(str);
+  if (parsed) return parsed;
+  return typeof str === 'string' ? str.trim() : String(str);
 }
 
 export function parseTransactionNote(rawNote: string) {
@@ -201,15 +274,202 @@ export interface ParsedStatementResult {
   transactions: BankTransaction[];
 }
 
-export function parseBankStatementExcel(arrayBuffer: ArrayBuffer, fileName = ''): ParsedStatementResult {
-  const data = new Uint8Array(arrayBuffer);
-  const workbook = XLSX.read(data, { type: 'array' });
-  const sheetName = workbook.SheetNames[0];
-  if (!sheetName) throw new Error('No worksheets found in Excel file');
-  const worksheet = workbook.Sheets[sheetName];
-  const rows: any[][] = XLSX.utils.sheet_to_json(worksheet, { header: 1, defval: '' });
+type StatementHeaderCategory =
+  | 'date'
+  | 'desc'
+  | 'debit'
+  | 'credit'
+  | 'amount'
+  | 'balance'
+  | 'ref'
+  | 'currency'
+  | 'type'
+  | 'sign';
 
+const STATEMENT_HEADER_KEYWORDS: Record<StatementHeaderCategory, string[]> = {
+  date: ['កាលបរិច្ឆេទ', 'ថ្ងៃទី', 'ថ្ងៃ', 'date', 'txn date', 'trans date', 'transaction date', 'value date', 'posting date', 'booking date'],
+  desc: ['បរិយាយ', 'ការពិពណ៌នា', 'description', 'particulars', 'particular', 'narrative', 'narration', 'transaction details', 'details', 'detail', 'memo', 'remarks', 'remark', 'note'],
+  debit: ['ចំនួនទឹកប្រាក់ចេញ', 'ចេញ', 'ដក', 'ឥណពន្ធ', 'debit', 'debits', 'withdrawal', 'withdrawals', 'withdraw', 'outflow', 'money out', 'paid out', 'expense', 'expenses', 'dr'],
+  credit: ['ចំនួនទឹកប្រាក់ចូល', 'ចូល', 'ដាក់', 'ឥណទាន', 'credit', 'credits', 'deposit', 'deposits', 'inflow', 'money in', 'paid in', 'income', 'cr'],
+  amount: ['ចំនួនទឹកប្រាក់', 'ចំនួន', 'amount', 'transaction amount', 'value'],
+  balance: ['សមតុល្យ', 'balance', 'running balance', 'bal'],
+  ref: ['លេខយោង', 'លេខប្រតិបត្តិការ', 'reference', 'reference no', 'ref no', 'ref.', 'ref', 'transaction ref', 'transaction no', 'transaction id', 'trx', 'txn no', 'txn id', 'cheque no', 'check no', 'cheque', 'check'],
+  currency: ['រូបិយប័ណ្ណ', 'currency', 'ccy'],
+  type: ['ប្រភេទ', 'type', 'dr/cr', 'd/c', 'transaction type', 'direction'],
+  sign: ['sign'],
+};
+
+const SUMMARY_ROW_TEXT_RE = /(^|[^a-z])(total|subtotal|sub-total|grand total|closing balance|opening balance|balance b\/f|balance c\/f|carried forward|brought forward)([^a-z]|$)/;
+
+function looksLikeDateCell(value: unknown): boolean {
+  if (value instanceof Date) return !isNaN(value.getTime());
+  if (typeof value === 'number') return value >= 20000 && value <= 80000;
+  const clean = normalizeDigits(String(value ?? '').trim());
+  if (!clean) return false;
+  if (parseDateValue(clean)) return true;
+  return /^\d{5}(\.\d+)?$/.test(clean) || /\d{1,4}[\/\-.]\d{1,2}[\/\-.]\d{1,4}/.test(clean);
+}
+
+function parseStatementNumber(value: unknown): number | null {
+  if (value === null || value === undefined || value === '') return null;
+  if (typeof value === 'number') return Number.isFinite(value) ? value : null;
+  let s = normalizeDigits(String(value)).trim();
+  if (!s) return null;
+  let negative = false;
+  if (/^\(.*\)$/.test(s)) {
+    negative = true;
+    s = s.slice(1, -1).trim();
+  }
+  const crDr = s.match(/(CR|DR)\.?$/i);
+  if (crDr) {
+    if (crDr[1].toUpperCase() === 'DR') negative = true;
+    s = s.slice(0, crDr.index).trim();
+  }
+  s = s
+    .replace(/[$៛]/g, '')
+    .replace(/\b(?:USD|KHR|RIEL)\b/gi, '')
+    .replace(/[\s,\u00A0]/g, '');
+  if (s.endsWith('-')) {
+    negative = true;
+    s = s.slice(0, -1);
+  }
+  if (s.startsWith('-')) {
+    negative = true;
+    s = s.slice(1);
+  } else if (s.startsWith('+')) {
+    s = s.slice(1);
+  }
+  if (!/^\d+(\.\d+)?$/.test(s) && !/^\.\d+$/.test(s)) return null;
+  const n = parseFloat(s);
+  if (!Number.isFinite(n)) return null;
+  return negative ? -n : n;
+}
+
+function matchesHeaderKeyword(text: string, keyword: string): boolean {
+  const lower = text.toLowerCase();
+  if (/^[\x00-\x7F]+$/.test(keyword)) {
+    const escaped = keyword.toLowerCase().replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    return new RegExp(`(^|[^a-z0-9])${escaped}($|[^a-z0-9])`).test(lower);
+  }
+  return lower.includes(keyword.toLowerCase());
+}
+
+function classifyHeaderCell(text: string): StatementHeaderCategory | null {
+  const t = text.trim();
+  if (!t) return null;
+  const has = (cat: StatementHeaderCategory) => STATEMENT_HEADER_KEYWORDS[cat].some((kw) => matchesHeaderKeyword(t, kw));
+  const debit = has('debit');
+  const credit = has('credit');
+  if (debit && credit) return 'amount';
+  if (has('balance')) return 'balance';
+  if (debit) return 'debit';
+  if (credit) return 'credit';
+  if (has('type')) return 'type';
+  if (has('currency')) return 'currency';
+  if (has('ref')) return 'ref';
+  if (has('sign')) return 'sign';
+  if (has('date')) return 'date';
+  if (has('amount')) return 'amount';
+  if (has('desc')) return 'desc';
+  return null;
+}
+
+interface StatementColumnMap {
+  date: number;
+  desc: number;
+  debit: number;
+  credit: number;
+  amount: number;
+  balance: number;
+  ref: number;
+  currency: number;
+  type: number;
+  sign: number;
+}
+
+const EMPTY_COLUMN_MAP: StatementColumnMap = {
+  date: -1,
+  desc: -1,
+  debit: -1,
+  credit: -1,
+  amount: -1,
+  balance: -1,
+  ref: -1,
+  currency: -1,
+  type: -1,
+  sign: -1,
+};
+
+function parseStatementSheet(rows: any[][]): ParsedStatementResult {
+  const rowCategories = (r: any[]): (StatementHeaderCategory | null)[] =>
+    Array.isArray(r) ? r.map((c) => classifyHeaderCell(String(c ?? ''))) : [];
+  const hasAmountCategory = (cats: (StatementHeaderCategory | null)[]) =>
+    cats.some((c) => c === 'debit' || c === 'credit' || c === 'amount' || c === 'balance');
+  const rowHasNoDataCells = (r: any[]) => {
+    const cells = r.map((c) => String(c ?? '').trim()).filter(Boolean);
+    return cells.length > 0 && cells.every((c) => parseStatementNumber(c) === null && !looksLikeDateCell(c));
+  };
+
+  // 1. Locate the table header row (supports single and two-row headers, Khmer and English)
   let headerIdx = -1;
+  let lastHeaderRowIdx = -1;
+  const map: StatementColumnMap = { ...EMPTY_COLUMN_MAP };
+  const headerRowIdxs = new Set<number>();
+
+  for (let idx = 0; idx < rows.length && headerIdx === -1; idx++) {
+    const r = rows[idx];
+    if (!Array.isArray(r) || r.length === 0) continue;
+    const cats = rowCategories(r);
+    const classified = cats.filter(Boolean).length;
+    const hasDateOrDesc = cats.some((c) => c === 'date' || c === 'desc');
+    if (!hasDateOrDesc) continue;
+
+    let isHeader = classified >= 2 && hasAmountCategory(cats);
+    let continuationEnd = idx;
+    if (!isHeader) {
+      // Two-row header: top row names Date/Description, next row carries Debit/Credit/Amount
+      for (let j = idx + 1; j <= idx + 2 && j < rows.length; j++) {
+        const nr = rows[j];
+        if (!Array.isArray(nr)) break;
+        const nonEmpty = nr.map((c) => String(c ?? '').trim()).filter(Boolean);
+        if (nonEmpty.length === 0) continue;
+        if (rowHasNoDataCells(nr) && hasAmountCategory(rowCategories(nr))) {
+          isHeader = true;
+          continuationEnd = j;
+        }
+        break;
+      }
+    }
+    if (!isHeader) continue;
+
+    const headerRows: any[][] = [r];
+    for (let j = idx + 1; j <= idx + 2 && j < rows.length; j++) {
+      const nr = rows[j];
+      if (!Array.isArray(nr)) break;
+      const nonEmpty = nr.map((c) => String(c ?? '').trim()).filter(Boolean);
+      if (nonEmpty.length === 0) continue;
+      if (!rowHasNoDataCells(nr)) break;
+      if (!rowCategories(nr).some(Boolean)) break;
+      headerRows.push(nr);
+      continuationEnd = j;
+    }
+
+    const width = headerRows.reduce((w, hr) => Math.max(w, hr.length), 0);
+    for (let c = 0; c < width; c++) {
+      const text = headerRows
+        .map((hr) => String(hr[c] ?? '').trim())
+        .filter(Boolean)
+        .join(' ');
+      const cat = classifyHeaderCell(text);
+      if (cat && map[cat] === -1) map[cat] = c;
+    }
+    headerIdx = idx;
+    lastHeaderRowIdx = Math.max(continuationEnd, idx);
+    for (let j = idx; j <= lastHeaderRowIdx; j++) headerRowIdxs.add(j);
+  }
+  const dataStart = headerIdx !== -1 ? lastHeaderRowIdx + 1 : 0;
+
+  // 2. Statement metadata (labels may be Khmer or English, values can sit anywhere after the label)
   let accountName = '';
   let accountNumber = '';
   let currency: 'USD' | 'KHR' = 'USD';
@@ -219,83 +479,326 @@ export function parseBankStatementExcel(arrayBuffer: ArrayBuffer, fileName = '')
   let statedOutflow = 0;
   let statementPeriod = '';
 
+  const labelIndex = (r: any[], matchers: ((t: string) => boolean)[]): number => {
+    for (let c = 0; c < r.length; c++) {
+      const t = String(r[c] ?? '').trim().toLowerCase();
+      if (!t) continue;
+      if (matchers.some((m) => m(t))) return c;
+    }
+    return -1;
+  };
+
+  const firstTextAfterLabel = (r: any[], labelIdx: number): string => {
+    const labelCell = String(r[labelIdx] ?? '');
+    const inline = labelCell.replace(/^[^:：៖]*[:：៖]\s*/, '').trim();
+    if (inline && inline !== labelCell.trim()) return inline;
+    for (let c = labelIdx + 1; c < r.length; c++) {
+      const t = String(r[c] ?? '').trim().replace(/^[:：៖\s]+/, '');
+      if (t) return t;
+    }
+    return '';
+  };
+
+  const numberAfterLabel = (r: any[], labelIdx: number): number | null => {
+    for (let c = labelIdx + 1; c < r.length; c++) {
+      const n = parseStatementNumber(r[c]);
+      if (n !== null) return n;
+    }
+    const labelCell = String(r[labelIdx] ?? '');
+    const inline = labelCell.replace(/^[^:：៖]*[:：៖]\s*/, '').trim();
+    if (inline && inline !== labelCell.trim()) return parseStatementNumber(inline);
+    return null;
+  };
+
+  const detectCurrencyText = (text: string): 'USD' | 'KHR' | null => {
+    const joined = text.toUpperCase();
+    if (joined.includes('KHR') || joined.includes('៛') || joined.includes('RIEL')) return 'KHR';
+    if (joined.includes('USD') || joined.includes('$')) return 'USD';
+    return null;
+  };
+
   rows.forEach((r, idx) => {
-    const line = r.join(' ');
-    if (line.includes('ឈ្មោះគណនី') || line.includes('Account Name')) {
-      accountName = String(r[1] || '').replace(/^:\s*/, '').trim();
+    if (!Array.isArray(r) || r.length === 0) return;
+    if (headerRowIdxs.has(idx)) return;
+    if (headerIdx !== -1 && idx >= dataStart) {
+      const dateCell = map.date >= 0 ? r[map.date] : r.find((c) => looksLikeDateCell(c));
+      if (looksLikeDateCell(dateCell)) return;
     }
-    if (line.includes('លេខគណនី') || line.includes('Account Number')) {
-      accountNumber = String(r[1] || '').replace(/^:\s*/, '').trim();
+
+    if (!accountName) {
+      const i = labelIndex(r, [(t) => t.includes('ឈ្មោះគណនី') || /\baccount\s*name\b/.test(t)]);
+      if (i >= 0) {
+        const v = firstTextAfterLabel(r, i).replace(/\s+/g, ' ').trim();
+        if (v) accountName = v;
+      }
     }
-    if (line.includes('រូបិយប័ណ្ណ') || line.includes('Currency')) {
-      const c = String(r[1] || 'USD').replace(/^:\s*/, '').trim().toUpperCase();
-      if (c.includes('KHR') || c.includes('៛')) currency = 'KHR';
-      else currency = 'USD';
+    if (!accountNumber) {
+      const i = labelIndex(r, [(t) => t.includes('លេខគណនី') || /\baccount\s*(?:number|no|#)/.test(t)]);
+      if (i >= 0) {
+        const v = firstTextAfterLabel(r, i).replace(/\s+/g, ' ').trim();
+        if (v) accountNumber = v;
+      }
     }
-    if ((line.includes('ប្រតិបត្តិការចាប់ពីថ្ងៃទី') || line.includes('Statement Period')) && !statementPeriod) {
-      statementPeriod = line.replace(/^(?:ប្រតិបត្តិការចាប់ពីថ្ងៃទី|Statement Period)\s*/i, '').trim();
+    const curIdx = labelIndex(r, [(t) => t.includes('រូបិយប័ណ្ណ') || /\bcurrency\b/.test(t)]);
+    if (curIdx >= 0) {
+      const fromValue = detectCurrencyText(firstTextAfterLabel(r, curIdx));
+      const fromLabelCell = detectCurrencyText(String(r[curIdx] ?? ''));
+      const cur = fromValue || fromLabelCell;
+      if (cur) currency = cur;
     }
-    if ((line.includes('សមតុល្យដើមគ្រា') || line.includes('Opening Balance')) && r[4]) {
-      const m = String(r[4]).match(/[\d,.]+/);
-      if (m) initialBalance = parseFloat(m[0].replace(/,/g, ''));
+    if (!statementPeriod) {
+      const i = labelIndex(r, [(t) => t.includes('ប្រតិបត្តិការចាប់ពីថ្ងៃទី') || /\bstatement\s*period\b/.test(t)]);
+      if (i >= 0) {
+        const labelCell = String(r[i] ?? '').trim();
+        const inline = labelCell
+          .replace(/^.*?(?:ប្រតិបត្តិការចាប់ពីថ្ងៃទី|statement\s*period)\s*[:：៖]?\s*/i, '')
+          .trim();
+        const after = r
+          .slice(i + 1)
+          .map((c) => String(c ?? '').trim())
+          .filter(Boolean)
+          .join(' ');
+        const combined = [inline, after].filter(Boolean).join(' ').trim();
+        if (combined) statementPeriod = combined;
+      }
     }
-    if ((line.includes('សមតុល្យចុងគ្រា') || line.includes('Closing Balance')) && r[4]) {
-      const m = String(r[4]).match(/[\d,.]+/);
-      if (m) endingBalance = parseFloat(m[0].replace(/,/g, ''));
+    if (initialBalance === 0) {
+      const i = labelIndex(r, [(t) => t.includes('សមតុល្យដើមគ្រា') || /\bopening\s*balance\b/.test(t)]);
+      if (i >= 0) {
+        const n = numberAfterLabel(r, i);
+        if (n !== null) initialBalance = n;
+      }
     }
-    if ((line.includes('ចំនួនទឹកប្រាក់ចូលសរុប') || line.includes('Total Inflow') || line.includes('Total Credit')) && r[4]) {
-      const m = String(r[4]).match(/[\d,.]+/);
-      if (m) statedInflow = parseFloat(m[0].replace(/,/g, ''));
+    if (endingBalance === 0) {
+      const i = labelIndex(r, [(t) => t.includes('សមតុល្យចុងគ្រា') || /\b(closing|ending)\s*balance\b/.test(t)]);
+      if (i >= 0) {
+        const n = numberAfterLabel(r, i);
+        if (n !== null) endingBalance = n;
+      }
     }
-    if ((line.includes('ចំនួនទឹកប្រាក់ចេញសរុប') || line.includes('Total Outflow') || line.includes('Total Debit')) && r[4]) {
-      const m = String(r[4]).match(/[\d,.]+/);
-      if (m) statedOutflow = parseFloat(m[0].replace(/,/g, ''));
+    if (statedInflow === 0) {
+      const i = labelIndex(r, [(t) => t.includes('ចំនួនទឹកប្រាក់ចូលសរុប') || /\btotal\s*(?:inflow|inflows|credit|credits|deposit|deposits)\b/.test(t)]);
+      if (i >= 0) {
+        const n = numberAfterLabel(r, i);
+        if (n !== null) statedInflow = Math.abs(n);
+      }
     }
-    if (
-      headerIdx === -1 &&
-      (line.includes('កាលបរិច្ឆេទ') || line.toLowerCase().includes('date')) &&
-      (line.includes('បរិយាយ') || line.includes('ចំនួនទឹកប្រាក់ចេញ') || line.toLowerCase().includes('description') || line.toLowerCase().includes('debit') || line.toLowerCase().includes('amount'))
-    ) {
-      headerIdx = idx;
+    if (statedOutflow === 0) {
+      const i = labelIndex(r, [(t) => t.includes('ចំនួនទឹកប្រាក់ចេញសរុប') || /\btotal\s*(?:outflow|outflows|debit|debits|withdrawal|withdrawals|expense|expenses)\b/.test(t)]);
+      if (i >= 0) {
+        const n = numberAfterLabel(r, i);
+        if (n !== null) statedOutflow = Math.abs(n);
+      }
     }
   });
 
+  // 3. Parse transaction rows
   const transactions: BankTransaction[] = [];
+
+  const addTransaction = (
+    rawDateCell: unknown,
+    rawDescIn: string,
+    isDebit: boolean,
+    amount: number,
+    refVal = '',
+    rowCurrency = ''
+  ) => {
+    if (!(amount > 0)) return;
+    const date = parseKhmerDate(rawDateCell as any);
+    let rawDesc = rawDescIn.replace(/\s+/g, ' ').trim();
+    const refClean = refVal.trim();
+    if (refClean && !rawDesc.includes(refClean)) {
+      rawDesc = rawDesc ? `${rawDesc} | Ref.${refClean}` : `Ref.${refClean}`;
+    }
+    const { title, sub, ref, time } = parseTransactionNote(rawDesc);
+    const bank = detectBankBrand(rawDesc, rawDesc);
+    const category = detectCategory(rawDesc, isDebit);
+    const id = generateDeduplicationId(date, isDebit ? 'debit' : 'credit', amount, rawDesc);
+    const rowCur = rowCurrency.toUpperCase();
+    const txCurrency: 'USD' | 'KHR' =
+      rowCur.includes('KHR') || rowCurrency.includes('៛')
+        ? 'KHR'
+        : rowCur.includes('USD') || rowCurrency.includes('$')
+          ? 'USD'
+          : currency;
+
+    transactions.push({
+      id,
+      date,
+      time,
+      amount,
+      currency: txCurrency,
+      type: isDebit ? 'debit' : 'credit',
+      bank,
+      description: title,
+      counterparty: sub || undefined,
+      reference: ref || id,
+      category,
+      source: 'erp',
+    });
+  };
+
   if (headerIdx !== -1) {
-    for (let i = headerIdx + 1; i < rows.length; i++) {
+    let lastDateValue: unknown = '';
+    for (let i = dataStart; i < rows.length; i++) {
       const r = rows[i];
-      if (!r || r.length < 2) continue;
-      const rawDate = String(r[0] || '').trim();
-      const rawDesc = String(r[1] || '').trim();
-      const expClean = String(r[2] || '').replace(/[^\d.]/g, '');
-      const incClean = String(r[3] || '').replace(/[^\d.]/g, '');
-      const expVal = parseFloat(expClean) || 0;
-      const incVal = parseFloat(incClean) || 0;
+      if (!Array.isArray(r) || r.length === 0) continue;
+      if (!r.some((c) => String(c ?? '').trim() !== '')) continue;
 
-      if (expVal === 0 && incVal === 0) continue;
+      const rawRowText = r.map((c) => String(c ?? '').trim()).join(' ').toLowerCase();
+      const summaryRow = rawRowText.includes('សរុប') || SUMMARY_ROW_TEXT_RE.test(rawRowText);
 
-      const isDebit = expVal > 0;
-      const amount = isDebit ? expVal : incVal;
-      const date = parseKhmerDate(rawDate);
-      const { title, sub, ref, time } = parseTransactionNote(rawDesc);
-      const bank = detectBankBrand(rawDesc, rawDesc);
-      const category = detectCategory(rawDesc, isDebit);
-      const id = generateDeduplicationId(date, isDebit ? 'debit' : 'credit', amount, rawDesc);
+      // Resolve the transaction date
+      let dateCell: unknown;
+      if (map.date >= 0) {
+        dateCell = r[map.date];
+        if (!looksLikeDateCell(dateCell)) {
+          const cellText = String(dateCell ?? '').trim();
+          if (cellText !== '' || summaryRow) continue;
+          if (!lastDateValue) continue;
+          dateCell = lastDateValue;
+        }
+      } else {
+        dateCell = r.find((c) => looksLikeDateCell(c));
+        if (dateCell === undefined) continue;
+      }
+      if (!looksLikeDateCell(dateCell)) continue;
+      lastDateValue = dateCell;
 
-      transactions.push({
-        id,
-        date,
-        time,
-        amount,
-        currency,
-        type: isDebit ? 'debit' : 'credit',
-        bank,
-        description: title,
-        counterparty: sub || undefined,
-        reference: ref || id,
-        category,
-        source: 'erp',
-      });
+      // Resolve description first (also used as a direction hint for single-amount layouts)
+      let rawDesc = map.desc >= 0 ? String(r[map.desc] ?? '').replace(/\s+/g, ' ').trim() : '';
+      if (!rawDesc && map.desc < 0) {
+        const skip = new Set<number>(
+          [map.date, map.debit, map.credit, map.amount, map.balance, map.currency, map.type, map.sign].filter((n) => n >= 0)
+        );
+        const ci = r.findIndex(
+          (c, cellIdx) =>
+            !skip.has(cellIdx) &&
+            cellIdx !== map.ref &&
+            String(c ?? '').trim() !== '' &&
+            parseStatementNumber(c) === null &&
+            !looksLikeDateCell(c)
+        );
+        if (ci >= 0) rawDesc = String(r[ci] ?? '').replace(/\s+/g, ' ').trim();
+      }
+
+      // Resolve debit / credit amounts
+      let debitVal = 0;
+      let creditVal = 0;
+      if (map.debit >= 0 || map.credit >= 0) {
+        if (map.debit >= 0) debitVal = Math.abs(parseStatementNumber(r[map.debit]) ?? 0);
+        if (map.credit >= 0) creditVal = Math.abs(parseStatementNumber(r[map.credit]) ?? 0);
+      } else if (map.amount >= 0) {
+        const signed = parseStatementNumber(r[map.amount]);
+        if (signed !== null && signed !== 0) {
+          let isDebit = signed < 0;
+          let directionResolved = signed < 0;
+          if (map.type >= 0) {
+            const t = String(r[map.type] ?? '').trim().toLowerCase();
+            if (t) {
+              if (t.includes('deb') || t.includes('with') || t.includes('out') || t.includes('exp') || t.includes('ចេញ') || t.includes('ដក') || /^dr\b/.test(t)) {
+                isDebit = true;
+                directionResolved = true;
+              } else if (t.includes('cred') || t.includes('dep') || t.includes('in') || t.includes('ចូល') || t.includes('ដាក់') || /^cr\b/.test(t)) {
+                isDebit = false;
+                directionResolved = true;
+              }
+            }
+          }
+          if (map.sign >= 0) {
+            const sv = String(r[map.sign] ?? '').trim().toLowerCase();
+            if (sv === '-' || sv.startsWith('dr') || sv.includes('debit')) {
+              isDebit = true;
+              directionResolved = true;
+            } else if (sv === '+' || sv.startsWith('cr') || sv.includes('credit')) {
+              isDebit = false;
+              directionResolved = true;
+            }
+          }
+          if (!directionResolved) {
+            const lower = rawDesc.toLowerCase();
+            if (/(paid to|payment to|transfer to|send to|trfr|withdraw|withdrawal|purchase|bill payment|fee|charge|khqr)/.test(lower)) {
+              isDebit = true;
+            } else if (/(received from|deposit from|salary|payroll|interest|refund|transfer from)/.test(lower)) {
+              isDebit = false;
+            }
+          }
+          if (isDebit) debitVal = Math.abs(signed);
+          else creditVal = Math.abs(signed);
+        }
+      } else {
+        // Header found but no amount column classified: legacy positional layout
+        debitVal = Math.abs(parseStatementNumber(r[2]) ?? 0);
+        creditVal = Math.abs(parseStatementNumber(r[3]) ?? 0);
+      }
+
+      if (debitVal === 0 && creditVal === 0) continue;
+      const isDebit = debitVal > 0;
+      const amount = isDebit ? debitVal : creditVal;
+
+      const refVal = map.ref >= 0 ? String(r[map.ref] ?? '').trim() : '';
+      const rowCurrency = map.currency >= 0 ? String(r[map.currency] ?? '').trim() : '';
+      addTransaction(dateCell, rawDesc, isDebit, amount, refVal, rowCurrency);
+    }
+  } else {
+    // Headerless fallback 1: legacy positional layout (Date | Description | Debit | Credit ...)
+    let lastDate: unknown = '';
+    for (let i = 0; i < rows.length; i++) {
+      const r = rows[i];
+      if (!Array.isArray(r) || r.length < 2) continue;
+      let dateCell: unknown = r[0];
+      if (!looksLikeDateCell(dateCell)) {
+        const cellText = String(dateCell ?? '').trim();
+        const summary = r.map((c) => String(c ?? '').trim()).join(' ').toLowerCase();
+        if (cellText !== '' || !lastDate || summary.includes('សរុប') || SUMMARY_ROW_TEXT_RE.test(summary)) continue;
+        dateCell = lastDate;
+      }
+      lastDate = dateCell;
+      const debitVal = Math.abs(parseStatementNumber(r[2]) ?? 0);
+      const creditVal = Math.abs(parseStatementNumber(r[3]) ?? 0);
+      if (debitVal === 0 && creditVal === 0) continue;
+      const isDebit = debitVal > 0;
+      addTransaction(dateCell, String(r[1] ?? ''), isDebit, isDebit ? debitVal : creditVal);
+    }
+
+    // Headerless fallback 2: date-like cell anywhere in the row plus numeric amount cell(s)
+    if (transactions.length === 0) {
+      for (let i = 0; i < rows.length; i++) {
+        const r = rows[i];
+        if (!Array.isArray(r) || r.length < 2) continue;
+        const dateIdxInRow = r.findIndex((c) => looksLikeDateCell(c));
+        if (dateIdxInRow === -1) continue;
+        const rawDateCell = r[dateIdxInRow];
+
+        let descIdxInRow = -1;
+        for (let c = 0; c < r.length; c++) {
+          if (c === dateIdxInRow) continue;
+          const s = String(r[c] ?? '').trim();
+          if (!s) continue;
+          if (parseStatementNumber(s) !== null || looksLikeDateCell(s)) continue;
+          descIdxInRow = c;
+          break;
+        }
+        const rawDesc = descIdxInRow >= 0 ? String(r[descIdxInRow] ?? '').replace(/\s+/g, ' ').trim() : '';
+
+        const numericCells: { idx: number; val: number }[] = [];
+        for (let c = 0; c < r.length; c++) {
+          if (c === dateIdxInRow || c === descIdxInRow) continue;
+          const n = parseStatementNumber(r[c]);
+          if (n !== null && n !== 0) numericCells.push({ idx: c, val: n });
+        }
+        if (numericCells.length === 0) continue;
+
+        const primary = numericCells[0];
+        let isDebit = primary.val < 0;
+        const lower = rawDesc.toLowerCase();
+        if (/(paid to|payment to|transfer to|send to|trfr|withdraw|withdrawal|purchase|bill payment|fee|charge|khqr)/.test(lower)) {
+          isDebit = true;
+        } else if (/(received from|deposit from|salary|payroll|interest|refund|transfer from)/.test(lower)) {
+          isDebit = false;
+        }
+        addTransaction(rawDateCell, rawDesc, isDebit, Math.abs(primary.val));
+      }
     }
   }
 
@@ -313,6 +816,26 @@ export function parseBankStatementExcel(arrayBuffer: ArrayBuffer, fileName = '')
     },
     transactions,
   };
+}
+
+export function parseBankStatementExcel(arrayBuffer: ArrayBuffer, _fileName = ''): ParsedStatementResult {
+  const data = new Uint8Array(arrayBuffer);
+  const workbook = XLSX.read(data, { type: 'array' });
+  const sheetNames = workbook.SheetNames || [];
+  if (sheetNames.length === 0) throw new Error('No worksheets found in Excel file');
+
+  let best: ParsedStatementResult | null = null;
+  for (const sheetName of sheetNames) {
+    const worksheet = workbook.Sheets[sheetName];
+    if (!worksheet) continue;
+    const rows: any[][] = XLSX.utils.sheet_to_json(worksheet, { header: 1, defval: '' });
+    if (!rows.length) continue;
+    const result = parseStatementSheet(rows);
+    if (!best || result.transactions.length > best.transactions.length) {
+      best = result;
+    }
+  }
+  return best || parseStatementSheet([]);
 }
 
 export function calculateCashflowAnalytics(

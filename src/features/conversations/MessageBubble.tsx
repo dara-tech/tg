@@ -1183,10 +1183,13 @@ function MediaContent({
         window.dispatchEvent(new CustomEvent('tg-bank-transactions-updated'));
         toast(`Imported ${newTxs.length} new (${parsed.transactions.length} total) transactions to Bank`, 'success');
       } else {
+        console.warn('[bank-import] No transactions parsed', { fileName, metadata: parsed.metadata });
         toast('No transactions found in statement', 'error');
       }
-    } catch {
-      toast('Failed to import statement to Bank', 'error');
+    } catch (err) {
+      console.warn('[bank-import] Statement import failed', err);
+      const detail = err instanceof Error && err.message ? `: ${err.message}` : '';
+      toast(`Failed to import statement to Bank${detail}`, 'error');
     }
   };
 

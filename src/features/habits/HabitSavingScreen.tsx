@@ -8,7 +8,14 @@ import {
   toDateKey,
   useHabitSavingStore,
   type HabitFrequency,
+  type HabitItem,
 } from '@/store/habitSaving.store';
+import {
+  addMinutesToTime,
+  defaultHabitReminderTime,
+  habitReminderFrequencyText,
+} from '@/services/habitReminderPlan';
+import { requestHabitReminderPermission } from '@/services/habitReminder.service';
 import {
   buildHabitContext,
   suggestHealthyHabits,
@@ -50,6 +57,13 @@ const CONTEXT_ROWS: Array<{
   { key: 'goalsLine', label: 'Goals', icon: 'Target', tone: 'bg-amber-500/15 text-amber-400' },
 ];
 
+const REMINDER_PRESETS: Array<{ label: string; time: string; icon: PhIconName }> = [
+  { label: 'Morning', time: '07:00', icon: 'SunHorizon' },
+  { label: 'Midday', time: '12:30', icon: 'Sun' },
+  { label: 'Evening', time: '19:00', icon: 'Moon' },
+  { label: 'Night', time: '21:30', icon: 'MoonStars' },
+];
+
 function ContextRow({
   icon,
   tone,
@@ -83,6 +97,8 @@ export default function HabitSavingScreen() {
   const addHabit = useHabitSavingStore((s) => s.addHabit);
   const addHabits = useHabitSavingStore((s) => s.addHabits);
   const toggleHabitDate = useHabitSavingStore((s) => s.toggleHabitDate);
+  const setHabitReminder = useHabitSavingStore((s) => s.setHabitReminder);
+  const removeHabitReminder = useHabitSavingStore((s) => s.removeHabitReminder);
   const deleteHabit = useHabitSavingStore((s) => s.deleteHabit);
   const addSavingGoal = useHabitSavingStore((s) => s.addSavingGoal);
   const updateSavingGoal = useHabitSavingStore((s) => s.updateSavingGoal);
@@ -109,6 +125,17 @@ export default function HabitSavingScreen() {
   const [aiSelected, setAiSelected] = useState<Set<number>>(new Set());
   const [aiError, setAiError] = useState('');
   const aiRequestRef = useRef(0);
+
+  // Reminder sheet state
+  const [reminderDraft, setReminderDraft] = useState<{
+    habitId: string;
+    time: string;
+    followUp: boolean;
+  } | null>(null);
+  const [reminderSaving, setReminderSaving] = useState(false);
+  const reminderHabit = reminderDraft
+    ? habits.find((h) => h.id === reminderDraft.habitId) ?? null
+    : null;
 
   useEffect(() => {
     if ((!editingGoal && !aiOpen) || typeof window === 'undefined' || !window.visualViewport) {
@@ -138,6 +165,7 @@ export default function HabitSavingScreen() {
 
   const completedTodayCount = habits.filter((h) => h.completedDates.includes(todayKey)).length;
   const habitPct = habits.length ? Math.round((completedTodayCount / habits.length) * 100) : 0;
+  const reminderCount = habits.filter((h) => h.reminder).length;
 
   const totalSaved = savingGoals.reduce((sum, g) => sum + g.currentAmount, 0);
   const totalTarget = savingGoals.reduce((sum, g) => sum + g.targetAmount, 0);
@@ -223,6 +251,58 @@ export default function HabitSavingScreen() {
     setGoalTarget('');
     setShowAddGoal(false);
     toast('Saving goal created', 'success');
+  };
+
+  const openReminderSheet = (habit: HabitItem) => {
+    setReminderDraft({
+      habitId: habit.id,
+      time: habit.reminder?.time ?? defaultHabitReminderTime(habit.frequency),
+      followUp: habit.reminder?.followUp ?? false,
+    });
+    setReminderSaving(false);
+  };
+
+  const closeReminderSheet = () => {
+    if (reminderSaving) return;
+    setReminderDraft(null);
+  };
+
+  const setReminderTime = (time: string) => {
+    setReminderDraft((d) => (d ? { ...d, time } : d));
+  };
+
+  const toggleReminderFollowUp = () => {
+    setReminderDraft((d) => (d ? { ...d, followUp: !d.followUp } : d));
+  };
+
+  const handleSaveReminder = async () => {
+    if (!reminderDraft || reminderSaving) return;
+    const habit = habits.find((h) => h.id === reminderDraft.habitId);
+    if (!habit) {
+      setReminderDraft(null);
+      return;
+    }
+    const { time, followUp } = reminderDraft;
+    setReminderSaving(true);
+    const permission = await requestHabitReminderPermission();
+    setHabitReminder(habit.id, { time, followUp });
+    setReminderSaving(false);
+    setReminderDraft(null);
+    const freq = habit.frequency === 'weekdays' ? 'weekdays' : 'daily';
+    if (permission === 'denied') {
+      toast('Reminder saved · enable notifications in Settings', 'info');
+    } else if (permission === 'unavailable') {
+      toast('Reminder saved · alerts unavailable on this device', 'info');
+    } else {
+      toast(`Reminder set · ${time} ${freq}`, 'success');
+    }
+  };
+
+  const handleRemoveReminder = () => {
+    if (!reminderDraft) return;
+    removeHabitReminder(reminderDraft.habitId);
+    setReminderDraft(null);
+    toast('Reminder removed', 'info');
   };
 
   const focusLabel = aiFocus
@@ -421,6 +501,9 @@ export default function HabitSavingScreen() {
                     </span>
                     <span className="text-[10px] font-semibold text-tg-text-hint">
                       {habits.length} · {completedTodayCount} done today
+                      {reminderCount > 0
+                        ? ` · ${reminderCount} reminder${reminderCount === 1 ? '' : 's'}`
+                        : ''}
                     </span>
                   </div>
                   <div className="space-y-2">
@@ -470,6 +553,21 @@ export default function HabitSavingScreen() {
                                     Suggested
                                   </span>
                                 )}
+                                {h.reminder && (
+                                  <button
+                                    type="button"
+                                    onClick={(e) => {
+                                      e.stopPropagation();
+                                      openReminderSheet(h);
+                                    }}
+                                    className="inline-flex items-center gap-1 h-[18px] px-1.5 rounded-full text-[9px] font-bold tracking-wide bg-tg-blue/15 text-sky-400 border border-tg-blue/25 tabular-nums active:scale-95 transition-transform"
+                                    title="Edit reminder"
+                                    aria-label={`Edit reminder at ${h.reminder.time}`}
+                                  >
+                                    <PhIcon name="Bell" size={10} />
+                                    <span>{h.reminder.time}</span>
+                                  </button>
+                                )}
                               </div>
                             </div>
                           </div>
@@ -491,6 +589,20 @@ export default function HabitSavingScreen() {
                                 />
                               ))}
                             </div>
+                            {!h.reminder && (
+                              <button
+                                type="button"
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  openReminderSheet(h);
+                                }}
+                                className="w-7 h-7 rounded-full flex items-center justify-center text-tg-text-hint hover:text-sky-400 hover:bg-tg-blue/10 active:bg-tg-blue/15 transition-colors shrink-0"
+                                title="Remind me"
+                                aria-label="Set reminder"
+                              >
+                                <PhIcon name="Bell" size={15} />
+                              </button>
+                            )}
                             <button
                               type="button"
                               onClick={(e) => {
@@ -995,6 +1107,205 @@ export default function HabitSavingScreen() {
                 </button>
               </div>
             )}
+          </div>
+        </div>
+      )}
+
+      {/* Remind me at… Sheet */}
+      {reminderDraft && reminderHabit && (
+        <div className="fixed inset-0 z-50 flex flex-col justify-end">
+          <button
+            type="button"
+            aria-label="Close reminder"
+            onClick={closeReminderSheet}
+            className="absolute inset-0 bg-black/60 animate-fade-in"
+          />
+          <div className="relative w-full max-h-[90%] flex flex-col bg-tg-bg-secondary rounded-t-[26px] border-t border-tg-border/25 overflow-hidden animate-slide-up">
+            <div className="mx-auto mt-2.5 mb-1 h-1 w-10 rounded-full bg-tg-text-hint/40 shrink-0" />
+            <div className="flex items-center justify-between gap-3 px-4 pt-2 pb-2.5 shrink-0">
+              <div className="min-w-0">
+                <h2 className="text-base font-bold text-tg-text tracking-tight">Remind me at…</h2>
+                <p className="text-[11px] text-tg-text-secondary mt-0.5 truncate">
+                  {reminderHabit.title} ·{' '}
+                  {reminderHabit.frequency === 'weekdays' ? 'Weekdays' : 'Daily'}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={closeReminderSheet}
+                className="w-[30px] h-[30px] rounded-full bg-tg-surface flex items-center justify-center text-tg-text-secondary shrink-0"
+                aria-label="Close reminder"
+              >
+                <PhIcon name="X" size={15} />
+              </button>
+            </div>
+
+            <div className="flex-1 min-h-0 overflow-y-auto px-4 pb-4 space-y-3">
+              <div className="rounded-[18px] bg-tg-surface/60 border border-tg-border/25 px-3 pt-3.5 pb-3 flex flex-col items-center gap-3">
+                <div className="flex items-center justify-center gap-3 w-full">
+                  <button
+                    type="button"
+                    onClick={() => setReminderTime(addMinutesToTime(reminderDraft.time, -15))}
+                    className="w-10 h-10 rounded-full bg-tg-surface flex items-center justify-center text-tg-text shrink-0 active:scale-90 transition-transform"
+                    aria-label="15 minutes earlier"
+                  >
+                    <PhIcon name="Minus" size={16} />
+                  </button>
+                  <div className="text-center min-w-[120px]">
+                    <div className="text-[40px] font-bold tracking-[-0.03em] leading-none tabular-nums text-tg-text">
+                      {reminderDraft.time}
+                    </div>
+                    <span className="block text-[10px] font-semibold text-tg-text-hint mt-1.5">
+                      Tap ± to adjust 15 min
+                    </span>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setReminderTime(addMinutesToTime(reminderDraft.time, 15))}
+                    className="w-10 h-10 rounded-full bg-tg-surface flex items-center justify-center text-tg-text shrink-0 active:scale-90 transition-transform"
+                    aria-label="15 minutes later"
+                  >
+                    <PhIcon name="Plus" size={16} />
+                  </button>
+                </div>
+
+                <div className="grid grid-cols-4 gap-1.5 w-full">
+                  {REMINDER_PRESETS.map((preset) => {
+                    const active = reminderDraft.time === preset.time;
+                    return (
+                      <button
+                        key={preset.time}
+                        type="button"
+                        onClick={() => setReminderTime(preset.time)}
+                        className={`rounded-xl px-0.5 pt-2 pb-[7px] flex flex-col items-center gap-[3px] text-[9.5px] font-semibold border transition-colors ${
+                          active
+                            ? 'bg-tg-blue/15 border-tg-blue/40 text-sky-400'
+                            : 'bg-tg-surface border-transparent text-tg-text-secondary'
+                        }`}
+                      >
+                        <PhIcon
+                          name={preset.icon}
+                          size={15}
+                          className={`mb-px ${active ? 'text-sky-400' : 'text-tg-text-secondary'}`}
+                        />
+                        <span>{preset.label}</span>
+                        <b
+                          className={`text-[11.5px] font-bold tabular-nums tracking-[-0.01em] ${
+                            active ? 'text-sky-100' : 'text-tg-text'
+                          }`}
+                        >
+                          {preset.time}
+                        </b>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              <div className="rounded-2xl bg-tg-surface/60 border border-tg-border/25 overflow-hidden">
+                <div className="flex items-center gap-2.5 px-3 py-2.5">
+                  <span className="w-[30px] h-[30px] rounded-[10px] bg-tg-blue/15 text-sky-400 flex items-center justify-center shrink-0">
+                    <PhIcon name="Repeat" size={15} />
+                  </span>
+                  <span className="flex-1 min-w-0">
+                    <b className="block text-[12.5px] font-semibold text-tg-text tracking-tight">
+                      Repeat
+                    </b>
+                    <span className="block text-[10.5px] text-tg-text-secondary mt-0.5">
+                      {reminderHabit.frequency === 'weekdays' ? 'Weekdays · Mon–Fri' : 'Every day'}
+                    </span>
+                  </span>
+                  <span className="shrink-0 text-[9px] font-bold text-tg-text-secondary bg-tg-surface rounded-full px-2 py-[3px]">
+                    Follows habit
+                  </span>
+                </div>
+                <div className="border-t border-tg-border/15 flex items-center gap-2.5 px-3 py-2.5">
+                  <span className="w-[30px] h-[30px] rounded-[10px] bg-amber-500/15 text-amber-400 flex items-center justify-center shrink-0">
+                    <PhIcon name="BellRinging" size={15} />
+                  </span>
+                  <span className="flex-1 min-w-0">
+                    <b className="block text-[12.5px] font-semibold text-tg-text tracking-tight">
+                      Follow-up nudge
+                    </b>
+                    <span className="block text-[10.5px] text-tg-text-secondary mt-0.5 leading-snug">
+                      Remind once more 30 min later if not ticked off
+                    </span>
+                  </span>
+                  <button
+                    type="button"
+                    role="switch"
+                    aria-checked={reminderDraft.followUp}
+                    aria-label="Follow-up nudge"
+                    onClick={toggleReminderFollowUp}
+                    className={`relative w-11 h-[27px] rounded-full shrink-0 border transition-colors ${
+                      reminderDraft.followUp
+                        ? 'bg-tg-blue border-transparent'
+                        : 'bg-tg-surface border-tg-border/25'
+                    }`}
+                  >
+                    <span
+                      className={`absolute top-[2px] left-[2px] w-[21px] h-[21px] rounded-full bg-white shadow-sm transition-transform ${
+                        reminderDraft.followUp ? 'translate-x-[17px]' : ''
+                      }`}
+                    />
+                  </button>
+                </div>
+              </div>
+
+              <div className="flex items-start gap-2 px-3 py-2.5 rounded-[14px] bg-tg-blue/10 border border-tg-blue/20 text-[11px] leading-relaxed text-tg-text-secondary">
+                <PhIcon name="Bell" size={13} className="text-tg-blue mt-px shrink-0" />
+                <span>
+                  You’ll be notified{' '}
+                  <b className="font-semibold text-tg-text">
+                    {habitReminderFrequencyText(reminderHabit.frequency)}
+                  </b>{' '}
+                  at <b className="font-semibold text-tg-text">{reminderDraft.time}</b>.
+                  {reminderDraft.followUp && (
+                    <>
+                      {' '}
+                      If it’s not ticked off, a nudge arrives at{' '}
+                      <b className="font-semibold text-tg-text">
+                        {addMinutesToTime(reminderDraft.time, 30)}
+                      </b>
+                      .
+                    </>
+                  )}
+                </span>
+              </div>
+
+              {reminderHabit.reminder && (
+                <button
+                  type="button"
+                  onClick={handleRemoveReminder}
+                  className="w-full h-[42px] rounded-[14px] flex items-center justify-center gap-1.5 text-[12.5px] font-semibold text-rose-400 bg-rose-500/10 border border-rose-500/20 active:scale-[0.985] transition-transform"
+                >
+                  <PhIcon name="Trash" size={14} />
+                  <span>Remove reminder</span>
+                </button>
+              )}
+            </div>
+
+            <div className="shrink-0 px-4 pt-2.5 pb-5 space-y-2.5 border-t border-tg-border/15">
+              <button
+                type="button"
+                onClick={() => void handleSaveReminder()}
+                disabled={reminderSaving}
+                className="w-full h-11 rounded-2xl bg-tg-blue text-white text-[13px] font-bold flex items-center justify-center gap-2 active:scale-[0.985] transition-transform disabled:opacity-50"
+              >
+                <PhIcon name="Bell" size={15} />
+                <span>
+                  {reminderSaving
+                    ? 'Saving…'
+                    : reminderHabit.reminder
+                      ? 'Save reminder'
+                      : 'Set reminder'}
+                </span>
+              </button>
+              <p className="flex items-start justify-center gap-1.5 text-[10px] leading-relaxed text-tg-text-hint px-2">
+                <PhIcon name="DeviceMobile" size={12} className="mt-px shrink-0" />
+                <span>Sent as a local notification on this device — no server needed.</span>
+              </p>
+            </div>
           </div>
         </div>
       )}

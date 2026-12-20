@@ -3,6 +3,11 @@ import { persist } from 'zustand/middleware';
 
 export type HabitFrequency = 'daily' | 'weekdays';
 
+export interface HabitReminder {
+  time: string; // HH:MM (24h)
+  followUp: boolean;
+}
+
 export interface HabitItem {
   id: string;
   title: string;
@@ -10,6 +15,7 @@ export interface HabitItem {
   completedDates: string[]; // YYYY-MM-DD
   createdAt: number;
   aiSuggested?: boolean;
+  reminder?: HabitReminder;
 }
 
 export interface SavingDeposit {
@@ -36,6 +42,8 @@ interface HabitSavingState {
   addHabit: (title: string, frequency?: HabitFrequency) => void;
   addHabits: (items: Array<{ title: string; frequency?: HabitFrequency; aiSuggested?: boolean }>) => void;
   toggleHabitDate: (habitId: string, dateKey: string) => void;
+  setHabitReminder: (habitId: string, reminder: HabitReminder) => void;
+  removeHabitReminder: (habitId: string) => void;
   deleteHabit: (habitId: string) => void;
   addSavingGoal: (title: string, targetAmount: number, targetDate: string, monthlyAmount?: number) => void;
   updateSavingGoal: (
@@ -125,6 +133,23 @@ export const useHabitSavingStore = create<HabitSavingState>()(
                 ? h.completedDates.filter((d) => d !== dateKey)
                 : [...h.completedDates, dateKey],
             };
+          }),
+        })),
+      setHabitReminder: (habitId, reminder) =>
+        set((s) => ({
+          habits: s.habits.map((h) =>
+            h.id === habitId
+              ? { ...h, reminder: { time: reminder.time, followUp: Boolean(reminder.followUp) } }
+              : h
+          ),
+        })),
+      removeHabitReminder: (habitId) =>
+        set((s) => ({
+          habits: s.habits.map((h) => {
+            if (h.id !== habitId || !h.reminder) return h;
+            const next = { ...h };
+            delete next.reminder;
+            return next;
           }),
         })),
       deleteHabit: (habitId) =>

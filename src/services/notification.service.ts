@@ -26,7 +26,10 @@ export async function setAppBadgeCount(count: number) {
   }
 }
 
-export async function initNotifications(onNotificationClick?: (chatId: string) => void) {
+export async function initNotifications(
+  onNotificationClick?: (chatId: string) => void,
+  onHabitReminderClick?: (habitId: string) => void
+) {
   if (initialized) return;
   initialized = true;
 
@@ -93,9 +96,14 @@ export async function initNotifications(onNotificationClick?: (chatId: string) =
 
     // 5. Handle notification click on iOS
     LocalNotifications.addListener('localNotificationActionPerformed', (notification) => {
-      const chatId = notification.notification.extra?.chatId;
+      const extra = notification.notification.extra;
+      const chatId = extra?.chatId;
       if (chatId && onNotificationClick) {
         onNotificationClick(chatId);
+        return;
+      }
+      if (extra?.habitReminder && onHabitReminderClick) {
+        onHabitReminderClick(typeof extra.habitId === 'string' ? extra.habitId : '');
       }
     });
 

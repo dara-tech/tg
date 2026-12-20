@@ -5,6 +5,7 @@ import { KeepAliveTabs } from './components/layout/KeepAliveTabs';
 import { BottomNav } from './components/layout/BottomNav';
 import { SwipeNavigation } from './components/layout/SwipeNavigation';
 import { initNotifications, showNativeNotification, setAppBadgeCount } from './services/notification.service';
+import { startHabitReminderSync } from './services/habitReminder.service';
 import { onMTProtoUpdate } from './core/telegram/mtproto.client';
 import { useDialogsStore } from './store/dialogs.store';
 import { useAuthStore } from './store/auth.store';
@@ -101,6 +102,9 @@ export default function App() {
     prefetchRouteChunks();
   }, []);
 
+  // Reschedule habit reminders on launch and whenever the app returns to the foreground.
+  useEffect(() => startHabitReminderSync(), []);
+
   // A revoked Telegram session must land on sign-in, not a stale cached chat list.
   useEffect(() => {
     const onSessionTerminated = () => {
@@ -141,9 +145,14 @@ export default function App() {
   }, []);
 
   useEffect(() => {
-    initNotifications((chatId) => {
-      navigate(`/chat/${chatId}`);
-    });
+    initNotifications(
+      (chatId) => {
+        navigate(`/chat/${chatId}`);
+      },
+      () => {
+        navigate('/habits');
+      }
+    );
 
     const processedMessageIds = new Set<string>();
     const lastChatVoiceAlertTime = new Map<string, number>();

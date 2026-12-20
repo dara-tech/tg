@@ -293,8 +293,9 @@ function PressButton({
   ariaLabel?: string;
   children: React.ReactNode;
 }) {
-  const pressRef = useRef<{ id: number; x: number; y: number } | null>(null);
   const firedAtRef = useRef(0);
+  const cleanupRef = useRef<(() => void) | null>(null);
+  useEffect(() => () => cleanupRef.current?.(), []);
   return (
     <button
       type="button"
@@ -302,21 +303,39 @@ function PressButton({
       className={className}
       onPointerDown={(e) => {
         e.preventDefault();
-        pressRef.current = { id: e.pointerId, x: e.clientX, y: e.clientY };
+        cleanupRef.current?.();
         try {
           e.currentTarget.setPointerCapture(e.pointerId);
         } catch {}
-      }}
-      onPointerUp={(e) => {
-        const start = pressRef.current;
-        pressRef.current = null;
-        if (!start || start.id !== e.pointerId) return;
-        if (Math.hypot(e.clientX - start.x, e.clientY - start.y) > 14) return;
-        firedAtRef.current = Date.now();
-        onPress();
-      }}
-      onPointerCancel={() => {
-        pressRef.current = null;
+        const id = e.pointerId;
+        const sx = e.clientX;
+        const sy = e.clientY;
+        const cleanup = () => {
+          window.removeEventListener('pointerup', onUp, true);
+          window.removeEventListener('pointercancel', onCancel, true);
+          cleanupRef.current = null;
+        };
+        const onUp = (ev: PointerEvent) => {
+          if (ev.pointerId !== id) return;
+          cleanup();
+          if (Math.hypot(ev.clientX - sx, ev.clientY - sy) > 14) return;
+          firedAtRef.current = Date.now();
+          // Swallow the trailing synthetic click so it cannot dismiss the fresh toast
+          // or land on whatever moved under the finger when the sheet closed.
+          const swallowClick = (ce: MouseEvent) => {
+            ce.preventDefault();
+            ce.stopImmediatePropagation();
+          };
+          window.addEventListener('click', swallowClick, true);
+          window.setTimeout(() => window.removeEventListener('click', swallowClick, true), 450);
+          onPress();
+        };
+        const onCancel = (ev: PointerEvent) => {
+          if (ev.pointerId === id) cleanup();
+        };
+        window.addEventListener('pointerup', onUp, true);
+        window.addEventListener('pointercancel', onCancel, true);
+        cleanupRef.current = cleanup;
       }}
       onClick={() => {
         if (Date.now() - firedAtRef.current < 600) return;
@@ -355,7 +374,7 @@ export default function SettingsScreen() {
   const [intimacyPhoto, setIntimacyPhoto] = useState<string | null>(null);
   const [editingReleaseId, setEditingReleaseId] = useState<string | null>(null);
   const [swipedReleaseId, setSwipedReleaseId] = useState<string | null>(null);
-  const intimacyPhotoInputRef = useRef<HTMLInputElement | null>(null);
+  const [intimacyPhotoBusy, setIntimacyPhotoBusy] = useState(false);
   const [planChoice, setPlanChoice] = useState<string | null>(null);
   const [shieldDraft, setShieldDraft] = useState(true);
   const [backingUp, setBackingUp] = useState(false);
@@ -435,6 +454,7 @@ export default function SettingsScreen() {
     setEditingReleaseId(null);
     setIntimacyName('Partner');
     setIntimacyPhoto(null);
+    setIntimacyPhotoBusy(false);
     setSwipedReleaseId(null);
     setStreakAction('intimacy');
   };
@@ -443,12 +463,14 @@ export default function SettingsScreen() {
     setEditingReleaseId(ev.id);
     setIntimacyName(ev.partner?.trim() || 'partner');
     setIntimacyPhoto(ev.photo || null);
+    setIntimacyPhotoBusy(false);
     setSwipedReleaseId(null);
     setStreakAction('intimacy');
   };
   const closeIntimacySheet = () => {
     setStreakAction(null);
     setIntimacyPhoto(null);
+    setIntimacyPhotoBusy(false);
     setEditingReleaseId(null);
   };
   const handleDeleteIntimacy = (ev: ReleaseEvent) => {
@@ -482,6 +504,10 @@ export default function SettingsScreen() {
     setStreakAction('relapse');
   };
   const confirmIntimacyLog = () => {
+    if (intimacyPhotoBusy) {
+      toast('Photo is still processing — try again in a moment', 'info');
+      return;
+    }
     const who = intimacyName.trim() || 'partner';
     if (editingReleaseId) {
       updateReleaseEvent(editingReleaseId, { partner: who, photo: intimacyPhoto || undefined });
@@ -2565,27 +2591,29 @@ export default function SettingsScreen() {
                   </PressButton>
                 </div>
               )}
-              <PressButton
-                onPress={() => intimacyPhotoInputRef.current?.click()}
-                className="flex h-[68px] flex-1 cursor-pointer items-center justify-center gap-2 rounded-2xl border border-dashed border-tg-border/60 bg-tg-surface/60 text-[11.5px] font-semibold text-tg-text-secondary transition-opacity active:opacity-75"
-              >
+              <label className="relative flex h-[68px] flex-1 cursor-pointer items-center justify-center gap-2 overflow-hidden rounded-2xl border border-dashed border-tg-border/60 bg-tg-surface/60 text-[11.5px] font-semibold text-tg-text-secondary transition-opacity active:opacity-75">
                 <ImageIcon className="h-4 w-4" />
-                {intimacyPhoto ? 'Change image' : 'Upload image'}
-              </PressButton>
-              <input
-                ref={intimacyPhotoInputRef}
-                type="file"
-                accept="image/*"
-                className="hidden"
-                onChange={async (e) => {
-                  const file = e.target.files?.[0];
-                  e.target.value = '';
-                  if (!file) return;
-                  const thumb = await fileToThumbDataUrl(file);
-                  if (thumb) setIntimacyPhoto(thumb);
-                  else toast('Could not read that image', 'error');
-                }}
-              />
+                {intimacyPhotoBusy ? 'Processing…' : intimacyPhoto ? 'Change image' : 'Upload image'}
+                <input
+                  type="file"
+                  accept="image/*"
+                  aria-label="Upload intimacy photo"
+                  className="absolute inset-0 h-full w-full cursor-pointer opacity-0"
+                  onChange={async (e) => {
+                    const file = e.target.files?.[0];
+                    e.target.value = '';
+                    if (!file) return;
+                    setIntimacyPhotoBusy(true);
+                    try {
+                      const thumb = await fileToThumbDataUrl(file);
+                      if (thumb) setIntimacyPhoto(thumb);
+                      else toast('Could not read that image', 'error');
+                    } finally {
+                      setIntimacyPhotoBusy(false);
+                    }
+                  }}
+                />
+              </label>
             </div>
           </div>
           {!editingIntimacy && (

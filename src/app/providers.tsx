@@ -259,7 +259,19 @@ export function Providers({ children }: { children: React.ReactNode }) {
         caches.keys().then((keys) => keys.forEach((k) => caches.delete(k)));
       }
     } else {
-      navigator.serviceWorker.register('/sw.js', { updateViaCache: 'none' }).catch(() => {});
+      navigator.serviceWorker
+        .register('/sw.js', { updateViaCache: 'none' })
+        .then((reg) => {
+          reg.update().catch(() => {});
+        })
+        .catch(() => {});
+      const hadController = !!navigator.serviceWorker.controller;
+      let reloadedForUpdate = false;
+      navigator.serviceWorker.addEventListener('controllerchange', () => {
+        if (!hadController || reloadedForUpdate) return;
+        reloadedForUpdate = true;
+        window.location.reload();
+      });
     }
   }, []);
 

@@ -1,4 +1,4 @@
-const CACHE_NAME = 'telegram-web-v10';
+const CACHE_NAME = 'telegram-web-v11';
 
 const PRECACHE_META = ['/manifest.json', '/icons/splash-dark.png', '/icons/icon-192.png'];
 
@@ -62,37 +62,29 @@ self.addEventListener('fetch', (event) => {
   // Skip API routes and Cloudflare AI endpoints
   if (url.pathname.startsWith('/api/')) return;
 
-  // Navigation requests (opening PWA, reloading): Stale-While-Revalidate for instantaneous 0ms startup
+  // Navigation requests (opening PWA, reloading): network-first so new deploys
+  // load immediately, falling back to the cached shell when offline.
   if (event.request.mode === 'navigate') {
-    const networkUpdate = fetch(event.request)
-      .then(async (response) => {
-        if (response && response.status === 200) {
-          try {
-            const html = await response.clone().text();
-            const cache = await caches.open(CACHE_NAME);
-            await cache.put('/index.html', new Response(html, { status: 200, headers: HTML_HEADERS }));
-            await cache.put(event.request, new Response(html, { status: 200, headers: HTML_HEADERS }));
-          } catch {}
-        }
-        return response;
-      })
-      .catch(() => null);
-    event.waitUntil(networkUpdate.then(() => {}, () => {}));
-
     event.respondWith(
       (async () => {
         const cache = await caches.open(CACHE_NAME);
-        const cached =
-          (await cache.match(event.request).catch(() => null)) ||
-          (await cache.match('/index.html').catch(() => null)) ||
-          (await cache.match('/').catch(() => null));
-        if (cached) return cached;
-        const networkResponse = await networkUpdate;
-        return (
-          networkResponse ||
-          (await cache.match('/index.html')) ||
-          (await cache.match('/'))
-        );
+        try {
+          const response = await fetch(event.request);
+          if (response && response.status === 200) {
+            try {
+              const html = await response.clone().text();
+              await cache.put('/index.html', new Response(html, { status: 200, headers: HTML_HEADERS }));
+              await cache.put(event.request, new Response(html, { status: 200, headers: HTML_HEADERS }));
+            } catch {}
+          }
+          return response;
+        } catch {
+          const cached =
+            (await cache.match(event.request).catch(() => null)) ||
+            (await cache.match('/index.html').catch(() => null)) ||
+            (await cache.match('/').catch(() => null));
+          return cached || Response.error();
+        }
       })()
     );
     return;

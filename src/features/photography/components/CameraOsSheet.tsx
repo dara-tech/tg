@@ -450,7 +450,7 @@ export function CameraOsBody({
             />
             <ToggleRow
               title="Intelligent HDR"
-              detail="HDR bracketing −1 / 0 / +1 EV · natural tone-mapped fusion"
+              detail={`HDR bracketing ${look.htpBracket ? '−2 / 0 / +2' : '−1 / 0 / +1'} EV · natural tone-mapped fusion`}
               on={look.hdr}
               onToggle={() =>
                 onUpdate(look.hdr ? { hdr: false } : { hdr: true, night: false })

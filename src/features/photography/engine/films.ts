@@ -218,6 +218,16 @@ export interface FilmLook {
   motion: boolean;
   /** Real-time Composition Coach overlay */
   coach: boolean;
+
+  // ---- Highlight protection ----
+  /** auto highlight guard: pulls sensor exposure at capture when bright lights start clipping */
+  htpGuard: boolean;
+  /** filmic highlight roll-off strength 0..100 (soft shoulder, hue-preserving) */
+  htpRolloff: number;
+  /** HDR bracket uses −2 / 0 / +2 EV instead of −1 / 0 / +1 EV */
+  htpBracket: boolean;
+  /** chroma-safe saturation: bright colours compress toward luma instead of clipping */
+  htpChroma: boolean;
 }
 
 export type CineProfileId =
@@ -361,6 +371,10 @@ export const DEFAULT_FILM_LOOK: FilmLook = {
   burst: false,
   motion: false,
   coach: false,
+  htpGuard: true,
+  htpRolloff: 70,
+  htpBracket: true,
+  htpChroma: true,
 };
 
 /** Stops shift produced by simulated manual exposure (clamped to ±2 stops). */
@@ -382,7 +396,16 @@ export interface CompiledFilm {
   highlightTint: [number, number, number];
   grainAmp: number;
   grainBoost: number;
+  chromaSafe: boolean;
 }
+
+/** Soft-shoulder highlight compression applied after the tone curve. */
+const SHOULDER_START = 0.86;
+const SHOULDER_CEIL = 0.985;
+const SHOULDER_KNEE = 0.11;
+
+/** Output ceiling (0..255) for chroma-safe gamut compression. */
+const CHROMA_CEIL = SHOULDER_CEIL * 255;
 
 export function getFilmSim(id: FilmSimId): FilmSim {
   return FILM_SIMS.find((s) => s.id === id) ?? FILM_SIMS[0];
@@ -410,6 +433,9 @@ export function compileFilm(look: FilmLook): CompiledFilm {
   );
   const shadowAmt = look.shadow * 0.11;
   const highlightAmt = look.highlight * 0.11;
+  const rolloff = look.raw ? 0 : Math.max(0, Math.min(1, look.htpRolloff / 100));
+  const chromaSafe = !look.raw && look.htpChroma;
+  const highlightTintScale = 1 - 0.5 * rolloff;
   const blackLift = Math.max(0, Math.min(0.25, baseBlackLift + (useNeutral ? 0 : cine.blackLift)));
   const shadowTint: [number, number, number] = useNeutral
     ? [0, 0, 0]
@@ -421,9 +447,9 @@ export function compileFilm(look: FilmLook): CompiledFilm {
   const highlightTint: [number, number, number] = useNeutral
     ? [0, 0, 0]
     : [
-        sim.highlightTint[0] + cine.highlightTint[0],
-        sim.highlightTint[1] + cine.highlightTint[1],
-        sim.highlightTint[2] + cine.highlightTint[2],
+        (sim.highlightTint[0] + cine.highlightTint[0]) * highlightTintScale,
+        (sim.highlightTint[1] + cine.highlightTint[1]) * highlightTintScale,
+        (sim.highlightTint[2] + cine.highlightTint[2]) * highlightTintScale,
       ];
 
   const build = (channelGain: number): Uint8Array => {
@@ -439,6 +465,12 @@ export function compileFilm(look: FilmLook): CompiledFilm {
       if (over) y = 1 + (x - 1) * 0.15;
       y += shadowAmt * Math.pow(1 - xc, 3);
       y += highlightAmt * Math.pow(xc, 3);
+      if (rolloff > 0 && y > SHOULDER_START) {
+        const soft =
+          SHOULDER_START +
+          (SHOULDER_CEIL - SHOULDER_START) * (1 - Math.exp(-(y - SHOULDER_START) / SHOULDER_KNEE));
+        y += (soft - y) * rolloff;
+      }
       y = blackLift + y * (1 - blackLift);
       lut[i] = Math.max(0, Math.min(255, Math.round(y * 255)));
     }
@@ -455,6 +487,7 @@ export function compileFilm(look: FilmLook): CompiledFilm {
     highlightTint,
     grainAmp: (look.grain / 100) * 0.16,
     grainBoost: sim.grainBoost ?? 1,
+    chromaSafe,
   };
 }
 
@@ -496,6 +529,7 @@ export function applyFilmToImageData(
   const grain = grainAmp * grainBoost;
   const hasGrain = grain > 0;
   if (hasGrain) ensureGrainTile(seed);
+  const chromaSafe = film.chromaSafe;
 
   let p = 0;
   for (let y = 0; y < height; y++) {
@@ -521,6 +555,29 @@ export function applyFilmToImageData(
         r += sh * sr + w * hr;
         g += sh * sg + w * hg;
         b += sh * sb + w * hb;
+      }
+
+      if (chromaSafe) {
+        let l = 0.299 * r + 0.587 * g + 0.114 * b;
+        if (!mono && l > 150) {
+          // Bright colours drift toward luma instead of clipping to white
+          const fade = 1 - 0.55 * Math.min(1, (l - 150) / 85);
+          r = l + (r - l) * fade;
+          g = l + (g - l) * fade;
+          b = l + (b - l) * fade;
+        }
+        const m = r > g ? (r > b ? r : b) : g > b ? g : b;
+        if (m > CHROMA_CEIL) {
+          if (l >= CHROMA_CEIL) {
+            r = g = b = CHROMA_CEIL;
+          } else {
+            // Hue-preserving gamut compression toward luma
+            const f = (CHROMA_CEIL - l) / (m - l);
+            r = l + (r - l) * f;
+            g = l + (g - l) * f;
+            b = l + (b - l) * f;
+          }
+        }
       }
 
       if (hasGrain) {
@@ -713,9 +770,11 @@ export function loadFilmLook(): FilmLook {
     merged.beautyTeeth = clampNum(merged.beautyTeeth, 0, 100, 15);
     merged.reflectionStrength = clampNum(merged.reflectionStrength, 0, 100, 70);
     merged.detail = clampNum(merged.detail, 0, 100, DEFAULT_FILM_LOOK.detail);
+    merged.htpRolloff = clampNum(merged.htpRolloff, 0, 100, DEFAULT_FILM_LOOK.htpRolloff);
     const boolKeys: Array<keyof FilmLook> = [
       'raw', 'log', 'falseColor', 'focusStack', 'longExposure', 'portrait', 'beauty',
       'reflection', 'superRes', 'burst', 'motion', 'coach',
+      'htpGuard', 'htpBracket', 'htpChroma',
     ];
     for (const key of boolKeys) {
       if (typeof merged[key] !== 'boolean') {

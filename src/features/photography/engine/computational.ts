@@ -362,6 +362,8 @@ export interface OverlayOptions {
   zebra: boolean;
   peaking: boolean;
   falseColor?: boolean;
+  /** luma threshold for zebra stripes (default 242) */
+  zebraThreshold?: number;
 }
 
 /** False colour exposure map: replaces the frame with IRE-zoned colours. */
@@ -444,10 +446,11 @@ export function drawOverlays(
   }
 
   if (zebra) {
+    const zebraThreshold = opts.zebraThreshold ?? 242;
     for (let y = 0; y < height; y++) {
       for (let x = 0; x < width; x++) {
         const i = y * width + x;
-        if (luma[i] >= 242 && (x + y) % 10 < 5) {
+        if (luma[i] >= zebraThreshold && (x + y) % 10 < 5) {
           const p = i * 4;
           data[p] = 255;
           data[p + 1] = 255;

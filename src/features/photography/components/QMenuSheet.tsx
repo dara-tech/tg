@@ -442,7 +442,7 @@ export function LookControlsBody({
         {activeTile === 'hdr' && (
           <ToggleRow
             title="HDR exposure fusion"
-            detail="Merges 3 exposures (−1 / 0 / +1 EV) into one frame"
+            detail={`Merges 3 exposures (${look.htpBracket ? '−2 / 0 / +2' : '−1 / 0 / +1'} EV) into one frame`}
             on={look.hdr}
             onToggle={() =>
               onUpdate(look.hdr ? { hdr: false } : { hdr: true, night: false })
@@ -460,6 +460,48 @@ export function LookControlsBody({
           />
         )}
       </div>
+
+      {/* Highlight protection */}
+      <div className="flex items-center gap-1.5 pt-2 px-0.5">
+        <span className="text-[9px] font-mono font-bold uppercase tracking-[0.14em] text-[#7C7C82]">
+          Highlight protection
+        </span>
+        <span className="px-1.5 py-px rounded-full bg-[#30D158]/15 text-[#30D158] text-[8px] font-mono font-bold uppercase tracking-[0.08em]">
+          New
+        </span>
+      </div>
+      <div className="rounded-2xl bg-[#1C1C20] p-3.5 flex flex-col gap-3.5">
+        <ToggleRow
+          title="Auto highlight guard"
+          detail="Pulls exposure down when bright lights start clipping"
+          on={look.htpGuard}
+          onToggle={() => onUpdate({ htpGuard: !look.htpGuard })}
+        />
+        <SliderRow
+          label="Filmic roll-off strength"
+          value={look.htpRolloff}
+          min={0}
+          max={100}
+          step={5}
+          display={look.htpRolloff === 0 ? 'Off' : `${look.htpRolloff}%`}
+          onChange={(htpRolloff) => onUpdate({ htpRolloff })}
+        />
+        <ToggleRow
+          title="HDR bracket −2 / 0 / +2 EV"
+          detail="Uses a dark exposure to recover burnt lights · needs sensor exposure comp."
+          on={look.htpBracket}
+          onToggle={() => onUpdate({ htpBracket: !look.htpBracket })}
+        />
+        <ToggleRow
+          title="Chroma-safe saturation"
+          detail="Bright colours compress toward luma so they never clip to white"
+          on={look.htpChroma}
+          onToggle={() => onUpdate({ htpChroma: !look.htpChroma })}
+        />
+      </div>
+      <p className="text-[10px] leading-normal text-[#636368] px-0.5">
+        Applies to live preview and capture. Zebra stripes still show any pixels that truly clip.
+      </p>
 
       {/* Recipes */}
       <div className="flex items-center justify-between pt-2 px-0.5">

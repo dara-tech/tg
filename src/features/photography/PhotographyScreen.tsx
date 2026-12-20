@@ -165,6 +165,53 @@ function lensFocalBase(lens: VideoInputInfo | undefined): number {
   return 1;
 }
 
+const HTP_CLIP_LEVEL = 250;
+const HTP_CLIP_TARGET = 0.025;
+const HTP_MAX_PULL = 1.2;
+const HTP_PULL_STEP = 0.1;
+
+/** Normalised histogram of each sampled pixel's brightest channel. */
+function measureMaxChannelHistogram(data: Uint8ClampedArray): Float32Array {
+  const hist = new Float32Array(256);
+  const total = Math.floor(data.length / 4);
+  if (total <= 0) return hist;
+  const step = Math.max(1, Math.floor(total / 40000));
+  let count = 0;
+  for (let px = 0; px < total; px += step) {
+    const i = px * 4;
+    const r = data[i];
+    const g = data[i + 1];
+    const b = data[i + 2];
+    const m = r > g ? (r > b ? r : b) : g > b ? g : b;
+    hist[m]++;
+    count++;
+  }
+  if (count > 0) {
+    for (let b = 0; b < 256; b++) hist[b] /= count;
+  }
+  return hist;
+}
+
+/** Smallest exposure pull (stops, positive) that pulls clipping under the guard target. */
+function highlightGuardPull(hist: Float32Array): number {
+  // Pixels at 255 hide a range of real radiance; model it as uniform up to 2× sensor scale
+  // so heavy clipping demands a stronger pull instead of a trivial 0.1 stop.
+  const HIDDEN_TAIL = 2;
+  const steps = Math.round(HTP_MAX_PULL / HTP_PULL_STEP);
+  for (let k = 0; k <= steps; k++) {
+    const p = k * HTP_PULL_STEP;
+    const gain = Math.pow(2, p);
+    const start = Math.ceil(HTP_CLIP_LEVEL * gain);
+    let clipped = 0;
+    for (let b = Math.max(250, start); b < 255; b++) clipped += hist[b];
+    if (gain < HIDDEN_TAIL) {
+      clipped += hist[255] * ((HIDDEN_TAIL - gain) / (HIDDEN_TAIL - 1));
+    }
+    if (clipped <= HTP_CLIP_TARGET) return Math.round(p * 10) / 10;
+  }
+  return HTP_MAX_PULL;
+}
+
 /** Center-crops + scales a raw frame to the target aspect, capped at maxDim (Infinity = native). */
 function fitCanvas(
   src: CanvasImageSource,
@@ -802,7 +849,7 @@ export default function PhotographyScreen() {
 
       // Cache the compiled film LUTs between look changes
       let cached = filmCacheRef.current;
-      const sig = `${lk.sim}|${lk.ev}|${lk.grain}|${lk.shadow}|${lk.highlight}|${lk.wbShift}|${lk.color}|${lk.clarity}|${lk.cine}|${lk.iso}|${lk.shutter}|${lk.kelvin}|${lk.log}|${lk.raw}`;
+      const sig = `${lk.sim}|${lk.ev}|${lk.grain}|${lk.shadow}|${lk.highlight}|${lk.wbShift}|${lk.color}|${lk.clarity}|${lk.cine}|${lk.iso}|${lk.shutter}|${lk.kelvin}|${lk.log}|${lk.raw}|${lk.htpRolloff}|${lk.htpChroma}`;
       if (!cached || cached.sig !== sig) {
         cached = { sig, film: compileFilm(lk) };
         filmCacheRef.current = cached;
@@ -834,6 +881,7 @@ export default function PhotographyScreen() {
           zebra: lk.zebra,
           peaking: lk.peaking,
           falseColor: lk.falseColor,
+          zebraThreshold: lk.htpRolloff > 0 || lk.htpChroma ? 253 : 242,
         });
       }
 
@@ -1102,17 +1150,18 @@ export default function PhotographyScreen() {
     return canvasToImageData(cropped);
   };
 
-  /** Fresh low-res scene probe at shutter time (drives Smart auto HDR/Night). */
-  const probeSceneNow = (): SceneMode => {
+  /** Fresh low-res frame at shutter time (scene probe + highlight guard metering). */
+  const grabProbeFrame = (
+    sw = 160
+  ): { data: Uint8ClampedArray; w: number; h: number } | null => {
     const v = videoRef.current;
-    if (!v || v.readyState < 2 || !v.videoWidth) return sceneRef.current;
-    const sw = 160;
+    if (!v || v.readyState < 2 || !v.videoWidth) return null;
     const sh = Math.max(1, Math.round((v.videoHeight / v.videoWidth) * sw));
     const c = document.createElement('canvas');
     c.width = sw;
     c.height = sh;
     const ctx = c.getContext('2d', { willReadFrequently: true });
-    if (!ctx) return sceneRef.current;
+    if (!ctx) return null;
     const dz = digitalZoomRef.current;
     if (dz > 1.01) {
       const crop = calculateSensorCrop(v.videoWidth, v.videoHeight, dz);
@@ -1120,8 +1169,14 @@ export default function PhotographyScreen() {
     } else {
       ctx.drawImage(v, 0, 0, sw, sh);
     }
-    const data = ctx.getImageData(0, 0, sw, sh).data;
-    return analyzeScene(data, sw, sh).mode;
+    return { data: ctx.getImageData(0, 0, sw, sh).data, w: sw, h: sh };
+  };
+
+  /** Fresh low-res scene probe at shutter time (drives Smart auto HDR/Night). */
+  const probeSceneNow = (): SceneMode => {
+    const probe = grabProbeFrame(160);
+    if (!probe) return sceneRef.current;
+    return analyzeScene(probe.data, probe.w, probe.h).mode;
   };
 
   const captureRawFrame = async (): Promise<HTMLCanvasElement | ImageBitmap | null> => {
@@ -1181,7 +1236,7 @@ export default function PhotographyScreen() {
     return imageDataToCanvas(bufferToImageData(merged, width, height));
   };
 
-  const captureHdrBase = async (aspect: number): Promise<HTMLCanvasElement | null> => {
+  const captureHdrBase = async (aspect: number, wide = true): Promise<HTMLCanvasElement | null> => {
     setDevelopStage('hdr');
     const stream = streamRef.current;
     const track = stream?.getVideoTracks()[0] ?? null;
@@ -1189,10 +1244,11 @@ export default function PhotographyScreen() {
 
     // Real sensor exposure bracket when the camera exposes exposureCompensation
     if (track && range) {
+      const span = wide ? 2 : 1;
       const stops = [
-        clampToRange(range, -1),
+        clampToRange(range, -span),
         clampToRange(range, 0),
-        clampToRange(range, 1),
+        clampToRange(range, span),
       ].filter((v, i, arr) => arr.indexOf(v) === i);
       const exposures: ImageData[] = [];
       const previousEv = hwEvRef.current;
@@ -1492,40 +1548,78 @@ export default function PhotographyScreen() {
       let base: HTMLCanvasElement | null = null;
       let motionPicked = false;
       let burstInfo: { count: number; score: number } | null = null;
-      if (captureMode === 'night') {
-        base = await captureNightBase(currentLook.aspect);
-      } else if (captureMode === 'hdr') {
-        base = await captureHdrBase(currentLook.aspect);
-      } else if (captureMode === 'long') {
-        base = await captureLongBase(currentLook.aspect, currentLook);
-      } else if (captureMode === 'stack') {
-        base = await captureFocusStackBase(currentLook.aspect);
-      } else if (captureMode === 'burst') {
-        const bestMoment = await captureBestOfBase(currentLook.aspect, BURST_FRAMES, 'burst');
-        if (bestMoment) {
-          base = bestMoment.canvas;
-          burstInfo = { count: bestMoment.count, score: bestMoment.score };
-        }
-      } else if (currentLook.motion) {
-        const stabilized = await captureBestOfBase(currentLook.aspect, MOTION_FRAMES, 'motion');
-        if (stabilized) {
-          base = stabilized.canvas;
-          motionPicked = true;
-        }
-      } else {
-        setDevelopDetail('Capturing...');
-        const raw = await captureRawFrame();
-        if (!raw) {
-          toast('Camera is not ready', 'error');
-          return;
-        }
-        base = fitCanvas(raw, raw.width, raw.height, currentLook.aspect, Infinity);
-        if ('close' in raw) {
-          try {
-            (raw as ImageBitmap).close();
-          } catch {
-            // ignore
+
+      // Auto highlight guard (ETTR): pull sensor exposure when bright lights are clipping
+      let guardPullEv = 0;
+      let guardBaseEv: number | null = null;
+      const guardTrack = streamRef.current?.getVideoTracks()[0] ?? null;
+      const guardRange = hwEvRangeRef.current;
+      if (
+        currentLook.htpGuard &&
+        !currentLook.raw &&
+        captureMode === 'film' &&
+        guardTrack &&
+        guardRange
+      ) {
+        const probe = grabProbeFrame(200);
+        const pull = probe ? highlightGuardPull(measureMaxChannelHistogram(probe.data)) : 0;
+        if (pull > 0.05) {
+          const baseEv = hwEvRef.current;
+          const targetEv = clampToRange(guardRange, baseEv - pull);
+          if (targetEv < baseEv - 0.05) {
+            guardBaseEv = baseEv;
+            guardPullEv = Math.round((baseEv - targetEv) * 10) / 10;
           }
+        }
+        if (guardBaseEv !== null) {
+          setDevelopDetail(`Highlight guard · ${signedValue(-guardPullEv, 1)} EV`);
+          await applyExposureCompensation(guardTrack, guardBaseEv - guardPullEv);
+          await waitForNextFrame(450);
+          await sleep(60);
+          await waitForNextFrame(400);
+        }
+      }
+
+      try {
+        if (captureMode === 'night') {
+          base = await captureNightBase(currentLook.aspect);
+        } else if (captureMode === 'hdr') {
+          base = await captureHdrBase(currentLook.aspect, currentLook.htpBracket);
+        } else if (captureMode === 'long') {
+          base = await captureLongBase(currentLook.aspect, currentLook);
+        } else if (captureMode === 'stack') {
+          base = await captureFocusStackBase(currentLook.aspect);
+        } else if (captureMode === 'burst') {
+          const bestMoment = await captureBestOfBase(currentLook.aspect, BURST_FRAMES, 'burst');
+          if (bestMoment) {
+            base = bestMoment.canvas;
+            burstInfo = { count: bestMoment.count, score: bestMoment.score };
+          }
+        } else if (currentLook.motion) {
+          const stabilized = await captureBestOfBase(currentLook.aspect, MOTION_FRAMES, 'motion');
+          if (stabilized) {
+            base = stabilized.canvas;
+            motionPicked = true;
+          }
+        } else {
+          setDevelopDetail('Capturing...');
+          const raw = await captureRawFrame();
+          if (!raw) {
+            toast('Camera is not ready', 'error');
+            return;
+          }
+          base = fitCanvas(raw, raw.width, raw.height, currentLook.aspect, Infinity);
+          if ('close' in raw) {
+            try {
+              (raw as ImageBitmap).close();
+            } catch {
+              // ignore
+            }
+          }
+        }
+      } finally {
+        if (guardBaseEv !== null && guardTrack) {
+          await applyExposureCompensation(guardTrack, guardBaseEv);
         }
       }
       if (!base) {
@@ -1674,6 +1768,7 @@ export default function PhotographyScreen() {
       console.debug('[capture] timing', {
         mode: captureMode,
         autoChosen,
+        guardPullEv,
         frames,
         baseMs: Math.round(baseMs),
         aiMs: Math.round(aiMs),
@@ -1804,6 +1899,7 @@ export default function PhotographyScreen() {
       else if (captureMode === 'stack') prefixParts.push('Focus stack');
       else if (captureMode === 'burst' && burstInfo) prefixParts.push(`Best moment ${burstInfo.count}f`);
       else if (motionPicked) prefixParts.push('Motion stabilized');
+      if (guardPullEv > 0.05) prefixParts.push(`HTP ${signedValue(-guardPullEv, 1)} EV`);
       if (currentLook.raw) prefixParts.push('ProRAW');
       if (currentLook.log) prefixParts.push('LOG');
       aiNotes.forEach((n) => prefixParts.push(n));

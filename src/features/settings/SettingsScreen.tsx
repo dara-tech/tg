@@ -295,51 +295,86 @@ function PressButton({
   children: React.ReactNode;
 }) {
   const firedAtRef = useRef(0);
-  const cleanupRef = useRef<(() => void) | null>(null);
-  useEffect(() => () => cleanupRef.current?.(), []);
+  const pressRef = useRef<{ x: number; y: number; t: number; moved: number } | null>(null);
+  const listenersRef = useRef<(() => void) | null>(null);
+  useEffect(() => () => listenersRef.current?.(), []);
+
+  const fire = () => {
+    const now = Date.now();
+    if (now - firedAtRef.current < 350) return;
+    firedAtRef.current = now;
+    // Swallow the trailing synthetic click so it cannot dismiss the fresh toast
+    // or land on whatever moved under the finger when the sheet closed.
+    const swallowClick = (ce: MouseEvent) => {
+      ce.preventDefault();
+      ce.stopImmediatePropagation();
+    };
+    window.addEventListener('click', swallowClick, true);
+    window.setTimeout(() => window.removeEventListener('click', swallowClick, true), 450);
+    onPress();
+  };
+
+  const start = (x: number, y: number) => {
+    listenersRef.current?.();
+    pressRef.current = { x, y, t: Date.now(), moved: 0 };
+    const track = (mx: number, my: number) => {
+      const p = pressRef.current;
+      if (!p || !Number.isFinite(mx) || !Number.isFinite(my)) return;
+      p.moved = Math.max(p.moved, Math.hypot(mx - p.x, my - p.y));
+    };
+    const finish = (cancelled: boolean) => {
+      const p = pressRef.current;
+      listenersRef.current?.();
+      pressRef.current = null;
+      if (!p || p.moved > 14) return;
+      if (cancelled && Date.now() - p.t > 700) return;
+      fire();
+    };
+    const onPointerMove = (ev: PointerEvent) => track(ev.clientX, ev.clientY);
+    const onPointerUp = () => finish(false);
+    // iOS WebKit can emit pointercancel instead of pointerup when the keyboard hides
+    // and the sheet shifts mid-press; a stationary short cancel still counts as a tap.
+    const onPointerCancel = () => finish(true);
+    const onTouchMove = (ev: TouchEvent) => {
+      const t = ev.touches[0];
+      if (t) track(t.clientX, t.clientY);
+    };
+    const onTouchEnd = () => finish(false);
+    const onTouchCancel = () => finish(true);
+    window.addEventListener('pointermove', onPointerMove, true);
+    window.addEventListener('pointerup', onPointerUp, true);
+    window.addEventListener('pointercancel', onPointerCancel, true);
+    window.addEventListener('touchmove', onTouchMove, true);
+    window.addEventListener('touchend', onTouchEnd, true);
+    window.addEventListener('touchcancel', onTouchCancel, true);
+    listenersRef.current = () => {
+      window.removeEventListener('pointermove', onPointerMove, true);
+      window.removeEventListener('pointerup', onPointerUp, true);
+      window.removeEventListener('pointercancel', onPointerCancel, true);
+      window.removeEventListener('touchmove', onTouchMove, true);
+      window.removeEventListener('touchend', onTouchEnd, true);
+      window.removeEventListener('touchcancel', onTouchCancel, true);
+      listenersRef.current = null;
+    };
+  };
+
   return (
     <button
       type="button"
       aria-label={ariaLabel}
       className={className}
       onPointerDown={(e) => {
-        e.preventDefault();
-        cleanupRef.current?.();
-        try {
-          e.currentTarget.setPointerCapture(e.pointerId);
-        } catch {}
-        const id = e.pointerId;
-        const sx = e.clientX;
-        const sy = e.clientY;
-        const cleanup = () => {
-          window.removeEventListener('pointerup', onUp, true);
-          window.removeEventListener('pointercancel', onCancel, true);
-          cleanupRef.current = null;
-        };
-        const onUp = (ev: PointerEvent) => {
-          if (ev.pointerId !== id) return;
-          cleanup();
-          if (Math.hypot(ev.clientX - sx, ev.clientY - sy) > 14) return;
-          firedAtRef.current = Date.now();
-          // Swallow the trailing synthetic click so it cannot dismiss the fresh toast
-          // or land on whatever moved under the finger when the sheet closed.
-          const swallowClick = (ce: MouseEvent) => {
-            ce.preventDefault();
-            ce.stopImmediatePropagation();
-          };
-          window.addEventListener('click', swallowClick, true);
-          window.setTimeout(() => window.removeEventListener('click', swallowClick, true), 450);
-          onPress();
-        };
-        const onCancel = (ev: PointerEvent) => {
-          if (ev.pointerId === id) cleanup();
-        };
-        window.addEventListener('pointerup', onUp, true);
-        window.addEventListener('pointercancel', onCancel, true);
-        cleanupRef.current = cleanup;
+        if (e.pointerType === 'mouse') e.preventDefault();
+        start(e.clientX, e.clientY);
+      }}
+      onTouchStart={(e) => {
+        if (pressRef.current) return;
+        const t = e.touches[0];
+        if (t) start(t.clientX, t.clientY);
       }}
       onClick={() => {
         if (Date.now() - firedAtRef.current < 600) return;
+        firedAtRef.current = Date.now();
         onPress();
       }}
     >

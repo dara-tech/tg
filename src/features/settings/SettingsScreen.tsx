@@ -121,6 +121,148 @@ function formatReleaseWhen(at: number): string {
   return `${days} days ago`;
 }
 
+const SWIPE_ACTIONS_W = 124;
+
+function SwipeableIntimacyRow({
+  swipeable,
+  open,
+  divider,
+  onOpenChange,
+  onSwipeStart,
+  onUpdate,
+  onDelete,
+  className,
+  children,
+}: {
+  swipeable: boolean;
+  open: boolean;
+  divider: boolean;
+  onOpenChange: (open: boolean) => void;
+  onSwipeStart: () => void;
+  onUpdate: () => void;
+  onDelete: () => void;
+  className: string;
+  children: React.ReactNode;
+}) {
+  const rowRef = useRef<HTMLDivElement | null>(null);
+  const dragRef = useRef<{
+    startX: number;
+    startY: number;
+    base: number;
+    moved: boolean;
+    horizontal: boolean | null;
+    lastT: number;
+  } | null>(null);
+  const suppressClickRef = useRef(false);
+
+  const handlePointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (!swipeable) return;
+    dragRef.current = {
+      startX: e.clientX,
+      startY: e.clientY,
+      base: open ? -SWIPE_ACTIONS_W : 0,
+      moved: false,
+      horizontal: null,
+      lastT: open ? -SWIPE_ACTIONS_W : 0,
+    };
+  };
+
+  const handlePointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
+    const drag = dragRef.current;
+    const row = rowRef.current;
+    if (!drag || !row) return;
+    const dx = e.clientX - drag.startX;
+    const dy = e.clientY - drag.startY;
+    if (drag.horizontal === null) {
+      if (Math.abs(dx) < 6 && Math.abs(dy) < 6) return;
+      drag.horizontal = Math.abs(dx) > Math.abs(dy);
+      if (!drag.horizontal) {
+        dragRef.current = null;
+        return;
+      }
+      onSwipeStart();
+      row.style.transition = 'none';
+      try {
+        e.currentTarget.setPointerCapture(e.pointerId);
+      } catch {}
+    }
+    drag.moved = true;
+    const offset = Math.max(-SWIPE_ACTIONS_W, Math.min(0, drag.base + dx));
+    drag.lastT = offset;
+    row.style.transform = `translateX(${offset}px)`;
+  };
+
+  const finishDrag = () => {
+    const drag = dragRef.current;
+    const row = rowRef.current;
+    dragRef.current = null;
+    if (!drag || !row) return;
+    row.style.transition = '';
+    row.style.transform = '';
+    if (!drag.moved) return;
+    suppressClickRef.current = true;
+    window.setTimeout(() => {
+      suppressClickRef.current = false;
+    }, 80);
+    onOpenChange(drag.lastT <= -SWIPE_ACTIONS_W / 2);
+  };
+
+  const handleRowClick = () => {
+    if (!swipeable) return;
+    if (suppressClickRef.current) {
+      suppressClickRef.current = false;
+      return;
+    }
+    if (open) onOpenChange(false);
+  };
+
+  return (
+    <div
+      className={`relative overflow-hidden ${
+        divider ? 'border-t border-tg-text-secondary/15' : ''
+      }`}
+    >
+      {swipeable && (
+        <div className="absolute inset-y-0 right-0 z-0 flex w-[124px]">
+          <button
+            type="button"
+            onClick={onUpdate}
+            aria-label="Update intimacy log"
+            tabIndex={open ? 0 : -1}
+            className="flex w-[62px] flex-col items-center justify-center gap-1 bg-tg-blue/20 text-tg-blue active:brightness-125"
+          >
+            <Pencil className="h-3.5 w-3.5" />
+            <span className="text-[8.5px] font-bold">Update</span>
+          </button>
+          <button
+            type="button"
+            onClick={onDelete}
+            aria-label="Delete intimacy log"
+            tabIndex={open ? 0 : -1}
+            className="flex w-[62px] flex-col items-center justify-center gap-1 bg-rose-500/20 text-rose-500 active:brightness-125"
+          >
+            <Trash2 className="h-3.5 w-3.5" />
+            <span className="text-[8.5px] font-bold">Delete</span>
+          </button>
+        </div>
+      )}
+      <div
+        ref={rowRef}
+        onPointerDown={handlePointerDown}
+        onPointerMove={handlePointerMove}
+        onPointerUp={finishDrag}
+        onPointerCancel={finishDrag}
+        onClick={handleRowClick}
+        className={`relative z-[1] bg-tg-surface ${className} ${
+          swipeable ? 'cursor-pointer touch-pan-y select-none transition-transform duration-200' : ''
+        } ${open ? '-translate-x-[124px]' : ''}`}
+      >
+        {children}
+      </div>
+    </div>
+  );
+}
+
 function Toggle({ checked, onChange }: { checked: boolean; onChange: (v: boolean) => void }) {
   return (
     <button
@@ -146,6 +288,8 @@ export default function SettingsScreen() {
   const [streakTrigger, setStreakTrigger] = useState<string | null>(null);
   const [intimacyName, setIntimacyName] = useState('Partner');
   const [intimacyPhoto, setIntimacyPhoto] = useState<string | null>(null);
+  const [editingReleaseId, setEditingReleaseId] = useState<string | null>(null);
+  const [swipedReleaseId, setSwipedReleaseId] = useState<string | null>(null);
   const [planChoice, setPlanChoice] = useState<string | null>(null);
   const [shieldDraft, setShieldDraft] = useState(true);
   const [backingUp, setBackingUp] = useState(false);
@@ -170,6 +314,8 @@ export default function SettingsScreen() {
   const checkInRetention = useRetentionStore((s) => s.checkInToday);
   const resetRetention = useRetentionStore((s) => s.resetStreak);
   const logIntimacyRetention = useRetentionStore((s) => s.logIntimacy);
+  const updateReleaseEvent = useRetentionStore((s) => s.updateReleaseEvent);
+  const deleteReleaseEvent = useRetentionStore((s) => s.deleteReleaseEvent);
   const setRetentionHardMode = useRetentionStore((s) => s.setHardMode);
   const setRestartPlan = useRetentionStore((s) => s.setRestartPlan);
 
@@ -189,6 +335,7 @@ export default function SettingsScreen() {
   const checkedInToday = retentionCheckIns.includes(todayKey);
   const bestRetentionDays = Math.max(retentionBestStreak, retentionDays);
   const hardModeResetsIntimacy = retentionHardMode && !!retentionStart;
+  const editingIntimacy = editingReleaseId !== null;
   const sosShieldActive = !!retentionShieldUntil && retentionShieldUntil > nowMs;
   const sosShieldHours =
     sosShieldActive && retentionShieldUntil
@@ -215,8 +362,30 @@ export default function SettingsScreen() {
 
   const openIntimacyConfirm = () => {
     setStreakTrigger(null);
+    setEditingReleaseId(null);
+    setIntimacyName('Partner');
     setIntimacyPhoto(null);
+    setSwipedReleaseId(null);
     setStreakAction('intimacy');
+  };
+  const openEditIntimacy = (ev: ReleaseEvent) => {
+    setStreakTrigger(null);
+    setEditingReleaseId(ev.id);
+    setIntimacyName(ev.partner?.trim() || 'partner');
+    setIntimacyPhoto(ev.photo || null);
+    setSwipedReleaseId(null);
+    setStreakAction('intimacy');
+  };
+  const closeIntimacySheet = () => {
+    setStreakAction(null);
+    setIntimacyPhoto(null);
+    setEditingReleaseId(null);
+  };
+  const handleDeleteIntimacy = (ev: ReleaseEvent) => {
+    deleteReleaseEvent(ev.id);
+    if (editingReleaseId === ev.id) setEditingReleaseId(null);
+    setSwipedReleaseId(null);
+    toast('Intimacy log deleted', 'info');
   };
   const openRelapseConfirm = () => {
     if (sosShieldActive) {
@@ -226,6 +395,7 @@ export default function SettingsScreen() {
       return;
     }
     setStreakTrigger(null);
+    setSwipedReleaseId(null);
     setStreakAction('relapse');
   };
   const openRelapseFromSos = () => {
@@ -236,6 +406,12 @@ export default function SettingsScreen() {
   };
   const confirmIntimacyLog = () => {
     const who = intimacyName.trim() || 'partner';
+    if (editingReleaseId) {
+      updateReleaseEvent(editingReleaseId, { partner: who, photo: intimacyPhoto || undefined });
+      closeIntimacySheet();
+      toast(`Intimacy with ${who} updated`, 'success');
+      return;
+    }
     logIntimacyRetention({ partner: who, photo: intimacyPhoto || undefined });
     setStreakAction(null);
     setIntimacyPhoto(null);
@@ -2147,8 +2323,9 @@ export default function SettingsScreen() {
           <div>
             <div className="flex items-baseline justify-between px-0.5 pb-1.5">
               <span className="text-[10px] font-bold uppercase tracking-[0.14em] text-tg-text-secondary">Recent</span>
-              <span className="text-[10px] font-medium text-tg-text-hint">
+              <span className="whitespace-nowrap text-[10px] font-medium text-tg-text-hint">
                 {releaseHistory.length} event{releaseHistory.length === 1 ? '' : 's'}
+                {releaseHistory.slice(0, 3).some((ev) => ev.type === 'intimacy') ? ' · swipe left to edit' : ''}
               </span>
             </div>
             {releaseHistory.length === 0 ? (
@@ -2167,9 +2344,18 @@ export default function SettingsScreen() {
                       ? `kept ${ev.day}d`
                       : 'kept';
                   return (
-                    <div
+                    <SwipeableIntimacyRow
                       key={ev.id}
-                      className={`flex items-center gap-2.5 px-3 py-2.5 ${idx > 0 ? 'border-t border-tg-text-secondary/15' : ''}`}
+                      swipeable={isIntimacy}
+                      open={isIntimacy && swipedReleaseId === ev.id}
+                      divider={idx > 0}
+                      onSwipeStart={() =>
+                        setSwipedReleaseId((cur) => (cur === ev.id ? cur : null))
+                      }
+                      onOpenChange={(next) => setSwipedReleaseId(next ? ev.id : null)}
+                      onUpdate={() => openEditIntimacy(ev)}
+                      onDelete={() => handleDeleteIntimacy(ev)}
+                      className="flex items-center gap-2.5 px-3 py-2.5"
                     >
                       {ev.photo ? (
                         <img
@@ -2193,7 +2379,7 @@ export default function SettingsScreen() {
                         {formatReleaseWhen(ev.at)} ·{' '}
                         <b className={ev.brokeStreak ? 'font-bold text-rose-500' : 'font-bold text-tg-blue'}>{note}</b>
                       </span>
-                    </div>
+                    </SwipeableIntimacyRow>
                   );
                 })}
               </div>
@@ -2238,10 +2424,7 @@ export default function SettingsScreen() {
       {/* Confirm Intimacy BottomSheet */}
       <BottomSheet
         open={streakAction === 'intimacy'}
-        onClose={() => {
-          setStreakAction(null);
-          setIntimacyPhoto(null);
-        }}
+        onClose={closeIntimacySheet}
         showCloseButton={false}
         maxWidth="sm:max-w-md"
       >
@@ -2250,11 +2433,15 @@ export default function SettingsScreen() {
             <div className="mb-1 flex h-[52px] w-[52px] items-center justify-center rounded-full bg-tg-blue/15 text-tg-blue">
               <Heart className="h-6 w-6" />
             </div>
-            <h3 className="text-[17px] font-bold tracking-tight text-tg-text">Log intimacy</h3>
+            <h3 className="text-[17px] font-bold tracking-tight text-tg-text">
+              {editingIntimacy ? 'Edit intimacy' : 'Log intimacy'}
+            </h3>
             <p className="max-w-[295px] text-[12.5px] leading-relaxed text-tg-text-secondary">
-              {hardModeResetsIntimacy
-                ? 'Hard mode is on, so intimacy with a partner resets your discipline streak to Day 0.'
-                : 'Sex with a partner keeps your discipline streak running. Only a relapse resets it.'}
+              {editingIntimacy
+                ? 'Update who it was with or change the photo. Photos stay on device.'
+                : hardModeResetsIntimacy
+                  ? 'Hard mode is on, so intimacy with a partner resets your discipline streak to Day 0.'
+                  : 'Sex with a partner keeps your discipline streak running. Only a relapse resets it.'}
             </p>
           </div>
           <div>
@@ -2308,41 +2495,44 @@ export default function SettingsScreen() {
               </label>
             </div>
           </div>
-          <div
-            className={`flex items-center justify-between gap-2.5 rounded-2xl border px-3 py-2.5 ${
-              hardModeResetsIntimacy ? 'border-rose-500/25 bg-tg-bg' : 'border-tg-blue/25 bg-tg-bg'
-            }`}
-          >
-            <span className="text-[11px] font-medium text-tg-text-secondary">Streak after logging</span>
-            <span
-              className={`flex items-center gap-1 text-xs font-bold ${
-                hardModeResetsIntimacy ? 'text-rose-500' : 'text-tg-blue'
+          {!editingIntimacy && (
+            <div
+              className={`flex items-center justify-between gap-2.5 rounded-2xl border px-3 py-2.5 ${
+                hardModeResetsIntimacy ? 'border-rose-500/25 bg-tg-bg' : 'border-tg-blue/25 bg-tg-bg'
               }`}
             >
-              {hardModeResetsIntimacy ? (
-                <RotateCcw className="h-3.5 w-3.5" />
-              ) : (
-                <Check className="h-3.5 w-3.5" />
-              )}
-              {hardModeResetsIntimacy ? '0 days · reset' : `${retentionDays} days · kept`}
-            </span>
-          </div>
+              <span className="text-[11px] font-medium text-tg-text-secondary">Streak after logging</span>
+              <span
+                className={`flex items-center gap-1 text-xs font-bold ${
+                  hardModeResetsIntimacy ? 'text-rose-500' : 'text-tg-blue'
+                }`}
+              >
+                {hardModeResetsIntimacy ? (
+                  <RotateCcw className="h-3.5 w-3.5" />
+                ) : (
+                  <Check className="h-3.5 w-3.5" />
+                )}
+                {hardModeResetsIntimacy ? '0 days · reset' : `${retentionDays} days · kept`}
+              </span>
+            </div>
+          )}
           <div className="space-y-1">
             <button
               type="button"
               onClick={confirmIntimacyLog}
               className={`h-[46px] w-full rounded-2xl text-[13.5px] font-bold text-white transition-transform active:scale-[0.99] ${
-                hardModeResetsIntimacy ? 'bg-[#FF453A]' : 'bg-tg-blue'
+                !editingIntimacy && hardModeResetsIntimacy ? 'bg-[#FF453A]' : 'bg-tg-blue'
               }`}
             >
-              {hardModeResetsIntimacy ? 'Log & reset streak' : 'Keep streak & log'}
+              {editingIntimacy
+                ? 'Save changes'
+                : hardModeResetsIntimacy
+                  ? 'Log & reset streak'
+                  : 'Keep streak & log'}
             </button>
             <button
               type="button"
-              onClick={() => {
-                setStreakAction(null);
-                setIntimacyPhoto(null);
-              }}
+              onClick={closeIntimacySheet}
               className="h-10 w-full text-[12.5px] font-semibold text-tg-text-secondary transition-opacity active:opacity-60"
             >
               Cancel

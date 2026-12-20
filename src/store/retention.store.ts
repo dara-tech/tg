@@ -34,6 +34,8 @@ interface RetentionState {
   checkInToday: () => void;
   resetStreak: (trigger?: string) => void;
   logIntimacy: (meta?: { partner?: string; photo?: string }) => void;
+  updateReleaseEvent: (id: string, meta: { partner?: string; photo?: string }) => void;
+  deleteReleaseEvent: (id: string) => void;
   setHardMode: (on: boolean) => void;
   setRestartPlan: (plan: string | null, sosShield: boolean) => void;
 }
@@ -132,6 +134,18 @@ export const useRetentionStore = create<RetentionState>()(
           releaseEvents: [event, ...s.releaseEvents].slice(0, MAX_RELEASE_EVENTS),
         }));
       },
+      updateReleaseEvent: (id, meta) =>
+        set((s) => ({
+          releaseEvents: s.releaseEvents.map((e) =>
+            e.id === id
+              ? { ...e, partner: meta.partner?.trim() || undefined, photo: meta.photo || undefined }
+              : e
+          ),
+        })),
+      deleteReleaseEvent: (id) =>
+        set((s) => ({
+          releaseEvents: s.releaseEvents.filter((e) => e.id !== id),
+        })),
       setHardMode: (on) => set({ hardMode: on }),
       setRestartPlan: (plan, sosShield) =>
         set({

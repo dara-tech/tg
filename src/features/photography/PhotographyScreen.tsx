@@ -137,10 +137,11 @@ const BURST_FRAMES = 6;
 const MOTION_FRAMES = 3;
 // Keep the working frame bounded so film rendering / multi-frame merging stay snappy even when
 // the camera stream or an ImageCapture still is far larger than the screen.
-const CAPTURE_MAX_DIM = 2048;
+const CAPTURE_MAX_DIM = 2560;
 const MULTI_FRAME_MAX_DIM = 1600;
-// Some webcams/phones take seconds to service takePhoto; fall back to the preview frame instead.
-const RAW_PHOTO_TIMEOUT_MS = 350;
+// Give real phone cameras time to return a full-quality still; only fall back to the
+// preview frame when takePhoto genuinely stalls.
+const RAW_PHOTO_TIMEOUT_MS = 1200;
 
 function sleep(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));
@@ -1142,6 +1143,12 @@ export default function PhotographyScreen() {
     return videoFrameReady();
   };
 
+  /** Let hardware exposure/focus changes actually reach the sensor before grabbing a frame. */
+  const settleAfterExposure = async () => {
+    await sleep(160);
+    await waitForNextFrame(320);
+  };
+
   const grabVideoFrame = (): HTMLCanvasElement | null => {
     const v = videoRef.current;
     if (!v || v.readyState < 2 || !v.videoWidth) return null;
@@ -1232,10 +1239,14 @@ export default function PhotographyScreen() {
       if (track && typeof (window as any).ImageCapture === 'function') {
         try {
           const capturer = new (window as any).ImageCapture(track);
+          let photoTimer = 0;
           const photoBlob = await Promise.race([
             capturer.takePhoto(),
-            new Promise<null>((resolve) => setTimeout(() => resolve(null), RAW_PHOTO_TIMEOUT_MS)),
+            new Promise<null>((resolve) => {
+              photoTimer = window.setTimeout(() => resolve(null), RAW_PHOTO_TIMEOUT_MS);
+            }),
           ]);
+          window.clearTimeout(photoTimer);
           if (!photoBlob) return grabVideoFrame();
           const bitmap = await createImageBitmap(photoBlob);
           if (dz > 1.01) {
@@ -1308,7 +1319,7 @@ export default function PhotographyScreen() {
           const ev = stops[i];
           setDevelopDetail(`Exposure ${i + 1} / ${stops.length} · ${ev >= 0 ? '+' : ''}${ev} EV`);
           await applyExposureCompensation(track, ev);
-          await waitForNextFrame(180);
+          await settleAfterExposure();
           const frame = grabWorkingFrame(aspect);
           if (!frame) break;
           exposures.push(frame);
@@ -1389,8 +1400,8 @@ export default function PhotographyScreen() {
         for (let i = 0; i < FOCUS_FRAMES; i++) {
           const t = FOCUS_FRAMES > 1 ? i / (FOCUS_FRAMES - 1) : 0.5;
           await applyFocusDistance(track, fdRange.min + span * t);
-          await sleep(40);
-          await waitForNextFrame(160);
+          await sleep(110);
+          await waitForNextFrame(280);
           setDevelopDetail(`${frames.length} / ${FOCUS_FRAMES} focus planes`);
           const frame = grabWorkingFrame(aspect);
           if (!frame) {
@@ -1623,7 +1634,7 @@ export default function PhotographyScreen() {
         if (guardBaseEv !== null) {
           setDevelopDetail(`Highlight guard · ${signedValue(-guardPullEv, 1)} EV`);
           await applyExposureCompensation(guardTrack, guardBaseEv - guardPullEv);
-          await waitForNextFrame(180);
+          await settleAfterExposure();
         }
       }
 

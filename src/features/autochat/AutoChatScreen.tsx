@@ -53,6 +53,42 @@ function defaultSendTime(): Date {
   return d;
 }
 
+const QUICK_TIMES = [
+  { label: 'In 1 hour', value: 60 },
+  { label: 'Tonight 20:00', value: 'tonight' },
+  { label: 'Tomorrow 09:00', value: 'tomorrowMorning' },
+] as const;
+
+function quickTimeDate(offsetMinutes: number | 'tonight' | 'tomorrowMorning'): Date {
+  const d = new Date();
+  if (typeof offsetMinutes === 'number') {
+    d.setMinutes(d.getMinutes() + offsetMinutes, 0, 0);
+  } else if (offsetMinutes === 'tonight') {
+    d.setHours(20, 0, 0, 0);
+    if (d.getTime() <= Date.now()) d.setDate(d.getDate() + 1);
+  } else {
+    d.setDate(d.getDate() + 1);
+    d.setHours(9, 0, 0, 0);
+  }
+  return d;
+}
+
+interface BatchRow {
+  id: string;
+  message: string;
+  at: number;
+  repeat: AutoChatRepeat;
+  appliedId: string | null;
+}
+
+function rowUid() {
+  return `acr-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`;
+}
+
+function freshBatchRow(at: number, message = '', appliedId: string | null = null): BatchRow {
+  return { id: rowUid(), message, at, repeat: 'once', appliedId };
+}
+
 function formatDay(ts: number): string {
   const d = new Date(ts);
   const now = new Date();
@@ -193,6 +229,17 @@ function TemplateSheetShell({
 function ScheduleSheet({
   open,
   editing,
+  composerMode,
+  onComposerModeChange,
+  batchRows,
+  batchFocusTick,
+  onBatchAddRow,
+  onBatchDeleteRow,
+  onBatchMessageChange,
+  onBatchOpenTime,
+  onBatchRowTemplate,
+  onBatchRowDetach,
+  onBatchRowAiTemplate,
   target,
   topic,
   tone,
@@ -226,6 +273,17 @@ function ScheduleSheet({
 }: {
   open: boolean;
   editing: boolean;
+  composerMode: 'single' | 'batch';
+  onComposerModeChange: (m: 'single' | 'batch') => void;
+  batchRows: BatchRow[];
+  batchFocusTick: number;
+  onBatchAddRow: () => void;
+  onBatchDeleteRow: (id: string) => void;
+  onBatchMessageChange: (id: string, v: string) => void;
+  onBatchOpenTime: (id: string) => void;
+  onBatchRowTemplate: (id: string, tpl: AutoChatTemplate) => void;
+  onBatchRowDetach: (id: string) => void;
+  onBatchRowAiTemplate: (id: string) => void;
   target: AutoChatTarget | null;
   topic: string;
   tone: string;
@@ -257,9 +315,23 @@ function ScheduleSheet({
   onOpenSaveTemplate: () => void;
   onManageTemplates: () => void;
 }) {
+  const bodyRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!open || composerMode !== 'batch' || !batchFocusTick) return;
+    const el = bodyRef.current;
+    if (!el) return;
+    el.scrollTop = el.scrollHeight;
+    const last = batchRows[batchRows.length - 1];
+    if (last) {
+      el.querySelector<HTMLTextAreaElement>(`textarea[data-batch-row="${last.id}"]`)?.focus();
+    }
+  }, [batchFocusTick]);
+
   if (!open) return null;
   const repeatHint = AUTO_CHAT_REPEATS.find((r) => r.id === repeat)?.hint ?? '';
-  const ready = Boolean(target) && Boolean(message.trim());
+  const isBatch = composerMode === 'batch';
+  const batchFilled = batchRows.filter((r) => r.message.trim()).length;
+  const ready = Boolean(target) && (isBatch ? batchFilled > 0 : Boolean(message.trim()));
   const appliedTemplate = appliedTemplateId
     ? templates.find((t) => t.id === appliedTemplateId) ?? null
     : null;
@@ -288,7 +360,7 @@ function ScheduleSheet({
             Cancel
           </button>
           <h2 className="text-tg-text font-semibold text-base">
-            {editing ? 'Edit message' : 'New message'}
+            {editing ? 'Edit message' : isBatch ? 'New batch' : 'New message'}
           </h2>
           <button
             type="button"
@@ -300,7 +372,7 @@ function ScheduleSheet({
           </button>
         </div>
 
-        <div className="flex-1 overflow-y-auto scrollbar-hide p-4 space-y-3">
+        <div ref={bodyRef} className="flex-1 overflow-y-auto scrollbar-hide p-4 space-y-3">
           <button
             type="button"
             onClick={onPickTarget}
@@ -316,13 +388,167 @@ function ScheduleSheet({
             )}
             <div className="flex-1 min-w-0">
               <p className="text-sm font-medium text-tg-text">Send to</p>
-              <p className="text-xs text-tg-text-secondary truncate">
-                {target ? targetName(target) : 'Pick one chat from your Telegram'}
+              <p
+                className={`text-xs text-tg-text-secondary ${
+                  isBatch ? 'leading-snug' : 'truncate'
+                }`}
+              >
+                {target
+                  ? isBatch
+                    ? `${targetName(target)} · every message in this batch`
+                    : targetName(target)
+                  : 'Pick one chat from your Telegram'}
               </p>
             </div>
             <ChevronRight className="w-4 h-4 text-tg-text-hint shrink-0" />
           </button>
 
+          {!editing && (
+            <div className="grid grid-cols-2 gap-0.5 p-1 rounded-2xl bg-tg-surface border border-tg-border/15 shrink-0">
+              <button
+                type="button"
+                onClick={() => onComposerModeChange('single')}
+                className={`h-[30px] rounded-xl text-xs font-semibold flex items-center justify-center gap-1.5 transition-colors ${
+                  !isBatch ? 'bg-tg-bg text-tg-text ring-1 ring-inset ring-tg-border/40' : 'text-tg-text-secondary'
+                }`}
+              >
+                One message
+              </button>
+              <button
+                type="button"
+                onClick={() => onComposerModeChange('batch')}
+                className={`h-[30px] rounded-xl text-xs font-semibold flex items-center justify-center gap-1.5 transition-colors ${
+                  isBatch ? 'bg-tg-bg text-tg-text ring-1 ring-inset ring-tg-border/40' : 'text-tg-text-secondary'
+                }`}
+              >
+                <Layers className={`w-3.5 h-3.5 ${isBatch ? 'text-tg-blue' : ''}`} />
+                Batch
+              </button>
+            </div>
+          )}
+
+          {isBatch ? (
+            <>
+              <div className="flex items-center justify-between px-0.5">
+                <p className="text-[10px] font-bold uppercase tracking-[0.12em] text-tg-text-secondary">
+                  Messages
+                </p>
+                <span className="text-[10px] text-tg-text-hint">each with its own send time</span>
+              </div>
+              {batchRows.map((row, idx) => {
+                const applied = row.appliedId
+                  ? templates.find((t) => t.id === row.appliedId) ?? null
+                  : null;
+                const total = batchRows.length;
+                return (
+                  <div
+                    key={row.id}
+                    className="bg-tg-surface rounded-2xl border border-tg-border/40 p-3 flex flex-col gap-2"
+                  >
+                    <div className="flex items-center gap-2 min-w-0">
+                      <span className="w-[22px] h-[22px] rounded-full bg-tg-blue/10 text-tg-blue text-[11px] font-bold grid place-items-center shrink-0 tabular-nums">
+                        {idx + 1}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => onBatchOpenTime(row.id)}
+                        aria-label={`Send time for message ${idx + 1}`}
+                        className="inline-flex items-center gap-1.5 h-7 px-2.5 rounded-full bg-tg-bg border border-tg-border/40 text-tg-text text-[11.5px] font-semibold tabular-nums whitespace-nowrap active:scale-[0.97] transition-transform min-w-0"
+                      >
+                        <Clock className="w-3.5 h-3.5 text-tg-text-secondary shrink-0" />
+                        <span className="truncate">{formatWhen(row.at)}</span>
+                        {row.repeat !== 'once' && (
+                          <em className="not-italic text-tg-blue text-[10px] font-bold shrink-0">
+                            · {REPEAT_LABEL[row.repeat]}
+                          </em>
+                        )}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => onBatchDeleteRow(row.id)}
+                        disabled={total <= 1}
+                        aria-label={`Remove message ${idx + 1}`}
+                        className="ml-auto w-[30px] h-[30px] rounded-[9px] bg-rose-500/10 text-rose-500 flex items-center justify-center shrink-0 active:scale-95 transition-transform disabled:opacity-30"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
+                    <textarea
+                      value={row.message}
+                      onChange={(e) => onBatchMessageChange(row.id, e.target.value)}
+                      data-batch-row={row.id}
+                      placeholder={`Write message ${idx + 1}…`}
+                      rows={2}
+                      className="w-full resize-none bg-transparent text-[13.5px] leading-relaxed text-tg-text placeholder:text-tg-text-secondary outline-none scroll-mt-24"
+                    />
+                    {applied && (
+                      <div className="flex items-center gap-1.5 bg-tg-blue/10 rounded-[10px] px-2.5 py-1.5 text-tg-blue">
+                        <Layers className="w-3 h-3 shrink-0" />
+                        <span className="text-[10.5px] font-semibold truncate">
+                          Template · {applied.name}
+                        </span>
+                        <span className="text-[10px] text-tg-text-secondary shrink-0">
+                          {applied.tone}
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => onBatchRowDetach(row.id)}
+                          className="ml-auto pl-2 text-[10.5px] font-semibold text-tg-text-secondary shrink-0 active:opacity-70 transition-opacity"
+                        >
+                          Detach
+                        </button>
+                      </div>
+                    )}
+                    <div className="flex items-center justify-between">
+                      <p className="text-[9.5px] font-bold uppercase tracking-[0.13em] text-tg-text-secondary">
+                        Templates
+                      </p>
+                      <p className="text-[10px] text-tg-text-hint tabular-nums">
+                        {row.message.length}/1500
+                      </p>
+                    </div>
+                    <div className="flex gap-1.5 overflow-x-auto scrollbar-hide -mx-0.5 px-0.5 pb-px">
+                      <button
+                        type="button"
+                        onClick={() => onBatchRowAiTemplate(row.id)}
+                        className="shrink-0 flex items-center gap-1 h-[26px] px-2.5 rounded-full border border-dashed border-tg-blue/60 bg-tg-blue/10 text-tg-blue text-[10.5px] font-semibold active:scale-95 transition-transform"
+                      >
+                        <Bot className="w-3 h-3" />
+                        New with AI
+                      </button>
+                      {templates.map((tpl) => {
+                        const active = row.appliedId === tpl.id;
+                        return (
+                          <button
+                            key={tpl.id}
+                            type="button"
+                            onClick={() => onBatchRowTemplate(row.id, tpl)}
+                            className={`shrink-0 flex items-center gap-1 h-[26px] px-2.5 rounded-full text-[10.5px] font-semibold border transition-colors active:scale-95 ${
+                              active
+                                ? 'bg-tg-blue text-white border-tg-blue'
+                                : 'bg-tg-bg-secondary text-tg-text-secondary border-tg-border/50'
+                            }`}
+                          >
+                            <Layers className="w-3 h-3" />
+                            {tpl.name}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                );
+              })}
+              <button
+                type="button"
+                onClick={onBatchAddRow}
+                className="w-full h-11 rounded-2xl border border-dashed border-tg-blue/60 bg-tg-blue/10 text-tg-blue flex items-center justify-center gap-1.5 text-[12.5px] font-semibold active:scale-[0.99] transition-transform shrink-0"
+              >
+                <Plus className="w-3.5 h-3.5" />
+                Add another message
+              </button>
+            </>
+          ) : (
+            <>
           <div className="bg-tg-surface rounded-2xl border border-tg-border/40 px-4 py-3 space-y-2">
             <p className="text-[11px] font-medium text-tg-text-secondary">What should it say?</p>
             <textarea
@@ -516,6 +742,8 @@ function ScheduleSheet({
               </p>
             </div>
           </div>
+            </>
+          )}
 
           {aiError && (
             <div className="rounded-2xl border border-rose-500/30 bg-rose-500/5 p-3 space-y-2">
@@ -551,19 +779,133 @@ function ScheduleSheet({
             type="button"
             onClick={onExecute}
             disabled={!ready}
-            aria-label="Save and arm message"
+            aria-label={isBatch ? 'Save and arm batch' : 'Save and arm message'}
             className="w-full flex items-center justify-center gap-2 px-4 py-3 rounded-2xl bg-tg-blue text-white text-sm font-semibold active:scale-[0.99] transition-transform disabled:opacity-40"
           >
             <Play className="w-4 h-4" />
-            Save &amp; arm
+            {isBatch
+              ? `Save & arm ${batchFilled} message${batchFilled === 1 ? '' : 's'}`
+              : 'Save & arm'}
           </button>
           <p className="px-1 pb-1 text-[10.5px] text-tg-text-hint leading-relaxed">
-            The message is sent from your account to this chat once the time arrives while the app
-            is open. Repeating messages keep sending until you pause them.
+            {isBatch
+              ? 'Each message is saved separately with its own time and text — empty rows are skipped. Tap a time to change just that message. Repeating messages keep sending until you pause them.'
+              : 'The message is sent from your account to this chat once the time arrives while the app is open. Repeating messages keep sending until you pause them.'}
           </p>
         </div>
       </div>
     </div>
+  );
+}
+
+function BatchTimeSheet({
+  index,
+  row,
+  onClose,
+  onQuick,
+  onDateChange,
+  onTimeChange,
+  onRepeatChange,
+}: {
+  index: number;
+  row: BatchRow;
+  onClose: () => void;
+  onQuick: (v: number | 'tonight' | 'tomorrowMorning') => void;
+  onDateChange: (v: string) => void;
+  onTimeChange: (v: string) => void;
+  onRepeatChange: (v: AutoChatRepeat) => void;
+}) {
+  const d = new Date(row.at);
+  const repeatHint = AUTO_CHAT_REPEATS.find((r) => r.id === row.repeat)?.hint ?? '';
+  return (
+    <TemplateSheetShell onClose={onClose}>
+      <div className="flex items-start justify-between gap-3 px-4 py-3 border-b border-tg-border/30 shrink-0">
+        <div className="min-w-0">
+          <h2 className="flex items-center gap-1.5 text-tg-text font-semibold text-base">
+            <Clock className="w-4 h-4 text-tg-blue" />
+            Message {index} · Send time
+          </h2>
+          <p className="mt-0.5 text-[11px] text-tg-text-secondary">
+            Only this message moves — the other messages keep their times
+          </p>
+        </div>
+        <button
+          type="button"
+          onClick={onClose}
+          aria-label="Close"
+          className="w-8 h-8 rounded-full bg-tg-border/30 flex items-center justify-center text-tg-text-secondary active:scale-95 transition-transform shrink-0"
+        >
+          <X className="w-4 h-4" />
+        </button>
+      </div>
+      <div className="flex-1 overflow-y-auto scrollbar-hide p-4 space-y-3">
+        <div className="bg-tg-surface rounded-2xl border border-tg-border/40 overflow-hidden divide-y divide-tg-border/30">
+          <div className="px-4 py-2.5 flex items-center gap-3">
+            <CalendarDays className="w-4 h-4 text-tg-text-secondary shrink-0" />
+            <input
+              type="date"
+              value={toDateKey(d)}
+              onChange={(e) => onDateChange(e.target.value)}
+              aria-label="Send date"
+              className="flex-1 bg-transparent text-sm text-tg-text outline-none"
+            />
+            <Clock className="w-4 h-4 text-tg-text-secondary shrink-0" />
+            <input
+              type="time"
+              value={toTimeKey(d)}
+              onChange={(e) => onTimeChange(e.target.value)}
+              aria-label="Send time"
+              className="bg-transparent text-sm text-tg-text outline-none tabular-nums"
+            />
+          </div>
+          <div className="px-3 py-2 flex gap-1.5">
+            {QUICK_TIMES.map((q) => (
+              <button
+                key={q.label}
+                type="button"
+                onClick={() => onQuick(q.value)}
+                className="px-2 py-1 rounded-full text-[11px] font-semibold border bg-tg-bg-secondary text-tg-text-secondary border-tg-border/30"
+              >
+                {q.label}
+              </button>
+            ))}
+          </div>
+        </div>
+        <div className="bg-tg-surface rounded-2xl border border-tg-border/40 px-4 py-3 space-y-2">
+          <p className="text-[11px] font-medium text-tg-text-secondary">Repeat</p>
+          <div className="flex flex-wrap gap-1.5">
+            {AUTO_CHAT_REPEATS.map((r) => {
+              const active = r.id === row.repeat;
+              return (
+                <button
+                  key={r.id}
+                  type="button"
+                  onClick={() => onRepeatChange(r.id)}
+                  className={`px-2 py-1 rounded-full text-[11px] font-semibold border transition-colors ${
+                    active
+                      ? 'bg-tg-blue text-white border-tg-blue'
+                      : 'bg-tg-bg-secondary text-tg-text-secondary border-tg-border/30'
+                  }`}
+                >
+                  {r.label}
+                </button>
+              );
+            })}
+          </div>
+          {repeatHint && (
+            <p className="text-[10.5px] text-tg-text-hint leading-relaxed">{repeatHint}</p>
+          )}
+        </div>
+        <button
+          type="button"
+          onClick={onClose}
+          className="w-full flex items-center justify-center gap-2 px-4 py-3 rounded-2xl bg-tg-blue text-white text-sm font-semibold active:scale-[0.99] transition-transform"
+        >
+          <Check className="w-4 h-4" />
+          Done
+        </button>
+      </div>
+    </TemplateSheetShell>
   );
 }
 
@@ -667,6 +1009,11 @@ export default function AutoChatScreen() {
   const removeTemplate = useAutoChatStore((s) => s.removeTemplate);
 
   const [sheetOpen, setSheetOpen] = useState(false);
+  const [composerMode, setComposerMode] = useState<'single' | 'batch'>('single');
+  const [batchRows, setBatchRows] = useState<BatchRow[]>([]);
+  const [batchTimeRowId, setBatchTimeRowId] = useState<string | null>(null);
+  const [batchFocusTick, setBatchFocusTick] = useState(0);
+  const [rowAiId, setRowAiId] = useState<string | null>(null);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [pickerOpen, setPickerOpen] = useState(false);
   const [target, setTarget] = useState<AutoChatTarget | null>(null);
@@ -794,6 +1141,10 @@ export default function AutoChatScreen() {
     setAiError(null);
     setAppliedTemplateId(null);
     setTemplateSheet(null);
+    setBatchRows(composerMode === 'batch' ? [freshBatchRow(d.getTime())] : []);
+    setBatchTimeRowId(null);
+    setRowAiId(null);
+    setBatchFocusTick(0);
   };
 
   const openNew = () => {
@@ -808,6 +1159,10 @@ export default function AutoChatScreen() {
 
   const openEdit = (schedule: AutoChatSchedule) => {
     const d = new Date(schedule.scheduledAt);
+    setComposerMode('single');
+    setBatchRows([]);
+    setBatchTimeRowId(null);
+    setRowAiId(null);
     setEditingId(schedule.id);
     setTarget(schedule.targets?.[0] ?? null);
     setTopic(schedule.topic);
@@ -828,18 +1183,149 @@ export default function AutoChatScreen() {
   };
 
   const applyQuickTime = (offsetMinutes: number | 'tonight' | 'tomorrowMorning') => {
-    const d = new Date();
-    if (typeof offsetMinutes === 'number') {
-      d.setMinutes(d.getMinutes() + offsetMinutes, 0, 0);
-    } else if (offsetMinutes === 'tonight') {
-      d.setHours(20, 0, 0, 0);
-      if (d.getTime() <= Date.now()) d.setDate(d.getDate() + 1);
-    } else {
-      d.setDate(d.getDate() + 1);
-      d.setHours(9, 0, 0, 0);
-    }
+    const d = quickTimeDate(offsetMinutes);
     setDate(toDateKey(d));
     setTime(toTimeKey(d));
+  };
+
+  const handleComposerModeChange = (mode: 'single' | 'batch') => {
+    if (mode === composerMode) return;
+    if (mode === 'batch') {
+      if (batchRows.length === 0) {
+        const ts = scheduledAtMs();
+        setBatchRows([
+          freshBatchRow(
+            Number.isNaN(ts) ? defaultSendTime().getTime() : ts,
+            message,
+            appliedTemplateId
+          ),
+        ]);
+        setMessage('');
+        setAppliedTemplateId(null);
+      }
+    }
+    setBatchTimeRowId(null);
+    setComposerMode(mode);
+  };
+
+  const updateBatchRow = (id: string, patch: Partial<BatchRow>) => {
+    setBatchRows((rows) => rows.map((r) => (r.id === id ? { ...r, ...patch } : r)));
+  };
+
+  const handleBatchAddRow = () => {
+    setBatchRows((rows) => {
+      const last = rows[rows.length - 1];
+      const at = last ? last.at + 3_600_000 : defaultSendTime().getTime();
+      return [...rows, freshBatchRow(at)];
+    });
+    setBatchFocusTick((n) => n + 1);
+  };
+
+  const handleBatchDeleteRow = (id: string) => {
+    setBatchRows((rows) => (rows.length <= 1 ? rows : rows.filter((r) => r.id !== id)));
+  };
+
+  const handleBatchMessageChange = (id: string, v: string) => {
+    setBatchRows((rows) =>
+      rows.map((r) => {
+        if (r.id !== id) return r;
+        let appliedId = r.appliedId;
+        if (appliedId) {
+          const tpl = templates.find((t) => t.id === appliedId);
+          if (!tpl || tpl.message !== v) appliedId = null;
+        }
+        return { ...r, message: v, appliedId };
+      })
+    );
+  };
+
+  const handleBatchRowTemplate = (rowId: string, tpl: AutoChatTemplate) => {
+    const row = batchRows.find((r) => r.id === rowId);
+    if (!row) return;
+    if (row.appliedId === tpl.id) {
+      updateBatchRow(rowId, { appliedId: null });
+      toast('Template detached', 'info');
+      return;
+    }
+    updateBatchRow(rowId, { message: tpl.message, appliedId: tpl.id });
+    toast('Template applied', 'success');
+  };
+
+  const handleBatchRowDetach = (rowId: string) => {
+    updateBatchRow(rowId, { appliedId: null });
+    toast('Template detached', 'info');
+  };
+
+  const handleBatchQuickTime = (v: number | 'tonight' | 'tomorrowMorning') => {
+    if (!batchTimeRowId) return;
+    updateBatchRow(batchTimeRowId, { at: quickTimeDate(v).getTime() });
+  };
+
+  const handleBatchDateChange = (v: string) => {
+    if (!batchTimeRowId || !v) return;
+    const row = batchRows.find((r) => r.id === batchTimeRowId);
+    if (!row) return;
+    const ts = new Date(`${v}T${toTimeKey(new Date(row.at))}:00`).getTime();
+    if (!Number.isNaN(ts)) updateBatchRow(batchTimeRowId, { at: ts });
+  };
+
+  const handleBatchTimeChange = (v: string) => {
+    if (!batchTimeRowId || !v) return;
+    const row = batchRows.find((r) => r.id === batchTimeRowId);
+    if (!row) return;
+    const ts = new Date(`${toDateKey(new Date(row.at))}T${v}:00`).getTime();
+    if (!Number.isNaN(ts)) updateBatchRow(batchTimeRowId, { at: ts });
+  };
+
+  const handleBatchRepeatChange = (v: AutoChatRepeat) => {
+    if (!batchTimeRowId) return;
+    updateBatchRow(batchTimeRowId, { repeat: v });
+  };
+
+  const handleSaveBatch = (execute: boolean): boolean => {
+    if (!target) {
+      toast('Pick a chat first', 'error');
+      return false;
+    }
+    const valid = batchRows.filter((r) => r.message.trim());
+    if (valid.length === 0) {
+      toast('Write at least one message first', 'error');
+      return false;
+    }
+    if (valid.some((r) => Number.isNaN(r.at))) {
+      toast('Pick a valid date and time', 'error');
+      return false;
+    }
+    const status: AutoChatStatus = execute ? 'active' : 'saved';
+    let minTs = Infinity;
+    valid.forEach((r) => {
+      const tpl = r.appliedId ? templates.find((t) => t.id === r.appliedId) : null;
+      addSchedule({
+        targets: [target],
+        topic: '',
+        tone: tpl?.tone ?? 'Friendly',
+        message: r.message.trim(),
+        scheduledAt: r.at,
+        repeat: r.repeat,
+        status,
+      });
+      if (r.at < minTs) minTs = r.at;
+    });
+    setSheetOpen(false);
+    setBatchTimeRowId(null);
+    if (execute) {
+      setBatchRows([]);
+      toast(
+        `${valid.length} message${valid.length === 1 ? '' : 's'} armed · ${
+          minTs <= Date.now() ? 'sending now…' : `next send ${formatWhen(minTs)}`
+        }`,
+        'success'
+      );
+      void runDueAutoChats();
+    } else {
+      toast(`${valid.length} draft${valid.length === 1 ? '' : 's'} saved`, 'success');
+    }
+    return true;
   };
 
   const handleGenerate = async () => {
@@ -896,8 +1382,22 @@ export default function AutoChatScreen() {
 
   const openAiTemplate = () => {
     tplReqRef.current += 1;
+    setRowAiId(null);
     setTplInstruction(topic);
     setTplTone(tone);
+    setTplName('');
+    setTplMessage('');
+    setTplHasDraft(false);
+    setTplDrafting(false);
+    setTplError(null);
+    setTemplateSheet('ai');
+  };
+
+  const openRowAiTemplate = (rowId: string) => {
+    tplReqRef.current += 1;
+    setRowAiId(rowId);
+    setTplInstruction('');
+    setTplTone('Warm');
     setTplName('');
     setTplMessage('');
     setTplHasDraft(false);
@@ -909,6 +1409,7 @@ export default function AutoChatScreen() {
   const closeTemplateSheet = () => {
     tplReqRef.current += 1;
     setTplDrafting(false);
+    setRowAiId(null);
     setTemplateSheet(null);
   };
 
@@ -945,6 +1446,13 @@ export default function AutoChatScreen() {
       return;
     }
     const tpl = addTemplate({ name: tplName, tone: tplTone, message: text });
+    if (rowAiId) {
+      updateBatchRow(rowAiId, { message: tpl.message, appliedId: tpl.id });
+      setRowAiId(null);
+      closeTemplateSheet();
+      toast('Template saved & applied', 'success');
+      return;
+    }
     applyTemplate(tpl);
     closeTemplateSheet();
     toast('Template saved & applied', 'success');
@@ -980,6 +1488,9 @@ export default function AutoChatScreen() {
   const handleDeleteTemplate = (id: string) => {
     removeTemplate(id);
     if (appliedTemplateId === id) setAppliedTemplateId(null);
+    setBatchRows((rows) =>
+      rows.map((r) => (r.appliedId === id ? { ...r, appliedId: null } : r))
+    );
     toast('Template deleted');
   };
 
@@ -1098,6 +1609,11 @@ export default function AutoChatScreen() {
       : filter === 'drafts'
       ? 'No drafts'
       : 'No sent messages';
+
+  const batchTimeIndex = batchRows.findIndex((r) => r.id === batchTimeRowId);
+  const batchTimeRow = batchTimeIndex >= 0 ? batchRows[batchTimeIndex] : null;
+  const rowAiIndex = rowAiId ? batchRows.findIndex((r) => r.id === rowAiId) : -1;
+  const rowAiNumber = rowAiIndex >= 0 ? rowAiIndex + 1 : 0;
 
   return (
     <div className="flex-1 flex flex-col h-full bg-tg-bg text-tg-text overflow-hidden">
@@ -1337,6 +1853,17 @@ export default function AutoChatScreen() {
       <ScheduleSheet
         open={sheetOpen}
         editing={Boolean(editingId)}
+        composerMode={composerMode}
+        onComposerModeChange={handleComposerModeChange}
+        batchRows={batchRows}
+        batchFocusTick={batchFocusTick}
+        onBatchAddRow={handleBatchAddRow}
+        onBatchDeleteRow={handleBatchDeleteRow}
+        onBatchMessageChange={handleBatchMessageChange}
+        onBatchOpenTime={setBatchTimeRowId}
+        onBatchRowTemplate={handleBatchRowTemplate}
+        onBatchRowDetach={handleBatchRowDetach}
+        onBatchRowAiTemplate={openRowAiTemplate}
         target={target}
         topic={topic}
         tone={tone}
@@ -1349,6 +1876,8 @@ export default function AutoChatScreen() {
         onClose={() => {
           setSheetOpen(false);
           setTemplateSheet(null);
+          setBatchTimeRowId(null);
+          setRowAiId(null);
         }}
         onPickTarget={() => setPickerOpen(true)}
         onTopicChange={setTopic}
@@ -1360,8 +1889,14 @@ export default function AutoChatScreen() {
         onQuickTime={applyQuickTime}
         onGenerate={() => void handleGenerate()}
         onErrorCopy={() => void copyAiError()}
-        onSave={() => persistDraft(false)}
-        onExecute={() => persistDraft(true)}
+        onSave={() => {
+          if (composerMode === 'batch') handleSaveBatch(false);
+          else persistDraft(false);
+        }}
+        onExecute={() => {
+          if (composerMode === 'batch') handleSaveBatch(true);
+          else persistDraft(true);
+        }}
         onDelete={editingId ? handleDeleteEditing : undefined}
         templates={templates}
         appliedTemplateId={appliedTemplateId}
@@ -1374,6 +1909,18 @@ export default function AutoChatScreen() {
         onOpenSaveTemplate={openSaveTemplate}
         onManageTemplates={() => setTemplateSheet('manage')}
       />
+
+      {sheetOpen && composerMode === 'batch' && batchTimeRow && (
+        <BatchTimeSheet
+          index={batchTimeIndex + 1}
+          row={batchTimeRow}
+          onClose={() => setBatchTimeRowId(null)}
+          onQuick={handleBatchQuickTime}
+          onDateChange={handleBatchDateChange}
+          onTimeChange={handleBatchTimeChange}
+          onRepeatChange={handleBatchRepeatChange}
+        />
+      )}
 
       <TargetPicker
         open={pickerOpen}
@@ -1391,10 +1938,12 @@ export default function AutoChatScreen() {
             <div className="min-w-0">
               <h2 className="flex items-center gap-1.5 text-tg-text font-semibold text-base">
                 <Bot className="w-4 h-4 text-tg-blue" />
-                AI template
+                AI template{rowAiNumber ? ` · message ${rowAiNumber}` : ''}
               </h2>
               <p className="mt-0.5 text-[11px] text-tg-text-secondary">
-                AI writes it once — every send reuses the same wording
+                {rowAiNumber
+                  ? 'Saving applies it to that message only'
+                  : 'AI writes it once — every send reuses the same wording'}
               </p>
             </div>
             <button

@@ -45,12 +45,25 @@ export interface AutoChatSchedule {
 
 export const AUTO_CHAT_TONES = ['Friendly', 'Warm', 'Professional', 'Short', 'Playful'];
 
+export interface AutoChatTemplate {
+  id: string;
+  name: string;
+  tone: string;
+  message: string;
+  createdAt: number;
+}
+
 function uid() {
   return `ac-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`;
 }
 
+function templateUid() {
+  return `tpl-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`;
+}
+
 interface AutoChatState {
   schedules: AutoChatSchedule[];
+  templates: AutoChatTemplate[];
   addSchedule: (input: {
     targets: AutoChatTarget[];
     topic: string;
@@ -79,12 +92,15 @@ interface AutoChatState {
     >
   ) => void;
   removeSchedule: (id: string) => void;
+  addTemplate: (input: { name: string; tone: string; message: string }) => AutoChatTemplate;
+  removeTemplate: (id: string) => void;
 }
 
 export const useAutoChatStore = create<AutoChatState>()(
   persist(
     (set) => ({
       schedules: [],
+      templates: [],
 
       addSchedule: ({ targets, topic, tone, message, scheduledAt, repeat, status }) => {
         const schedule: AutoChatSchedule = {
@@ -109,13 +125,35 @@ export const useAutoChatStore = create<AutoChatState>()(
 
       removeSchedule: (id) =>
         set((s) => ({ schedules: s.schedules.filter((x) => x.id !== id) })),
+
+      addTemplate: ({ name, tone, message }) => {
+        const template: AutoChatTemplate = {
+          id: templateUid(),
+          name: name.trim() || 'My template',
+          tone,
+          message: message.trim(),
+          createdAt: Date.now(),
+        };
+        set((s) => ({ templates: [template, ...(s.templates ?? [])] }));
+        return template;
+      },
+
+      removeTemplate: (id) =>
+        set((s) => ({ templates: (s.templates ?? []).filter((x) => x.id !== id) })),
     }),
     {
       name: 'tg-autochat-v1',
-      version: 2,
+      version: 3,
       migrate: (persisted) => {
-        const state = persisted as { schedules?: Array<AutoChatSchedule & { target?: AutoChatTarget }> };
-        if (!state?.schedules) return persisted as AutoChatState;
+        const state = persisted as {
+          schedules?: Array<AutoChatSchedule & { target?: AutoChatTarget }>;
+          templates?: AutoChatTemplate[];
+        };
+        if (!state) return persisted as AutoChatState;
+        const templates = Array.isArray(state.templates) ? state.templates : [];
+        if (!state.schedules) {
+          return { ...state, schedules: [], templates } as unknown as AutoChatState;
+        }
         // v2 is one message per chat, so split legacy multi-target schedules
         // into one row per recipient so the list can group them.
         const schedules: AutoChatSchedule[] = [];
@@ -134,7 +172,7 @@ export const useAutoChatStore = create<AutoChatState>()(
             });
           });
         });
-        return { ...state, schedules } as AutoChatState;
+        return { ...state, schedules, templates } as AutoChatState;
       },
     }
   )

@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
   Bot,
@@ -10,11 +10,13 @@ import {
   ChevronRight,
   Clock,
   Copy,
+  Layers,
   Loader2,
   Pause,
   Play,
   Plus,
   Trash2,
+  X,
 } from 'lucide-react';
 import { toast } from '@/components/ui/Toast';
 import { Avatar } from '@/components/ui/Avatar';
@@ -26,8 +28,9 @@ import {
   type AutoChatSchedule,
   type AutoChatStatus,
   type AutoChatTarget,
+  type AutoChatTemplate,
 } from '@/store/autoChat.store';
-import { generateAutoChatMessage } from '@/services/autoChatAi.service';
+import { generateAutoChatMessage, generateAutoChatTemplate } from '@/services/autoChatAi.service';
 import { runDueAutoChats } from '@/services/autoChatRunner.service';
 import { TargetPicker } from './TargetPicker';
 
@@ -160,6 +163,33 @@ function Toggle({
   );
 }
 
+function TemplateSheetShell({
+  onClose,
+  children,
+}: {
+  onClose: () => void;
+  children: ReactNode;
+}) {
+  return (
+    <div
+      className="fixed inset-0 z-[60] flex flex-col justify-end sm:justify-center sm:items-center pt-[max(env(safe-area-inset-top),10px)] sm:pt-4 px-0 sm:px-4"
+      style={{ paddingBottom: 'var(--keyboard-height, 0px)' }}
+    >
+      <div
+        className="absolute inset-0 bg-black/60 backdrop-blur-md animate-fade-in cursor-pointer"
+        onClick={onClose}
+        aria-hidden="true"
+      />
+      <div className="relative w-full sm:max-w-md bg-tg-bg-secondary border-t sm:border border-tg-border/40 rounded-t-[28px] sm:rounded-3xl z-10 overflow-hidden flex flex-col max-h-full sm:max-h-[88vh] animate-slide-up sm:animate-fade-in safe-bottom sm:pb-0">
+        <div className="sm:hidden flex items-center justify-center pt-2.5 pb-1 shrink-0">
+          <div className="w-10 h-1 rounded-full bg-tg-text-hint/30" />
+        </div>
+        {children}
+      </div>
+    </div>
+  );
+}
+
 function ScheduleSheet({
   open,
   editing,
@@ -186,6 +216,13 @@ function ScheduleSheet({
   onSave,
   onExecute,
   onDelete,
+  templates,
+  appliedTemplateId,
+  onUseTemplate,
+  onDetachTemplate,
+  onNewAiTemplate,
+  onOpenSaveTemplate,
+  onManageTemplates,
 }: {
   open: boolean;
   editing: boolean;
@@ -212,10 +249,20 @@ function ScheduleSheet({
   onSave: () => void;
   onExecute: () => void;
   onDelete?: () => void;
+  templates: AutoChatTemplate[];
+  appliedTemplateId: string | null;
+  onUseTemplate: (tpl: AutoChatTemplate) => void;
+  onDetachTemplate: () => void;
+  onNewAiTemplate: () => void;
+  onOpenSaveTemplate: () => void;
+  onManageTemplates: () => void;
 }) {
   if (!open) return null;
   const repeatHint = AUTO_CHAT_REPEATS.find((r) => r.id === repeat)?.hint ?? '';
   const ready = Boolean(target) && Boolean(message.trim());
+  const appliedTemplate = appliedTemplateId
+    ? templates.find((t) => t.id === appliedTemplateId) ?? null
+    : null;
 
   return (
     <div
@@ -293,13 +340,54 @@ function ScheduleSheet({
                     key={t}
                     type="button"
                     onClick={() => onToneChange(t)}
-                    className={`px-2.5 py-1 rounded-full text-[11px] font-semibold border transition-colors ${
+                    className={`px-2 py-1 rounded-full text-[11px] font-semibold border transition-colors ${
                       active
                         ? 'bg-tg-blue text-white border-tg-blue'
                         : 'bg-tg-bg-secondary text-tg-text-secondary border-tg-border/30'
                     }`}
                   >
                     {t}
+                  </button>
+                );
+              })}
+            </div>
+            <div className="h-px bg-tg-border/30 !mt-3" />
+            <div className="flex items-center justify-between">
+              <p className="text-[10px] font-bold uppercase tracking-[0.12em] text-tg-text-secondary">
+                Templates
+              </p>
+              <button
+                type="button"
+                onClick={onManageTemplates}
+                className="text-[11px] font-semibold text-tg-blue active:opacity-70 transition-opacity"
+              >
+                Manage
+              </button>
+            </div>
+            <div className="flex gap-1.5 overflow-x-auto scrollbar-hide -mx-0.5 px-0.5 pb-px">
+              <button
+                type="button"
+                onClick={onNewAiTemplate}
+                className="shrink-0 flex items-center gap-1 h-7 px-2.5 rounded-full border border-dashed border-tg-blue/60 bg-tg-blue/10 text-tg-blue text-[11px] font-semibold active:scale-95 transition-transform"
+              >
+                <Bot className="w-3 h-3" />
+                New with AI
+              </button>
+              {templates.map((tpl) => {
+                const active = appliedTemplateId === tpl.id;
+                return (
+                  <button
+                    key={tpl.id}
+                    type="button"
+                    onClick={() => onUseTemplate(tpl)}
+                    className={`shrink-0 flex items-center gap-1 h-7 px-2.5 rounded-full text-[11px] font-semibold border transition-colors active:scale-95 ${
+                      active
+                        ? 'bg-tg-blue text-white border-tg-blue'
+                        : 'bg-tg-bg-secondary text-tg-text-secondary border-tg-border/50'
+                    }`}
+                  >
+                    <Layers className="w-3 h-3" />
+                    {tpl.name}
                   </button>
                 );
               })}
@@ -353,7 +441,7 @@ function ScheduleSheet({
                     key={r.id}
                     type="button"
                     onClick={() => onRepeatChange(r.id)}
-                    className={`px-2.5 py-1 rounded-full text-[11px] font-semibold border transition-colors ${
+                    className={`px-2 py-1 rounded-full text-[11px] font-semibold border transition-colors ${
                       active
                         ? 'bg-tg-blue text-white border-tg-blue'
                         : 'bg-tg-bg-secondary text-tg-text-secondary border-tg-border/30'
@@ -385,6 +473,24 @@ function ScheduleSheet({
                 {aiBusy ? 'Writing…' : message.trim() ? 'Regenerate' : 'Write with AI'}
               </button>
             </div>
+            {appliedTemplate && (
+              <div className="flex items-center gap-1.5 bg-tg-blue/10 rounded-[10px] px-2.5 py-1.5 text-tg-blue">
+                <Layers className="w-3 h-3 shrink-0" />
+                <span className="text-[10.5px] font-semibold truncate">
+                  Template · {appliedTemplate.name}
+                </span>
+                <span className="text-[10px] text-tg-text-secondary shrink-0">
+                  {appliedTemplate.tone}
+                </span>
+                <button
+                  type="button"
+                  onClick={onDetachTemplate}
+                  className="ml-auto pl-2 text-[10.5px] font-semibold text-tg-text-secondary shrink-0 active:opacity-70 transition-opacity"
+                >
+                  Detach
+                </button>
+              </div>
+            )}
             <textarea
               value={message}
               onChange={(e) => onMessageChange(e.target.value)}
@@ -392,9 +498,23 @@ function ScheduleSheet({
               rows={4}
               className="w-full resize-none bg-transparent text-sm text-tg-text placeholder:text-tg-text-secondary outline-none scroll-mt-24"
             />
-            <p className="text-right text-[10px] text-tg-text-hint tabular-nums">
-              {message.length}/1500
-            </p>
+            <div className="flex items-center justify-between min-h-[18px]">
+              {message.trim() ? (
+                <button
+                  type="button"
+                  onClick={onOpenSaveTemplate}
+                  className="flex items-center gap-1 text-[11px] font-semibold text-tg-blue active:opacity-70 transition-opacity"
+                >
+                  <Layers className="w-3.5 h-3.5" />
+                  Save as template
+                </button>
+              ) : (
+                <span />
+              )}
+              <p className="text-right text-[10px] text-tg-text-hint tabular-nums">
+                {message.length}/1500
+              </p>
+            </div>
           </div>
 
           {aiError && (
@@ -542,6 +662,9 @@ export default function AutoChatScreen() {
   const addSchedule = useAutoChatStore((s) => s.addSchedule);
   const updateSchedule = useAutoChatStore((s) => s.updateSchedule);
   const removeSchedule = useAutoChatStore((s) => s.removeSchedule);
+  const templates = useAutoChatStore((s) => s.templates);
+  const addTemplate = useAutoChatStore((s) => s.addTemplate);
+  const removeTemplate = useAutoChatStore((s) => s.removeTemplate);
 
   const [sheetOpen, setSheetOpen] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
@@ -556,6 +679,16 @@ export default function AutoChatScreen() {
   const [repeat, setRepeat] = useState<AutoChatRepeat>('once');
   const [aiBusy, setAiBusy] = useState(false);
   const [aiError, setAiError] = useState<string | null>(null);
+  const [appliedTemplateId, setAppliedTemplateId] = useState<string | null>(null);
+  const [templateSheet, setTemplateSheet] = useState<null | 'ai' | 'save' | 'manage'>(null);
+  const [tplInstruction, setTplInstruction] = useState('');
+  const [tplTone, setTplTone] = useState('Friendly');
+  const [tplName, setTplName] = useState('');
+  const [tplMessage, setTplMessage] = useState('');
+  const [tplDrafting, setTplDrafting] = useState(false);
+  const [tplHasDraft, setTplHasDraft] = useState(false);
+  const [tplError, setTplError] = useState<string | null>(null);
+  const tplReqRef = useRef(0);
   const [filter, setFilter] = useState<ListFilter>('all');
   const [, setTick] = useState(0);
 
@@ -659,6 +792,8 @@ export default function AutoChatScreen() {
     setDate(toDateKey(d));
     setTime(toTimeKey(d));
     setAiError(null);
+    setAppliedTemplateId(null);
+    setTemplateSheet(null);
   };
 
   const openNew = () => {
@@ -682,6 +817,8 @@ export default function AutoChatScreen() {
     setDate(toDateKey(d));
     setTime(toTimeKey(d));
     setAiError(null);
+    setAppliedTemplateId(null);
+    setTemplateSheet(null);
     setSheetOpen(true);
   };
 
@@ -731,6 +868,119 @@ export default function AutoChatScreen() {
     } finally {
       setAiBusy(false);
     }
+  };
+
+  const applyTemplate = (tpl: AutoChatTemplate) => {
+    setMessage(tpl.message);
+    setTone(tpl.tone);
+    setAppliedTemplateId(tpl.id);
+  };
+
+  const handleUseTemplate = (tpl: AutoChatTemplate) => {
+    if (appliedTemplateId === tpl.id) {
+      setAppliedTemplateId(null);
+      toast('Template detached', 'info');
+      return;
+    }
+    applyTemplate(tpl);
+    toast('Template applied', 'success');
+  };
+
+  const handleMessageChange = (v: string) => {
+    setMessage(v);
+    if (appliedTemplateId) {
+      const tpl = templates.find((t) => t.id === appliedTemplateId);
+      if (!tpl || tpl.message !== v) setAppliedTemplateId(null);
+    }
+  };
+
+  const openAiTemplate = () => {
+    tplReqRef.current += 1;
+    setTplInstruction(topic);
+    setTplTone(tone);
+    setTplName('');
+    setTplMessage('');
+    setTplHasDraft(false);
+    setTplDrafting(false);
+    setTplError(null);
+    setTemplateSheet('ai');
+  };
+
+  const closeTemplateSheet = () => {
+    tplReqRef.current += 1;
+    setTplDrafting(false);
+    setTemplateSheet(null);
+  };
+
+  const handleGenerateTemplate = async () => {
+    if (tplDrafting) return;
+    if (!tplInstruction.trim()) {
+      toast('Describe the template first', 'error');
+      return;
+    }
+    const req = ++tplReqRef.current;
+    setTplDrafting(true);
+    setTplError(null);
+    try {
+      const draft = await generateAutoChatTemplate({
+        instruction: tplInstruction.trim(),
+        tone: tplTone,
+      });
+      if (tplReqRef.current !== req) return;
+      setTplName(draft.name);
+      setTplMessage(draft.message);
+      setTplHasDraft(true);
+    } catch (err) {
+      if (tplReqRef.current !== req) return;
+      setTplError(err instanceof Error ? err.message : String(err));
+    } finally {
+      if (tplReqRef.current === req) setTplDrafting(false);
+    }
+  };
+
+  const handleSaveAiTemplate = () => {
+    const text = tplMessage.trim();
+    if (!text) {
+      toast('Write the template message first', 'error');
+      return;
+    }
+    const tpl = addTemplate({ name: tplName, tone: tplTone, message: text });
+    applyTemplate(tpl);
+    closeTemplateSheet();
+    toast('Template saved & applied', 'success');
+  };
+
+  const openSaveTemplate = () => {
+    if (!message.trim()) return;
+    setTplName('');
+    setTplTone(tone);
+    setTplMessage(message);
+    setTplError(null);
+    setTemplateSheet('save');
+  };
+
+  const handleSaveManualTemplate = () => {
+    const text = tplMessage.trim();
+    if (!text) {
+      toast('Write the template message first', 'error');
+      return;
+    }
+    const tpl = addTemplate({ name: tplName, tone: tplTone, message: text });
+    applyTemplate(tpl);
+    closeTemplateSheet();
+    toast('Template saved & applied', 'success');
+  };
+
+  const handleApplyFromManager = (tpl: AutoChatTemplate) => {
+    applyTemplate(tpl);
+    setTemplateSheet(null);
+    toast('Template applied', 'success');
+  };
+
+  const handleDeleteTemplate = (id: string) => {
+    removeTemplate(id);
+    if (appliedTemplateId === id) setAppliedTemplateId(null);
+    toast('Template deleted');
   };
 
   const persistDraft = (execute: boolean): boolean => {
@@ -1096,11 +1346,14 @@ export default function AutoChatScreen() {
         repeat={repeat}
         aiBusy={aiBusy}
         aiError={aiError}
-        onClose={() => setSheetOpen(false)}
+        onClose={() => {
+          setSheetOpen(false);
+          setTemplateSheet(null);
+        }}
         onPickTarget={() => setPickerOpen(true)}
         onTopicChange={setTopic}
         onToneChange={setTone}
-        onMessageChange={setMessage}
+        onMessageChange={handleMessageChange}
         onDateChange={setDate}
         onTimeChange={setTime}
         onRepeatChange={setRepeat}
@@ -1110,6 +1363,16 @@ export default function AutoChatScreen() {
         onSave={() => persistDraft(false)}
         onExecute={() => persistDraft(true)}
         onDelete={editingId ? handleDeleteEditing : undefined}
+        templates={templates}
+        appliedTemplateId={appliedTemplateId}
+        onUseTemplate={handleUseTemplate}
+        onDetachTemplate={() => {
+          setAppliedTemplateId(null);
+          toast('Template detached', 'info');
+        }}
+        onNewAiTemplate={openAiTemplate}
+        onOpenSaveTemplate={openSaveTemplate}
+        onManageTemplates={() => setTemplateSheet('manage')}
       />
 
       <TargetPicker
@@ -1121,6 +1384,311 @@ export default function AutoChatScreen() {
           setPickerOpen(false);
         }}
       />
+
+      {sheetOpen && templateSheet === 'ai' && (
+        <TemplateSheetShell onClose={closeTemplateSheet}>
+          <div className="flex items-start justify-between gap-3 px-4 py-3 border-b border-tg-border/30 shrink-0">
+            <div className="min-w-0">
+              <h2 className="flex items-center gap-1.5 text-tg-text font-semibold text-base">
+                <Bot className="w-4 h-4 text-tg-blue" />
+                AI template
+              </h2>
+              <p className="mt-0.5 text-[11px] text-tg-text-secondary">
+                AI writes it once — every send reuses the same wording
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={closeTemplateSheet}
+              aria-label="Close"
+              className="w-8 h-8 rounded-full bg-tg-border/30 flex items-center justify-center text-tg-text-secondary active:scale-95 transition-transform shrink-0"
+            >
+              <X className="w-4 h-4" />
+            </button>
+          </div>
+          <div className="flex-1 overflow-y-auto scrollbar-hide p-4 space-y-3">
+            <div className="bg-tg-surface rounded-2xl border border-tg-border/40 px-4 py-3 space-y-2">
+              <p className="text-[11px] font-medium text-tg-text-secondary">Describe the template</p>
+              <textarea
+                value={tplInstruction}
+                onChange={(e) => setTplInstruction(e.target.value)}
+                placeholder="e.g. daily good morning wish with a blessing for my mom"
+                rows={2}
+                disabled={tplDrafting}
+                className="w-full resize-none bg-transparent text-sm text-tg-text placeholder:text-tg-text-secondary outline-none disabled:opacity-50"
+              />
+              <div className="flex flex-wrap gap-1.5 pt-0.5">
+                {AUTO_CHAT_TONES.map((t) => {
+                  const active = t === tplTone;
+                  return (
+                    <button
+                      key={t}
+                      type="button"
+                      onClick={() => setTplTone(t)}
+                      disabled={tplDrafting}
+                      className={`px-2 py-1 rounded-full text-[11px] font-semibold border transition-colors disabled:opacity-50 ${
+                        active
+                          ? 'bg-tg-blue text-white border-tg-blue'
+                          : 'bg-tg-bg-secondary text-tg-text-secondary border-tg-border/30'
+                      }`}
+                    >
+                      {t}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            {!tplHasDraft && !tplDrafting && (
+              <button
+                type="button"
+                onClick={() => void handleGenerateTemplate()}
+                className="w-full flex items-center justify-center gap-2 px-4 py-3 rounded-2xl bg-tg-blue/10 text-tg-blue text-[13px] font-semibold active:scale-[0.99] transition-transform"
+              >
+                <Bot className="w-4 h-4" />
+                Write with AI
+              </button>
+            )}
+
+            {tplDrafting && (
+              <div className="space-y-2.5">
+                <p className="flex items-center justify-center gap-2 text-xs font-semibold text-tg-blue py-1">
+                  <Loader2 className="w-4 h-4 animate-spin" />
+                  Writing your template…
+                </p>
+                <div className="bg-tg-surface rounded-2xl border border-tg-border/40 p-3.5 space-y-2 animate-pulse">
+                  <div className="h-2.5 rounded-full bg-tg-bg" />
+                  <div className="h-2.5 rounded-full bg-tg-bg" />
+                  <div className="h-2.5 rounded-full bg-tg-bg w-1/2" />
+                </div>
+              </div>
+            )}
+
+            {tplHasDraft && !tplDrafting && (
+              <>
+                <div className="bg-tg-surface rounded-2xl border border-tg-border/40 px-4 py-3 space-y-2">
+                  <div className="flex items-center gap-2">
+                    <input
+                      value={tplName}
+                      onChange={(e) => setTplName(e.target.value)}
+                      placeholder="Template name"
+                      aria-label="Template name"
+                      className="flex-1 min-w-0 bg-transparent text-[15px] font-semibold text-tg-text placeholder:text-tg-text-hint outline-none"
+                    />
+                    <span className="px-2 py-0.5 rounded-full bg-tg-blue/10 text-tg-blue text-[9.5px] font-bold shrink-0">
+                      {tplTone}
+                    </span>
+                  </div>
+                  <textarea
+                    value={tplMessage}
+                    onChange={(e) => setTplMessage(e.target.value)}
+                    aria-label="Template message"
+                    rows={4}
+                    className="w-full resize-none bg-transparent text-[13.5px] leading-relaxed text-tg-text outline-none"
+                  />
+                  <p className="text-[10.5px] text-tg-text-hint leading-relaxed">
+                    AI wrote this once. Every schedule using it sends this exact text — no AI call
+                    at send time.
+                  </p>
+                </div>
+                <div className="flex gap-2">
+                  <button
+                    type="button"
+                    onClick={() => void handleGenerateTemplate()}
+                    className="flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-2xl bg-tg-surface border border-tg-border/40 text-[12px] font-semibold text-tg-text-secondary active:scale-95 transition-transform shrink-0"
+                  >
+                    <Bot className="w-3.5 h-3.5" />
+                    Rewrite
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleSaveAiTemplate}
+                    className="flex-1 flex items-center justify-center gap-2 px-4 py-2.5 rounded-2xl bg-tg-blue text-white text-sm font-semibold active:scale-[0.99] transition-transform"
+                  >
+                    <Check className="w-4 h-4" />
+                    Save template
+                  </button>
+                </div>
+              </>
+            )}
+
+            {tplError && (
+              <div className="rounded-2xl border border-rose-500/30 bg-rose-500/5 p-3 space-y-2">
+                <div className="flex items-center justify-between">
+                  <p className="text-xs font-semibold text-rose-500">AI template failed</p>
+                  <button
+                    type="button"
+                    onClick={() => setTplError(null)}
+                    className="text-[11px] font-semibold text-rose-500"
+                  >
+                    Dismiss
+                  </button>
+                </div>
+                <pre className="text-[11px] leading-relaxed text-rose-500/90 whitespace-pre-wrap break-words font-mono">
+                  {tplError}
+                </pre>
+              </div>
+            )}
+
+            {!tplHasDraft && !tplDrafting && !tplError && (
+              <p className="text-center text-[10.5px] text-tg-text-hint">
+                Saved locally · reuse it in any auto chat
+              </p>
+            )}
+          </div>
+        </TemplateSheetShell>
+      )}
+
+      {sheetOpen && templateSheet === 'save' && (
+        <TemplateSheetShell onClose={closeTemplateSheet}>
+          <div className="flex items-start justify-between gap-3 px-4 py-3 border-b border-tg-border/30 shrink-0">
+            <div className="min-w-0">
+              <h2 className="flex items-center gap-1.5 text-tg-text font-semibold text-base">
+                <Layers className="w-4 h-4 text-tg-blue" />
+                Save as template
+              </h2>
+              <p className="mt-0.5 text-[11px] text-tg-text-secondary">
+                Name it and reuse it in any message
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={closeTemplateSheet}
+              aria-label="Close"
+              className="w-8 h-8 rounded-full bg-tg-border/30 flex items-center justify-center text-tg-text-secondary active:scale-95 transition-transform shrink-0"
+            >
+              <X className="w-4 h-4" />
+            </button>
+          </div>
+          <div className="flex-1 overflow-y-auto scrollbar-hide p-4 space-y-3">
+            <div className="bg-tg-surface rounded-2xl border border-tg-border/40 px-4 py-3 space-y-2">
+              <input
+                value={tplName}
+                onChange={(e) => setTplName(e.target.value)}
+                placeholder="Template name, e.g. Thank you note"
+                aria-label="Template name"
+                className="w-full bg-transparent text-[15px] font-semibold text-tg-text placeholder:text-tg-text-hint outline-none"
+              />
+              <div className="flex flex-wrap gap-1.5">
+                {AUTO_CHAT_TONES.map((t) => {
+                  const active = t === tplTone;
+                  return (
+                    <button
+                      key={t}
+                      type="button"
+                      onClick={() => setTplTone(t)}
+                      className={`px-2 py-1 rounded-full text-[11px] font-semibold border transition-colors ${
+                        active
+                          ? 'bg-tg-blue text-white border-tg-blue'
+                          : 'bg-tg-bg-secondary text-tg-text-secondary border-tg-border/30'
+                      }`}
+                    >
+                      {t}
+                    </button>
+                  );
+                })}
+              </div>
+              <textarea
+                value={tplMessage}
+                onChange={(e) => setTplMessage(e.target.value)}
+                aria-label="Template message"
+                rows={4}
+                className="w-full resize-none bg-transparent text-[13.5px] leading-relaxed text-tg-text outline-none"
+              />
+              <p className="text-[10.5px] text-tg-text-hint leading-relaxed">
+                Saved on this device and shown in the Templates row of every message.
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={handleSaveManualTemplate}
+              disabled={!tplMessage.trim()}
+              className="w-full flex items-center justify-center gap-2 px-4 py-3 rounded-2xl bg-tg-blue text-white text-sm font-semibold active:scale-[0.99] transition-transform disabled:opacity-40"
+            >
+              <Check className="w-4 h-4" />
+              Save template
+            </button>
+          </div>
+        </TemplateSheetShell>
+      )}
+
+      {sheetOpen && templateSheet === 'manage' && (
+        <TemplateSheetShell onClose={closeTemplateSheet}>
+          <div className="flex items-start justify-between gap-3 px-4 py-3 border-b border-tg-border/30 shrink-0">
+            <div className="min-w-0">
+              <h2 className="text-tg-text font-semibold text-base">Templates</h2>
+              <p className="mt-0.5 text-[11px] text-tg-text-secondary">
+                {templates.length} saved · tap one to use in this message
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={closeTemplateSheet}
+              aria-label="Close"
+              className="w-8 h-8 rounded-full bg-tg-border/30 flex items-center justify-center text-tg-text-secondary active:scale-95 transition-transform shrink-0"
+            >
+              <X className="w-4 h-4" />
+            </button>
+          </div>
+          <div className="flex-1 overflow-y-auto scrollbar-hide p-4 space-y-3">
+            {templates.length === 0 ? (
+              <div className="rounded-[26px] bg-tg-surface border border-dashed border-tg-border/30 p-6 text-center space-y-2.5">
+                <Layers className="w-7 h-7 text-tg-text-hint mx-auto" />
+                <p className="text-[13px] font-semibold">No templates yet</p>
+                <p className="text-[11px] text-tg-text-secondary leading-relaxed max-w-[240px] mx-auto">
+                  Describe the message once and let AI write a reusable template for it.
+                </p>
+              </div>
+            ) : (
+              <div className="space-y-2">
+                {templates.map((tpl) => (
+                  <div
+                    key={tpl.id}
+                    className="flex items-start gap-1 bg-tg-surface rounded-2xl border border-tg-border/40 p-2.5 pl-3"
+                  >
+                    <button
+                      type="button"
+                      onClick={() => handleApplyFromManager(tpl)}
+                      className="flex-1 min-w-0 flex items-start gap-2.5 text-left active:opacity-70 transition-opacity"
+                    >
+                      <span className="w-8 h-8 rounded-[10px] bg-tg-blue/10 text-tg-blue flex items-center justify-center shrink-0">
+                        <Layers className="w-4 h-4" />
+                      </span>
+                      <span className="flex-1 min-w-0">
+                        <span className="flex items-center gap-1.5 min-w-0">
+                          <b className="text-[13px] font-semibold truncate">{tpl.name}</b>
+                          <i className="not-italic px-1.5 py-px rounded-full bg-tg-blue/10 text-tg-blue text-[9.5px] font-bold shrink-0">
+                            {tpl.tone}
+                          </i>
+                        </span>
+                        <span className="mt-0.5 block text-[11.5px] leading-relaxed text-tg-text-secondary line-clamp-2 break-words">
+                          {tpl.message}
+                        </span>
+                      </span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handleDeleteTemplate(tpl.id)}
+                      aria-label={`Delete template ${tpl.name}`}
+                      className="w-8 h-8 rounded-lg bg-rose-500/10 text-rose-500 flex items-center justify-center active:scale-95 transition-transform shrink-0"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+                ))}
+              </div>
+            )}
+            <button
+              type="button"
+              onClick={openAiTemplate}
+              className="w-full flex items-center justify-center gap-2 px-4 py-2.5 rounded-2xl bg-tg-blue/10 text-tg-blue text-[12.5px] font-semibold active:scale-[0.99] transition-transform"
+            >
+              <Bot className="w-4 h-4" />
+              New template with AI
+            </button>
+          </div>
+        </TemplateSheetShell>
+      )}
     </div>
   );
 }

@@ -17,6 +17,8 @@ export interface ReleaseEvent {
   day: number; // streak length at the time of logging
   brokeStreak: boolean;
   trigger?: string;
+  partner?: string;
+  photo?: string;
 }
 
 interface RetentionState {
@@ -26,14 +28,18 @@ interface RetentionState {
   relapses: RelapseLog[];
   releaseEvents: ReleaseEvent[];
   hardMode: boolean;
+  urgePlan: string | null;
+  sosShieldUntil: number | null;
   startStreak: () => void;
   checkInToday: () => void;
   resetStreak: (trigger?: string) => void;
-  logIntimacy: () => void;
+  logIntimacy: (meta?: { partner?: string; photo?: string }) => void;
   setHardMode: (on: boolean) => void;
+  setRestartPlan: (plan: string | null, sosShield: boolean) => void;
 }
 
 const MAX_RELEASE_EVENTS = 50;
+const SOS_SHIELD_MS = 72 * 60 * 60 * 1000;
 
 export function getRetentionDays(startDate: number | null): number {
   if (!startDate) return 0;
@@ -65,6 +71,8 @@ export const useRetentionStore = create<RetentionState>()(
       relapses: [],
       releaseEvents: [],
       hardMode: false,
+      urgePlan: null,
+      sosShieldUntil: null,
       startStreak: () => {
         const todayKey = toDateKey(new Date());
         set((s) => ({
@@ -103,7 +111,7 @@ export const useRetentionStore = create<RetentionState>()(
           releaseEvents: [event, ...s.releaseEvents].slice(0, MAX_RELEASE_EVENTS),
         }));
       },
-      logIntimacy: () => {
+      logIntimacy: (meta) => {
         const { startDate, bestStreakDays, hardMode } = get();
         const currentDays = getRetentionDays(startDate);
         const now = Date.now();
@@ -115,6 +123,8 @@ export const useRetentionStore = create<RetentionState>()(
           at: now,
           day: currentDays,
           brokeStreak: breaks,
+          partner: meta?.partner?.trim() || undefined,
+          photo: meta?.photo || undefined,
         };
         set((s) => ({
           startDate: breaks ? now : s.startDate,
@@ -123,6 +133,11 @@ export const useRetentionStore = create<RetentionState>()(
         }));
       },
       setHardMode: (on) => set({ hardMode: on }),
+      setRestartPlan: (plan, sosShield) =>
+        set({
+          urgePlan: plan,
+          sosShieldUntil: plan && sosShield ? Date.now() + SOS_SHIELD_MS : null,
+        }),
     }),
     {
       name: 'tg-retention',

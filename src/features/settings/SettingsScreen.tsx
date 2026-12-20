@@ -75,6 +75,41 @@ const LANGUAGES = ['English', 'ភាសាខ្មែរ', '日本語', '한�
 
 const STREAK_TRIGGERS = ['Urge', 'Stress', 'Late night', 'Alone'];
 
+const STREAK_PLAN_OPTIONS = [
+  'Pause 2 minutes and breathe',
+  'Leave the room and walk',
+  'Open Urge SOS before deciding',
+  'Message a friend',
+];
+
+const INTIMACY_THUMB_MAX = 192;
+
+async function fileToThumbDataUrl(file: File): Promise<string | null> {
+  const url = URL.createObjectURL(file);
+  try {
+    const img = await new Promise<HTMLImageElement>((resolve, reject) => {
+      const image = new Image();
+      image.onload = () => resolve(image);
+      image.onerror = () => reject(new Error('image load failed'));
+      image.src = url;
+    });
+    const scale = Math.min(1, INTIMACY_THUMB_MAX / Math.max(img.naturalWidth, img.naturalHeight));
+    const width = Math.max(1, Math.round(img.naturalWidth * scale));
+    const height = Math.max(1, Math.round(img.naturalHeight * scale));
+    const canvas = document.createElement('canvas');
+    canvas.width = width;
+    canvas.height = height;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return null;
+    ctx.drawImage(img, 0, 0, width, height);
+    return canvas.toDataURL('image/jpeg', 0.72);
+  } catch {
+    return null;
+  } finally {
+    URL.revokeObjectURL(url);
+  }
+}
+
 function formatReleaseWhen(at: number): string {
   const d = new Date(at);
   const now = new Date();
@@ -107,8 +142,12 @@ export default function SettingsScreen() {
   const themeCardRef = useRef<HTMLDivElement | null>(null);
   const [settingsQuery, setSettingsQuery] = useState('');
   const [sosOpen, setSosOpen] = useState(false);
-  const [streakAction, setStreakAction] = useState<'intimacy' | 'relapse' | null>(null);
+  const [streakAction, setStreakAction] = useState<'intimacy' | 'relapse' | 'relapse-choice' | 'relapse-plan' | null>(null);
   const [streakTrigger, setStreakTrigger] = useState<string | null>(null);
+  const [intimacyName, setIntimacyName] = useState('Partner');
+  const [intimacyPhoto, setIntimacyPhoto] = useState<string | null>(null);
+  const [planChoice, setPlanChoice] = useState<string | null>(null);
+  const [shieldDraft, setShieldDraft] = useState(true);
   const [backingUp, setBackingUp] = useState(false);
   const disabledApps = useAppManagerStore((s) => s.disabledApps);
   const customIcons = useAppManagerStore((s) => s.customIcons);
@@ -125,11 +164,14 @@ export default function SettingsScreen() {
   const retentionBestStreak = useRetentionStore((s) => s.bestStreakDays);
   const retentionReleaseEvents = useRetentionStore((s) => s.releaseEvents);
   const retentionHardMode = useRetentionStore((s) => s.hardMode);
+  const retentionUrgePlan = useRetentionStore((s) => s.urgePlan);
+  const retentionShieldUntil = useRetentionStore((s) => s.sosShieldUntil);
   const startRetention = useRetentionStore((s) => s.startStreak);
   const checkInRetention = useRetentionStore((s) => s.checkInToday);
   const resetRetention = useRetentionStore((s) => s.resetStreak);
   const logIntimacyRetention = useRetentionStore((s) => s.logIntimacy);
   const setRetentionHardMode = useRetentionStore((s) => s.setHardMode);
+  const setRestartPlan = useRetentionStore((s) => s.setRestartPlan);
 
   useEffect(() => {
     if (!retentionStart) return;
@@ -147,6 +189,16 @@ export default function SettingsScreen() {
   const checkedInToday = retentionCheckIns.includes(todayKey);
   const bestRetentionDays = Math.max(retentionBestStreak, retentionDays);
   const hardModeResetsIntimacy = retentionHardMode && !!retentionStart;
+  const sosShieldActive = !!retentionShieldUntil && retentionShieldUntil > nowMs;
+  const sosShieldHours =
+    sosShieldActive && retentionShieldUntil
+      ? Math.min(72, Math.max(1, Math.ceil((retentionShieldUntil - nowMs) / 3600000)))
+      : 0;
+  const streakTimerLabel = retentionStart
+    ? retentionDays === 0
+      ? `Day 1 · ${String(retentionHours).padStart(2, '0')}:${String(retentionMins).padStart(2, '0')}:${String(retentionSecs).padStart(2, '0')}`
+      : `${String(retentionDays).padStart(2, '0')}d : ${String(retentionHours).padStart(2, '0')}h : ${String(retentionMins).padStart(2, '0')}m : ${String(retentionSecs).padStart(2, '0')}s`
+    : '00d : 00h : 00m : 00s';
   const releaseHistory: ReleaseEvent[] =
     retentionReleaseEvents && retentionReleaseEvents.length > 0
       ? retentionReleaseEvents
@@ -163,25 +215,57 @@ export default function SettingsScreen() {
 
   const openIntimacyConfirm = () => {
     setStreakTrigger(null);
+    setIntimacyPhoto(null);
     setStreakAction('intimacy');
   };
   const openRelapseConfirm = () => {
+    if (sosShieldActive) {
+      setBreathSec(60);
+      setBreathActive(false);
+      setSosOpen(true);
+      return;
+    }
+    setStreakTrigger(null);
+    setStreakAction('relapse');
+  };
+  const openRelapseFromSos = () => {
+    setSosOpen(false);
+    setBreathActive(false);
     setStreakTrigger(null);
     setStreakAction('relapse');
   };
   const confirmIntimacyLog = () => {
-    logIntimacyRetention();
+    const who = intimacyName.trim() || 'partner';
+    logIntimacyRetention({ partner: who, photo: intimacyPhoto || undefined });
     setStreakAction(null);
+    setIntimacyPhoto(null);
     toast(
-      hardModeResetsIntimacy ? 'Intimacy logged · streak reset (hard mode)' : 'Intimacy logged · streak kept',
+      hardModeResetsIntimacy
+        ? `Intimacy with ${who} logged · streak reset (hard mode)`
+        : `Intimacy with ${who} logged · streak kept`,
       hardModeResetsIntimacy ? 'info' : 'success'
     );
   };
   const confirmRelapseReset = () => {
     resetRetention(streakTrigger || undefined);
-    setStreakAction(null);
     setStreakTrigger(null);
-    toast('Streak reset. Keep going—every day counts.', 'info');
+    setStreakAction('relapse-choice');
+  };
+  const restartPlain = () => {
+    setRestartPlan(null, false);
+    setStreakAction(null);
+    toast(`Day 1 started · Best ${bestRetentionDays}d kept`, 'success');
+  };
+  const openRestartPlan = () => {
+    setPlanChoice(null);
+    setShieldDraft(true);
+    setStreakAction('relapse-plan');
+  };
+  const confirmRestartPlan = () => {
+    if (!planChoice) return;
+    setRestartPlan(planChoice, shieldDraft);
+    setStreakAction(null);
+    toast('Plan saved · Day 1 started', 'success');
   };
 
   useEffect(() => {
@@ -1921,8 +2005,7 @@ export default function SettingsScreen() {
                 <div className="min-w-0">
                   {retentionStart ? (
                     <p className="text-tg-text text-base font-bold font-mono tabular-nums tracking-tight">
-                      {String(retentionDays).padStart(2, '0')}d : {String(retentionHours).padStart(2, '0')}h :{' '}
-                      {String(retentionMins).padStart(2, '0')}m : {String(retentionSecs).padStart(2, '0')}s
+                      {streakTimerLabel}
                     </p>
                   ) : (
                     <p className="text-tg-text text-sm font-bold">00d : 00h : 00m : 00s</p>
@@ -1998,6 +2081,26 @@ export default function SettingsScreen() {
             </div>
           </div>
 
+          {retentionUrgePlan && (
+            <div className="flex items-center gap-2.5 rounded-2xl border border-tg-blue/25 bg-tg-blue/10 px-3 py-2.5">
+              <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-tg-blue/15 text-tg-blue">
+                <Shield className="h-4 w-4" />
+              </span>
+              <div className="min-w-0 flex-1">
+                <p className="text-[9px] font-bold uppercase tracking-[0.12em] text-tg-text-secondary">
+                  Next urge plan
+                </p>
+                <p className="mt-0.5 text-xs font-semibold leading-snug text-tg-text">{retentionUrgePlan}</p>
+              </div>
+              {sosShieldActive && (
+                <span className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-full bg-emerald-500/15 px-2 py-1 text-[9px] font-bold text-emerald-500">
+                  <ShieldAlert className="h-3 w-3" />
+                  SOS {sosShieldHours}h
+                </span>
+              )}
+            </div>
+          )}
+
           <div>
             <div className="flex items-baseline justify-between px-0.5 pb-1.5">
               <span className="text-[10px] font-bold uppercase tracking-[0.14em] text-tg-text-secondary">
@@ -2034,7 +2137,7 @@ export default function SettingsScreen() {
                 <span className="min-w-0">
                   <span className="block text-[12.5px] font-bold leading-tight text-tg-text">Relapse</span>
                   <span className="mt-0.5 block truncate text-[9.5px] font-medium text-tg-text-secondary">
-                    Resets to Day 0
+                    Resets · choose restart
                   </span>
                 </span>
               </button>
@@ -2068,15 +2171,23 @@ export default function SettingsScreen() {
                       key={ev.id}
                       className={`flex items-center gap-2.5 px-3 py-2.5 ${idx > 0 ? 'border-t border-tg-text-secondary/15' : ''}`}
                     >
-                      <span
-                        className={`w-7 h-7 rounded-full flex items-center justify-center shrink-0 ${
-                          isIntimacy ? 'bg-tg-blue/15 text-tg-blue' : 'bg-rose-500/15 text-rose-500'
-                        }`}
-                      >
-                        {isIntimacy ? <Heart className="w-3.5 h-3.5" /> : <RotateCcw className="w-3.5 h-3.5" />}
-                      </span>
+                      {ev.photo ? (
+                        <img
+                          src={ev.photo}
+                          alt=""
+                          className="h-7 w-7 shrink-0 rounded-full border border-tg-border/30 object-cover"
+                        />
+                      ) : (
+                        <span
+                          className={`w-7 h-7 rounded-full flex items-center justify-center shrink-0 ${
+                            isIntimacy ? 'bg-tg-blue/15 text-tg-blue' : 'bg-rose-500/15 text-rose-500'
+                          }`}
+                        >
+                          {isIntimacy ? <Heart className="w-3.5 h-3.5" /> : <RotateCcw className="w-3.5 h-3.5" />}
+                        </span>
+                      )}
                       <span className="min-w-0 flex-1 truncate text-xs font-semibold text-tg-text">
-                        {isIntimacy ? 'Intimacy with partner' : 'Relapse'}
+                        {isIntimacy ? `Intimacy with ${ev.partner?.trim() || 'partner'}` : 'Relapse'}
                       </span>
                       <span className="shrink-0 whitespace-nowrap text-[10px] font-medium text-tg-text-secondary">
                         {formatReleaseWhen(ev.at)} ·{' '}
@@ -2127,7 +2238,10 @@ export default function SettingsScreen() {
       {/* Confirm Intimacy BottomSheet */}
       <BottomSheet
         open={streakAction === 'intimacy'}
-        onClose={() => setStreakAction(null)}
+        onClose={() => {
+          setStreakAction(null);
+          setIntimacyPhoto(null);
+        }}
         showCloseButton={false}
         maxWidth="sm:max-w-md"
       >
@@ -2136,12 +2250,63 @@ export default function SettingsScreen() {
             <div className="mb-1 flex h-[52px] w-[52px] items-center justify-center rounded-full bg-tg-blue/15 text-tg-blue">
               <Heart className="h-6 w-6" />
             </div>
-            <h3 className="text-[17px] font-bold tracking-tight text-tg-text">Log intimacy with partner?</h3>
+            <h3 className="text-[17px] font-bold tracking-tight text-tg-text">Log intimacy</h3>
             <p className="max-w-[295px] text-[12.5px] leading-relaxed text-tg-text-secondary">
               {hardModeResetsIntimacy
                 ? 'Hard mode is on, so intimacy with a partner resets your discipline streak to Day 0.'
                 : 'Sex with a partner keeps your discipline streak running. Only a relapse resets it.'}
             </p>
+          </div>
+          <div>
+            <p className="mb-1.5 px-0.5 text-[10.5px] font-semibold text-tg-text-secondary">With who?</p>
+            <div className="flex h-[42px] items-center gap-2 rounded-xl border border-tg-border/30 bg-tg-surface px-3 focus-within:border-tg-blue/60">
+              <User className="h-4 w-4 shrink-0 text-tg-text-hint" />
+              <input
+                type="text"
+                value={intimacyName}
+                onChange={(e) => setIntimacyName(e.target.value)}
+                placeholder="Name or @nickname"
+                autoComplete="off"
+                className="min-w-0 flex-1 bg-transparent text-[13px] font-semibold text-tg-text outline-none placeholder:font-medium placeholder:text-tg-text-hint"
+              />
+            </div>
+          </div>
+          <div>
+            <p className="mb-1.5 px-0.5 text-[10.5px] font-semibold text-tg-text-secondary">
+              Add a photo <span className="font-medium text-tg-text-hint">· optional · stays on device</span>
+            </p>
+            <div className="flex items-center gap-2.5">
+              {intimacyPhoto && (
+                <div className="relative h-[68px] w-[68px] shrink-0 overflow-hidden rounded-2xl bg-tg-surface">
+                  <img src={intimacyPhoto} alt="Attached photo" className="h-full w-full object-cover" />
+                  <button
+                    type="button"
+                    onClick={() => setIntimacyPhoto(null)}
+                    aria-label="Remove photo"
+                    className="absolute right-1 top-1 grid h-5 w-5 place-items-center rounded-full bg-black/65 text-white active:scale-95"
+                  >
+                    <X className="h-3 w-3" />
+                  </button>
+                </div>
+              )}
+              <label className="flex h-[68px] flex-1 cursor-pointer items-center justify-center gap-2 rounded-2xl border border-dashed border-tg-border/60 bg-tg-surface/60 text-[11.5px] font-semibold text-tg-text-secondary transition-opacity active:opacity-75">
+                <ImageIcon className="h-4 w-4" />
+                {intimacyPhoto ? 'Change image' : 'Upload image'}
+                <input
+                  type="file"
+                  accept="image/*"
+                  className="hidden"
+                  onChange={async (e) => {
+                    const file = e.target.files?.[0];
+                    e.target.value = '';
+                    if (!file) return;
+                    const thumb = await fileToThumbDataUrl(file);
+                    if (thumb) setIntimacyPhoto(thumb);
+                    else toast('Could not read that image', 'error');
+                  }}
+                />
+              </label>
+            </div>
           </div>
           <div
             className={`flex items-center justify-between gap-2.5 rounded-2xl border px-3 py-2.5 ${
@@ -2174,7 +2339,10 @@ export default function SettingsScreen() {
             </button>
             <button
               type="button"
-              onClick={() => setStreakAction(null)}
+              onClick={() => {
+                setStreakAction(null);
+                setIntimacyPhoto(null);
+              }}
               className="h-10 w-full text-[12.5px] font-semibold text-tg-text-secondary transition-opacity active:opacity-60"
             >
               Cancel
@@ -2198,13 +2366,13 @@ export default function SettingsScreen() {
             <div className="mb-1 flex h-[52px] w-[52px] items-center justify-center rounded-full bg-rose-500/15 text-rose-500">
               <RotateCcw className="h-6 w-6" />
             </div>
-            <h3 className="text-[17px] font-bold tracking-tight text-tg-text">Reset streak to Day 0?</h3>
+            <h3 className="text-[17px] font-bold tracking-tight text-tg-text">Log a relapse?</h3>
             <p className="max-w-[295px] text-[12.5px] leading-relaxed text-tg-text-secondary">
               {retentionStart
-                ? `This ends your ${retentionDays}-day discipline streak. Your best of ${bestRetentionDays} ${
-                    bestRetentionDays === 1 ? 'day is' : 'days are'
-                  } saved, and today is logged as a relapse.`
-                : 'Your streak will start fresh at Day 0, and today is logged as a relapse.'}
+                ? `This ends your ${retentionDays}-day streak and saves your best of ${bestRetentionDays} ${
+                    bestRetentionDays === 1 ? 'day' : 'days'
+                  }. Next you'll choose how to start again.`
+                : "Today is logged as a relapse. Next you'll choose how to start again."}
             </p>
           </div>
           <div>
@@ -2234,7 +2402,7 @@ export default function SettingsScreen() {
               onClick={confirmRelapseReset}
               className="h-[46px] w-full rounded-2xl bg-[#FF453A] text-[13.5px] font-bold text-white transition-transform active:scale-[0.99]"
             >
-              Reset to Day 0
+              Log relapse
             </button>
             <button
               type="button"
@@ -2245,6 +2413,165 @@ export default function SettingsScreen() {
               className="h-10 w-full text-[12.5px] font-semibold text-tg-text-secondary transition-opacity active:opacity-60"
             >
               Cancel
+            </button>
+          </div>
+        </div>
+      </BottomSheet>
+
+      {/* After Relapse: choose restart BottomSheet */}
+      <BottomSheet
+        open={streakAction === 'relapse-choice'}
+        onClose={() => setStreakAction(null)}
+        showCloseButton={false}
+        maxWidth="sm:max-w-md"
+      >
+        <div className="space-y-3 p-5 pb-7">
+          <div className="flex flex-col items-center gap-1.5 px-2 text-center">
+            <div className="mb-1 flex h-[52px] w-[52px] items-center justify-center rounded-full bg-tg-blue/15 text-tg-blue">
+              <Flame className="h-6 w-6" />
+            </div>
+            <h3 className="text-[17px] font-bold tracking-tight text-tg-text">Start again?</h3>
+            <p className="max-w-[295px] text-[12.5px] leading-relaxed text-tg-text-secondary">
+              A slip doesn&apos;t undo your progress — your best of {bestRetentionDays}{' '}
+              {bestRetentionDays === 1 ? 'day is' : 'days are'} saved. Pick how you want to restart.
+            </p>
+          </div>
+          <div className="space-y-2.5">
+            <button
+              type="button"
+              onClick={restartPlain}
+              className="flex w-full items-center gap-3 rounded-2xl border border-tg-blue/25 bg-tg-blue/10 p-3 text-left transition-transform active:scale-[0.985]"
+            >
+              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-tg-blue/15 text-tg-blue">
+                <Flame className="h-4 w-4" />
+              </span>
+              <span className="min-w-0 flex-1">
+                <span className="block text-[13.5px] font-bold tracking-tight text-tg-text">
+                  Start again · Day 1
+                </span>
+                <span className="mt-0.5 block text-[11px] leading-snug text-tg-text-secondary">
+                  Fresh count, Best {bestRetentionDays}d kept. Jump straight back in.
+                </span>
+              </span>
+              <ChevronRight className="h-4 w-4 shrink-0 text-tg-text-hint" />
+            </button>
+            <button
+              type="button"
+              onClick={openRestartPlan}
+              className="flex w-full items-center gap-3 rounded-2xl border border-tg-border/20 bg-tg-surface p-3 text-left transition-transform active:scale-[0.985]"
+            >
+              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-tg-bg-secondary text-tg-text-secondary">
+                <Shield className="h-4 w-4" />
+              </span>
+              <span className="min-w-0 flex-1">
+                <span className="block text-[13.5px] font-bold tracking-tight text-tg-text">
+                  Restart with a plan
+                </span>
+                <span className="mt-0.5 block text-[11px] leading-snug text-tg-text-secondary">
+                  Decide now what you&apos;ll do next time an urge hits.
+                </span>
+              </span>
+              <ChevronRight className="h-4 w-4 shrink-0 text-tg-text-hint" />
+            </button>
+          </div>
+          <p className="px-1.5 text-center text-[10.5px] leading-relaxed text-tg-text-hint">
+            Starting with a simple if-then plan works better than punishing yourself.
+          </p>
+        </div>
+      </BottomSheet>
+
+      {/* Restart Plan BottomSheet */}
+      <BottomSheet
+        open={streakAction === 'relapse-plan'}
+        onClose={() => setStreakAction('relapse-choice')}
+        showCloseButton={false}
+        maxWidth="sm:max-w-md"
+      >
+        <div className="space-y-3 p-5 pb-7">
+          <div className="flex flex-col items-center gap-1.5 px-2 text-center">
+            <div className="mb-1 flex h-[52px] w-[52px] items-center justify-center rounded-full bg-tg-blue/15 text-tg-blue">
+              <Shield className="h-6 w-6" />
+            </div>
+            <h3 className="text-[17px] font-bold tracking-tight text-tg-text">Plan for the next urge</h3>
+            <p className="max-w-[295px] text-[12.5px] leading-relaxed text-tg-text-secondary">
+              Pick one if-then plan. When an urge comes, you&apos;ll already know your next move.
+            </p>
+          </div>
+          <div>
+            <p className="mb-1.5 px-0.5 text-[10.5px] font-semibold text-tg-text-secondary">
+              If an urge hits, I will…
+            </p>
+            <div className="overflow-hidden rounded-2xl border border-tg-border/20 bg-tg-surface" role="radiogroup" aria-label="Next urge plan">
+              {STREAK_PLAN_OPTIONS.map((opt, idx) => {
+                const selected = planChoice === opt;
+                return (
+                  <button
+                    key={opt}
+                    type="button"
+                    role="radio"
+                    aria-checked={selected}
+                    onClick={() => setPlanChoice(opt)}
+                    className={`flex w-full items-center justify-between gap-2.5 px-3.5 py-3 text-left text-[12.5px] font-semibold transition-colors ${
+                      idx > 0 ? 'border-t border-tg-border/15' : ''
+                    } ${selected ? 'bg-tg-blue/10 text-tg-text' : 'text-tg-text'}`}
+                  >
+                    <span>{opt}</span>
+                    <span
+                      className={`grid h-5 w-5 shrink-0 place-items-center rounded-full border ${
+                        selected ? 'border-tg-blue bg-tg-blue text-white' : 'border-tg-border/60 text-transparent'
+                      }`}
+                    >
+                      <Check className="h-3 w-3" />
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+          <button
+            type="button"
+            role="switch"
+            aria-checked={shieldDraft}
+            onClick={() => setShieldDraft((v) => !v)}
+            className="flex w-full items-center gap-2.5 rounded-2xl border border-tg-border/20 bg-tg-surface px-3 py-2.5 text-left"
+          >
+            <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-rose-500/15 text-rose-500">
+              <ShieldAlert className="h-4 w-4" />
+            </span>
+            <span className="min-w-0 flex-1">
+              <span className="block text-[12px] font-semibold text-tg-text">Urge SOS first · 72h</span>
+              <span className="mt-0.5 block text-[10px] leading-snug text-tg-text-secondary">
+                Show SOS tools before you can log a relapse
+              </span>
+            </span>
+            <span
+              className={`relative h-6 w-10 shrink-0 rounded-full transition-colors ${
+                shieldDraft ? 'bg-tg-blue' : 'bg-tg-border'
+              }`}
+            >
+              <span
+                className={`absolute left-0.5 top-0.5 h-5 w-5 rounded-full bg-white transition-transform ${
+                  shieldDraft ? 'translate-x-4' : 'translate-x-0'
+                }`}
+              />
+            </span>
+          </button>
+          <div className="space-y-1">
+            <button
+              type="button"
+              onClick={confirmRestartPlan}
+              disabled={!planChoice}
+              className="flex h-[46px] w-full items-center justify-center gap-1.5 rounded-2xl bg-tg-blue text-[13.5px] font-bold text-white transition-transform active:scale-[0.99] disabled:opacity-40"
+            >
+              <Check className="h-4 w-4" />
+              Start Day 1 with plan
+            </button>
+            <button
+              type="button"
+              onClick={() => setStreakAction('relapse-choice')}
+              className="h-10 w-full text-[12.5px] font-semibold text-tg-text-secondary transition-opacity active:opacity-60"
+            >
+              Back
             </button>
           </div>
         </div>
@@ -2318,15 +2645,11 @@ export default function SettingsScreen() {
           {retentionStart && (
             <button
               type="button"
-              onClick={() => {
-                resetRetention();
-                setSosOpen(false);
-                toast('Streak reset. Keep going—every day counts.', 'info');
-              }}
+              onClick={openRelapseFromSos}
               className="w-full py-2.5 rounded-xl border border-rose-500/30 text-rose-500 text-xs font-semibold flex items-center justify-center gap-1.5 hover:bg-rose-500/10 transition-colors"
             >
               <RotateCcw className="w-3.5 h-3.5" />
-              <span>Reset Streak to Day 0</span>
+              <span>Log a relapse…</span>
             </button>
           )}
         </div>

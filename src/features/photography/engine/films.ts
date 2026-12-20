@@ -190,22 +190,6 @@ export interface FilmLook {
   portrait: boolean;
   /** background bokeh strength 0..100 */
   bokehStrength: number;
-  /** AI Beauty Engine: skin smoothing + tone enhancement */
-  beauty: boolean;
-  /** beauty skin smoothing strength 0..100 */
-  beautyStrength: number;
-  /** beauty tone/glow enhancement 0..100 */
-  beautyTone: number;
-  /** beauty texture retention 0..100 (0 = full smooth base, 100 = keep skin detail) */
-  beautyTexture: number;
-  /** under-eye brightening 0..100 */
-  beautyUnderEye: number;
-  /** smile-line softening 0..100 */
-  beautySmile: number;
-  /** eye brilliance 0..100 */
-  beautyEyes: number;
-  /** teeth whitening 0..100 */
-  beautyTeeth: number;
   /** reflection removal for glass */
   reflection: boolean;
   /** reflection removal strength 0..100 */
@@ -357,14 +341,6 @@ export const DEFAULT_FILM_LOOK: FilmLook = {
   leMode: 'smooth',
   portrait: false,
   bokehStrength: 65,
-  beauty: false,
-  beautyStrength: 60,
-  beautyTone: 45,
-  beautyTexture: 60,
-  beautyUnderEye: 35,
-  beautySmile: 30,
-  beautyEyes: 25,
-  beautyTeeth: 15,
   reflection: false,
   reflectionStrength: 70,
   superRes: false,
@@ -744,6 +720,13 @@ export function loadFilmLook(): FilmLook {
     if (!raw) return { ...DEFAULT_FILM_LOOK };
     const parsed = JSON.parse(raw) as Partial<FilmLook>;
     const merged = { ...DEFAULT_FILM_LOOK, ...parsed };
+    // Beauty was removed; drop its fields from older persisted looks.
+    for (const key of [
+      'beauty', 'beautyStrength', 'beautyTone', 'beautyTexture',
+      'beautyUnderEye', 'beautySmile', 'beautyEyes', 'beautyTeeth',
+    ]) {
+      delete (merged as Record<string, unknown>)[key];
+    }
     if (!FILM_SIMS.some((s) => s.id === merged.sim)) merged.sim = DEFAULT_FILM_LOOK.sim;
     if (![4 / 3, 1, 16 / 9].some((a) => Math.abs(a - merged.aspect) < 0.01)) {
       merged.aspect = DEFAULT_FILM_LOOK.aspect;
@@ -761,18 +744,11 @@ export function loadFilmLook(): FilmLook {
     merged.shutter = clampNum(merged.shutter, 0, 4, 0);
     merged.kelvin = clampNum(merged.kelvin, 0, 9500, 0);
     merged.bokehStrength = clampNum(merged.bokehStrength, 0, 100, 65);
-    merged.beautyStrength = clampNum(merged.beautyStrength, 0, 100, 60);
-    merged.beautyTone = clampNum(merged.beautyTone, 0, 100, 45);
-    merged.beautyTexture = clampNum(merged.beautyTexture, 0, 100, 60);
-    merged.beautyUnderEye = clampNum(merged.beautyUnderEye, 0, 100, 35);
-    merged.beautySmile = clampNum(merged.beautySmile, 0, 100, 30);
-    merged.beautyEyes = clampNum(merged.beautyEyes, 0, 100, 25);
-    merged.beautyTeeth = clampNum(merged.beautyTeeth, 0, 100, 15);
     merged.reflectionStrength = clampNum(merged.reflectionStrength, 0, 100, 70);
     merged.detail = clampNum(merged.detail, 0, 100, DEFAULT_FILM_LOOK.detail);
     merged.htpRolloff = clampNum(merged.htpRolloff, 0, 100, DEFAULT_FILM_LOOK.htpRolloff);
     const boolKeys: Array<keyof FilmLook> = [
-      'raw', 'log', 'falseColor', 'focusStack', 'longExposure', 'portrait', 'beauty',
+      'raw', 'log', 'falseColor', 'focusStack', 'longExposure', 'portrait',
       'reflection', 'superRes', 'burst', 'motion', 'coach',
       'htpGuard', 'htpBracket', 'htpChroma',
     ];

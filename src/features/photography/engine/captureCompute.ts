@@ -11,11 +11,6 @@ import {
   type FilmLook,
 } from './films';
 import {
-  beautyRetouch,
-  type BeautyFace,
-  type BeautyOptions,
-} from './beauty';
-import {
   focusStackBuffers,
   longExposeBuffers,
   portraitBokeh,
@@ -309,29 +304,6 @@ export async function computeSuperRes(
     };
   } catch {
     return superResolve(data, width, height);
-  }
-}
-
-/** Face-mesh Beauty retouch: landmark-masked frequency separation + regional enhancement. */
-export async function computeBeauty(
-  data: Uint8ClampedArray,
-  width: number,
-  height: number,
-  options: Partial<BeautyOptions>,
-  faces?: BeautyFace[]
-): Promise<Uint8ClampedArray> {
-  try {
-    const reply = await callWorker({
-      type: 'beauty',
-      buffer: data.buffer,
-      width,
-      height,
-      options,
-      faces: faces ?? null,
-    });
-    return new Uint8ClampedArray(reply.buffer as ArrayBuffer);
-  } catch {
-    return beautyRetouch(data, width, height, options, faces);
   }
 }
 

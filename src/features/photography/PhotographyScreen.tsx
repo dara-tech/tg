@@ -17,7 +17,6 @@ import {
   Grip,
   Layers,
   SlidersHorizontal,
-  Smile,
   RectangleHorizontal,
   Sun,
 } from 'lucide-react';
@@ -73,17 +72,7 @@ import {
 import { drawOverlays } from './engine/computational';
 import { formatShutterLabel, scoreSharpness } from './engine/cameraOs';
 import {
-  beautyOptionsFromLook,
-  beautyRetouch,
-  type BeautyFace,
-} from './engine/beauty';
-import {
-  detectFaceLandmarks,
-  preloadFaceLandmarks,
-} from './engine/faceLandmarks';
-import {
   applyFilmLocally,
-  computeBeauty,
   computeDepthBlur,
   computeFilmAndSuperRes,
   computeFilmInWorker,
@@ -144,8 +133,6 @@ const MULTI_FRAME_MAX_DIM = 1600;
 // Give real phone cameras time to return a full-quality still; only fall back to the
 // preview frame when takePhoto genuinely stalls.
 const RAW_PHOTO_TIMEOUT_MS = 1200;
-/** Never let face-mesh inference hold a capture hostage; fall back to chroma retouch. */
-const FACE_DETECT_CAPTURE_TIMEOUT_MS = 700;
 
 function sleep(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));
@@ -271,31 +258,6 @@ interface PixelFrame {
   height: number;
 }
 
-function withTimeout<T>(promise: Promise<T>, ms: number): Promise<T> {
-  return new Promise<T>((resolve, reject) => {
-    let settled = false;
-    const timer = window.setTimeout(() => {
-      if (settled) return;
-      settled = true;
-      reject(new Error('Timed out'));
-    }, ms);
-    promise.then(
-      (value) => {
-        if (settled) return;
-        settled = true;
-        window.clearTimeout(timer);
-        resolve(value);
-      },
-      (err) => {
-        if (settled) return;
-        settled = true;
-        window.clearTimeout(timer);
-        reject(err);
-      }
-    );
-  });
-}
-
 function imageDataToCanvas(data: ImageData): HTMLCanvasElement {
   const canvas = document.createElement('canvas');
   canvas.width = data.width;
@@ -312,17 +274,6 @@ export default function PhotographyScreen() {
   const viewfinderRef = useRef<HTMLDivElement>(null);
   const frameRef = useRef<HTMLDivElement>(null);
   const histBinsRef = useRef<Float32Array>(new Float32Array(96));
-  const beautyHoldRef = useRef(false);
-  const beautyHoldTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const [beautyHolding, setBeautyHolding] = useState(false);
-  const liveFacesRef = useRef<BeautyFace[] | undefined>(undefined);
-  const faceDetectBusyRef = useRef(false);
-  const faceDetectLastRef = useRef(0);
-  const [faceEngineState, setFaceEngineState] = useState<
-    'idle' | 'loading' | 'ready' | 'fallback'
-  >('idle');
-  const faceEngineStateRef = useRef(faceEngineState);
-  faceEngineStateRef.current = faceEngineState;
   const [viewfinderBox, setViewfinderBox] = useState<{ w: number; h: number } | null>(null);
 
   // Camera state
@@ -346,15 +297,6 @@ export default function PhotographyScreen() {
   useEffect(() => {
     saveFilmLook(look);
   }, [look]);
-
-  // Lazy-load the on-device face mesh tracker the first time Beauty is switched on
-  useEffect(() => {
-    if (!look.beauty || faceEngineState !== 'idle') return;
-    setFaceEngineState('loading');
-    preloadFaceLandmarks()
-      .then(() => setFaceEngineState('ready'))
-      .catch(() => setFaceEngineState('fallback'));
-  }, [look.beauty, faceEngineState]);
 
   // Recipes
   const [recipes, setRecipes] = useState<FilmRecipe[]>(() => loadRecipes());
@@ -781,9 +723,7 @@ export default function PhotographyScreen() {
       const dz = digitalZoomRef.current;
       const crop = dz > 1.01 ? calculateSensorCrop(vw, vh, dz) : { sx: 0, sy: 0, sw: vw, sh: vh };
       const lk = lookRef.current;
-      // Beauty live preview runs each frame; a slightly smaller preview buffer keeps it smooth.
-      const maxW = lk.beauty ? 420 : 560;
-      const scale = Math.min(1, maxW / crop.sw);
+      const scale = Math.min(1, 560 / crop.sw);
       const cw = Math.max(2, Math.round(crop.sw * scale));
       const ch = Math.max(2, Math.round(crop.sh * scale));
       if (c.width !== cw || c.height !== ch) {
@@ -852,42 +792,6 @@ export default function PhotographyScreen() {
               : { score, shutterLabel }
           );
         }
-      }
-
-      // Live Beauty preview: face-mesh landmarks run in a worker (~6 Hz), same kernel as capture
-      if (lk.beauty) {
-        if (faceEngineStateRef.current === 'ready') {
-          if (!faceDetectBusyRef.current && now - faceDetectLastRef.current > 170) {
-            faceDetectBusyRef.current = true;
-            faceDetectLastRef.current = now;
-            detectFaceLandmarks(img.data, cw, ch)
-              .then((faces) => {
-                liveFacesRef.current = faces;
-                faceDetectBusyRef.current = false;
-              })
-              .catch(() => {
-                faceDetectBusyRef.current = false;
-                liveFacesRef.current = undefined;
-                if (faceEngineStateRef.current !== 'fallback') {
-                  faceEngineStateRef.current = 'fallback';
-                  setFaceEngineState('fallback');
-                }
-              });
-          }
-        }
-        if (!beautyHoldRef.current) {
-          const meshReady =
-            faceEngineStateRef.current === 'ready' && liveFacesRef.current !== undefined;
-          beautyRetouch(
-            img.data,
-            cw,
-            ch,
-            beautyOptionsFromLook(lk),
-            meshReady ? liveFacesRef.current : undefined
-          );
-        }
-      } else {
-        liveFacesRef.current = undefined;
       }
 
       // Cache the compiled film LUTs between look changes
@@ -986,10 +890,6 @@ export default function PhotographyScreen() {
       if (comparePressTimerRef.current) {
         clearTimeout(comparePressTimerRef.current);
         comparePressTimerRef.current = null;
-      }
-      if (beautyHoldTimerRef.current) {
-        clearTimeout(beautyHoldTimerRef.current);
-        beautyHoldTimerRef.current = null;
       }
       if (focusTimerRef.current) {
         clearTimeout(focusTimerRef.current);
@@ -1718,9 +1618,9 @@ export default function PhotographyScreen() {
       }
       const baseMs = performance.now() - startedAt;
 
-      // CAMERA OS AI compute stages (reflection removal → beauty → portrait bokeh) on the working pixels
+      // CAMERA OS AI compute stages (reflection removal → portrait bokeh) on the working pixels
       const aiNotes: string[] = [];
-      if (currentLook.reflection || currentLook.beauty || currentLook.portrait) {
+      if (currentLook.reflection || currentLook.portrait) {
         setDevelopStage('ai');
         const w0 = base.width;
         const h0 = base.height;
@@ -1734,27 +1634,6 @@ export default function PhotographyScreen() {
             currentLook.reflectionStrength
           );
           aiNotes.push('De-reflect');
-        }
-        if (currentLook.beauty) {
-          let faces: BeautyFace[] | undefined;
-          try {
-            setDevelopDetail('Mapping face landmarks...');
-            faces = await withTimeout(
-              detectFaceLandmarks(pixels, w0, h0),
-              FACE_DETECT_CAPTURE_TIMEOUT_MS
-            );
-          } catch {
-            faces = undefined;
-          }
-          setDevelopDetail('Enhancing skin tones...');
-          pixels = await computeBeauty(
-            pixels,
-            w0,
-            h0,
-            beautyOptionsFromLook(currentLook),
-            faces
-          );
-          aiNotes.push('Beauty');
         }
         if (currentLook.portrait) {
           setDevelopDetail('Rendering portrait depth...');
@@ -2626,7 +2505,6 @@ export default function PhotographyScreen() {
   if (look.raw) stackTags.push('RAW');
   if (look.log) stackTags.push('LOG');
   if (look.portrait) stackTags.push('PORTRAIT');
-  if (look.beauty) stackTags.push('BEAUTY');
   if (look.reflection) stackTags.push('DE-REFLECT');
   if (look.superRes) stackTags.push('SUPER RES ×2');
   if (look.motion) stackTags.push(`MOTION${motionInfo ? ` ${motionInfo.shutterLabel}` : ''}`);
@@ -2769,43 +2647,6 @@ export default function PhotographyScreen() {
     else setIsLiveCamera(true);
   };
 
-  const beginBeautyHold = (e: React.PointerEvent<HTMLDivElement>) => {
-    if (!lookRef.current.beauty) return;
-    if (e.pointerType === 'mouse' && e.button !== 0) return;
-    try {
-      e.currentTarget.setPointerCapture(e.pointerId);
-    } catch {
-      /* capture unavailable */
-    }
-    if (beautyHoldTimerRef.current) clearTimeout(beautyHoldTimerRef.current);
-    beautyHoldTimerRef.current = setTimeout(() => {
-      beautyHoldTimerRef.current = null;
-      if (!lookRef.current.beauty) return;
-      beautyHoldRef.current = true;
-      setBeautyHolding(true);
-    }, 180);
-  };
-
-  const endBeautyHold = (e?: React.PointerEvent<HTMLDivElement>) => {
-    if (e) {
-      try {
-        if (e.currentTarget.hasPointerCapture(e.pointerId)) {
-          e.currentTarget.releasePointerCapture(e.pointerId);
-        }
-      } catch {
-        /* capture unavailable */
-      }
-    }
-    if (beautyHoldTimerRef.current) {
-      clearTimeout(beautyHoldTimerRef.current);
-      beautyHoldTimerRef.current = null;
-    }
-    if (beautyHoldRef.current) {
-      beautyHoldRef.current = false;
-      setBeautyHolding(false);
-    }
-  };
-
   return (
     <div
       data-camera-screen="true"
@@ -2904,16 +2745,6 @@ export default function PhotographyScreen() {
             <div
               ref={frameRef}
               data-capture-frame="true"
-              onPointerDown={beginBeautyHold}
-              onPointerUp={endBeautyHold}
-              onPointerCancel={endBeautyHold}
-              onPointerLeave={endBeautyHold}
-              onLostPointerCapture={() => {
-                if (beautyHoldRef.current) {
-                  beautyHoldRef.current = false;
-                  setBeautyHolding(false);
-                }
-              }}
               className="relative shrink-0 overflow-hidden rounded-[26px] bg-[#0C0C0E]"
               style={
                 frameSize
@@ -2999,13 +2830,6 @@ export default function PhotographyScreen() {
               />
             )}
             </div>
-
-            {/* Beauty original comparison badge */}
-            {beautyHolding && look.beauty && (
-              <span className="absolute top-3 left-1/2 -translate-x-1/2 z-30 px-2.5 py-[5px] rounded-full bg-[#0A0A0C]/60 backdrop-blur-md text-white/90 text-[9px] font-bold tracking-[0.09em] uppercase flex items-center pointer-events-none">
-                Original
-              </span>
-            )}
 
             {/* Composition coach live tip */}
             {look.coach && coachInfo && !cameraPermissionDenied && (
@@ -3127,11 +2951,7 @@ export default function PhotographyScreen() {
 
             {/* Active mode chips: capture mode, compute stack summary, pro aids, scene */}
             {hasStatusChips && !cameraPermissionDenied && (
-              <div
-                className={`absolute top-3 left-3 z-20 flex flex-wrap items-center gap-1.5 pointer-events-none max-w-[66%] transition-opacity duration-150 ${
-                  beautyHolding ? 'opacity-0' : ''
-                }`}
-              >
+              <div className="absolute top-3 left-3 z-20 flex flex-wrap items-center gap-1.5 pointer-events-none max-w-[66%]">
                 {rollChip && (
                   <span className={`${statusChip} text-white/90`}>{rollChip}</span>
                 )}
@@ -3211,92 +3031,8 @@ export default function PhotographyScreen() {
           {/* Live deck */}
           {!cameraPermissionDenied && (
             <section className="shrink-0 z-20 bg-[#0F0F12] rounded-t-[28px] px-3.5 pt-3 pb-[max(env(safe-area-inset-bottom),22px)] flex flex-col gap-2.5">
-              {/* Beauty live adjustment tray (only while Beauty is on) */}
-              {look.beauty && (
-                <div
-                  className="flex flex-col gap-[7px] bg-[#17171A] rounded-[18px] px-3 pt-2.5 pb-2"
-                  onClick={(e) => e.stopPropagation()}
-                  onTouchStart={(e) => e.stopPropagation()}
-                  onTouchMove={(e) => e.stopPropagation()}
-                  onTouchEnd={(e) => e.stopPropagation()}
-                >
-                  <div className="flex items-center gap-2">
-                    <span className="text-xs font-bold text-white">Beauty</span>
-                    <span className="text-[10px] text-[#8E8E93] flex-1 truncate">
-                      {beautyHolding
-                        ? 'Original preview'
-                        : faceEngineState === 'loading'
-                          ? 'Loading face map…'
-                          : 'Live preview'}
-                    </span>
-                    <button
-                      type="button"
-                      role="switch"
-                      aria-checked={look.beauty}
-                      aria-label="Beauty"
-                      onClick={() => updateLook({ beauty: !look.beauty })}
-                      className="relative w-10 h-6 rounded-full transition-colors active:scale-95 cursor-pointer shrink-0 bg-[#30D158]"
-                    >
-                      <span className="absolute top-0.5 left-0.5 w-5 h-5 rounded-full bg-white transition-transform translate-x-4" />
-                    </button>
-                  </div>
-                  {(
-                    [
-                      { id: 'beauty-smooth', label: 'Skin smooth', key: 'beautyStrength' },
-                      { id: 'beauty-texture', label: 'Texture', key: 'beautyTexture' },
-                      { id: 'beauty-tone', label: 'Tone glow', key: 'beautyTone' },
-                    ] as const
-                  ).map((s) => (
-                    <div
-                      key={s.id}
-                      className="grid grid-cols-[78px_1fr_34px] items-center gap-2.5 h-6"
-                    >
-                      <label
-                        htmlFor={s.id}
-                        className="text-[10.5px] font-semibold text-[#C7C7CC] whitespace-nowrap"
-                      >
-                        {s.label}
-                      </label>
-                      <input
-                        id={s.id}
-                        type="range"
-                        min={0}
-                        max={100}
-                        step={5}
-                        value={look[s.key]}
-                        onChange={(e) =>
-                          updateLook({ [s.key]: parseFloat(e.target.value) } as Partial<FilmLook>)
-                        }
-                        className="review-range"
-                        style={{ '--p': `${look[s.key]}%` } as React.CSSProperties}
-                        aria-label={s.label}
-                      />
-                      <span className="text-[10px] font-semibold text-[#8E8E93] text-right tabular-nums">
-                        {look[s.key]}%
-                      </span>
-                    </div>
-                  ))}
-                  <p className="text-center text-[9px] text-[#636368]">
-                    Hold on the preview to compare with original
-                  </p>
-                </div>
-              )}
-
               {/* Quick control chips */}
               <div className="flex gap-1.5">
-                <button
-                  type="button"
-                  onClick={() => updateLook({ beauty: !look.beauty })}
-                  aria-label="Beauty"
-                  aria-pressed={look.beauty}
-                  className={`${quickChip} ${
-                    look.beauty ? 'bg-[#F5F5F7] text-black font-bold' : 'bg-[#18181B] text-[#A1A1A6]'
-                  }`}
-                >
-                  <Smile className="w-3.5 h-3.5 shrink-0" />
-                  <span className="truncate">Beauty</span>
-                </button>
-
                 <button
                   type="button"
                   onClick={cycleTimer}

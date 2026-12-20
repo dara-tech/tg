@@ -6,7 +6,6 @@ import {
   detailSharpenAmount,
   type FilmLook,
 } from './films';
-import { beautyRetouch } from './beauty';
 import {
   focusStackBuffers,
   longExposeBuffers,
@@ -102,19 +101,6 @@ ctx.onmessage = (ev: MessageEvent) => {
       ctx.postMessage(
         { id: msg.id, ok: true, buffer: out.data.buffer, width: out.width, height: out.height },
         [out.data.buffer]
-      );
-    } else if (msg.type === 'beauty') {
-      const data = new Uint8ClampedArray(msg.buffer as ArrayBuffer);
-      const out = beautyRetouch(
-        data,
-        msg.width as number,
-        msg.height as number,
-        msg.options,
-        msg.faces ?? undefined
-      );
-      ctx.postMessage(
-        { id: msg.id, ok: true, buffer: out.buffer, width: msg.width, height: msg.height },
-        [out.buffer]
       );
     } else if (msg.type === 'depth-blur') {
       const data = new Uint8ClampedArray(msg.buffer as ArrayBuffer);

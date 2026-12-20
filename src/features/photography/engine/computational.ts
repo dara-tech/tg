@@ -68,7 +68,7 @@ export function fuseExposureBuffers(
 
         const xl = x > 0 ? idx - 1 : idx;
         const xr = x < width - 1 ? idx + 1 : idx;
-        const contrast = (Math.abs(luma[upRow + x] - luma[downRow + x]) + Math.abs(luma[row + xl] - luma[row + xr])) / 255;
+        const contrast = (Math.abs(luma[upRow + x] - luma[downRow + x]) + Math.abs(luma[xl] - luma[xr])) / 255;
 
         const w = wExp * (0.4 + contrast) * (0.4 + sat);
         accR[idx] += r * w;

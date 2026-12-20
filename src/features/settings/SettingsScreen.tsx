@@ -123,24 +123,28 @@ function formatReleaseWhen(at: number): string {
 
 const SWIPE_ACTIONS_W = 124;
 
-function SwipeableIntimacyRow({
+function SwipeableLogRow({
   swipeable,
+  kind,
   open,
   divider,
   onOpenChange,
   onSwipeStart,
   onUpdate,
   onDelete,
+  onRestore,
   className,
   children,
 }: {
   swipeable: boolean;
+  kind: 'intimacy' | 'relapse';
   open: boolean;
   divider: boolean;
   onOpenChange: (open: boolean) => void;
   onSwipeStart: () => void;
-  onUpdate: () => void;
-  onDelete: () => void;
+  onUpdate?: () => void;
+  onDelete?: () => void;
+  onRestore?: () => void;
   className: string;
   children: React.ReactNode;
 }) {
@@ -224,26 +228,41 @@ function SwipeableIntimacyRow({
     >
       {swipeable && (
         <div className="absolute inset-y-0 right-0 z-0 flex w-[124px]">
-          <button
-            type="button"
-            onClick={onUpdate}
-            aria-label="Update intimacy log"
-            tabIndex={open ? 0 : -1}
-            className="flex w-[62px] flex-col items-center justify-center gap-1 bg-tg-blue/20 text-tg-blue active:brightness-125"
-          >
-            <Pencil className="h-3.5 w-3.5" />
-            <span className="text-[8.5px] font-bold">Update</span>
-          </button>
-          <button
-            type="button"
-            onClick={onDelete}
-            aria-label="Delete intimacy log"
-            tabIndex={open ? 0 : -1}
-            className="flex w-[62px] flex-col items-center justify-center gap-1 bg-rose-500/20 text-rose-500 active:brightness-125"
-          >
-            <Trash2 className="h-3.5 w-3.5" />
-            <span className="text-[8.5px] font-bold">Delete</span>
-          </button>
+          {kind === 'intimacy' ? (
+            <>
+              <button
+                type="button"
+                onClick={onUpdate}
+                aria-label="Update intimacy log"
+                tabIndex={open ? 0 : -1}
+                className="flex w-[62px] flex-col items-center justify-center gap-1 bg-tg-blue/20 text-tg-blue active:brightness-125"
+              >
+                <Pencil className="h-3.5 w-3.5" />
+                <span className="text-[8.5px] font-bold">Update</span>
+              </button>
+              <button
+                type="button"
+                onClick={onDelete}
+                aria-label="Delete intimacy log"
+                tabIndex={open ? 0 : -1}
+                className="flex w-[62px] flex-col items-center justify-center gap-1 bg-rose-500/20 text-rose-500 active:brightness-125"
+              >
+                <Trash2 className="h-3.5 w-3.5" />
+                <span className="text-[8.5px] font-bold">Delete</span>
+              </button>
+            </>
+          ) : (
+            <button
+              type="button"
+              onClick={onRestore}
+              aria-label="Restore streak from relapse"
+              tabIndex={open ? 0 : -1}
+              className="flex w-[124px] items-center justify-center gap-1.5 bg-emerald-500/20 text-emerald-400 active:brightness-125"
+            >
+              <RotateCcw className="h-3.5 w-3.5" />
+              <span className="text-[10px] font-bold">Restore</span>
+            </button>
+          )}
         </div>
       )}
       <div
@@ -360,6 +379,7 @@ export default function SettingsScreen() {
   const startRetention = useRetentionStore((s) => s.startStreak);
   const checkInRetention = useRetentionStore((s) => s.checkInToday);
   const resetRetention = useRetentionStore((s) => s.resetStreak);
+  const restoreFromRelapse = useRetentionStore((s) => s.restoreFromRelapse);
   const logIntimacyRetention = useRetentionStore((s) => s.logIntimacy);
   const updateReleaseEvent = useRetentionStore((s) => s.updateReleaseEvent);
   const deleteReleaseEvent = useRetentionStore((s) => s.deleteReleaseEvent);
@@ -383,6 +403,9 @@ export default function SettingsScreen() {
   const bestRetentionDays = Math.max(retentionBestStreak, retentionDays);
   const hardModeResetsIntimacy = retentionHardMode && !!retentionStart;
   const editingIntimacy = editingReleaseId !== null;
+  const latestRelapse = (retentionReleaseEvents ?? []).find((e) => e.type === 'relapse');
+  const restorableRelapseId =
+    latestRelapse && latestRelapse.prevStartDate != null ? latestRelapse.id : null;
   const sosShieldActive = !!retentionShieldUntil && retentionShieldUntil > nowMs;
   const sosShieldHours =
     sosShieldActive && retentionShieldUntil
@@ -433,6 +456,13 @@ export default function SettingsScreen() {
     if (editingReleaseId === ev.id) setEditingReleaseId(null);
     setSwipedReleaseId(null);
     toast('Intimacy log deleted', 'info');
+  };
+  const handleRestoreRelapse = (ev: ReleaseEvent) => {
+    restoreFromRelapse(ev.id);
+    setSwipedReleaseId(null);
+    setStreakAction(null);
+    setStreakTrigger(null);
+    toast(ev.day > 0 ? `Streak restored · ${ev.day}d back` : 'Streak restored', 'success');
   };
   const openRelapseConfirm = () => {
     if (sosShieldActive) {
@@ -2211,6 +2241,7 @@ export default function SettingsScreen() {
         onClose={() => {
           setStreakAction(null);
           setStreakTrigger(null);
+          setSwipedReleaseId(null);
           setPanel(null);
         }}
         title="Discipline streak"
@@ -2372,7 +2403,15 @@ export default function SettingsScreen() {
               <span className="text-[10px] font-bold uppercase tracking-[0.14em] text-tg-text-secondary">Recent</span>
               <span className="whitespace-nowrap text-[10px] font-medium text-tg-text-hint">
                 {releaseHistory.length} event{releaseHistory.length === 1 ? '' : 's'}
-                {releaseHistory.slice(0, 3).some((ev) => ev.type === 'intimacy') ? ' · swipe left to edit' : ''}
+                {(() => {
+                  const recent = releaseHistory.slice(0, 3);
+                  const canEdit = recent.some((ev) => ev.type === 'intimacy');
+                  const canRestore = recent.some((ev) => ev.id === restorableRelapseId);
+                  if (canEdit && canRestore) return ' · swipe left to edit or restore';
+                  if (canEdit) return ' · swipe left to edit';
+                  if (canRestore) return ' · swipe left to restore';
+                  return '';
+                })()}
               </span>
             </div>
             {releaseHistory.length === 0 ? (
@@ -2383,6 +2422,8 @@ export default function SettingsScreen() {
               <div className="overflow-hidden rounded-2xl bg-tg-surface">
                 {releaseHistory.slice(0, 3).map((ev, idx) => {
                   const isIntimacy = ev.type === 'intimacy';
+                  const canRestore = !isIntimacy && ev.id === restorableRelapseId;
+                  const swipeable = isIntimacy || canRestore;
                   const note = ev.brokeStreak
                     ? ev.day > 0
                       ? `${ev.day}d lost`
@@ -2391,10 +2432,11 @@ export default function SettingsScreen() {
                       ? `kept ${ev.day}d`
                       : 'kept';
                   return (
-                    <SwipeableIntimacyRow
+                    <SwipeableLogRow
                       key={ev.id}
-                      swipeable={isIntimacy}
-                      open={isIntimacy && swipedReleaseId === ev.id}
+                      swipeable={swipeable}
+                      kind={isIntimacy ? 'intimacy' : 'relapse'}
+                      open={swipeable && swipedReleaseId === ev.id}
                       divider={idx > 0}
                       onSwipeStart={() =>
                         setSwipedReleaseId((cur) => (cur === ev.id ? cur : null))
@@ -2402,6 +2444,7 @@ export default function SettingsScreen() {
                       onOpenChange={(next) => setSwipedReleaseId(next ? ev.id : null)}
                       onUpdate={() => openEditIntimacy(ev)}
                       onDelete={() => handleDeleteIntimacy(ev)}
+                      onRestore={() => handleRestoreRelapse(ev)}
                       className="flex items-center gap-2.5 px-3 py-2.5"
                     >
                       {ev.photo ? (
@@ -2426,7 +2469,7 @@ export default function SettingsScreen() {
                         {formatReleaseWhen(ev.at)} ·{' '}
                         <b className={ev.brokeStreak ? 'font-bold text-rose-500' : 'font-bold text-tg-blue'}>{note}</b>
                       </span>
-                    </SwipeableIntimacyRow>
+                    </SwipeableLogRow>
                   );
                 })}
               </div>
@@ -2712,6 +2755,17 @@ export default function SettingsScreen() {
               <ChevronRight className="h-4 w-4 shrink-0 text-tg-text-hint" />
             </button>
           </div>
+          {restorableRelapseId && (
+            <PressButton
+              onPress={() => {
+                const ev = retentionReleaseEvents.find((e) => e.id === restorableRelapseId);
+                if (ev) handleRestoreRelapse(ev);
+              }}
+              className="h-9 w-full text-[12px] font-semibold text-emerald-400 transition-opacity active:opacity-60"
+            >
+              Logged by mistake? Restore my streak
+            </PressButton>
+          )}
           <p className="px-1.5 text-center text-[10.5px] leading-relaxed text-tg-text-hint">
             Starting with a simple if-then plan works better than punishing yourself.
           </p>

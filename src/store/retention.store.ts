@@ -19,6 +19,7 @@ export interface ReleaseEvent {
   trigger?: string;
   partner?: string;
   photo?: string;
+  prevStartDate?: number;
 }
 
 interface RetentionState {
@@ -33,6 +34,7 @@ interface RetentionState {
   startStreak: () => void;
   checkInToday: () => void;
   resetStreak: (trigger?: string) => void;
+  restoreFromRelapse: (id: string) => void;
   logIntimacy: (meta?: { partner?: string; photo?: string }) => void;
   updateReleaseEvent: (id: string, meta: { partner?: string; photo?: string }) => void;
   deleteReleaseEvent: (id: string) => void;
@@ -105,6 +107,7 @@ export const useRetentionStore = create<RetentionState>()(
           day: currentDays,
           brokeStreak: true,
           trigger,
+          prevStartDate: startDate ?? undefined,
         };
         set((s) => ({
           startDate: now,
@@ -113,6 +116,19 @@ export const useRetentionStore = create<RetentionState>()(
           releaseEvents: [event, ...s.releaseEvents].slice(0, MAX_RELEASE_EVENTS),
         }));
       },
+      restoreFromRelapse: (id) =>
+        set((s) => {
+          const ev = s.releaseEvents.find((e) => e.id === id);
+          if (!ev || ev.type !== 'relapse' || ev.prevStartDate == null) return s;
+          return {
+            startDate: ev.prevStartDate,
+            relapses:
+              s.relapses.length > 0 && s.relapses[0].date === ev.date
+                ? s.relapses.slice(1)
+                : s.relapses,
+            releaseEvents: s.releaseEvents.filter((e) => e.id !== id),
+          };
+        }),
       logIntimacy: (meta) => {
         const { startDate, bestStreakDays, hardMode } = get();
         const currentDays = getRetentionDays(startDate);

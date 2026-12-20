@@ -66,6 +66,17 @@ export function getNextMilestone(days: number): number {
   return Math.ceil((days + 1) / 30) * 30;
 }
 
+export function getRelapseRestorePoint(ev: ReleaseEvent | null | undefined): number | null {
+  if (!ev || ev.type !== 'relapse') return null;
+  if (ev.prevStartDate != null) return ev.prevStartDate;
+  // Relapses logged before prevStartDate existed: derive the previous streak start
+  // from the recorded day count and the moment the relapse was logged.
+  if (!Number.isFinite(ev.day) || ev.day <= 0) return null;
+  const anchor = Number.isFinite(ev.at) ? ev.at : Date.parse(`${ev.date}T12:00:00`);
+  if (!Number.isFinite(anchor)) return null;
+  return anchor - ev.day * 86400000;
+}
+
 export const useRetentionStore = create<RetentionState>()(
   persist(
     (set, get) => ({
@@ -119,9 +130,10 @@ export const useRetentionStore = create<RetentionState>()(
       restoreFromRelapse: (id) =>
         set((s) => {
           const ev = s.releaseEvents.find((e) => e.id === id);
-          if (!ev || ev.type !== 'relapse' || ev.prevStartDate == null) return s;
+          const prevStart = getRelapseRestorePoint(ev);
+          if (!ev || prevStart == null) return s;
           return {
-            startDate: ev.prevStartDate,
+            startDate: prevStart,
             relapses:
               s.relapses.length > 0 && s.relapses[0].date === ev.date
                 ? s.relapses.slice(1)

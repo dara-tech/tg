@@ -40,6 +40,7 @@ import {
 import { speakText } from '@/services/tts.service';
 import {
   getNextMilestone,
+  getRelapseRestorePoint,
   getRetentionDays,
   getRetentionHours,
   useRetentionStore,
@@ -424,7 +425,7 @@ export default function SettingsScreen() {
   const editingIntimacy = editingReleaseId !== null;
   const latestRelapse = (retentionReleaseEvents ?? []).find((e) => e.type === 'relapse');
   const restorableRelapseId =
-    latestRelapse && latestRelapse.prevStartDate != null ? latestRelapse.id : null;
+    latestRelapse && getRelapseRestorePoint(latestRelapse) != null ? latestRelapse.id : null;
   const sosShieldActive = !!retentionShieldUntil && retentionShieldUntil > nowMs;
   const sosShieldHours =
     sosShieldActive && retentionShieldUntil
@@ -480,11 +481,14 @@ export default function SettingsScreen() {
     toast('Intimacy log deleted', 'info');
   };
   const handleRestoreRelapse = (ev: ReleaseEvent) => {
+    const prevStart = getRelapseRestorePoint(ev);
     restoreFromRelapse(ev.id);
     setSwipedReleaseId(null);
     setStreakAction(null);
     setStreakTrigger(null);
-    toast(ev.day > 0 ? `Streak restored · ${ev.day}d back` : 'Streak restored', 'success');
+    const restoredDays =
+      prevStart != null ? Math.max(0, Math.floor((Date.now() - prevStart) / 86400000)) : ev.day;
+    toast(restoredDays > 0 ? `Streak restored · ${restoredDays}d back` : 'Streak restored', 'success');
   };
   const openRelapseConfirm = () => {
     if (sosShieldActive) {

@@ -57,6 +57,14 @@ export const TOOLS_APPS: ToolAppItem[] = [
     route: '/habits',
   },
   {
+    id: 'fitness',
+    name: 'Fitness',
+    khmerName: 'កាយសម្បទា',
+    iconSrc: '/icons/fitness.jpg',
+    hoverColor: 'group-hover:text-tg-blue',
+    route: '/fitness',
+  },
+  {
     id: 'notes',
     name: 'Notes',
     khmerName: 'កំណត់ត្រា',
@@ -246,7 +254,8 @@ export default function ToolsScreen() {
         (app.id === 'music' && ('song'.includes(q) || 'audio'.includes(q) || 'player'.includes(q) || 'podcast'.includes(q))) ||
         (app.id === 'drive' && ('cloud'.includes(q) || 'storage'.includes(q) || 'channel'.includes(q) || 'file'.includes(q))) ||
         (app.id === 'planner' && ('goal'.includes(q) || 'task'.includes(q) || 'plan'.includes(q) || 'schedule'.includes(q) || 'calendar'.includes(q))) ||
-        (app.id === 'autochat' && ('message'.includes(q) || 'send'.includes(q) || 'schedule'.includes(q) || 'chat'.includes(q) || 'auto'.includes(q)))
+        (app.id === 'autochat' && ('message'.includes(q) || 'send'.includes(q) || 'schedule'.includes(q) || 'chat'.includes(q) || 'auto'.includes(q))) ||
+        (app.id === 'fitness' && ('gym'.includes(q) || 'workout'.includes(q) || 'exercise'.includes(q) || 'home'.includes(q) || 'training'.includes(q)))
     );
   }, [searchQuery, disabledApps]);
 

@@ -50,6 +50,7 @@ import {
   DriveScreen,
   MusicScreen,
   HabitSavingScreen,
+  FitnessScreen,
   NotesScreen,
   BookHubScreen,
   MonthlySpendingScreen,
@@ -384,6 +385,7 @@ export default function App() {
                 <Route path="/music" element={<MusicScreen />} />
                 <Route path="/drive" element={<DriveScreen />} />
                 <Route path="/habits" element={<HabitSavingScreen />} />
+                <Route path="/fitness" element={<FitnessScreen />} />
                 <Route path="/notes" element={<NotesScreen />} />
                 <Route path="/books" element={<BookHubScreen />} />
                 <Route path="/spending" element={<MonthlySpendingScreen />} />

@@ -20,6 +20,7 @@ export const PhotosScreen = lazy(() => import('@/features/photography/PhotosScre
 export const DriveScreen = lazy(() => import('@/features/drive/DriveScreen'));
 export const MusicScreen = lazy(() => import('@/features/music/MusicScreen'));
 export const HabitSavingScreen = lazy(() => import('@/features/habits/HabitSavingScreen'));
+export const FitnessScreen = lazy(() => import('@/features/fitness/FitnessScreen'));
 export const NotesScreen = lazy(() => import('@/features/notes/NotesScreen'));
 export const BookHubScreen = lazy(() => import('@/features/books/BookHubScreen'));
 export const MonthlySpendingScreen = lazy(() => import('@/features/spending/MonthlySpendingScreen'));

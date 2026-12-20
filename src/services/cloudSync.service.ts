@@ -6,6 +6,16 @@ const LAST_HASH_KEY = 'tg_cloud_sync_hash';
 
 const EXCLUDED_PREFIXES = ['mtproto', 'tg_session', 'auth', 'dc'];
 
+// Streak history holds private partner names and photo data that do not fit in a
+// single Saved Messages payload. Leaving it out of cloud sync keeps stale snapshots
+// from overwriting freshly saved local edits on reload.
+const LOCAL_ONLY_PREFIXES = ['tg-retention'];
+
+function isLocalOnly(key: string): boolean {
+  const lower = key.toLowerCase();
+  return LOCAL_ONLY_PREFIXES.some((p) => lower.startsWith(p));
+}
+
 function collectAppData(): Record<string, string> {
   const data: Record<string, string> = {};
   if (typeof localStorage === 'undefined') return data;
@@ -14,6 +24,7 @@ function collectAppData(): Record<string, string> {
     if (!key) continue;
     if (key === LAST_SYNC_KEY || key === LAST_HASH_KEY) continue;
     if (EXCLUDED_PREFIXES.some((p) => key.toLowerCase().startsWith(p))) continue;
+    if (isLocalOnly(key)) continue;
     const val = localStorage.getItem(key);
     if (val !== null && val.length < 3800 && !val.includes('data:image')) {
       data[key] = val;
@@ -58,14 +69,24 @@ export async function pullFromCloud(): Promise<{ restored: boolean; updatedAt?: 
       return { restored: false, updatedAt: localTs };
     }
 
+    let restored = false;
     for (const [k, v] of Object.entries(parsed.data)) {
-      if (typeof v === 'string') {
-        localStorage.setItem(k, v);
+      if (typeof v !== 'string') continue;
+      if (isLocalOnly(k)) continue;
+      try {
+        if (localStorage.getItem(k) !== v) {
+          localStorage.setItem(k, v);
+          restored = true;
+        }
+      } catch {
+        // quota or unavailable storage — skip this key and keep the rest restoring
       }
     }
-    localStorage.setItem(LAST_SYNC_KEY, String(parsed.updatedAt));
-    localStorage.setItem(LAST_HASH_KEY, quickHash(JSON.stringify(parsed.data)));
-    return { restored: true, updatedAt: parsed.updatedAt };
+    try {
+      localStorage.setItem(LAST_SYNC_KEY, String(parsed.updatedAt));
+      localStorage.setItem(LAST_HASH_KEY, quickHash(JSON.stringify(parsed.data)));
+    } catch {}
+    return { restored, updatedAt: parsed.updatedAt };
   } catch {
     return { restored: false };
   }
@@ -94,8 +115,10 @@ export async function pushToCloud(force = false): Promise<boolean> {
       random_id: randomId,
     });
 
-    localStorage.setItem(LAST_SYNC_KEY, String(updatedAt));
-    localStorage.setItem(LAST_HASH_KEY, hash);
+    try {
+      localStorage.setItem(LAST_SYNC_KEY, String(updatedAt));
+      localStorage.setItem(LAST_HASH_KEY, hash);
+    } catch {}
     return true;
   } catch {
     return false;

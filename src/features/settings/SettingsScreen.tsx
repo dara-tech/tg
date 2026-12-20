@@ -39,6 +39,7 @@ import {
 } from 'lucide-react';
 import { speakText } from '@/services/tts.service';
 import {
+  ensureRetentionPhotosLoaded,
   getNextMilestone,
   getRelapseRestorePoint,
   getRetentionDays,
@@ -411,6 +412,7 @@ export default function SettingsScreen() {
   const [editingReleaseId, setEditingReleaseId] = useState<string | null>(null);
   const [swipedReleaseId, setSwipedReleaseId] = useState<string | null>(null);
   const [intimacyPhotoBusy, setIntimacyPhotoBusy] = useState(false);
+  const editPhotoSeqRef = useRef(0);
   const [planChoice, setPlanChoice] = useState<string | null>(null);
   const [shieldDraft, setShieldDraft] = useState(true);
   const [backingUp, setBackingUp] = useState(false);
@@ -486,6 +488,7 @@ export default function SettingsScreen() {
   const lastReleaseLabel = releaseHistory.length > 0 ? formatReleaseWhen(releaseHistory[0].at) : null;
 
   const openIntimacyConfirm = () => {
+    editPhotoSeqRef.current += 1;
     setStreakTrigger(null);
     setEditingReleaseId(null);
     setIntimacyName('Partner');
@@ -495,6 +498,7 @@ export default function SettingsScreen() {
     setStreakAction('intimacy');
   };
   const openEditIntimacy = (ev: ReleaseEvent) => {
+    const seq = ++editPhotoSeqRef.current;
     setStreakTrigger(null);
     setEditingReleaseId(ev.id);
     setIntimacyName(ev.partner?.trim() || 'partner');
@@ -502,8 +506,16 @@ export default function SettingsScreen() {
     setIntimacyPhotoBusy(false);
     setSwipedReleaseId(null);
     setStreakAction('intimacy');
+    if (!ev.photo && ev.hasPhoto) {
+      void ensureRetentionPhotosLoaded().then(() => {
+        if (editPhotoSeqRef.current !== seq) return;
+        const fresh = useRetentionStore.getState().releaseEvents.find((e) => e.id === ev.id);
+        if (fresh?.photo) setIntimacyPhoto((cur) => cur ?? fresh.photo ?? null);
+      });
+    }
   };
   const closeIntimacySheet = () => {
+    editPhotoSeqRef.current += 1;
     setStreakAction(null);
     setIntimacyPhoto(null);
     setIntimacyPhotoBusy(false);
@@ -549,12 +561,22 @@ export default function SettingsScreen() {
     }
     const who = intimacyName.trim() || 'partner';
     if (editingReleaseId) {
-      updateReleaseEvent(editingReleaseId, { partner: who, photo: intimacyPhoto || undefined });
+      try {
+        updateReleaseEvent(editingReleaseId, { partner: who, photo: intimacyPhoto || undefined });
+      } catch {
+        toast('Could not save — device storage is full', 'error');
+        return;
+      }
       closeIntimacySheet();
       toast(`Intimacy with ${who} updated`, 'success');
       return;
     }
-    logIntimacyRetention({ partner: who, photo: intimacyPhoto || undefined });
+    try {
+      logIntimacyRetention({ partner: who, photo: intimacyPhoto || undefined });
+    } catch {
+      toast('Could not save — device storage is full', 'error');
+      return;
+    }
     setStreakAction(null);
     setIntimacyPhoto(null);
     toast(

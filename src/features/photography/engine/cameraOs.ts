@@ -464,49 +464,67 @@ export function superResolve(
   const ow = width * 2;
   const oh = height * 2;
   const out = new Uint8ClampedArray(ow * oh * 4);
+  const luma = new Uint8Array(ow * oh);
+  // Horizontal tap table: each output column maps to the same two source
+  // columns and fraction, so precompute once instead of per row.
+  const x0s = new Int32Array(ow);
+  const x1s = new Int32Array(ow);
+  const fxs = new Float32Array(ow);
+  for (let x = 0; x < ow; x++) {
+    const sx = (x + 0.5) / 2 - 0.5;
+    const i0 = clamp(Math.floor(sx), 0, width - 1);
+    x0s[x] = i0 * 4;
+    x1s[x] = Math.min(width - 1, i0 + 1) * 4;
+    fxs[x] = clamp(sx - i0, 0, 1);
+  }
+  const rowLen = width * 4;
   for (let y = 0; y < oh; y++) {
     const sy = (y + 0.5) / 2 - 0.5;
     const y0 = clamp(Math.floor(sy), 0, height - 1);
     const y1 = Math.min(height - 1, y0 + 1);
     const fy = clamp(sy - y0, 0, 1);
-    for (let x = 0; x < ow; x++) {
-      const sx = (x + 0.5) / 2 - 0.5;
-      const x0 = clamp(Math.floor(sx), 0, width - 1);
-      const x1 = Math.min(width - 1, x0 + 1);
-      const fx = clamp(sx - x0, 0, 1);
-      const p00 = (y0 * width + x0) * 4;
-      const p10 = (y0 * width + x1) * 4;
-      const p01 = (y1 * width + x0) * 4;
-      const p11 = (y1 * width + x1) * 4;
-      const o = (y * ow + x) * 4;
-      for (let c = 0; c < 3; c++) {
-        const top = data[p00 + c] + (data[p10 + c] - data[p00 + c]) * fx;
-        const bot = data[p01 + c] + (data[p11 + c] - data[p01 + c]) * fx;
-        out[o + c] = top + (bot - top) * fy;
-      }
+    const r0 = y0 * rowLen;
+    const r1 = y1 * rowLen;
+    const orow = y * ow;
+    let o = orow * 4;
+    for (let x = 0; x < ow; x++, o += 4) {
+      const a = r0 + x0s[x];
+      const b = r0 + x1s[x];
+      const c = r1 + x0s[x];
+      const d = r1 + x1s[x];
+      const fx = fxs[x];
+      const topR = data[a] + (data[b] - data[a]) * fx;
+      const botR = data[c] + (data[d] - data[c]) * fx;
+      const topG = data[a + 1] + (data[b + 1] - data[a + 1]) * fx;
+      const botG = data[c + 1] + (data[d + 1] - data[c + 1]) * fx;
+      const topB = data[a + 2] + (data[b + 2] - data[a + 2]) * fx;
+      const botB = data[c + 2] + (data[d + 2] - data[c + 2]) * fx;
+      out[o] = topR + (botR - topR) * fy;
+      out[o + 1] = topG + (botG - topG) * fy;
+      out[o + 2] = topB + (botB - topB) * fy;
       out[o + 3] = 255;
+      luma[orow + x] = (77 * out[o] + 150 * out[o + 1] + 29 * out[o + 2]) >> 8;
     }
   }
 
-  const src2 = new Uint8ClampedArray(out);
+  // Unsharp pass reads luma from a compact plane; border pixels stay unsharpened.
   for (let y = 1; y < oh - 1; y++) {
     const row = y * ow;
-    for (let x = 1; x < ow - 1; x++) {
-      const o = (row + x) * 4;
-      const lC = (77 * src2[o] + 150 * src2[o + 1] + 29 * src2[o + 2]) >> 8;
-      const lL = (77 * src2[o - 4] + 150 * src2[o - 3] + 29 * src2[o - 2]) >> 8;
-      const lR = (77 * src2[o + 4] + 150 * src2[o + 5] + 29 * src2[o + 6]) >> 8;
-      const uo = o - ow * 4;
-      const doff = o + ow * 4;
-      const lU = (77 * src2[uo] + 150 * src2[uo + 1] + 29 * src2[uo + 2]) >> 8;
-      const lD = (77 * src2[doff] + 150 * src2[doff + 1] + 29 * src2[doff + 2]) >> 8;
+    let o = (row + 1) * 4;
+    for (let x = 1; x < ow - 1; x++, o += 4) {
+      const i = row + x;
+      const lC = luma[i];
+      const lL = luma[i - 1];
+      const lR = luma[i + 1];
+      const lU = luma[i - ow];
+      const lD = luma[i + ow];
       const detail = clamp(lC - (lL + lR + lU + lD) * 0.25, -26, 26);
       const grad = Math.abs(lR - lL) + Math.abs(lD - lU);
       const amount = 0.55 + Math.min(0.45, grad / 90);
       const delta = detail * amount;
-      out[o] = src2[o] + delta;
-      out[o + 1] = src2[o + 1] + delta;
-      out[o + 2] = src2[o + 2] + delta;
+      out[o] = out[o] + delta;
+      out[o + 1] = out[o + 1] + delta;
+      out[o + 2] = out[o + 2] + delta;
     }
   }
   return { data: out, width: ow, height: oh };

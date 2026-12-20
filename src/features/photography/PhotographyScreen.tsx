@@ -70,7 +70,7 @@ import {
   type HwRange,
   type VideoInputInfo,
 } from './engine/hardware';
-import { drawOverlays, makeVirtualExposure } from './engine/computational';
+import { drawOverlays } from './engine/computational';
 import { formatShutterLabel, scoreSharpness } from './engine/cameraOs';
 import {
   beautyOptionsFromLook,
@@ -85,9 +85,11 @@ import {
   applyFilmLocally,
   computeBeauty,
   computeDepthBlur,
+  computeFilmAndSuperRes,
   computeFilmInWorker,
   computeFocusStack,
   computeHdrFuse,
+  computeHdrVirtual,
   computeLongExposure,
   computeNightStack,
   computePortrait,
@@ -142,6 +144,8 @@ const MULTI_FRAME_MAX_DIM = 1600;
 // Give real phone cameras time to return a full-quality still; only fall back to the
 // preview frame when takePhoto genuinely stalls.
 const RAW_PHOTO_TIMEOUT_MS = 1200;
+/** Never let face-mesh inference hold a capture hostage; fall back to chroma retouch. */
+const FACE_DETECT_CAPTURE_TIMEOUT_MS = 700;
 
 function sleep(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));
@@ -258,6 +262,38 @@ function canvasToImageData(canvas: HTMLCanvasElement): ImageData | null {
 
 function bufferToImageData(data: Uint8ClampedArray, width: number, height: number): ImageData {
   return new ImageData(data as Uint8ClampedArray<ArrayBuffer>, width, height);
+}
+
+/** Raw RGBA capture buffer shared across pipeline stages (avoids canvas round-trips). */
+interface PixelFrame {
+  data: Uint8ClampedArray;
+  width: number;
+  height: number;
+}
+
+function withTimeout<T>(promise: Promise<T>, ms: number): Promise<T> {
+  return new Promise<T>((resolve, reject) => {
+    let settled = false;
+    const timer = window.setTimeout(() => {
+      if (settled) return;
+      settled = true;
+      reject(new Error('Timed out'));
+    }, ms);
+    promise.then(
+      (value) => {
+        if (settled) return;
+        settled = true;
+        window.clearTimeout(timer);
+        resolve(value);
+      },
+      (err) => {
+        if (settled) return;
+        settled = true;
+        window.clearTimeout(timer);
+        reject(err);
+      }
+    );
+  });
 }
 
 function imageDataToCanvas(data: ImageData): HTMLCanvasElement {
@@ -1149,24 +1185,6 @@ export default function PhotographyScreen() {
     await waitForNextFrame(320);
   };
 
-  const grabVideoFrame = (): HTMLCanvasElement | null => {
-    const v = videoRef.current;
-    if (!v || v.readyState < 2 || !v.videoWidth) return null;
-    const c = document.createElement('canvas');
-    c.width = v.videoWidth;
-    c.height = v.videoHeight;
-    const ctx = c.getContext('2d', { willReadFrequently: true });
-    if (!ctx) return null;
-    const dz = digitalZoomRef.current;
-    if (dz > 1.01) {
-      const crop = calculateSensorCrop(v.videoWidth, v.videoHeight, dz);
-      ctx.drawImage(v, crop.sx, crop.sy, crop.sw, crop.sh, 0, 0, c.width, c.height);
-    } else {
-      ctx.drawImage(v, 0, 0, c.width, c.height);
-    }
-    return c;
-  };
-
   const grabWorkingFrame = (
     aspect: number,
     maxDim = MULTI_FRAME_MAX_DIM
@@ -1232,50 +1250,84 @@ export default function PhotographyScreen() {
     return analyzeScene(probe.data, probe.w, probe.h).mode;
   };
 
-  const captureRawFrame = async (): Promise<HTMLCanvasElement | ImageBitmap | null> => {
+  /**
+   * Single bounded still grab: digital zoom, aspect center-crop and maxDim
+   * downscale land in one drawImage straight into the target buffer. Uses
+   * ImageCapture when it answers quickly, else the live video frame.
+   */
+  const captureBoundedStill = async (
+    aspect: number,
+    maxDim: number
+  ): Promise<PixelFrame | null> => {
     const dz = digitalZoomRef.current;
-    if (streamRef.current) {
-      const track = streamRef.current.getVideoTracks()[0];
-      if (track && typeof (window as any).ImageCapture === 'function') {
-        try {
-          const capturer = new (window as any).ImageCapture(track);
-          let photoTimer = 0;
-          const photoBlob = await Promise.race([
-            capturer.takePhoto(),
-            new Promise<null>((resolve) => {
-              photoTimer = window.setTimeout(() => resolve(null), RAW_PHOTO_TIMEOUT_MS);
-            }),
-          ]);
-          window.clearTimeout(photoTimer);
-          if (!photoBlob) return grabVideoFrame();
+    const drawSource = (
+      source: CanvasImageSource,
+      sourceW: number,
+      sourceH: number
+    ): PixelFrame | null => {
+      const sensor =
+        dz > 1.01
+          ? calculateSensorCrop(sourceW, sourceH, dz)
+          : { sx: 0, sy: 0, sw: sourceW, sh: sourceH };
+      const sw = sensor.sw;
+      const sh = sensor.sh;
+      let cw = sw;
+      let ch = sh;
+      if (sw / sh > aspect) {
+        ch = sh;
+        cw = Math.round(sh * aspect);
+      } else {
+        cw = sw;
+        ch = Math.round(sw / aspect);
+      }
+      const sx = sensor.sx + Math.round((sw - cw) / 2);
+      const sy = sensor.sy + Math.round((sh - ch) / 2);
+      const k = Math.min(1, maxDim / Math.max(1, cw, ch));
+      const outW = Math.max(1, Math.round(cw * k));
+      const outH = Math.max(1, Math.round(ch * k));
+      const canvas = document.createElement('canvas');
+      canvas.width = outW;
+      canvas.height = outH;
+      const ctx = canvas.getContext('2d', { willReadFrequently: true });
+      if (!ctx) return null;
+      ctx.drawImage(source, sx, sy, cw, ch, 0, 0, outW, outH);
+      const image = ctx.getImageData(0, 0, outW, outH);
+      return { data: image.data, width: outW, height: outH };
+    };
+
+    const track = streamRef.current?.getVideoTracks()[0];
+    if (track && typeof (window as any).ImageCapture === 'function') {
+      try {
+        const capturer = new (window as any).ImageCapture(track);
+        let photoTimer = 0;
+        const photoBlob = await Promise.race([
+          capturer.takePhoto(),
+          new Promise<null>((resolve) => {
+            photoTimer = window.setTimeout(() => resolve(null), RAW_PHOTO_TIMEOUT_MS);
+          }),
+        ]);
+        window.clearTimeout(photoTimer);
+        if (photoBlob) {
           const bitmap = await createImageBitmap(photoBlob);
-          if (dz > 1.01) {
-            const crop = calculateSensorCrop(bitmap.width, bitmap.height, dz);
-            const kz = Math.min(1, CAPTURE_MAX_DIM / Math.max(1, crop.sw, crop.sh));
-            const zoomed = document.createElement('canvas');
-            zoomed.width = Math.max(1, Math.round(crop.sw * kz));
-            zoomed.height = Math.max(1, Math.round(crop.sh * kz));
-            const zctx = zoomed.getContext('2d', { willReadFrequently: true });
-            if (zctx) {
-              zctx.drawImage(bitmap, crop.sx, crop.sy, crop.sw, crop.sh, 0, 0, zoomed.width, zoomed.height);
-              try {
-                bitmap.close();
-              } catch {
-                // ignore
-              }
-              return zoomed;
+          try {
+            const framed = drawSource(bitmap, bitmap.width, bitmap.height);
+            if (framed) return framed;
+          } finally {
+            try {
+              bitmap.close();
+            } catch {
+              // ignore
             }
           }
-          return bitmap;
-        } catch (e) {
-          console.warn('ImageCapture.takePhoto unavailable, falling back to frame grab:', e);
         }
+      } catch (e) {
+        console.warn('ImageCapture.takePhoto unavailable, falling back to frame grab:', e);
       }
     }
-    return grabVideoFrame();
+    return grabWorkingFrame(aspect, maxDim);
   };
 
-  const captureNightBase = async (aspect: number): Promise<HTMLCanvasElement | null> => {
+  const captureNightBase = async (aspect: number): Promise<PixelFrame | null> => {
     setDevelopStage('night');
     const frames: ImageData[] = [];
     for (let i = 0; i < NIGHT_FRAMES; i++) {
@@ -1295,10 +1347,10 @@ export default function PhotographyScreen() {
       frames.length === 1
         ? frames[0].data.slice()
         : await computeNightStack(frames, width, height);
-    return imageDataToCanvas(bufferToImageData(merged, width, height));
+    return { data: merged, width, height };
   };
 
-  const captureHdrBase = async (aspect: number, wide = true): Promise<HTMLCanvasElement | null> => {
+  const captureHdrBase = async (aspect: number, wide = true): Promise<PixelFrame | null> => {
     setDevelopStage('hdr');
     const stream = streamRef.current;
     const track = stream?.getVideoTracks()[0] ?? null;
@@ -1331,34 +1383,21 @@ export default function PhotographyScreen() {
         const { width, height } = exposures[0];
         setDevelopDetail('Tone-mapping exposures...');
         const fused = await computeHdrFuse(exposures, width, height);
-        return imageDataToCanvas(bufferToImageData(fused, width, height));
+        return { data: fused, width, height };
       }
     }
 
-    // Software fallback: gamma-shifted virtual exposures from one frame
+    // Software fallback: gamma-shifted virtual exposures fused in the worker
     setDevelopDetail('Capturing frame...');
-    const raw = await captureRawFrame();
-    if (!raw) return null;
-    const cropped = fitCanvas(raw, raw.width, raw.height, aspect, MULTI_FRAME_MAX_DIM);
-    if ('close' in raw) {
-      try {
-        (raw as ImageBitmap).close();
-      } catch {
-        // ignore
-      }
-    }
-    if (!cropped) return null;
-    const src = canvasToImageData(cropped);
+    const src = await captureBoundedStill(aspect, MULTI_FRAME_MAX_DIM);
     if (!src) return null;
     setDevelopDetail('Tone-mapping exposures...');
-    const bright = bufferToImageData(makeVirtualExposure(src.data, 0.55), src.width, src.height);
-    const dark = bufferToImageData(makeVirtualExposure(src.data, 1.75), src.width, src.height);
-    const fused = await computeHdrFuse([bright, src, dark], src.width, src.height, true);
-    return imageDataToCanvas(bufferToImageData(fused, src.width, src.height));
+    const fused = await computeHdrVirtual(src.data, src.width, src.height);
+    return { data: fused, width: src.width, height: src.height };
   };
 
   /** Computational long exposure: accumulate a frame burst over the manual shutter duration. */
-  const captureLongBase = async (aspect: number, lookNow: FilmLook): Promise<HTMLCanvasElement | null> => {
+  const captureLongBase = async (aspect: number, lookNow: FilmLook): Promise<PixelFrame | null> => {
     setDevelopStage('long');
     const duration = lookNow.shutter > 0 ? Math.max(0.6, Math.min(4, lookNow.shutter)) : 2.4;
     const frames: ImageData[] = [];
@@ -1385,11 +1424,11 @@ export default function PhotographyScreen() {
       frames.length === 1
         ? frames[0].data.slice()
         : await computeLongExposure(frames, width, height, lookNow.leMode);
-    return imageDataToCanvas(bufferToImageData(merged, width, height));
+    return { data: merged, width, height };
   };
 
   /** Focus stacking: bracket focus planes (hardware focusDistance when exposed) and fuse the sharpest regions. */
-  const captureFocusStackBase = async (aspect: number): Promise<HTMLCanvasElement | null> => {
+  const captureFocusStackBase = async (aspect: number): Promise<PixelFrame | null> => {
     setDevelopStage('stack');
     const frames: ImageData[] = [];
     const track = streamRef.current?.getVideoTracks()[0] ?? null;
@@ -1433,7 +1472,7 @@ export default function PhotographyScreen() {
       frames.length === 1
         ? frames[0].data.slice()
         : await computeFocusStack(frames, width, height);
-    return imageDataToCanvas(bufferToImageData(merged, width, height));
+    return { data: merged, width, height };
   };
 
   /** Perfect Moment Detection / Motion Intelligence: quick burst, keep the sharpest frame. */
@@ -1441,7 +1480,7 @@ export default function PhotographyScreen() {
     aspect: number,
     frameCount: number,
     stage: 'burst' | 'motion'
-  ): Promise<{ canvas: HTMLCanvasElement; count: number; score: number } | null> => {
+  ): Promise<{ frame: PixelFrame; count: number; score: number } | null> => {
     setDevelopStage(stage);
     let bestData: ImageData | null = null;
     let bestScore = -1;
@@ -1462,11 +1501,15 @@ export default function PhotographyScreen() {
       }
     }
     if (!bestData) return null;
-    return { canvas: imageDataToCanvas(bestData), count, score: bestScore };
+    return {
+      frame: { data: bestData.data, width: bestData.width, height: bestData.height },
+      count,
+      score: bestScore,
+    };
   };
 
   const renderFilmVariant = async (
-    base: HTMLCanvasElement,
+    base: PixelFrame,
     cw: number,
     ch: number,
     currentLook: FilmLook,
@@ -1487,47 +1530,44 @@ export default function PhotographyScreen() {
     let outH = ch;
 
     if (currentLook.raw) {
-      outCanvas = base;
+      outCanvas = imageDataToCanvas(bufferToImageData(base.data, cw, ch));
     } else {
       if (currentLook.log) setDevelopDetail('Rendering LOG profile...');
       let pixels: Uint8ClampedArray | null = null;
-      const src = canvasToImageData(base);
-      if (src) {
+      if (currentLook.superRes) {
+        setDevelopDetail('Reconstructing detail ×2...');
+        // Worker transfer detaches its buffer, so hand it a copy and keep base reusable.
         try {
-          pixels = await computeFilmInWorker(src.data, cw, ch, variantLook, seed);
+          const hi = await computeFilmAndSuperRes(
+            new Uint8ClampedArray(base.data),
+            cw,
+            ch,
+            variantLook,
+            seed
+          );
+          outCanvas = imageDataToCanvas(bufferToImageData(hi.data, hi.width, hi.height));
+          outW = hi.width;
+          outH = hi.height;
         } catch {
-          const fallback =
-            src.data.byteLength > 0 ? src.data : canvasToImageData(base)?.data;
-          if (fallback) {
-            applyFilmLocally(fallback, cw, ch, variantLook, seed);
-            pixels = fallback;
-          }
+          const fallback = new Uint8ClampedArray(base.data);
+          applyFilmLocally(fallback, cw, ch, variantLook, seed);
+          const hi = await computeSuperRes(fallback, cw, ch);
+          outCanvas = imageDataToCanvas(bufferToImageData(hi.data, hi.width, hi.height));
+          outW = hi.width;
+          outH = hi.height;
         }
-      }
-      if (pixels) {
-        if (currentLook.superRes) {
-          setDevelopDetail('Reconstructing detail ×2...');
-          const hi = await computeSuperRes(pixels, cw, ch);
-          const hiCanvas = document.createElement('canvas');
-          hiCanvas.width = hi.width;
-          hiCanvas.height = hi.height;
-          const hctx = hiCanvas.getContext('2d');
-          if (hctx) {
-            hctx.putImageData(bufferToImageData(hi.data, hi.width, hi.height), 0, 0);
-            outCanvas = hiCanvas;
-            outW = hi.width;
-            outH = hi.height;
-          }
+      } else {
+        // Worker transfer detaches its buffer, so hand it a copy and keep base reusable.
+        const input = new Uint8ClampedArray(base.data);
+        try {
+          pixels = await computeFilmInWorker(input, cw, ch, variantLook, seed);
+        } catch {
+          const fallback = new Uint8ClampedArray(base.data);
+          applyFilmLocally(fallback, cw, ch, variantLook, seed);
+          pixels = fallback;
         }
-        if (!outCanvas) {
-          const canvas = document.createElement('canvas');
-          canvas.width = cw;
-          canvas.height = ch;
-          const ctx = canvas.getContext('2d');
-          if (ctx) {
-            ctx.putImageData(bufferToImageData(pixels, cw, ch), 0, 0);
-            outCanvas = canvas;
-          }
+        if (pixels) {
+          outCanvas = imageDataToCanvas(bufferToImageData(pixels, cw, ch));
         }
       }
     }
@@ -1605,7 +1645,7 @@ export default function PhotographyScreen() {
         }
       }
 
-      let base: HTMLCanvasElement | null = null;
+      let base: PixelFrame | null = null;
       let motionPicked = false;
       let burstInfo: { count: number; score: number } | null = null;
 
@@ -1650,29 +1690,21 @@ export default function PhotographyScreen() {
         } else if (captureMode === 'burst') {
           const bestMoment = await captureBestOfBase(currentLook.aspect, BURST_FRAMES, 'burst');
           if (bestMoment) {
-            base = bestMoment.canvas;
+            base = bestMoment.frame;
             burstInfo = { count: bestMoment.count, score: bestMoment.score };
           }
         } else if (currentLook.motion) {
           const stabilized = await captureBestOfBase(currentLook.aspect, MOTION_FRAMES, 'motion');
           if (stabilized) {
-            base = stabilized.canvas;
+            base = stabilized.frame;
             motionPicked = true;
           }
         } else {
           setDevelopDetail('Capturing...');
-          const raw = await captureRawFrame();
-          if (!raw) {
+          base = await captureBoundedStill(currentLook.aspect, CAPTURE_MAX_DIM);
+          if (!base) {
             toast('Camera is not ready', 'error');
             return;
-          }
-          base = fitCanvas(raw, raw.width, raw.height, currentLook.aspect, CAPTURE_MAX_DIM);
-          if ('close' in raw) {
-            try {
-              (raw as ImageBitmap).close();
-            } catch {
-              // ignore
-            }
           }
         }
       } finally {
@@ -1686,52 +1718,50 @@ export default function PhotographyScreen() {
       }
       const baseMs = performance.now() - startedAt;
 
-      // CAMERA OS AI compute stages (reflection removal → beauty → portrait bokeh) on the working base
+      // CAMERA OS AI compute stages (reflection removal → beauty → portrait bokeh) on the working pixels
       const aiNotes: string[] = [];
       if (currentLook.reflection || currentLook.beauty || currentLook.portrait) {
         setDevelopStage('ai');
         const w0 = base.width;
         const h0 = base.height;
-        let pixels = canvasToImageData(base);
-        if (pixels) {
-          if (currentLook.reflection) {
-            setDevelopDetail('Removing glass reflections...');
-            const cleaned = await computeReflectionRemoval(
-              pixels.data,
-              w0,
-              h0,
-              currentLook.reflectionStrength
-            );
-            pixels = bufferToImageData(cleaned, w0, h0);
-            aiNotes.push('De-reflect');
-          }
-          if (currentLook.beauty) {
-            let faces: BeautyFace[] | undefined;
-            try {
-              setDevelopDetail('Mapping face landmarks...');
-              faces = await detectFaceLandmarks(pixels.data, w0, h0);
-            } catch {
-              faces = undefined;
-            }
-            setDevelopDetail('Enhancing skin tones...');
-            const retouched = await computeBeauty(
-              pixels.data,
-              w0,
-              h0,
-              beautyOptionsFromLook(currentLook),
-              faces
-            );
-            pixels = bufferToImageData(retouched, w0, h0);
-            aiNotes.push('Beauty');
-          }
-          if (currentLook.portrait) {
-            setDevelopDetail('Rendering portrait depth...');
-            const rendered = await computePortrait(pixels.data, w0, h0, currentLook.bokehStrength);
-            pixels = bufferToImageData(rendered, w0, h0);
-            aiNotes.push('Portrait');
-          }
-          base = imageDataToCanvas(pixels);
+        let pixels = base.data;
+        if (currentLook.reflection) {
+          setDevelopDetail('Removing glass reflections...');
+          pixels = await computeReflectionRemoval(
+            pixels,
+            w0,
+            h0,
+            currentLook.reflectionStrength
+          );
+          aiNotes.push('De-reflect');
         }
+        if (currentLook.beauty) {
+          let faces: BeautyFace[] | undefined;
+          try {
+            setDevelopDetail('Mapping face landmarks...');
+            faces = await withTimeout(
+              detectFaceLandmarks(pixels, w0, h0),
+              FACE_DETECT_CAPTURE_TIMEOUT_MS
+            );
+          } catch {
+            faces = undefined;
+          }
+          setDevelopDetail('Enhancing skin tones...');
+          pixels = await computeBeauty(
+            pixels,
+            w0,
+            h0,
+            beautyOptionsFromLook(currentLook),
+            faces
+          );
+          aiNotes.push('Beauty');
+        }
+        if (currentLook.portrait) {
+          setDevelopDetail('Rendering portrait depth...');
+          pixels = await computePortrait(pixels, w0, h0, currentLook.bokehStrength);
+          aiNotes.push('Portrait');
+        }
+        base = { data: pixels, width: w0, height: h0 };
       }
       const aiMs = performance.now() - startedAt - baseMs;
 
@@ -1919,8 +1949,15 @@ export default function PhotographyScreen() {
       if (!currentLook.raw && baseForCompare) {
         void (async () => {
           try {
+            const baseCanvas = imageDataToCanvas(
+              bufferToImageData(
+                baseForCompare.data,
+                baseForCompare.width,
+                baseForCompare.height
+              )
+            );
             const preview = fitCanvas(
-              baseForCompare,
+              baseCanvas,
               baseForCompare.width,
               baseForCompare.height,
               baseForCompare.width / Math.max(1, baseForCompare.height),

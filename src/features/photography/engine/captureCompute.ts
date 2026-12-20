@@ -1,4 +1,8 @@
-import { fuseExposureBuffers, stackNightBuffers } from './computational';
+import {
+  fuseExposureBuffers,
+  makeVirtualExposure,
+  stackNightBuffers,
+} from './computational';
 import {
   applyDetailSharpen,
   applyFilmToImageData,
@@ -137,6 +141,29 @@ export async function computeHdrFuse(
   }
 }
 
+/**
+ * Single-frame HDR: synthesize bright/dark virtual exposures and fuse them in
+ * the worker (the input copy is transferred; the caller's buffer stays usable).
+ */
+export async function computeHdrVirtual(
+  data: Uint8ClampedArray,
+  width: number,
+  height: number
+): Promise<Uint8ClampedArray> {
+  const copy = new Uint8ClampedArray(data);
+  try {
+    const reply = await callWorker(
+      { type: 'hdr-virtual', buffer: copy.buffer, width, height },
+      [copy.buffer]
+    );
+    return new Uint8ClampedArray(reply.buffer as ArrayBuffer);
+  } catch {
+    const bright = makeVirtualExposure(data, 0.55);
+    const dark = makeVirtualExposure(data, 1.75);
+    return fuseExposureBuffers([bright, data, dark], width, height, true);
+  }
+}
+
 /** Apply a film look to an RGBA buffer in the worker (buffer is transferred). */
 export async function computeFilmInWorker(
   data: Uint8ClampedArray,
@@ -150,6 +177,25 @@ export async function computeFilmInWorker(
     [data.buffer]
   );
   return new Uint8ClampedArray(reply.buffer as ArrayBuffer);
+}
+
+/** Film look + 2× super resolution in a single worker round trip (buffer is transferred). */
+export async function computeFilmAndSuperRes(
+  data: Uint8ClampedArray,
+  width: number,
+  height: number,
+  look: FilmLook,
+  seed: number
+): Promise<{ data: Uint8ClampedArray; width: number; height: number }> {
+  const reply = await callWorker(
+    { type: 'film-super', buffer: data.buffer, width, height, look, seed },
+    [data.buffer]
+  );
+  return {
+    data: new Uint8ClampedArray(reply.buffer as ArrayBuffer),
+    width: reply.width ?? width * 2,
+    height: reply.height ?? height * 2,
+  };
 }
 
 /** Inline film render used when the worker is unavailable. */

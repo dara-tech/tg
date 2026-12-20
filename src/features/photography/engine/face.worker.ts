@@ -12,10 +12,42 @@ const MODEL_PATH = '/models/face_landmarker.task';
 
 let landmarker: FaceLandmarker | null = null;
 let initTask: Promise<FaceLandmarker> | null = null;
+let loaderTask: Promise<unknown> | null = null;
+let wasmFactory: unknown = null;
+
+/**
+ * Module workers can't use importScripts, and MediaPipe's resolver falls back
+ * to dynamic import() which scopes the Emscripten loader's `var ModuleFactory`
+ * to the module instead of the global. Evaluate the classic loader globally so
+ * `self.ModuleFactory` exists — and restore it before every graph creation,
+ * since MediaPipe clears the global once the first attempt consumes it (which
+ * would otherwise break the GPU→CPU fallback).
+ */
+function ensureWasmFactory(): Promise<unknown> {
+  const g: any = self;
+  if (wasmFactory) return Promise.resolve(wasmFactory);
+  if (!loaderTask) {
+    loaderTask = (async () => {
+      const res = await fetch(`${WASM_PATH}/vision_wasm_internal.js`);
+      if (!res.ok) throw new Error(`WASM loader HTTP ${res.status}`);
+      const code = await res.text();
+      // Indirect eval runs as a classic script, so top-level vars land on self.
+      (0, eval)(code);
+      if (!g.ModuleFactory) throw new Error('WASM loader did not initialize');
+      wasmFactory = g.ModuleFactory;
+      return wasmFactory;
+    })().catch((err) => {
+      loaderTask = null;
+      throw err;
+    });
+  }
+  return loaderTask;
+}
 
 async function createLandmarker(delegate: 'GPU' | 'CPU'): Promise<FaceLandmarker> {
-  // Module worker: the ES-module wasm loader binds ModuleFactory on globalThis
-  const fileset = await FilesetResolver.forVisionTasks(WASM_PATH, true);
+  const factory = await ensureWasmFactory();
+  (self as any).ModuleFactory = factory;
+  const fileset = await FilesetResolver.forVisionTasks(WASM_PATH);
   return FaceLandmarker.createFromOptions(fileset, {
     baseOptions: { modelAssetPath: MODEL_PATH, delegate },
     runningMode: 'IMAGE',
@@ -34,7 +66,8 @@ function ensureLandmarker(): Promise<FaceLandmarker> {
   initTask = (async () => {
     try {
       landmarker = await createLandmarker('GPU');
-    } catch {
+    } catch (gpuErr) {
+      console.warn('[face] GPU delegate failed, retrying on CPU:', String(gpuErr));
       landmarker = await createLandmarker('CPU');
     }
     return landmarker;
@@ -65,7 +98,15 @@ ctx.onmessage = async (ev: MessageEvent) => {
   const msg = ev.data;
   try {
     if (msg.type === 'init') {
-      await ensureLandmarker();
+      const tracker = await ensureLandmarker();
+      try {
+        // Warm up the graph/shaders now so the first capture detect doesn't pay init cost.
+        if (typeof ImageData !== 'undefined') {
+          tracker.detect(new ImageData(new Uint8ClampedArray(256 * 256 * 4), 256, 256));
+        }
+      } catch {
+        // Warmup is best-effort only
+      }
       ctx.postMessage({ id: msg.id, ok: true });
       return;
     }

@@ -1,4 +1,4 @@
-import { fuseExposureBuffers, stackNightBuffers } from './computational';
+import { fuseExposureBuffers, makeVirtualExposure, stackNightBuffers } from './computational';
 import {
   applyDetailSharpen,
   applyFilmToImageData,
@@ -34,6 +34,31 @@ ctx.onmessage = (ev: MessageEvent) => {
       ctx.postMessage(
         { id: msg.id, ok: true, buffer: out.buffer, width, height },
         [out.buffer]
+      );
+    } else if (msg.type === 'hdr-virtual') {
+      const src = new Uint8ClampedArray(msg.buffer as ArrayBuffer);
+      const width = msg.width as number;
+      const height = msg.height as number;
+      const bright = makeVirtualExposure(src, 0.55);
+      const dark = makeVirtualExposure(src, 1.75);
+      const out = fuseExposureBuffers([bright, src, dark], width, height, true);
+      ctx.postMessage(
+        { id: msg.id, ok: true, buffer: out.buffer, width, height },
+        [out.buffer]
+      );
+    } else if (msg.type === 'film-super') {
+      // Film + 2× reconstruction in one round trip (avoids bouncing the 20MP buffer between threads)
+      const data = new Uint8ClampedArray(msg.buffer as ArrayBuffer);
+      const width = msg.width as number;
+      const height = msg.height as number;
+      const look = msg.look as FilmLook;
+      const film = compileFilm(look);
+      applyFilmToImageData(data, width, height, film, msg.seed as number);
+      applyDetailSharpen(data, width, height, detailSharpenAmount(look));
+      const out = superResolve(data, width, height);
+      ctx.postMessage(
+        { id: msg.id, ok: true, buffer: out.data.buffer, width: out.width, height: out.height },
+        [out.data.buffer]
       );
     } else if (msg.type === 'film') {
       const data = new Uint8ClampedArray(msg.buffer as ArrayBuffer);

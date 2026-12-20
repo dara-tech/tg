@@ -9,6 +9,7 @@ export interface HabitItem {
   frequency: HabitFrequency;
   completedDates: string[]; // YYYY-MM-DD
   createdAt: number;
+  aiSuggested?: boolean;
 }
 
 export interface SavingDeposit {
@@ -33,6 +34,7 @@ interface HabitSavingState {
   habits: HabitItem[];
   savingGoals: SavingGoal[];
   addHabit: (title: string, frequency?: HabitFrequency) => void;
+  addHabits: (items: Array<{ title: string; frequency?: HabitFrequency; aiSuggested?: boolean }>) => void;
   toggleHabitDate: (habitId: string, dateKey: string) => void;
   deleteHabit: (habitId: string) => void;
   addSavingGoal: (title: string, targetAmount: number, targetDate: string, monthlyAmount?: number) => void;
@@ -52,24 +54,19 @@ export function toDateKey(d: Date = new Date()): string {
   return `${y}-${m}-${day}`;
 }
 
-export function getHabitStreak(completedDates: string[]): number {
-  if (!completedDates.length) return 0;
+export function getHabitRecentDays(
+  completedDates: string[],
+  days = 7,
+  now: Date = new Date()
+): boolean[] {
   const set = new Set(completedDates);
-  const today = new Date();
-  let streak = 0;
-
-  // Check if today is completed; if not, start counting from yesterday
-  const todayKey = toDateKey(today);
-  const cursor = new Date(today);
-  if (!set.has(todayKey)) {
-    cursor.setDate(cursor.getDate() - 1);
+  const out: boolean[] = [];
+  for (let i = days - 1; i >= 0; i--) {
+    const d = new Date(now);
+    d.setDate(d.getDate() - i);
+    out.push(set.has(toDateKey(d)));
   }
-
-  while (set.has(toDateKey(cursor))) {
-    streak++;
-    cursor.setDate(cursor.getDate() - 1);
-  }
-  return streak;
+  return out;
 }
 
 export function getDailySavingTarget(goal: SavingGoal): number {
@@ -91,7 +88,7 @@ export const useHabitSavingStore = create<HabitSavingState>()(
         set((s) => ({
           habits: [
             {
-              id: `habit-${Date.now()}`,
+              id: `habit-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
               title: title.trim(),
               frequency,
               completedDates: [],
@@ -100,6 +97,23 @@ export const useHabitSavingStore = create<HabitSavingState>()(
             ...s.habits,
           ],
         })),
+      addHabits: (items) =>
+        set((s) => {
+          const now = Date.now();
+          const created = items
+            .map((item) => ({ ...item, title: item.title.trim() }))
+            .filter((item) => item.title.length > 0)
+            .map((item, i) => ({
+              id: `habit-${now}-${i}-${Math.random().toString(36).slice(2, 6)}`,
+              title: item.title,
+              frequency: item.frequency === 'weekdays' ? ('weekdays' as const) : ('daily' as const),
+              completedDates: [],
+              createdAt: now,
+              ...(item.aiSuggested ? { aiSuggested: true } : {}),
+            }));
+          if (!created.length) return {};
+          return { habits: [...created, ...s.habits] };
+        }),
       toggleHabitDate: (habitId, dateKey) =>
         set((s) => ({
           habits: s.habits.map((h) => {

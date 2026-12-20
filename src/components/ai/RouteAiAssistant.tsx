@@ -14,7 +14,7 @@ import {
   type IntelligenceStep,
 } from './intelligence/orchestrator';
 import { useBooksStore } from '@/store/books.store';
-import { useHabitSavingStore, getHabitStreak } from '@/store/habitSaving.store';
+import { useHabitSavingStore, getHabitRecentDays } from '@/store/habitSaving.store';
 import { useDialogsStore } from '@/store/dialogs.store';
 import { useUIStore } from '@/store/ui.store';
 import { toast } from '@/components/ui/Toast';
@@ -129,7 +129,7 @@ function getRouteMeta(pathname: string): { label: string; chips: string[] } {
   if (pathname.includes('/habits')) {
     return {
       label: 'Habits',
-      chips: ['How is my streak?', 'Motivate me today', 'Tips to stay consistent'],
+      chips: ['Suggest healthy habits for me', 'How am I doing today?', 'Tips to stay consistent'],
     };
   }
   if (pathname.includes('/calendar')) {
@@ -163,7 +163,12 @@ function getRouteContext(pathname: string): string {
     if (h.habits.length > 0 || h.savingGoals.length > 0) {
       const habitsSummary = h.habits
         .slice(0, 6)
-        .map((habit) => `"${habit.title}" (${getHabitStreak(habit.completedDates)}d streak)`)
+        .map(
+          (habit) =>
+            `"${habit.title}" (${habit.frequency}, ${
+              getHabitRecentDays(habit.completedDates).filter(Boolean).length
+            } of last 7 days)`
+        )
         .join(', ');
       const totalSaved = h.savingGoals.reduce((sum, g) => sum + (g.currentAmount || 0), 0);
       parts.push(

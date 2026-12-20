@@ -2,20 +2,9 @@
 
 import { useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
-import {
-  ChevronLeft,
-  Calendar,
-  Flame,
-  Wallet,
-  MessageSquare,
-  ClipboardCheck,
-  ArrowUpRight,
-  Sparkles,
-  StickyNote,
-  Store,
-} from 'lucide-react';
+import { PhIcon } from '@/components/icons/PhIcon';
 import { useDialogsStore } from '@/store/dialogs.store';
-import { useHabitSavingStore, getHabitStreak } from '@/store/habitSaving.store';
+import { toDateKey, useHabitSavingStore } from '@/store/habitSaving.store';
 
 interface StoredMission {
   id: string;
@@ -36,10 +25,12 @@ export default function TodayScreen() {
   );
 
   const habits = useHabitSavingStore((s) => s.habits);
-  const topStreak = useMemo(() => {
-    if (!habits.length) return 0;
-    return Math.max(...habits.map((h) => getHabitStreak(h.checkins || [])));
-  }, [habits]);
+  const toggleHabitDate = useHabitSavingStore((s) => s.toggleHabitDate);
+  const todayKey = toDateKey(new Date());
+  const doneTodayCount = useMemo(
+    () => habits.filter((h) => h.completedDates.includes(todayKey)).length,
+    [habits, todayKey]
+  );
 
   const missions = useMemo<StoredMission[]>(() => {
     try {
@@ -75,7 +66,7 @@ export default function TodayScreen() {
             className="w-9 h-9 rounded-full bg-tg-surface border border-tg-border/15 flex items-center justify-center active:scale-95 transition-transform md:hidden"
             aria-label="Back"
           >
-            <ChevronLeft className="w-5 h-5" />
+            <PhIcon name="CaretLeft" size={20} />
           </button>
         </div>
 
@@ -97,7 +88,7 @@ export default function TodayScreen() {
           >
             <div className="flex items-center justify-between text-tg-text-secondary">
               <span className="text-[11px] font-medium">Missions</span>
-              <ClipboardCheck className="w-4 h-4 text-tg-blue" />
+              <PhIcon name="ShieldCheck" size={17} className="text-tg-blue" />
             </div>
             <p className="text-xl font-bold tracking-tight">{activeMissions.length}</p>
             <p className="text-[10px] text-tg-text-hint">Active field missions</p>
@@ -106,14 +97,19 @@ export default function TodayScreen() {
           <button
             type="button"
             onClick={() => navigate('/habits')}
-            className="rounded-2xl bg-tg-surface border border-tg-border/15 p-3.5 text-left space-y-2 hover:border-tg-blue/40 transition-colors"
+            className="rounded-2xl bg-gradient-to-br from-tg-blue/15 to-tg-surface border border-tg-blue/35 p-3.5 text-left space-y-2 hover:border-tg-blue/60 transition-colors"
           >
             <div className="flex items-center justify-between text-tg-text-secondary">
-              <span className="text-[11px] font-medium">Habit Streak</span>
-              <Flame className="w-4 h-4 text-amber-500" />
+              <span className="text-[11px] font-medium">Habits</span>
+              <PhIcon name="ListChecks" size={17} className="text-tg-blue" />
             </div>
-            <p className="text-xl font-bold tracking-tight">{topStreak}d</p>
-            <p className="text-[10px] text-tg-text-hint">{habits.length} tracked habits</p>
+            <p className="text-xl font-bold tracking-tight">
+              {doneTodayCount}
+              <span className="text-sm font-semibold text-tg-text-secondary"> / {habits.length}</span>
+            </p>
+            <p className="text-[10px] text-tg-text-hint">
+              {habits.length ? 'Done today · tap to open' : 'Add your first habit'}
+            </p>
           </button>
 
           <button
@@ -123,7 +119,7 @@ export default function TodayScreen() {
           >
             <div className="flex items-center justify-between text-tg-text-secondary">
               <span className="text-[11px] font-medium">Unread Chats</span>
-              <MessageSquare className="w-4 h-4 text-emerald-500" />
+              <PhIcon name="ChatCircle" size={17} className="text-emerald-500" />
             </div>
             <p className="text-xl font-bold tracking-tight">{unreadCount}</p>
             <p className="text-[10px] text-tg-text-hint">Telegram messages</p>
@@ -136,12 +132,62 @@ export default function TodayScreen() {
           >
             <div className="flex items-center justify-between text-tg-text-secondary">
               <span className="text-[11px] font-medium">Spending</span>
-              <Wallet className="w-4 h-4 text-violet-500" />
+              <PhIcon name="Wallet" size={17} className="text-violet-500" />
             </div>
             <p className="text-sm font-bold tracking-tight pt-1">View Ledger</p>
             <p className="text-[10px] text-tg-text-hint">Monthly expenses</p>
           </button>
         </div>
+
+        {habits.length > 0 && (
+          <div className="rounded-2xl bg-tg-surface border border-tg-border/15 p-4 space-y-2.5">
+            <div className="flex items-center justify-between">
+              <h2 className="text-xs font-bold uppercase tracking-wider text-tg-text-secondary">
+                Today&apos;s habits
+              </h2>
+              <button
+                type="button"
+                onClick={() => navigate('/habits')}
+                className="text-[11px] font-semibold text-tg-blue flex items-center gap-0.5"
+              >
+                <span>Open</span>
+                <PhIcon name="ArrowUpRight" size={13} />
+              </button>
+            </div>
+            <div className="space-y-2">
+              {habits.slice(0, 4).map((h) => {
+                const done = h.completedDates.includes(todayKey);
+                return (
+                  <button
+                    key={h.id}
+                    type="button"
+                    onClick={() => toggleHabitDate(h.id, todayKey)}
+                    className={`w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl border text-left transition-colors ${
+                      done
+                        ? 'bg-tg-blue/10 border-tg-blue/35'
+                        : 'bg-tg-bg-secondary border-tg-border/15 hover:border-tg-border/40'
+                    }`}
+                  >
+                    <span
+                      className={`w-5 h-5 rounded-full border flex items-center justify-center shrink-0 transition-colors ${
+                        done ? 'bg-tg-blue border-tg-blue text-white' : 'border-tg-text-hint/50 text-transparent'
+                      }`}
+                    >
+                      <PhIcon name="Check" size={11} />
+                    </span>
+                    <span
+                      className={`text-[13px] font-medium truncate ${
+                        done ? 'line-through text-tg-text-secondary' : 'text-tg-text'
+                      }`}
+                    >
+                      {h.title}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        )}
 
         <div className="rounded-2xl bg-tg-surface border border-tg-border/15 p-4 space-y-3">
           <div className="flex items-center justify-between">
@@ -154,7 +200,7 @@ export default function TodayScreen() {
               className="text-[11px] font-semibold text-tg-blue flex items-center gap-0.5"
             >
               <span>Open</span>
-              <ArrowUpRight className="w-3.5 h-3.5" />
+              <PhIcon name="ArrowUpRight" size={13} />
             </button>
           </div>
           {activeMissions.length === 0 ? (
@@ -197,7 +243,7 @@ export default function TodayScreen() {
               onClick={() => navigate('/ask-ai')}
               className="flex items-center gap-2 p-3 rounded-xl bg-tg-surface border border-tg-border/15 text-xs font-semibold hover:border-tg-blue/40"
             >
-              <Sparkles className="w-4 h-4 text-tg-blue" />
+              <PhIcon name="ChatsCircle" size={17} className="text-tg-blue" />
               <span>Ask AI</span>
             </button>
             <button
@@ -205,7 +251,7 @@ export default function TodayScreen() {
               onClick={() => navigate('/notes')}
               className="flex items-center gap-2 p-3 rounded-xl bg-tg-surface border border-tg-border/15 text-xs font-semibold hover:border-tg-blue/40"
             >
-              <StickyNote className="w-4 h-4 text-amber-500" />
+              <PhIcon name="Notebook" size={17} className="text-amber-500" />
               <span>Notes</span>
             </button>
             <button
@@ -213,7 +259,7 @@ export default function TodayScreen() {
               onClick={() => navigate('/calendar')}
               className="flex items-center gap-2 p-3 rounded-xl bg-tg-surface border border-tg-border/15 text-xs font-semibold hover:border-tg-blue/40"
             >
-              <Calendar className="w-4 h-4 text-emerald-500" />
+              <PhIcon name="CalendarBlank" size={17} className="text-emerald-500" />
               <span>Calendar</span>
             </button>
             <button
@@ -221,7 +267,7 @@ export default function TodayScreen() {
               onClick={() => navigate('/store')}
               className="flex items-center gap-2 p-3 rounded-xl bg-tg-surface border border-tg-border/15 text-xs font-semibold hover:border-tg-blue/40"
             >
-              <Store className="w-4 h-4 text-violet-500" />
+              <PhIcon name="Storefront" size={17} className="text-violet-500" />
               <span>Store</span>
             </button>
           </div>

@@ -224,7 +224,7 @@ export function LookControlsBody({
     { id: 'zebra', label: 'Zebra', value: look.zebra ? 'On' : 'Off', Icon: Contrast, engaged: look.zebra },
     { id: 'peaking', label: 'Peaking', value: look.peaking ? 'On' : 'Off', Icon: Focus, engaged: look.peaking },
     { id: 'hdr', label: 'HDR', value: look.hdr ? 'Fusion' : 'Off', Icon: Sun, engaged: look.hdr },
-    { id: 'night', label: 'Night', value: look.night ? '6 frames' : 'Off', Icon: Moon, engaged: look.night },
+    { id: 'night', label: 'Night', value: look.night ? '4 frames' : 'Off', Icon: Moon, engaged: look.night },
   ];
 
   const handleSaveClick = () => {
@@ -452,7 +452,7 @@ export function LookControlsBody({
         {activeTile === 'night' && (
           <ToggleRow
             title="Night mode"
-            detail="Stacks 6 frames to cut noise in low light"
+            detail="Stacks 4 frames to cut noise in low light"
             on={look.night}
             onToggle={() =>
               onUpdate(look.night ? { night: false } : { night: true, hdr: false })

@@ -442,7 +442,7 @@ export function CameraOsBody({
           <div className="flex flex-col gap-1.5">
             <ToggleRow
               title="AI Night Fusion"
-              detail={`Stacks ${6} frames · aligns, denoises, recovers shadows`}
+              detail="Stacks 4 frames · aligns, denoises, recovers shadows"
               on={look.night}
               onToggle={() =>
                 onUpdate(look.night ? { night: false } : { night: true, hdr: false })

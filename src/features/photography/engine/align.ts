@@ -32,6 +32,10 @@ function smallLumaFromRGBA(
   const out = new Float32Array(sw * sh);
   const xRatio = width / sw;
   const yRatio = height / sh;
+  // Coarse alignment only needs the low-frequency structure, so sample every
+  // other pixel when the downscale block is large enough.
+  const xStep = Math.max(1, Math.floor(xRatio / 2));
+  const yStep = Math.max(1, Math.floor(yRatio / 2));
   for (let y = 0; y < sh; y++) {
     const y0 = Math.floor(y * yRatio);
     const y1 = Math.max(y0 + 1, Math.floor((y + 1) * yRatio));
@@ -40,9 +44,9 @@ function smallLumaFromRGBA(
       const x1 = Math.max(x0 + 1, Math.floor((x + 1) * xRatio));
       let sum = 0;
       let n = 0;
-      for (let yy = y0; yy < y1 && yy < height; yy++) {
+      for (let yy = y0; yy < y1 && yy < height; yy += yStep) {
         const row = yy * width;
-        for (let xx = x0; xx < x1 && xx < width; xx++) {
+        for (let xx = x0; xx < x1 && xx < width; xx += xStep) {
           const p = (row + xx) * 4;
           sum += 0.299 * data[p] + 0.587 * data[p + 1] + 0.114 * data[p + 2];
           n++;
@@ -65,6 +69,8 @@ function smallLumaFromPlane(
   const out = new Float32Array(sw * sh);
   const xRatio = width / sw;
   const yRatio = height / sh;
+  const xStep = Math.max(1, Math.floor(xRatio / 2));
+  const yStep = Math.max(1, Math.floor(yRatio / 2));
   for (let y = 0; y < sh; y++) {
     const y0 = Math.floor(y * yRatio);
     const y1 = Math.max(y0 + 1, Math.floor((y + 1) * yRatio));
@@ -73,9 +79,9 @@ function smallLumaFromPlane(
       const x1 = Math.max(x0 + 1, Math.floor((x + 1) * xRatio));
       let sum = 0;
       let n = 0;
-      for (let yy = y0; yy < y1 && yy < height; yy++) {
+      for (let yy = y0; yy < y1 && yy < height; yy += yStep) {
         const row = yy * width;
-        for (let xx = x0; xx < x1 && xx < width; xx++) {
+        for (let xx = x0; xx < x1 && xx < width; xx += xStep) {
           sum += luma[row + xx];
           n++;
         }
@@ -269,7 +275,8 @@ function nccAt(
   width: number,
   height: number,
   sx: number,
-  sy: number
+  sy: number,
+  stride = 1
 ): number {
   const xStart = Math.max(0, -sx);
   const xEnd = Math.min(width, width - sx);
@@ -286,10 +293,11 @@ function nccAt(
   let saa = 0;
   let sbb = 0;
   let sab = 0;
-  for (let y = yStart; y < yEnd; y++) {
+  let samples = 0;
+  for (let y = yStart; y < yEnd; y += stride) {
     const rowA = y * width;
     const rowB = (y + sy) * width + sx;
-    for (let x = xStart; x < xEnd; x++) {
+    for (let x = xStart; x < xEnd; x += stride) {
       const va = ref[rowA + x];
       const vb = tgt[rowB + x];
       sa += va;
@@ -297,11 +305,13 @@ function nccAt(
       saa += va * va;
       sbb += vb * vb;
       sab += va * vb;
+      samples++;
     }
   }
-  const num = n * sab - sa * sb;
-  const denA = n * saa - sa * sa;
-  const denB = n * sbb - sb * sb;
+  if (samples < 16) return -1;
+  const num = samples * sab - sa * sb;
+  const denA = samples * saa - sa * sa;
+  const denB = samples * sbb - sb * sb;
   if (denA <= 1e-5 || denB <= 1e-5) return 0;
   return num / Math.sqrt(denA * denB);
 }
@@ -314,7 +324,8 @@ function searchShift(
   centerX: number,
   centerY: number,
   radiusX: number,
-  radiusY: number
+  radiusY: number,
+  stride = 1
 ): { x: number; y: number; corr: number } {
   let bestX = centerX;
   let bestY = centerY;
@@ -325,7 +336,7 @@ function searchShift(
     for (let dx = -radiusX; dx <= radiusX; dx++) {
       const sx = centerX + dx;
       if (Math.abs(sx) >= width) continue;
-      const corr = nccAt(ref, tgt, width, height, sx, sy);
+      const corr = nccAt(ref, tgt, width, height, sx, sy, stride);
       if (corr > bestCorr) {
         bestCorr = corr;
         bestX = sx;
@@ -367,7 +378,7 @@ function estimateFromPyramids(
       const cy = Math.round((bestY * fh) / Math.max(1, prevH));
       const rx = Math.min(3, Math.max(1, fw - Math.abs(cx) - 1));
       const ry = Math.min(3, Math.max(1, fh - Math.abs(cy) - 1));
-      const res = searchShift(a, b, fw, fh, cx, cy, rx, ry);
+      const res = searchShift(a, b, fw, fh, cx, cy, rx, ry, level === levels - 1 ? 2 : 1);
       bestX = res.x;
       bestY = res.y;
       corr = res.corr;
@@ -608,7 +619,7 @@ export function warpFrameBilinear(
   dx: number,
   dy: number
 ): Uint8ClampedArray {
-  if (Math.abs(dx) < 0.01 && Math.abs(dy) < 0.01) return data;
+  if (Math.abs(dx) < 0.25 && Math.abs(dy) < 0.25) return data;
   const out = new Uint8ClampedArray(data.length);
   const x0s = new Int32Array(width);
   const x1s = new Int32Array(width);

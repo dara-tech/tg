@@ -130,11 +130,17 @@ interface BracketVariant {
 
 const ROLL_KEY = 'tg_film_roll_v1';
 const ROLL_SIZE = 36;
-const NIGHT_FRAMES = 6;
+const NIGHT_FRAMES = 4;
 const LONG_FRAMES = 10;
 const FOCUS_FRAMES = 5;
 const BURST_FRAMES = 6;
 const MOTION_FRAMES = 3;
+// Keep the working frame bounded so film rendering / multi-frame merging stay snappy even when
+// the camera stream or an ImageCapture still is far larger than the screen.
+const CAPTURE_MAX_DIM = 2048;
+const MULTI_FRAME_MAX_DIM = 1600;
+// Some webcams/phones take seconds to service takePhoto; fall back to the preview frame instead.
+const RAW_PHOTO_TIMEOUT_MS = 350;
 
 function sleep(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));
@@ -714,7 +720,7 @@ export default function PhotographyScreen() {
   // -------------------------------------------------------------
   // 2. Live film preview loop (WYSIWYG processing, zebra/peaking, RGB histogram)
   // -------------------------------------------------------------
-  const previewActive = showLive && !cameraPermissionDenied;
+  const previewActive = showLive && !isDeveloping && !cameraPermissionDenied;
 
   useEffect(() => {
     if (!previewActive) return;
@@ -1110,15 +1116,29 @@ export default function PhotographyScreen() {
     return false;
   };
 
-  const waitForNextFrame = async (timeoutMs = 450): Promise<boolean> => {
+  const waitForNextFrame = async (timeoutMs = 180): Promise<boolean> => {
     const v = videoRef.current;
     if (!v) return false;
-    const startTime = v.currentTime;
-    const start = performance.now();
-    while (performance.now() - start < timeoutMs) {
-      if (videoFrameReady() && v.currentTime !== startTime) return true;
-      await sleep(24);
+    if (typeof (v as any).requestVideoFrameCallback === 'function') {
+      return new Promise<boolean>((resolve) => {
+        let settled = false;
+        const finish = (ok: boolean) => {
+          if (settled) return;
+          settled = true;
+          window.clearTimeout(timer);
+          resolve(ok);
+        };
+        const timer = window.setTimeout(() => finish(videoFrameReady()), timeoutMs);
+        try {
+          (v as any).requestVideoFrameCallback(() => finish(videoFrameReady()));
+        } catch {
+          finish(videoFrameReady());
+        }
+      });
     }
+    await new Promise<void>((resolve) => {
+      requestAnimationFrame(() => requestAnimationFrame(() => resolve()));
+    });
     return videoFrameReady();
   };
 
@@ -1140,14 +1160,40 @@ export default function PhotographyScreen() {
     return c;
   };
 
-  const grabWorkingFrame = (aspect: number): ImageData | null => {
-    const frame = grabVideoFrame();
-    if (!frame) return null;
-    const cropped = fitCanvas(frame, frame.width, frame.height, aspect, Infinity);
-    frame.width = 0;
-    frame.height = 0;
-    if (!cropped) return null;
-    return canvasToImageData(cropped);
+  const grabWorkingFrame = (
+    aspect: number,
+    maxDim = MULTI_FRAME_MAX_DIM
+  ): ImageData | null => {
+    const v = videoRef.current;
+    if (!v || v.readyState < 2 || !v.videoWidth) return null;
+    const dz = digitalZoomRef.current;
+    const sensor =
+      dz > 1.01
+        ? calculateSensorCrop(v.videoWidth, v.videoHeight, dz)
+        : { sx: 0, sy: 0, sw: v.videoWidth, sh: v.videoHeight };
+    const sw = sensor.sw;
+    const sh = sensor.sh;
+    let cw = sw;
+    let ch = sh;
+    if (sw / sh > aspect) {
+      ch = sh;
+      cw = Math.round(sh * aspect);
+    } else {
+      cw = sw;
+      ch = Math.round(sw / aspect);
+    }
+    const sx = sensor.sx + Math.round((sw - cw) / 2);
+    const sy = sensor.sy + Math.round((sh - ch) / 2);
+    const k = Math.min(1, maxDim / Math.max(1, cw, ch));
+    const outW = Math.max(1, Math.round(cw * k));
+    const outH = Math.max(1, Math.round(ch * k));
+    const c = document.createElement('canvas');
+    c.width = outW;
+    c.height = outH;
+    const ctx = c.getContext('2d', { willReadFrequently: true });
+    if (!ctx) return null;
+    ctx.drawImage(v, sx, sy, cw, ch, 0, 0, outW, outH);
+    return ctx.getImageData(0, 0, outW, outH);
   };
 
   /** Fresh low-res frame at shutter time (scene probe + highlight guard metering). */
@@ -1186,13 +1232,18 @@ export default function PhotographyScreen() {
       if (track && typeof (window as any).ImageCapture === 'function') {
         try {
           const capturer = new (window as any).ImageCapture(track);
-          const photoBlob = await capturer.takePhoto();
+          const photoBlob = await Promise.race([
+            capturer.takePhoto(),
+            new Promise<null>((resolve) => setTimeout(() => resolve(null), RAW_PHOTO_TIMEOUT_MS)),
+          ]);
+          if (!photoBlob) return grabVideoFrame();
           const bitmap = await createImageBitmap(photoBlob);
           if (dz > 1.01) {
             const crop = calculateSensorCrop(bitmap.width, bitmap.height, dz);
+            const kz = Math.min(1, CAPTURE_MAX_DIM / Math.max(1, crop.sw, crop.sh));
             const zoomed = document.createElement('canvas');
-            zoomed.width = Math.max(1, Math.round(crop.sw));
-            zoomed.height = Math.max(1, Math.round(crop.sh));
+            zoomed.width = Math.max(1, Math.round(crop.sw * kz));
+            zoomed.height = Math.max(1, Math.round(crop.sh * kz));
             const zctx = zoomed.getContext('2d', { willReadFrequently: true });
             if (zctx) {
               zctx.drawImage(bitmap, crop.sx, crop.sy, crop.sw, crop.sh, 0, 0, zoomed.width, zoomed.height);
@@ -1217,7 +1268,7 @@ export default function PhotographyScreen() {
     setDevelopStage('night');
     const frames: ImageData[] = [];
     for (let i = 0; i < NIGHT_FRAMES; i++) {
-      if (i > 0) await waitForNextFrame(450);
+      if (i > 0) await waitForNextFrame(140);
       setDevelopDetail(`${frames.length} / ${NIGHT_FRAMES} frames`);
       const frame = grabWorkingFrame(aspect);
       if (!frame) {
@@ -1257,9 +1308,7 @@ export default function PhotographyScreen() {
           const ev = stops[i];
           setDevelopDetail(`Exposure ${i + 1} / ${stops.length} · ${ev >= 0 ? '+' : ''}${ev} EV`);
           await applyExposureCompensation(track, ev);
-          await waitForNextFrame(450);
-          await sleep(60);
-          await waitForNextFrame(400);
+          await waitForNextFrame(180);
           const frame = grabWorkingFrame(aspect);
           if (!frame) break;
           exposures.push(frame);
@@ -1279,7 +1328,7 @@ export default function PhotographyScreen() {
     setDevelopDetail('Capturing frame...');
     const raw = await captureRawFrame();
     if (!raw) return null;
-    const cropped = fitCanvas(raw, raw.width, raw.height, aspect, Infinity);
+    const cropped = fitCanvas(raw, raw.width, raw.height, aspect, MULTI_FRAME_MAX_DIM);
     if ('close' in raw) {
       try {
         (raw as ImageBitmap).close();
@@ -1293,7 +1342,7 @@ export default function PhotographyScreen() {
     setDevelopDetail('Tone-mapping exposures...');
     const bright = bufferToImageData(makeVirtualExposure(src.data, 0.55), src.width, src.height);
     const dark = bufferToImageData(makeVirtualExposure(src.data, 1.75), src.width, src.height);
-    const fused = await computeHdrFuse([bright, src, dark], src.width, src.height);
+    const fused = await computeHdrFuse([bright, src, dark], src.width, src.height, true);
     return imageDataToCanvas(bufferToImageData(fused, src.width, src.height));
   };
 
@@ -1308,7 +1357,7 @@ export default function PhotographyScreen() {
       if (i > 0) {
         const wait = start + i * interval - performance.now();
         if (wait > 0) await sleep(wait);
-        await waitForNextFrame(300);
+        await waitForNextFrame(160);
       }
       setDevelopDetail(`${frames.length} / ${LONG_FRAMES} frames · ${duration.toFixed(1)}s`);
       const frame = grabWorkingFrame(aspect);
@@ -1340,8 +1389,8 @@ export default function PhotographyScreen() {
         for (let i = 0; i < FOCUS_FRAMES; i++) {
           const t = FOCUS_FRAMES > 1 ? i / (FOCUS_FRAMES - 1) : 0.5;
           await applyFocusDistance(track, fdRange.min + span * t);
-          await sleep(140);
-          await waitForNextFrame(420);
+          await sleep(40);
+          await waitForNextFrame(160);
           setDevelopDetail(`${frames.length} / ${FOCUS_FRAMES} focus planes`);
           const frame = grabWorkingFrame(aspect);
           if (!frame) {
@@ -1356,7 +1405,7 @@ export default function PhotographyScreen() {
     } else {
       // No manual focus constraint: capture a short stack and fuse by local sharpness
       for (let i = 0; i < FOCUS_FRAMES; i++) {
-        if (i > 0) await waitForNextFrame(320);
+        if (i > 0) await waitForNextFrame(140);
         setDevelopDetail(`${frames.length} / ${FOCUS_FRAMES} focus planes`);
         const frame = grabWorkingFrame(aspect);
         if (!frame) {
@@ -1387,7 +1436,7 @@ export default function PhotographyScreen() {
     let bestScore = -1;
     let count = 0;
     for (let i = 0; i < frameCount; i++) {
-      if (i > 0) await waitForNextFrame(340);
+      if (i > 0) await waitForNextFrame(140);
       setDevelopDetail(`${count} / ${frameCount} ${stage === 'burst' ? 'burst' : 'motion'} frames`);
       const frame = grabWorkingFrame(aspect);
       if (!frame) {
@@ -1574,9 +1623,7 @@ export default function PhotographyScreen() {
         if (guardBaseEv !== null) {
           setDevelopDetail(`Highlight guard · ${signedValue(-guardPullEv, 1)} EV`);
           await applyExposureCompensation(guardTrack, guardBaseEv - guardPullEv);
-          await waitForNextFrame(450);
-          await sleep(60);
-          await waitForNextFrame(400);
+          await waitForNextFrame(180);
         }
       }
 
@@ -1608,7 +1655,7 @@ export default function PhotographyScreen() {
             toast('Camera is not ready', 'error');
             return;
           }
-          base = fitCanvas(raw, raw.width, raw.height, currentLook.aspect, Infinity);
+          base = fitCanvas(raw, raw.width, raw.height, currentLook.aspect, CAPTURE_MAX_DIM);
           if ('close' in raw) {
             try {
               (raw as ImageBitmap).close();

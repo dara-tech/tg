@@ -631,7 +631,7 @@ const ASSISTANT_RULES: Array<{
     match: /night|low\s*light|dark|evening|midnight|夜/,
     build: () => ({
       title: 'Night Fusion',
-      notes: ['Night fusion · 6-frame noise stack', 'Classic Neg · −0.3 EV', 'Steady or brace the phone'],
+      notes: ['Night fusion · 4-frame noise stack', 'Classic Neg · −0.3 EV', 'Steady or brace the phone'],
       settings: { night: true, hdr: false, burst: false, longExposure: false, sim: 'classic-neg', ev: -0.3, iso: 0, shutter: 0, smart: true },
     }),
   },

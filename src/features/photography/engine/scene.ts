@@ -131,7 +131,7 @@ const SCENE_TIPS: Record<SceneKind, string[]> = {
   architecture: ['Focus stack for edge-to-edge sharpness', 'Keep verticals straight · enable level'],
   animal: ['Motion intelligence picks the sharpest frame', 'Get low to eye level'],
   landscape: ['Intelligent HDR recovers sky and shadows', 'Level the horizon'],
-  night: ['Night fusion stacks 6 frames to cut noise', 'Brace the phone or use a timer'],
+  night: ['Night fusion stacks 4 frames to cut noise', 'Brace the phone or use a timer'],
   general: ['Smart capture is ready for any scene', 'Try rule-of-thirds placement'],
 };
 

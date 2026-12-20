@@ -115,7 +115,8 @@ export async function computeNightStack(
 export async function computeHdrFuse(
   frames: ImageData[],
   width: number,
-  height: number
+  height: number,
+  preAligned = false
 ): Promise<Uint8ClampedArray> {
   try {
     const reply = await callWorker({
@@ -123,13 +124,15 @@ export async function computeHdrFuse(
       frames: frames.map((f) => f.data.buffer),
       width,
       height,
+      preAligned,
     });
     return new Uint8ClampedArray(reply.buffer as ArrayBuffer);
   } catch {
     return fuseExposureBuffers(
       frames.map((f) => f.data),
       width,
-      height
+      height,
+      preAligned
     );
   }
 }

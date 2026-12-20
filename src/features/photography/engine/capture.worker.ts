@@ -30,7 +30,7 @@ ctx.onmessage = (ev: MessageEvent) => {
       const out =
         msg.type === 'night'
           ? stackNightBuffers(frames, width, height)
-          : fuseExposureBuffers(frames, width, height);
+          : fuseExposureBuffers(frames, width, height, Boolean(msg.preAligned));
       ctx.postMessage(
         { id: msg.id, ok: true, buffer: out.buffer, width, height },
         [out.buffer]

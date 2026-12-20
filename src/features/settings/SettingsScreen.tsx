@@ -263,6 +263,52 @@ function SwipeableIntimacyRow({
   );
 }
 
+function PressButton({
+  onPress,
+  className,
+  ariaLabel,
+  children,
+}: {
+  onPress: () => void;
+  className?: string;
+  ariaLabel?: string;
+  children: React.ReactNode;
+}) {
+  const pressRef = useRef<{ id: number; x: number; y: number } | null>(null);
+  const firedAtRef = useRef(0);
+  return (
+    <button
+      type="button"
+      aria-label={ariaLabel}
+      className={className}
+      onPointerDown={(e) => {
+        e.preventDefault();
+        pressRef.current = { id: e.pointerId, x: e.clientX, y: e.clientY };
+        try {
+          e.currentTarget.setPointerCapture(e.pointerId);
+        } catch {}
+      }}
+      onPointerUp={(e) => {
+        const start = pressRef.current;
+        pressRef.current = null;
+        if (!start || start.id !== e.pointerId) return;
+        if (Math.hypot(e.clientX - start.x, e.clientY - start.y) > 14) return;
+        firedAtRef.current = Date.now();
+        onPress();
+      }}
+      onPointerCancel={() => {
+        pressRef.current = null;
+      }}
+      onClick={() => {
+        if (Date.now() - firedAtRef.current < 600) return;
+        onPress();
+      }}
+    >
+      {children}
+    </button>
+  );
+}
+
 function Toggle({ checked, onChange }: { checked: boolean; onChange: (v: boolean) => void }) {
   return (
     <button
@@ -290,6 +336,7 @@ export default function SettingsScreen() {
   const [intimacyPhoto, setIntimacyPhoto] = useState<string | null>(null);
   const [editingReleaseId, setEditingReleaseId] = useState<string | null>(null);
   const [swipedReleaseId, setSwipedReleaseId] = useState<string | null>(null);
+  const intimacyPhotoInputRef = useRef<HTMLInputElement | null>(null);
   const [planChoice, setPlanChoice] = useState<string | null>(null);
   const [shieldDraft, setShieldDraft] = useState(true);
   const [backingUp, setBackingUp] = useState(false);
@@ -2466,33 +2513,36 @@ export default function SettingsScreen() {
               {intimacyPhoto && (
                 <div className="relative h-[68px] w-[68px] shrink-0 overflow-hidden rounded-2xl bg-tg-surface">
                   <img src={intimacyPhoto} alt="Attached photo" className="h-full w-full object-cover" />
-                  <button
-                    type="button"
-                    onClick={() => setIntimacyPhoto(null)}
-                    aria-label="Remove photo"
+                  <PressButton
+                    onPress={() => setIntimacyPhoto(null)}
+                    ariaLabel="Remove photo"
                     className="absolute right-1 top-1 grid h-5 w-5 place-items-center rounded-full bg-black/65 text-white active:scale-95"
                   >
                     <X className="h-3 w-3" />
-                  </button>
+                  </PressButton>
                 </div>
               )}
-              <label className="flex h-[68px] flex-1 cursor-pointer items-center justify-center gap-2 rounded-2xl border border-dashed border-tg-border/60 bg-tg-surface/60 text-[11.5px] font-semibold text-tg-text-secondary transition-opacity active:opacity-75">
+              <PressButton
+                onPress={() => intimacyPhotoInputRef.current?.click()}
+                className="flex h-[68px] flex-1 cursor-pointer items-center justify-center gap-2 rounded-2xl border border-dashed border-tg-border/60 bg-tg-surface/60 text-[11.5px] font-semibold text-tg-text-secondary transition-opacity active:opacity-75"
+              >
                 <ImageIcon className="h-4 w-4" />
                 {intimacyPhoto ? 'Change image' : 'Upload image'}
-                <input
-                  type="file"
-                  accept="image/*"
-                  className="hidden"
-                  onChange={async (e) => {
-                    const file = e.target.files?.[0];
-                    e.target.value = '';
-                    if (!file) return;
-                    const thumb = await fileToThumbDataUrl(file);
-                    if (thumb) setIntimacyPhoto(thumb);
-                    else toast('Could not read that image', 'error');
-                  }}
-                />
-              </label>
+              </PressButton>
+              <input
+                ref={intimacyPhotoInputRef}
+                type="file"
+                accept="image/*"
+                className="hidden"
+                onChange={async (e) => {
+                  const file = e.target.files?.[0];
+                  e.target.value = '';
+                  if (!file) return;
+                  const thumb = await fileToThumbDataUrl(file);
+                  if (thumb) setIntimacyPhoto(thumb);
+                  else toast('Could not read that image', 'error');
+                }}
+              />
             </div>
           </div>
           {!editingIntimacy && (
@@ -2517,9 +2567,8 @@ export default function SettingsScreen() {
             </div>
           )}
           <div className="space-y-1">
-            <button
-              type="button"
-              onClick={confirmIntimacyLog}
+            <PressButton
+              onPress={confirmIntimacyLog}
               className={`h-[46px] w-full rounded-2xl text-[13.5px] font-bold text-white transition-transform active:scale-[0.99] ${
                 !editingIntimacy && hardModeResetsIntimacy ? 'bg-[#FF453A]' : 'bg-tg-blue'
               }`}
@@ -2529,14 +2578,13 @@ export default function SettingsScreen() {
                 : hardModeResetsIntimacy
                   ? 'Log & reset streak'
                   : 'Keep streak & log'}
-            </button>
-            <button
-              type="button"
-              onClick={closeIntimacySheet}
+            </PressButton>
+            <PressButton
+              onPress={closeIntimacySheet}
               className="h-10 w-full text-[12.5px] font-semibold text-tg-text-secondary transition-opacity active:opacity-60"
             >
               Cancel
-            </button>
+            </PressButton>
           </div>
         </div>
       </BottomSheet>

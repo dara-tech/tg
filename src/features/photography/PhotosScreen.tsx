@@ -25,6 +25,7 @@ import {
 import { uploadAndSendMedia } from '@/services/telegram.real';
 import type { NormalizedDialog } from '@/store/dialogs.store';
 import { TelegramShareSheet } from './components/TelegramShareSheet';
+import { extensionForBlob, savePhotoToDevice, savePhotoToastMessage } from './saveToPhotos';
 
 function formatPhotoDate(ts: number): string {
   return new Date(ts).toLocaleDateString(undefined, {
@@ -164,16 +165,14 @@ export default function PhotosScreen() {
   const handleDownload = async () => {
     if (!viewerMeta) return;
     const blob = await getPhotoBlob(viewerMeta.id);
-    if (!blob) return;
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `Photo_${viewerMeta.filmName.replace(/\s+/g, '_')}_${viewerMeta.createdAt}.jpg`;
-    document.body.appendChild(a);
-    a.click();
-    document.body.removeChild(a);
-    setTimeout(() => URL.revokeObjectURL(url), 2000);
-    toast('Photo saved to device', 'success');
+    if (!blob) {
+      toast('Photo not found in library', 'error');
+      return;
+    }
+    const fileName = `Photo_${viewerMeta.filmName.replace(/\s+/g, '_')}_${viewerMeta.createdAt}.${extensionForBlob(blob)}`;
+    const result = await savePhotoToDevice(blob, fileName, 'Save photo');
+    const feedback = savePhotoToastMessage(result);
+    if (feedback) toast(feedback.message, feedback.type);
   };
 
   const handleSendToTelegram = async (

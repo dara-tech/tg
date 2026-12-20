@@ -25,6 +25,7 @@
     "@capacitor/push-notifications": "^8.1.3",
     "@capacitor/status-bar": "^8.0.4",
     "@capawesome/capacitor-badge": "^8.0.4",
+    "@daratech/capacitor-photo-library": "file:native-plugins/capacitor-photo-library",
     "@distube/ytdl-core": "^5.2.1",
     "@mediapipe/tasks-vision": "^1.4.0",
     "@mtproto/core": "^6.3.0",

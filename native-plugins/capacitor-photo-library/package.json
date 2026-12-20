@@ -1,0 +1,21 @@
+{
+  "name": "@daratech/capacitor-photo-library",
+  "version": "1.0.0",
+  "description": "Capacitor plugin to save images into the device photo library",
+  "license": "MIT",
+  "files": [
+    "ios/",
+    "DaratechCapacitorPhotoLibrary.podspec"
+  ],
+  "capacitor": {
+    "ios": {
+      "src": "ios"
+    }
+  },
+  "keywords": [
+    "capacitor",
+    "plugin",
+    "photos",
+    "ios"
+  ]
+}

@@ -26,7 +26,14 @@ import { analyzeImage } from './engine/analysis';
 import { generateCompositionSuggestions } from './engine/composition';
 import { estimateDepth, renderDepthBlurToCanvas, renderDepthMapToCanvas } from './engine/depth';
 import { renderVirtualCamera } from './engine/camera';
-import { exportComposedPhotograph, getComposedPhotographBlob } from './engine/export';
+import { getComposedPhotographBlob } from './engine/export';
+import {
+  autoSavePhotoToPhotos,
+  canAutoSaveToPhotos,
+  extensionForBlob,
+  savePhotoToDevice,
+  savePhotoToastMessage,
+} from './saveToPhotos';
 import { CompositionGrid } from './components/CompositionGrid';
 import { TelegramShareSheet } from './components/TelegramShareSheet';
 import { calculateSensorCrop } from './engine/optical';
@@ -1742,6 +1749,12 @@ export default function PhotographyScreen() {
             }).catch((e) => {
               console.warn('Failed to save bracket variant:', e);
             });
+            if (canAutoSaveToPhotos()) {
+              void autoSavePhotoToPhotos(
+                rendered.blob,
+                `Film_${rendered.variant.simName.replace(/\s+/g, '_')}_${Date.now()}.${extensionForBlob(rendered.blob)}`
+              );
+            }
           }
         })();
       }
@@ -1795,12 +1808,21 @@ export default function PhotographyScreen() {
       aiNotes.forEach((n) => prefixParts.push(n));
       if (currentLook.superRes && !currentLook.raw) prefixParts.push('Super Res ×2');
       const prefix = prefixParts.length ? `${prefixParts.join(' · ')} · ` : '';
-      toast(
+      const captureTitle =
         simsToRender.length > 1
-          ? `${prefix}Bracketed ${simsToRender.length} film looks · saved to Photos`
-          : `${prefix}${currentLook.raw ? 'ProRAW' : sim.name} · saved to Photos`,
-        'success'
-      );
+          ? `${prefix}Bracketed ${simsToRender.length} film looks`
+          : `${prefix}${currentLook.raw ? 'ProRAW' : sim.name}`;
+      if (canAutoSaveToPhotos()) {
+        const nativeFileName = `Film_${first.variant.simName.replace(/\s+/g, '_')}_${Date.now()}.${extensionForBlob(first.blob)}`;
+        void autoSavePhotoToPhotos(first.blob, nativeFileName).then((savedToPhotos) => {
+          toast(
+            `${captureTitle} · ${savedToPhotos ? 'saved to Photos' : 'saved in app library'}`,
+            savedToPhotos ? 'success' : 'info'
+          );
+        });
+      } else {
+        toast(`${captureTitle} · saved in app library`, 'success');
+      }
     } catch (err) {
       console.error('Capture failed:', err);
       toast('Capture failed', 'error');
@@ -2069,11 +2091,14 @@ export default function PhotographyScreen() {
     }
     setIsExporting(true);
     try {
-      await exportComposedPhotograph(sourceImageRef.current, selectedCrop, {
+      const blob = await getComposedPhotographBlob(sourceImageRef.current, selectedCrop, {
         format: 'image/jpeg',
         quality: 0.98,
       });
-      toast('Photo exported in full resolution', 'success');
+      const fileName = `Film_Photo_${sim.name.replace(/\s+/g, '_')}_${Date.now()}.${extensionForBlob(blob)}`;
+      const result = await savePhotoToDevice(blob, fileName, 'Save photo');
+      const feedback = savePhotoToastMessage(result);
+      if (feedback) toast(feedback.message, feedback.type);
     } catch {
       toast('Export failed', 'error');
     } finally {

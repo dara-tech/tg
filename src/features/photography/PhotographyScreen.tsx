@@ -2,6 +2,7 @@
 import React, { useState, useEffect, useLayoutEffect, useRef, useCallback } from 'react';
 import {
   ChevronLeft,
+  ChevronDown,
   Zap,
   ZapOff,
   RotateCcw,
@@ -16,7 +17,8 @@ import {
   Grip,
   Layers,
   SlidersHorizontal,
-  Cpu,
+  Smile,
+  RectangleHorizontal,
   Sun,
 } from 'lucide-react';
 import { useRouter } from 'next/navigation';
@@ -104,13 +106,14 @@ import {
   type SceneInsight,
   type SceneMode,
 } from './engine/scene';
-import { FilmCarousel } from './components/FilmCarousel';
 import { EvRuler } from './components/EvRuler';
 import { LiveHistogram } from './components/LiveHistogram';
 import { HorizonLevel } from './components/HorizonLevel';
-import { QMenuSheet } from './components/QMenuSheet';
-import { ProPanel } from './components/ProPanel';
-import { CameraOsSheet } from './components/CameraOsSheet';
+import {
+  ControlsSheet,
+  FilmPickerSheet,
+  type ControlsTab,
+} from './components/ControlsSheet';
 import { ReviewStudioSheet } from './components/ReviewStudioSheet';
 import { addPhoto, getLatestPhoto, subscribePhotos, type PhotoMeta } from './photoLibrary.service';
 import { uploadAndSendMedia } from '@/services/telegram.real';
@@ -150,11 +153,6 @@ function loadRoll(): { id: string; count: number } {
     // fall through to a fresh roll
   }
   return { id: `roll_${Date.now().toString(36)}`, count: 0 };
-}
-
-function formatZoomLabel(zoom: number): string {
-  if (zoom < 1) return '.5';
-  return `${Number(zoom.toFixed(1))}x`;
 }
 
 function lensFocalBase(lens: VideoInputInfo | undefined): number {
@@ -271,12 +269,15 @@ export default function PhotographyScreen() {
   // Recipes
   const [recipes, setRecipes] = useState<FilmRecipe[]>(() => loadRecipes());
   const [activeRecipeId, setActiveRecipeId] = useState<string | null>(null);
-  const [qOpen, setQOpen] = useState(false);
-  const [proOpen, setProOpen] = useState(false);
+  const [controlsOpen, setControlsOpen] = useState(false);
+  const [controlsTab, setControlsTab] = useState<ControlsTab>('look');
+  const [filmSheetOpen, setFilmSheetOpen] = useState(false);
+  const [proHud, setProHud] = useState(false);
+  const [showHistogram, setShowHistogram] = useState(false);
+  const [showEvRuler, setShowEvRuler] = useState(false);
   const [autoSceneMode, setAutoSceneMode] = useState<SceneMode>(null);
 
   // CAMERA OS state
-  const [osOpen, setOsOpen] = useState(false);
   const [sceneInsight, setSceneInsight] = useState<SceneInsight | null>(null);
   const sceneInsightRef = useRef<SceneInsight | null>(null);
   const [coachInfo, setCoachInfo] = useState<CoachInfo | null>(null);
@@ -2300,13 +2301,6 @@ export default function PhotographyScreen() {
     if (track) await applyExposureCompensation(track, value);
   }, []);
 
-  const cycleZoom = () => {
-    const levels =
-      hwCaps?.zoom && hwCaps.zoom.min <= 0.5 ? [0.5, 1, 2, 4, 8] : [1, 2, 4, 8];
-    const next = levels.find((l) => l > opticalZoom + 0.05) ?? levels[0];
-    void handleSetOpticalZoom(next);
-  };
-
   const handleTouchStart = (e: React.TouchEvent<HTMLDivElement>) => {
     if (e.touches.length === 2) {
       const dist = Math.hypot(
@@ -2408,10 +2402,12 @@ export default function PhotographyScreen() {
 
   const aspectLabel =
     FILM_ASPECTS.find((a) => Math.abs(a.value - look.aspect) < 0.01)?.label ?? '4:3';
-  const thumbRowButton =
-    'w-10 h-10 rounded-full backdrop-blur-md border flex items-center justify-center active:scale-90 transition-all cursor-pointer';
+  const zoomPresets =
+    hwCaps?.zoom && hwCaps.zoom.min <= 0.5 ? [0.5, 1, 2, 4, 8] : [1, 2, 4, 8];
+  const quickChip =
+    'flex-1 h-10 rounded-[14px] flex items-center justify-center gap-1 text-[10px] font-semibold min-w-0 px-1 active:scale-95 transition-all cursor-pointer';
   const statusChip =
-    'px-2 h-[22px] rounded-full backdrop-blur-md border text-[9px] font-mono font-bold tracking-wide flex items-center max-w-full whitespace-nowrap overflow-hidden text-ellipsis';
+    'px-2 py-[3px] rounded-full backdrop-blur-md bg-[#0A0A0C]/55 text-[8.5px] font-bold tracking-[0.06em] uppercase flex items-center max-w-full whitespace-nowrap overflow-hidden text-ellipsis';
   const manualCompute =
     look.hdr || look.night || look.longExposure || look.focusStack || look.burst;
   const autoCompute: SceneMode = !manualCompute && look.smart ? autoSceneMode : null;
@@ -2541,7 +2537,7 @@ export default function PhotographyScreen() {
 
   const compareOverlay =
     comparing && compareOriginalSrc ? (
-      <div className="absolute inset-0 z-30 pointer-events-none overflow-hidden rounded-[22px]">
+      <div className="absolute inset-0 z-30 pointer-events-none overflow-hidden rounded-[26px]">
         <img
           src={compareOriginalSrc}
           alt=""
@@ -2630,96 +2626,69 @@ export default function PhotographyScreen() {
         // ============================================================
         <>
           <header
-            className="w-full px-3 pb-1.5 z-30 flex flex-col shrink-0 relative"
+            className="w-full px-3.5 pb-2.5 z-30 flex items-center gap-2 shrink-0 relative"
             style={{ paddingTop: 'max(env(safe-area-inset-top, 12px), 12px)' }}
           >
-            <div className="flex items-center gap-2">
-              <button
-                type="button"
-                onClick={() => router.push('/ai')}
-                aria-label="Back to AI Hub"
-                className="w-9 h-9 rounded-full bg-black/50 backdrop-blur-md border border-white/15 flex items-center justify-center text-white active:scale-90 transition-all cursor-pointer shrink-0"
-              >
-                <ChevronLeft className="w-5 h-5" />
-              </button>
+            <button
+              type="button"
+              onClick={() => router.push('/ai')}
+              aria-label="Back to AI Hub"
+              className="w-[38px] h-[38px] rounded-full bg-[#17171A] flex items-center justify-center text-white active:scale-90 transition-all cursor-pointer shrink-0"
+            >
+              <ChevronLeft className="w-[18px] h-[18px]" />
+            </button>
 
-              <button
-                type="button"
-                onClick={() => setQOpen(true)}
-                className="h-9 px-3.5 rounded-full bg-black/50 backdrop-blur-md border border-white/15 text-white text-xs font-bold tracking-wide truncate max-w-[150px] active:scale-95 transition-all cursor-pointer"
-                title="Open Q Menu"
-              >
-                {sim.name}
-              </button>
+            <button
+              type="button"
+              onClick={() => setFilmSheetOpen(true)}
+              aria-label="Film simulation"
+              title="Film simulation"
+              className="flex-1 min-w-0 h-[38px] rounded-full bg-[#17171A] flex items-center justify-center gap-[7px] px-3.5 text-xs font-bold tracking-wide text-white active:bg-[#202024] transition-colors cursor-pointer"
+            >
+              <span
+                className="w-[7px] h-[7px] rounded-full shrink-0"
+                style={{ background: sim.dot }}
+              />
+              <span className="truncate">{sim.name}</span>
+              <ChevronDown className="w-3 h-3 text-white/55 shrink-0" />
+            </button>
 
-              <div className="flex-1" />
-
+            <div className="flex items-center gap-1.5 shrink-0">
               <button
                 type="button"
                 onClick={() => nativeCameraInputRef.current?.click()}
-                className="h-9 px-2.5 rounded-full bg-black/50 backdrop-blur-md border border-white/15 text-white text-[11px] font-mono font-bold flex items-center gap-1 active:scale-90 transition-all cursor-pointer shrink-0"
-                title="Shoot with native iPhone camera"
+                title="48MP native camera"
+                aria-label="48 megapixel native camera"
+                className="w-[38px] h-[38px] rounded-full bg-[#17171A] text-white text-[11px] font-extrabold tracking-wide flex items-center justify-center active:scale-90 transition-all cursor-pointer"
               >
-                <Camera className="w-3.5 h-3.5 text-[#FF453A]" />
-                <span>48MP</span>
+                48
               </button>
 
               <button
                 type="button"
                 onClick={() => void handleToggleFlash()}
                 aria-label="Toggle flash"
-                className={`w-9 h-9 rounded-full backdrop-blur-md border flex items-center justify-center active:scale-90 transition-all cursor-pointer shrink-0 ${
+                className={`w-[38px] h-[38px] rounded-full flex items-center justify-center active:scale-90 transition-colors cursor-pointer ${
                   flashOn || screenFillLight
-                    ? 'bg-[#FF453A] border-[#FF453A] text-white'
-                    : 'bg-black/50 border-white/15 text-white/80'
+                    ? 'bg-[#F5F5F7] text-black'
+                    : 'bg-[#17171A] text-white/85'
                 }`}
               >
                 {flashOn || screenFillLight ? (
-                  <Zap className="w-4 h-4 fill-current" />
+                  <Zap className="w-[18px] h-[18px] fill-current" />
                 ) : (
-                  <ZapOff className="w-4 h-4" />
+                  <ZapOff className="w-[18px] h-[18px]" />
                 )}
               </button>
 
               <button
                 type="button"
-                onClick={() => setQOpen((p) => !p)}
-                aria-label="Open Q Menu"
-                className="w-9 h-9 rounded-full bg-black/50 backdrop-blur-md border border-white/15 flex items-center justify-center text-white text-[13px] font-bold active:scale-90 transition-all cursor-pointer shrink-0"
+                onClick={() => setControlsOpen(true)}
+                aria-label="All controls"
+                title="All controls"
+                className="w-[38px] h-[38px] rounded-full bg-[#17171A] flex items-center justify-center text-white active:scale-90 transition-all cursor-pointer"
               >
-                Q
-              </button>
-            </div>
-
-            <div className="flex justify-center items-center gap-2 mt-1.5">
-              <span className="h-6 px-3 rounded-full bg-black/45 backdrop-blur-md border border-white/10 text-[10px] font-mono text-white/80 flex items-center pointer-events-none">
-                {[
-                  `${focalMm}mm`,
-                  ...(look.iso > 0 ? [`ISO ${look.iso}`] : []),
-                  ...(look.shutter > 0 ? [formatShutterLabel(look.shutter)] : []),
-                  ...(look.kelvin > 0 ? [`${look.kelvin}K`] : []),
-                  ...(look.raw ? ['RAW'] : []),
-                  ...(look.log ? ['LOG'] : []),
-                  `EV ${signedValue(look.ev, 1)}`,
-                ].join(' · ')}
-              </span>
-              <button
-                type="button"
-                onClick={() => setProOpen(true)}
-                aria-label="Open Pro Controls"
-                className="h-6 px-2.5 rounded-full bg-black/45 backdrop-blur-md border border-white/15 text-[10px] font-mono font-bold text-white/85 flex items-center gap-1 active:scale-95 transition-all cursor-pointer"
-              >
-                <SlidersHorizontal className="w-3 h-3 text-[#FF453A]" />
-                <span>PRO</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => setOsOpen(true)}
-                aria-label="Open Camera OS"
-                className="h-6 px-2.5 rounded-full bg-black/45 backdrop-blur-md border border-white/15 text-[10px] font-mono font-bold text-white/85 flex items-center gap-1 active:scale-95 transition-all cursor-pointer"
-              >
-                <Cpu className="w-3 h-3 text-[#FF453A]" />
-                <span>OS</span>
+                <SlidersHorizontal className="w-[18px] h-[18px]" />
               </button>
             </div>
           </header>
@@ -2754,7 +2723,7 @@ export default function PhotographyScreen() {
                   setBeautyHolding(false);
                 }
               }}
-              className="relative shrink-0 overflow-hidden bg-black outline outline-1 -outline-offset-1 outline-white/15"
+              className="relative shrink-0 overflow-hidden rounded-[26px] bg-[#0C0C0E]"
               style={
                 frameSize
                   ? { width: frameSize.w, height: frameSize.h }
@@ -2834,7 +2803,7 @@ export default function PhotographyScreen() {
             {/* Tap-to-focus box */}
             {focusPoint && (
               <div
-                className="absolute w-16 h-16 border-[1.5px] border-[#FF453A] rounded-sm pointer-events-none -translate-x-1/2 -translate-y-1/2 animate-in zoom-in-75 duration-100 z-20"
+                className="absolute w-16 h-16 border-[1.5px] border-[#FFD60A] rounded-[10px] pointer-events-none -translate-x-1/2 -translate-y-1/2 animate-in zoom-in-75 duration-100 z-20"
                 style={{ left: focusPoint.x, top: focusPoint.y }}
               />
             )}
@@ -2842,25 +2811,38 @@ export default function PhotographyScreen() {
 
             {/* Beauty original comparison badge */}
             {beautyHolding && look.beauty && (
-              <span className="absolute top-3 left-1/2 -translate-x-1/2 z-30 h-6 px-2.5 rounded-full bg-black/60 backdrop-blur-md text-white/90 text-[9px] font-bold tracking-[0.08em] uppercase flex items-center pointer-events-none">
+              <span className="absolute top-3 left-1/2 -translate-x-1/2 z-30 px-2.5 py-[5px] rounded-full bg-[#0A0A0C]/60 backdrop-blur-md text-white/90 text-[9px] font-bold tracking-[0.09em] uppercase flex items-center pointer-events-none">
                 Original
               </span>
             )}
 
             {/* Composition coach live tip */}
             {look.coach && coachInfo && !cameraPermissionDenied && (
-              <div className="absolute top-3 right-3 z-20 max-w-[48%] rounded-xl bg-black/55 backdrop-blur-md border border-white/15 px-2.5 py-1.5 pointer-events-none">
-                <div className="flex items-center gap-1.5">
-                  <span className="text-[9px] font-mono font-bold uppercase tracking-widest text-[#FF453A]">
-                    COACH {coachInfo.score}
-                  </span>
-                  {coachInfo.exposureHint && (
-                    <span className="text-[9px] font-mono text-white/60 truncate">
-                      {coachInfo.exposureHint}
-                    </span>
-                  )}
-                </div>
-                <p className="text-[10px] text-white/85 leading-snug mt-0.5">{coachInfo.tip}</p>
+              <div
+                className="absolute left-1/2 -translate-x-1/2 bottom-[54px] z-20 max-w-[calc(100%-24px)] flex items-center gap-1.5 px-2.5 py-1.5 rounded-full bg-[#0A0A0C]/55 backdrop-blur-md pointer-events-none"
+                title={`COACH ${coachInfo.score}`}
+              >
+                <span className="w-1.5 h-1.5 rounded-full bg-[#30D158] shrink-0" />
+                <span className="text-[9.5px] font-semibold text-white/90 truncate min-w-0">
+                  {coachInfo.tip}
+                  {coachInfo.exposureHint ? ` · ${coachInfo.exposureHint}` : ''}
+                  <span className="ml-1.5 font-mono font-bold text-[#FF453A]">{coachInfo.score}</span>
+                </span>
+              </div>
+            )}
+
+            {/* Pro heads-up display */}
+            {proHud && !cameraPermissionDenied && (
+              <div className="absolute top-3 right-3 z-20 max-w-[64%] truncate pointer-events-none font-mono text-[8.5px] font-semibold tracking-[0.03em] text-white/85 bg-[#0A0A0C]/50 backdrop-blur-md rounded-full px-2.5 py-[5px] whitespace-nowrap">
+                {[
+                  `${focalMm}mm`,
+                  ...(look.iso > 0 ? [`ISO ${look.iso}`] : []),
+                  ...(look.shutter > 0 ? [formatShutterLabel(look.shutter)] : []),
+                  ...(look.kelvin > 0 ? [`${look.kelvin}K`] : []),
+                  ...(look.raw ? ['RAW'] : []),
+                  ...(look.log ? ['LOG'] : []),
+                  `EV ${signedValue(look.ev, 1)}`,
+                ].join(' · ')}
               </div>
             )}
 
@@ -2876,23 +2858,42 @@ export default function PhotographyScreen() {
             )}
 
             {/* Exposure compensation ruler */}
-            {!cameraPermissionDenied && (
-              <div className="absolute right-2.5 top-1/2 -translate-y-1/2 z-20">
+            {showEvRuler && !cameraPermissionDenied && (
+              <div className="absolute right-2 top-1/2 -translate-y-1/2 z-20">
                 <EvRuler ev={look.ev} onChange={(ev) => updateLook({ ev })} />
               </div>
             )}
 
             {/* Live RGB histogram */}
-            {!cameraPermissionDenied && (
-              <div className="absolute left-3 bottom-[66px] z-20">
+            {showHistogram && !cameraPermissionDenied && (
+              <div className="absolute left-3 bottom-[54px] z-20">
                 <LiveHistogram binsRef={histBinsRef} active={previewActive} />
               </div>
             )}
 
-            {/* Film simulation carousel */}
+            {/* Zoom presets */}
             {!cameraPermissionDenied && (
-              <div className="absolute inset-x-0 bottom-0 z-20 pb-1">
-                <FilmCarousel value={look.sim} onChange={(id) => updateLook({ sim: id })} />
+              <div className="absolute left-1/2 -translate-x-1/2 bottom-3 z-20 flex items-center gap-0.5 p-[3px] rounded-full bg-[#0A0A0C]/55 backdrop-blur-md">
+                {zoomPresets.map((z) => {
+                  const active = Math.abs(opticalZoom - z) < 0.05;
+                  return (
+                    <button
+                      key={z}
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        void handleSetOpticalZoom(z);
+                      }}
+                      aria-label={`Zoom ${z === 0.5 ? '0.5' : z}x`}
+                      aria-pressed={active}
+                      className={`h-7 min-w-[30px] px-[7px] rounded-full font-mono text-[10.5px] font-bold transition-colors cursor-pointer ${
+                        active ? 'bg-[#F5F5F7] text-black' : 'text-white/70'
+                      }`}
+                    >
+                      {z === 0.5 ? '.5' : z}
+                    </button>
+                  );
+                })}
               </div>
             )}
 
@@ -2935,18 +2936,18 @@ export default function PhotographyScreen() {
 
             {/* Active mode chips: capture mode, compute stack summary, pro aids, scene */}
             {hasStatusChips && !cameraPermissionDenied && (
-              <div className="absolute top-3 left-3 z-20 flex flex-wrap items-center gap-1 pointer-events-none max-w-[66%]">
+              <div
+                className={`absolute top-3 left-3 z-20 flex flex-wrap items-center gap-1.5 pointer-events-none max-w-[66%] transition-opacity duration-150 ${
+                  beautyHolding ? 'opacity-0' : ''
+                }`}
+              >
                 {rollChip && (
-                  <span className={`${statusChip} bg-black/55 border-white/15 text-white/85`}>
-                    {rollChip}
-                  </span>
+                  <span className={`${statusChip} text-white/90`}>{rollChip}</span>
                 )}
                 {captureChip && (
                   <span
                     className={`${statusChip} ${
-                      autoCaptureChip
-                        ? 'bg-[#FF453A]/20 border-[#FF453A]/60 text-[#FF453A]'
-                        : 'bg-[#FF453A]/85 border-[#FF453A] text-white'
+                      autoCaptureChip ? 'text-[#FFD60A]' : 'text-[#FF453A]'
                     }`}
                   >
                     {captureChip}
@@ -2954,24 +2955,19 @@ export default function PhotographyScreen() {
                 )}
                 {stackChip && (
                   <span
-                    className={`${statusChip} bg-[#FF453A]/15 border-[#FF453A]/45 text-[#FF453A]`}
+                    className={`${statusChip} text-[#FFD60A]`}
                     title={stackTags.join(' · ')}
                   >
                     {stackChip}
                   </span>
                 )}
                 {aidChip && (
-                  <span
-                    className={`${statusChip} bg-black/55 border-white/15 text-white/85`}
-                    title={aidChip}
-                  >
+                  <span className={`${statusChip} text-white/90`} title={aidChip}>
                     {aidChip}
                   </span>
                 )}
                 {sceneChip && (
-                  <span className={`${statusChip} bg-black/55 border-white/15 text-white/85`}>
-                    {sceneChip}
-                  </span>
+                  <span className={`${statusChip} text-white/90`}>{sceneChip}</span>
                 )}
               </div>
             )}
@@ -3021,241 +3017,197 @@ export default function PhotographyScreen() {
             )}
           </div>
 
-          {/* Beauty live adjustment tray */}
+          {/* Live deck */}
           {!cameraPermissionDenied && (
-            <div
-              className="shrink-0 z-20 bg-[#101013] rounded-t-[26px] px-4 pt-2 pb-3.5 flex flex-col gap-2"
-              onClick={(e) => e.stopPropagation()}
-              onTouchStart={(e) => e.stopPropagation()}
-              onTouchMove={(e) => e.stopPropagation()}
-              onTouchEnd={(e) => e.stopPropagation()}
-            >
-              <div className="w-[34px] h-1 rounded-full bg-[#2A2A2E] mx-auto mb-0.5" />
-              <div className="flex items-center justify-between min-h-[30px]">
-                <div className="flex items-baseline gap-2 min-w-0">
-                  <span className="text-sm font-bold text-white tracking-tight">Beauty</span>
-                  <span className="text-[11px] font-medium text-[#8E8E93] whitespace-nowrap">
-                    {look.beauty
-                      ? beautyHolding
+            <section className="shrink-0 z-20 bg-[#0F0F12] rounded-t-[28px] px-3.5 pt-3 pb-[max(env(safe-area-inset-bottom),22px)] flex flex-col gap-2.5">
+              {/* Beauty live adjustment tray (only while Beauty is on) */}
+              {look.beauty && (
+                <div
+                  className="flex flex-col gap-[7px] bg-[#17171A] rounded-[18px] px-3 pt-2.5 pb-2"
+                  onClick={(e) => e.stopPropagation()}
+                  onTouchStart={(e) => e.stopPropagation()}
+                  onTouchMove={(e) => e.stopPropagation()}
+                  onTouchEnd={(e) => e.stopPropagation()}
+                >
+                  <div className="flex items-center gap-2">
+                    <span className="text-xs font-bold text-white">Beauty</span>
+                    <span className="text-[10px] text-[#8E8E93] flex-1 truncate">
+                      {beautyHolding
                         ? 'Original preview'
                         : faceEngineState === 'loading'
                           ? 'Loading face map…'
-                          : 'Live preview'
-                      : 'Off · original preview'}
-                  </span>
+                          : 'Live preview'}
+                    </span>
+                    <button
+                      type="button"
+                      role="switch"
+                      aria-checked={look.beauty}
+                      aria-label="Beauty"
+                      onClick={() => updateLook({ beauty: !look.beauty })}
+                      className="relative w-10 h-6 rounded-full transition-colors active:scale-95 cursor-pointer shrink-0 bg-[#30D158]"
+                    >
+                      <span className="absolute top-0.5 left-0.5 w-5 h-5 rounded-full bg-white transition-transform translate-x-4" />
+                    </button>
+                  </div>
+                  {(
+                    [
+                      { id: 'beauty-smooth', label: 'Skin smooth', key: 'beautyStrength' },
+                      { id: 'beauty-texture', label: 'Texture', key: 'beautyTexture' },
+                      { id: 'beauty-tone', label: 'Tone glow', key: 'beautyTone' },
+                    ] as const
+                  ).map((s) => (
+                    <div
+                      key={s.id}
+                      className="grid grid-cols-[78px_1fr_34px] items-center gap-2.5 h-6"
+                    >
+                      <label
+                        htmlFor={s.id}
+                        className="text-[10.5px] font-semibold text-[#C7C7CC] whitespace-nowrap"
+                      >
+                        {s.label}
+                      </label>
+                      <input
+                        id={s.id}
+                        type="range"
+                        min={0}
+                        max={100}
+                        step={5}
+                        value={look[s.key]}
+                        onChange={(e) =>
+                          updateLook({ [s.key]: parseFloat(e.target.value) } as Partial<FilmLook>)
+                        }
+                        className="review-range"
+                        style={{ '--p': `${look[s.key]}%` } as React.CSSProperties}
+                        aria-label={s.label}
+                      />
+                      <span className="text-[10px] font-semibold text-[#8E8E93] text-right tabular-nums">
+                        {look[s.key]}%
+                      </span>
+                    </div>
+                  ))}
+                  <p className="text-center text-[9px] text-[#636368]">
+                    Hold on the preview to compare with original
+                  </p>
                 </div>
+              )}
+
+              {/* Quick control chips */}
+              <div className="flex gap-1.5">
                 <button
                   type="button"
-                  role="switch"
-                  aria-checked={look.beauty}
-                  aria-label="Beauty"
                   onClick={() => updateLook({ beauty: !look.beauty })}
-                  className={`relative w-[46px] h-7 rounded-full transition-colors active:scale-95 cursor-pointer shrink-0 ${
-                    look.beauty ? 'bg-[#FF453A]' : 'bg-[#2A2A2E]'
+                  aria-label="Beauty"
+                  aria-pressed={look.beauty}
+                  className={`${quickChip} ${
+                    look.beauty ? 'bg-[#F5F5F7] text-black font-bold' : 'bg-[#18181B] text-[#A1A1A6]'
                   }`}
                 >
-                  <span
-                    className={`absolute top-0.5 left-0.5 w-6 h-6 rounded-full bg-white transition-transform ${
-                      look.beauty ? 'translate-x-[18px]' : 'translate-x-0'
-                    }`}
-                  />
+                  <Smile className="w-3.5 h-3.5 shrink-0" />
+                  <span className="truncate">Beauty</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={cycleTimer}
+                  aria-label="Self timer"
+                  aria-pressed={look.timer !== 0}
+                  className={`${quickChip} ${
+                    look.timer !== 0
+                      ? 'bg-[#F5F5F7] text-black font-bold'
+                      : 'bg-[#18181B] text-[#A1A1A6]'
+                  }`}
+                >
+                  <Timer className="w-3.5 h-3.5 shrink-0" />
+                  <span className="truncate">{look.timer !== 0 ? `${look.timer}s` : 'Timer'}</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={cycleAspect}
+                  aria-label="Aspect ratio"
+                  aria-pressed={Math.abs(look.aspect - 4 / 3) > 0.01}
+                  className={`${quickChip} ${
+                    Math.abs(look.aspect - 4 / 3) > 0.01
+                      ? 'bg-[#F5F5F7] text-black font-bold'
+                      : 'bg-[#18181B] text-[#A1A1A6]'
+                  }`}
+                >
+                  <RectangleHorizontal className="w-3.5 h-3.5 shrink-0" />
+                  <span className="truncate">{aspectLabel}</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={cycleGrain}
+                  aria-label="Film grain"
+                  aria-pressed={look.grain > 0}
+                  className={`${quickChip} ${
+                    look.grain > 0
+                      ? 'bg-[#F5F5F7] text-black font-bold'
+                      : 'bg-[#18181B] text-[#A1A1A6]'
+                  }`}
+                >
+                  <Grip className="w-3.5 h-3.5 shrink-0" />
+                  <span className="truncate">Grain</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => updateLook({ bracket: !look.bracket })}
+                  disabled={look.raw}
+                  aria-label="Film bracketing"
+                  aria-pressed={look.bracket && !look.raw}
+                  title={look.raw ? 'Film bracketing is unavailable with ProRAW' : 'Film bracketing'}
+                  className={`${quickChip} ${
+                    look.bracket && !look.raw
+                      ? 'bg-[#F5F5F7] text-black font-bold'
+                      : 'bg-[#18181B] text-[#A1A1A6]'
+                  } ${look.raw ? 'opacity-40' : ''}`}
+                >
+                  <Layers className="w-3.5 h-3.5 shrink-0" />
+                  <span className="truncate">Bracket</span>
+                  {look.bracket && !look.raw && (
+                    <span className="text-[8px] font-bold leading-none">3</span>
+                  )}
                 </button>
               </div>
-              <div
-                className={`grid grid-cols-[78px_1fr_34px] items-center gap-2.5 h-7 transition-opacity ${
-                  look.beauty ? '' : 'opacity-40'
-                }`}
-              >
-                <label htmlFor="beauty-smooth" className="text-[11.5px] font-semibold text-[#C7C7CC] whitespace-nowrap">
-                  Skin smooth
-                </label>
-                <input
-                  id="beauty-smooth"
-                  type="range"
-                  min={0}
-                  max={100}
-                  step={5}
-                  value={look.beautyStrength}
-                  disabled={!look.beauty}
-                  onChange={(e) => updateLook({ beautyStrength: parseFloat(e.target.value) })}
-                  className="review-range"
-                  style={{ '--p': `${look.beautyStrength}%` } as React.CSSProperties}
-                  aria-label="Skin smooth"
-                />
-                <span className="text-[11px] font-semibold text-[#8E8E93] text-right tabular-nums">
-                  {look.beautyStrength}%
-                </span>
-              </div>
-              <div
-                className={`grid grid-cols-[78px_1fr_34px] items-center gap-2.5 h-7 transition-opacity ${
-                  look.beauty ? '' : 'opacity-40'
-                }`}
-              >
-                <label htmlFor="beauty-texture" className="text-[11.5px] font-semibold text-[#C7C7CC] whitespace-nowrap">
-                  Texture
-                </label>
-                <input
-                  id="beauty-texture"
-                  type="range"
-                  min={0}
-                  max={100}
-                  step={5}
-                  value={look.beautyTexture}
-                  disabled={!look.beauty}
-                  onChange={(e) => updateLook({ beautyTexture: parseFloat(e.target.value) })}
-                  className="review-range"
-                  style={{ '--p': `${look.beautyTexture}%` } as React.CSSProperties}
-                  aria-label="Texture"
-                />
-                <span className="text-[11px] font-semibold text-[#8E8E93] text-right tabular-nums">
-                  {look.beautyTexture}%
-                </span>
-              </div>
-              <div
-                className={`grid grid-cols-[78px_1fr_34px] items-center gap-2.5 h-7 transition-opacity ${
-                  look.beauty ? '' : 'opacity-40'
-                }`}
-              >
-                <label htmlFor="beauty-tone" className="text-[11.5px] font-semibold text-[#C7C7CC] whitespace-nowrap">
-                  Tone glow
-                </label>
-                <input
-                  id="beauty-tone"
-                  type="range"
-                  min={0}
-                  max={100}
-                  step={5}
-                  value={look.beautyTone}
-                  disabled={!look.beauty}
-                  onChange={(e) => updateLook({ beautyTone: parseFloat(e.target.value) })}
-                  className="review-range"
-                  style={{ '--p': `${look.beautyTone}%` } as React.CSSProperties}
-                  aria-label="Tone glow"
-                />
-                <span className="text-[11px] font-semibold text-[#8E8E93] text-right tabular-nums">
-                  {look.beautyTone}%
-                </span>
-              </div>
-              <p
-                className={`text-center text-[11px] font-medium text-[#6E6E73] transition-opacity ${
-                  look.beauty ? '' : 'opacity-0'
-                }`}
-              >
-                Press and hold the photo to compare with original
-              </p>
-            </div>
-          )}
 
-          {/* Quick control row */}
-          {!cameraPermissionDenied && (
-            <>
-          <div className="shrink-0 px-4 pt-2 pb-1 flex items-center justify-center gap-3 z-20">
-            <button
-              type="button"
-              onClick={cycleTimer}
-              aria-label="Self timer"
-              className={`${thumbRowButton} relative ${
-                look.timer !== 0
-                  ? 'bg-[#FF453A]/20 border-[#FF453A]/60 text-[#FF453A]'
-                  : 'bg-white/10 border-white/10 text-white/85'
-              }`}
-            >
-              <Timer className="w-4.5 h-4.5" />
-              {look.timer !== 0 && (
-                <span className="absolute -bottom-1 px-1 rounded bg-black/80 text-[8px] font-mono font-bold text-[#FF453A]">
-                  {look.timer}s
-                </span>
-              )}
-            </button>
+              {/* Shutter row */}
+              <footer className="flex items-center justify-between px-7 pt-0.5">
+                <button
+                  type="button"
+                  onClick={() => router.push('/photos')}
+                  className="w-[46px] h-[46px] rounded-full overflow-hidden bg-[#242429] active:scale-90 transition-transform flex items-center justify-center shrink-0 cursor-pointer"
+                  title="Open Photos"
+                  aria-label="Open Photos"
+                >
+                  {latestPhoto?.thumb ? (
+                    <img src={latestPhoto.thumb} alt="Latest photo" className="w-full h-full object-cover" />
+                  ) : (
+                    <ImageIcon className="w-5 h-5 text-white/80" />
+                  )}
+                </button>
 
-            <button
-              type="button"
-              onClick={cycleZoom}
-              aria-label="Zoom"
-              className={`${thumbRowButton} bg-white/10 border-white/10 text-white`}
-            >
-              <span className="text-[11px] font-bold">{formatZoomLabel(opticalZoom)}</span>
-            </button>
+                <button
+                  type="button"
+                  onClick={handleShutterPress}
+                  disabled={isDeveloping || countdown !== null}
+                  className="w-[74px] h-[74px] rounded-full border-[3.5px] border-[#F5F5F7] flex items-center justify-center active:scale-[0.92] transition-transform focus:outline-none shrink-0 relative disabled:opacity-60 cursor-pointer"
+                  aria-label="Take photograph"
+                >
+                  <span className="w-[58px] h-[58px] rounded-full bg-[#F5F5F7] block" />
+                </button>
 
-            <button
-              type="button"
-              onClick={cycleAspect}
-              aria-label="Aspect ratio"
-              className={`${thumbRowButton} bg-white/10 border-white/10 text-white`}
-            >
-              <span className="text-[11px] font-bold">{aspectLabel}</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={cycleGrain}
-              aria-label="Film grain"
-              className={`${thumbRowButton} relative ${
-                look.grain > 0
-                  ? 'bg-[#FF453A]/20 border-[#FF453A]/60 text-[#FF453A]'
-                  : 'bg-white/10 border-white/10 text-white/85'
-              }`}
-            >
-              <Grip className="w-4.5 h-4.5" />
-            </button>
-
-            <button
-              type="button"
-              onClick={() => updateLook({ bracket: !look.bracket })}
-              disabled={look.raw}
-              aria-label="Film bracketing"
-              title={look.raw ? 'Film bracketing is unavailable with ProRAW' : 'Film bracketing'}
-              className={`${thumbRowButton} relative ${
-                look.bracket && !look.raw
-                  ? 'bg-[#FF453A]/20 border-[#FF453A]/60 text-[#FF453A]'
-                  : 'bg-white/10 border-white/10 text-white/85'
-              } ${look.raw ? 'opacity-40' : ''}`}
-            >
-              <Layers className="w-4.5 h-4.5" />
-              {look.bracket && !look.raw && (
-                <span className="absolute -top-1 -right-1 w-4 h-4 rounded-full bg-[#FF453A] text-white text-[8px] font-bold flex items-center justify-center">
-                  3
-                </span>
-              )}
-            </button>
-          </div>
-
-          {/* Shutter row */}
-          <footer className="px-8 py-4 flex items-center justify-around z-30 shrink-0 w-full">
-            <button
-              type="button"
-              onClick={() => router.push('/photos')}
-              className="w-12 h-12 rounded-xl overflow-hidden border-2 border-white/50 active:scale-90 transition-transform  bg-white/10 flex items-center justify-center shrink-0 cursor-pointer"
-              title="Open Photos"
-              aria-label="Open Photos"
-            >
-              {latestPhoto?.thumb ? (
-                <img src={latestPhoto.thumb} alt="Latest photo" className="w-full h-full object-cover" />
-              ) : (
-                <ImageIcon className="w-5 h-5 text-white/80" />
-              )}
-            </button>
-
-            <button
-              type="button"
-              onClick={handleShutterPress}
-              disabled={isDeveloping || countdown !== null}
-              className="w-[72px] h-[72px] rounded-full border-[3.5px] border-white p-1 flex items-center justify-center active:scale-90 transition-transform  focus:outline-none shrink-0 relative disabled:opacity-60 cursor-pointer"
-              aria-label="Take photograph"
-            >
-              <div className="w-full h-full rounded-full bg-white active:bg-gray-200 transition-colors " />
-            </button>
-
-            <button
-              type="button"
-              onClick={toggleCameraFacing}
-              aria-label="Flip camera"
-              className="w-12 h-12 rounded-full bg-white/15 hover:bg-white/25 border border-white/15 text-white flex items-center justify-center active:scale-90 transition-all  shrink-0 cursor-pointer"
-            >
-              <SwitchCamera className="w-5 h-5" />
-            </button>
-          </footer>
-            </>
+                <button
+                  type="button"
+                  onClick={toggleCameraFacing}
+                  aria-label="Flip camera"
+                  className="w-12 h-12 rounded-full bg-[#1A1A1E] text-white flex items-center justify-center active:scale-90 transition-all shrink-0 cursor-pointer"
+                >
+                  <SwitchCamera className="w-[18px] h-[18px]" />
+                </button>
+              </footer>
+            </section>
           )}
         </>
       ) : (
@@ -3264,7 +3216,7 @@ export default function PhotographyScreen() {
         // ============================================================
         <>
           <header
-            className="w-full px-3 pb-2 z-30 flex items-center gap-1.5 text-white bg-black shrink-0"
+            className="w-full px-3 pb-2 z-30 flex items-center gap-2 text-white bg-black shrink-0"
             style={{ paddingTop: 'max(env(safe-area-inset-top, 48px), 48px)' }}
           >
             <button
@@ -3274,11 +3226,11 @@ export default function PhotographyScreen() {
               title="Retake photograph"
               aria-label="Retake photograph"
             >
-              <RotateCcw className="w-4 h-4" />
+              <RotateCcw className="w-[18px] h-[18px]" />
             </button>
 
             <div className="flex items-baseline gap-1.5 min-w-0">
-              <h1 className="text-base font-bold tracking-tight whitespace-nowrap">
+              <h1 className="text-[15px] font-bold tracking-tight whitespace-nowrap">
                 {capturedImageSrc ? 'Review' : 'Camera'}
               </h1>
               {capturedImageSrc && captureStats && (
@@ -3299,7 +3251,7 @@ export default function PhotographyScreen() {
                 type="button"
                 onClick={() => setStudioOpen(true)}
                 disabled={isAnalyzing}
-                className="h-9 px-2.5 rounded-full bg-[#17171A] hover:bg-[#222226] text-white text-[11.5px] font-bold flex items-center justify-center gap-1.5 active:scale-90 transition-all cursor-pointer shrink-0 disabled:opacity-40"
+                className="h-[34px] px-3 rounded-full bg-[#17171A] hover:bg-[#222226] text-white text-[11.5px] font-bold flex items-center justify-center gap-1.5 active:scale-95 transition-all cursor-pointer shrink-0 disabled:opacity-40"
                 title="Open AI Relighting Studio"
                 aria-label="Open AI Relighting Studio"
               >
@@ -3312,13 +3264,13 @@ export default function PhotographyScreen() {
                 type="button"
                 onClick={() => void handleExport()}
                 disabled={isExporting}
-                className="h-9 px-2.5 rounded-full bg-[#1C1C1F] hover:bg-[#252529] text-white text-xs font-bold flex items-center justify-center gap-1.5 active:scale-90 transition-all cursor-pointer shrink-0 disabled:opacity-50"
+                className="h-[34px] px-3 rounded-full bg-[#17171A] hover:bg-[#222226] text-white text-[11.5px] font-bold flex items-center justify-center gap-1.5 active:scale-95 transition-all cursor-pointer shrink-0 disabled:opacity-50"
                 title="Export composed photograph"
               >
                 {isExporting ? (
-                  <RefreshCw className="w-4 h-4 animate-spin text-[#FF453A]" />
+                  <RefreshCw className="w-3.5 h-3.5 animate-spin text-[#FF453A]" />
                 ) : (
-                  <Download className="w-4 h-4 text-[#FF453A]" />
+                  <Download className="w-3.5 h-3.5 text-[#FF453A]" />
                 )}
                 <span>Save</span>
               </button>
@@ -3343,7 +3295,7 @@ export default function PhotographyScreen() {
             <div className="relative flex-1 min-h-0 w-full flex items-center justify-center overflow-hidden px-3.5 pt-2">
               {!isLiveCamera && cameraMode === 'RECOMPOSE' && capturedImageSrc && (
                 <div
-                  className="relative max-h-full max-w-full flex items-center justify-center rounded-[22px] overflow-hidden bg-[#0C0C0E] touch-none"
+                  className="relative max-h-full max-w-full flex items-center justify-center rounded-[26px] overflow-hidden bg-[#0C0C0E] touch-none"
                   {...compareGestureProps}
                 >
                   <img
@@ -3367,7 +3319,7 @@ export default function PhotographyScreen() {
 
               {!isLiveCamera && cameraMode === 'PHOTO' && capturedImageSrc && (
                 <div
-                  className="relative max-h-full max-w-full flex items-center justify-center rounded-[22px] overflow-hidden bg-[#0C0C0E] touch-none"
+                  className="relative max-h-full max-w-full flex items-center justify-center rounded-[26px] overflow-hidden bg-[#0C0C0E] touch-none"
                   {...compareGestureProps}
                 >
                   <img
@@ -3381,19 +3333,19 @@ export default function PhotographyScreen() {
               )}
 
               {!isLiveCamera && cameraMode === '3D_CAMERA' && (
-                <div className="relative max-h-full max-w-full flex items-center justify-center rounded-[22px] overflow-hidden bg-[#0C0C0E]">
+                <div className="relative max-h-full max-w-full flex items-center justify-center rounded-[26px] overflow-hidden bg-[#0C0C0E]">
                   <canvas
                     ref={cameraCanvasRef}
-                    className="max-h-[min(72vh,calc(100dvh-420px))] max-w-full object-contain block mx-auto rounded-[22px]"
+                    className="max-h-[min(72vh,calc(100dvh-420px))] max-w-full object-contain block mx-auto rounded-[26px]"
                   />
                 </div>
               )}
 
               {!isLiveCamera && cameraMode === 'DEPTH' && (
-                <div className="relative max-h-full max-w-full flex items-center justify-center rounded-[22px] overflow-hidden bg-[#0C0C0E]">
+                <div className="relative max-h-full max-w-full flex items-center justify-center rounded-[26px] overflow-hidden bg-[#0C0C0E]">
                   <canvas
                     ref={depthView === 'map' ? depthCanvasRef : depthBlurCanvasRef}
-                    className="max-h-[min(72vh,calc(100dvh-420px))] max-w-full object-contain block mx-auto rounded-[22px]"
+                    className="max-h-[min(72vh,calc(100dvh-420px))] max-w-full object-contain block mx-auto rounded-[26px]"
                   />
                 </div>
               )}
@@ -3429,40 +3381,16 @@ export default function PhotographyScreen() {
                   </div>
                 </div>
               )}
+              {showReviewCompareHint && (
+                <span className="absolute bottom-3 left-1/2 -translate-x-1/2 z-30 text-[9.5px] font-semibold text-white/75 bg-[#0A0A0C]/50 backdrop-blur-md px-2.5 py-[5px] rounded-full whitespace-nowrap pointer-events-none">
+                  Hold to compare
+                </span>
+              )}
             </div>
-
-            {(showReviewDragHint || showReviewCompareHint) && (
-              <div className="w-full px-3.5 pb-2.5 min-h-[26px] flex items-center justify-between gap-2 shrink-0">
-                {showReviewDragHint ? (
-                  <span className="inline-flex items-center gap-1.5 text-[10.5px] font-medium text-[#6E6E73] tracking-tight">
-                    <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="opacity-80" aria-hidden="true">
-                      <path d="M5 9l-3 3 3 3" />
-                      <path d="M9 5l3-3 3 3" />
-                      <path d="M15 19l-3 3-3-3" />
-                      <path d="M19 9l3 3-3 3" />
-                      <path d="M2 12h20" />
-                      <path d="M12 2v20" />
-                    </svg>
-                    Drag to move · corners resize
-                  </span>
-                ) : (
-                  <span />
-                )}
-                {showReviewCompareHint ? (
-                  <span className="inline-flex items-center gap-1.5 text-[10.5px] font-medium text-[#6E6E73] tracking-tight">
-                    <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="opacity-80" aria-hidden="true">
-                      <path d="M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6S2 12 2 12Z" />
-                      <circle cx="12" cy="12" r="2.6" />
-                    </svg>
-                    Hold to compare
-                  </span>
-                ) : null}
-              </div>
-            )}
           </div>
 
           {/* Bottom control panel */}
-          <section className="z-30 shrink-0 bg-[#101013] rounded-t-[26px] px-3.5 pt-3 pb-[max(env(safe-area-inset-bottom),18px)] flex flex-col gap-2.5">
+          <section className="z-30 shrink-0 bg-[#0F0F12] rounded-t-[28px] px-3.5 pt-3 pb-[max(env(safe-area-inset-bottom),22px)] flex flex-col gap-2.5">
             {/* Film bracket variants */}
             {!isLiveCamera && bracketVariants.length > 0 && look.bracket && !look.raw && (
               <div className="flex items-center gap-2 overflow-x-auto scrollbar-hide py-0.5">
@@ -3493,8 +3421,8 @@ export default function PhotographyScreen() {
                         setActiveVariantIdx(idx);
                         setCapturedImageSrc(variant.url);
                       }}
-                      className={`h-11 w-11 rounded-xl overflow-hidden border-2 shrink-0 active:scale-95 transition-all cursor-pointer ${
-                        isSel ? 'border-[#FF453A]' : 'border-transparent opacity-60'
+                      className={`h-[42px] w-[42px] rounded-xl overflow-hidden shrink-0 active:scale-95 transition-all cursor-pointer ${
+                        isSel ? 'outline outline-2 outline-[#FF453A] outline-offset-1' : 'opacity-55'
                       }`}
                       title={variant.simName}
                       aria-label={`Film variant ${variant.simName}`}
@@ -3519,7 +3447,7 @@ export default function PhotographyScreen() {
               {[
                 { id: 'PHOTO', label: 'Photo' },
                 { id: 'RECOMPOSE', label: 'Recompose' },
-                { id: '3D_CAMERA', label: '3D Camera' },
+                { id: '3D_CAMERA', label: '3D' },
                 { id: 'DEPTH', label: 'Depth' },
               ].map((m) => {
                 const active = cameraMode === m.id;
@@ -3592,6 +3520,9 @@ export default function PhotographyScreen() {
                   );
                 })}
               </div>
+            )}
+            {showReviewDragHint && (
+              <p className="text-[10px] text-[#636368] text-center">Drag to move · corners resize</p>
             )}
 
             {/* 3D virtual camera deck */}
@@ -3803,10 +3734,20 @@ export default function PhotographyScreen() {
         <div className="absolute inset-0 bg-white z-50 pointer-events-none animate-out fade-out duration-150" />
       )}
 
-      {/* Q Menu */}
-      <QMenuSheet
-        isOpen={qOpen && showLive && !cameraPermissionDenied}
-        onClose={() => setQOpen(false)}
+      {/* Film simulation picker */}
+      <FilmPickerSheet
+        isOpen={filmSheetOpen && showLive && !cameraPermissionDenied}
+        onClose={() => setFilmSheetOpen(false)}
+        value={look.sim}
+        onChange={(id) => updateLook({ sim: id })}
+      />
+
+      {/* Unified Controls sheet: Look · Pro · Camera OS */}
+      <ControlsSheet
+        isOpen={controlsOpen && showLive && !cameraPermissionDenied}
+        onClose={() => setControlsOpen(false)}
+        tab={controlsTab}
+        onTabChange={setControlsTab}
         look={look}
         onUpdate={updateLook}
         recipes={recipes}
@@ -3815,12 +3756,6 @@ export default function PhotographyScreen() {
         onApplyRecipe={applyRecipeById}
         onSaveRecipe={saveRecipe}
         onToggleLevel={() => void toggleLevel()}
-      />
-
-      {/* Pro Controls (hardware) */}
-      <ProPanel
-        isOpen={proOpen && showLive && !cameraPermissionDenied}
-        onClose={() => setProOpen(false)}
         lenses={lenses}
         activeDeviceId={activeDeviceId}
         onSelectLens={handleSelectLens}
@@ -3835,18 +3770,19 @@ export default function PhotographyScreen() {
         grid={look.grid}
         onGridChange={(grid) => updateLook({ grid })}
         streamInfo={streamInfo}
-      />
-
-      {/* CAMERA OS */}
-      <CameraOsSheet
-        isOpen={osOpen && showLive && !cameraPermissionDenied}
-        onClose={() => setOsOpen(false)}
-        look={look}
-        onUpdate={updateLook}
         scene={sceneInsight}
         coach={coachInfo}
         motion={motionInfo}
         onApplyAssistant={handleApplyAssistant}
+        proHud={proHud}
+        onToggleProHud={() => setProHud((p) => !p)}
+        showHistogram={showHistogram}
+        onToggleHistogram={() => setShowHistogram((p) => !p)}
+        showEvRuler={showEvRuler}
+        onToggleEvRuler={() => setShowEvRuler((p) => !p)}
+        torchOn={flashOn || screenFillLight}
+        onToggleTorch={() => void handleToggleFlash()}
+        focalMm={focalMm}
       />
 
       {/* AI Relighting review studio */}

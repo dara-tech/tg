@@ -1761,3 +1761,21 @@ textarea,
   transform-origin: bottom;
   animation: tg-eq 0.9s ease-in-out infinite;
 }
+
+/* Attachment sheet: emerald-night map tint & current-location pin pulse */
+.map-emerald-night {
+  filter: sepia(1) hue-rotate(112deg) saturate(2) brightness(0.78) contrast(1.25);
+}
+@keyframes attachPinPulse {
+  0%, 100% { transform: scale(0.72); opacity: 0.55; }
+  50% { transform: scale(1.08); opacity: 1; }
+}
+.pin-halo {
+  animation: attachPinPulse 2.8s ease-in-out infinite;
+}
+.attach-accent {
+  color: var(--tg-blue);
+}
+[data-theme='emerald'] .attach-accent {
+  color: #6EE7B7;
+}

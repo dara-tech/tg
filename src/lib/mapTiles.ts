@@ -1,4 +1,4 @@
-export type CartoBasemapStyle = 'voyager' | 'dark_all' | 'light_all';
+export type CartoBasemapStyle = 'voyager' | 'dark_all' | 'light_all' | 'dark_gray';
 
 export function latLngToTile(lat: number, lon: number, zoom: number) {
   const n = Math.pow(2, zoom);
@@ -25,6 +25,9 @@ export function getCartoTileUrl(
   // ArcGIS World Street Map / Light Gray Base serves crisp street tiles with CORS enabled.
   if (style === 'light_all') {
     return `https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Light_Gray_Base/MapServer/tile/${zoom}/${y}/${x}`;
+  }
+  if (style === 'dark_gray') {
+    return `https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Base/MapServer/tile/${zoom}/${y}/${x}`;
   }
   return `https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/${zoom}/${y}/${x}`;
 }

@@ -2,28 +2,29 @@
 import { useEffect, useRef, useState } from 'react';
 import {
   BarChart2,
+  ChevronRight,
   Coffee,
   FileText,
   Image as ImageIcon,
   Layers,
+  LocateFixed,
   MapPin,
   Music,
   Navigation,
   Plus,
   Search,
-  Sparkles,
+  Send,
+  ShieldCheck,
   Star,
   Trash2,
-  Upload,
   User,
   Utensils,
   X,
 } from 'lucide-react';
 import { Avatar } from './Avatar';
-import { Button } from './Button';
 import { toast } from './Toast';
 import { fetchRealContacts, isMTProtoConfigured, type RealContactItem } from '@/services/telegram.real';
-import { getCartoTileUrl, latLngToTile, type CartoBasemapStyle } from '@/lib/mapTiles';
+import { getCartoTileUrl, latLngToTile } from '@/lib/mapTiles';
 import clsx from 'clsx';
 
 interface AttachmentSheetProps {
@@ -39,12 +40,91 @@ interface AttachmentSheetProps {
 type AttachTab = 'gallery' | 'file' | 'location' | 'poll' | 'contact';
 
 const NEARBY_PLACES = [
-  { name: 'Doors Music & Tapas', addr: "No 18' Street 47 & 84", lat: 11.5731, long: 104.9212, color: 'bg-orange-500', icon: Music },
-  { name: 'Metro Hassakan (Metro Cafe)', addr: '#271, St. 148 and Sisowath Quay', lat: 11.5698, long: 104.9308, color: 'bg-amber-500', icon: Sparkles },
-  { name: 'Backyard Cafe', addr: '11B Street 246', lat: 11.5582, long: 104.9265, color: 'bg-orange-600', icon: Coffee },
-  { name: 'Kravanh Restaurant', addr: '#112, Sothearos Blvd', lat: 11.5564, long: 104.9315, color: 'bg-red-500', icon: Utensils },
-  { name: 'Independence Monument', addr: 'Norodom Blvd, Phnom Penh', lat: 11.5564, long: 104.9282, color: 'bg-rose-500', icon: Star },
+  {
+    name: 'Doors Music & Tapas',
+    addr: "No 18' Street 47 & 84",
+    lat: 11.5731,
+    long: 104.9212,
+    gradient: 'linear-gradient(150deg,#F97316,#EA580C)',
+    icon: Music,
+  },
+  {
+    name: 'Metro Hassakan (Metro Cafe)',
+    addr: '#271, St. 148 and Sisowath Quay',
+    lat: 11.5698,
+    long: 104.9308,
+    gradient: 'linear-gradient(150deg,#FBBF24,#D97706)',
+    icon: Coffee,
+  },
+  {
+    name: 'Backyard Cafe',
+    addr: '11B Street 246',
+    lat: 11.5582,
+    long: 104.9265,
+    gradient: 'linear-gradient(150deg,#FB923C,#F97316)',
+    icon: Coffee,
+  },
+  {
+    name: 'Kravanh Restaurant',
+    addr: '#112, Sothearos Blvd',
+    lat: 11.5564,
+    long: 104.9315,
+    gradient: 'linear-gradient(150deg,#F87171,#DC2626)',
+    icon: Utensils,
+  },
+  {
+    name: 'Independence Monument',
+    addr: 'Norodom Blvd, Phnom Penh',
+    lat: 11.5564,
+    long: 104.9282,
+    gradient: 'linear-gradient(150deg,#FB7185,#E11D48)',
+    icon: Star,
+  },
 ];
+
+const GALLERY_STEPS = [
+  {
+    title: 'You open the system picker',
+    body: "Your device's own picker opens on top — the app can't see inside it.",
+  },
+  {
+    title: 'You select items',
+    body: 'Only the photos and videos you tap are handed to the app.',
+  },
+  {
+    title: "They're sent to this chat",
+    body: 'Nothing else is read, kept, or uploaded.',
+  },
+];
+
+const FILE_STEPS = [
+  {
+    title: 'Tap Browse Files',
+    body: "Your device's file picker opens on top of the app.",
+  },
+  {
+    title: 'Pick what to share',
+    body: 'Only the files you select are handed to the chat — nothing else on your device is read.',
+  },
+];
+
+function InfoSteps({ steps }: { steps: Array<{ title: string; body: string }> }) {
+  return (
+    <div className="mt-3 rounded-[22px] bg-tg-bg/55 px-3.5 py-1">
+      {steps.map((s, i) => (
+        <div key={s.title} className={clsx('flex items-start gap-3 py-[11px]', i > 0 && 'border-t border-tg-border/50')}>
+          <span className="attach-accent mt-px grid h-6 w-6 shrink-0 place-items-center rounded-full bg-tg-blue/[0.18] text-[11.5px] font-bold tabular-nums">
+            {i + 1}
+          </span>
+          <div className="min-w-0">
+            <p className="text-[13.5px] font-semibold leading-[1.35] tracking-[-0.005em] text-tg-text">{s.title}</p>
+            <p className="mt-0.5 text-xs leading-[1.5] text-tg-text-secondary">{s.body}</p>
+          </div>
+        </div>
+      ))}
+    </div>
+  );
+}
 
 export function AttachmentSheet({
   open,
@@ -57,6 +137,7 @@ export function AttachmentSheet({
 }: AttachmentSheetProps) {
   const galleryRef = useRef<HTMLInputElement>(null);
   const fileRef = useRef<HTMLInputElement>(null);
+  const recenterTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const [activeTab, setActiveTab] = useState<AttachTab>('location');
   const [searchOpen, setSearchOpen] = useState(false);
@@ -66,7 +147,8 @@ export function AttachmentSheet({
     long: 104.9282,
     accuracy: 5,
   });
-  const [mapStyle, setMapStyle] = useState<CartoBasemapStyle>('voyager');
+  const [mapStyle, setMapStyle] = useState<'night' | 'day'>('night');
+  const [recentering, setRecentering] = useState(false);
 
   const [question, setQuestion] = useState('');
   const [pollOptions, setPollOptions] = useState<string[]>(['', '']);
@@ -99,6 +181,13 @@ export function AttachmentSheet({
     }
   }, [open, activeTab, contacts.length]);
 
+  useEffect(
+    () => () => {
+      if (recenterTimer.current) clearTimeout(recenterTimer.current);
+    },
+    []
+  );
+
   const resetAndClose = () => {
     setSearchOpen(false);
     setPlaceQuery('');
@@ -127,6 +216,9 @@ export function AttachmentSheet({
   };
 
   const handleRecenter = () => {
+    if (recenterTimer.current) clearTimeout(recenterTimer.current);
+    setRecentering(true);
+    recenterTimer.current = setTimeout(() => setRecentering(false), 650);
     if (!navigator.geolocation) {
       toast('Geolocation not supported', 'error');
       return;
@@ -144,6 +236,12 @@ export function AttachmentSheet({
     );
   };
 
+  const handleToggleMapStyle = () => {
+    const next = mapStyle === 'night' ? 'day' : 'night';
+    setMapStyle(next);
+    toast(next === 'day' ? 'Day map' : 'Night map', 'info');
+  };
+
   const handleCreatePoll = () => {
     const opts = pollOptions.map((o) => o.trim()).filter(Boolean);
     if (!question.trim() || opts.length < 2) {
@@ -159,7 +257,7 @@ export function AttachmentSheet({
   const zoom = 15;
   const centerTile = latLngToTile(coords.lat, coords.long, zoom);
   const tileUrl = (dx: number, dy: number) =>
-    getCartoTileUrl(centerTile.x + dx, centerTile.y + dy, zoom, mapStyle);
+    getCartoTileUrl(centerTile.x + dx, centerTile.y + dy, zoom, mapStyle === 'night' ? 'dark_gray' : 'voyager');
 
   const filteredPlaces = NEARBY_PLACES.filter(
     (p) =>
@@ -176,26 +274,29 @@ export function AttachmentSheet({
   );
 
   const TABS: Array<{ id: AttachTab; label: string; icon: React.ReactNode }> = [
-    { id: 'gallery',  label: 'Gallery',  icon: <ImageIcon className="w-[18px] h-[18px]" /> },
-    { id: 'file',     label: 'File',     icon: <FileText  className="w-[18px] h-[18px]" /> },
-    { id: 'location', label: 'Location', icon: <MapPin    className="w-[18px] h-[18px]" /> },
-    ...(canSendPoll ? [{ id: 'poll' as const, label: 'Poll', icon: <BarChart2 className="w-[18px] h-[18px]" /> }] : []),
-    { id: 'contact',  label: 'Contact',  icon: <User      className="w-[18px] h-[18px]" /> },
+    { id: 'gallery',  label: 'Gallery',  icon: <ImageIcon className="w-[19px] h-[19px]" /> },
+    { id: 'file',     label: 'File',     icon: <FileText  className="w-[19px] h-[19px]" /> },
+    { id: 'location', label: 'Location', icon: <MapPin    className="w-[19px] h-[19px]" /> },
+    ...(canSendPoll ? [{ id: 'poll' as const, label: 'Poll', icon: <BarChart2 className="w-[19px] h-[19px]" /> }] : []),
+    { id: 'contact',  label: 'Contact',  icon: <User      className="w-[19px] h-[19px]" /> },
   ];
 
   const renderHeader = (label: string) => (
-    <div className="flex items-center justify-between px-4 py-3 bg-tg-bg-secondary/95 border-b border-tg-border/35 shrink-0">
-      <button
-        type="button"
-        onClick={resetAndClose}
-        className="w-9 h-9 rounded-full bg-tg-surface border border-tg-border/35 flex items-center justify-center text-tg-text active:scale-95 transition-transform"
-        aria-label="Close"
-      >
-        <X className="w-4 h-4" />
-      </button>
-      <span className="text-tg-text text-[15px] font-semibold tracking-tight">{label}</span>
-      <div className="w-9" />
-    </div>
+    <>
+      <div className="mx-auto mt-[9px] h-1 w-9 shrink-0 rounded-full bg-tg-text-secondary/30" />
+      <div className="flex shrink-0 items-center justify-between px-4 pb-1.5 pt-2">
+        <button
+          type="button"
+          onClick={resetAndClose}
+          className="flex h-9 w-9 items-center justify-center rounded-full bg-tg-surface text-tg-text transition-transform active:scale-95"
+          aria-label="Close"
+        >
+          <X className="w-4 h-4" />
+        </button>
+        <span className="text-[15px] font-semibold tracking-[-0.01em] text-tg-text">{label}</span>
+        <div className="w-9" />
+      </div>
+    </>
   );
 
   return (
@@ -207,53 +308,69 @@ export function AttachmentSheet({
         aria-hidden="true"
       />
 
-      {/* Bottom Sheet matching Telegram iOS Attachment Sheet */}
-      <div className="relative w-full max-w-md bg-tg-bg border-t border-tg-border/35 rounded-t-[28px]  z-10 overflow-hidden flex flex-col h-[84dvh] max-h-[760px] animate-slide-up">
+      {/* Bottom Sheet */}
+      <div className="relative z-10 flex h-[84dvh] max-h-[760px] w-full max-w-md flex-col overflow-hidden rounded-t-[28px] bg-tg-bg-secondary animate-slide-up">
         {/* TAB: LOCATION */}
         {activeTab === 'location' && (
-          <div className="flex-1 min-h-0 flex flex-col bg-tg-bg-secondary">
+          <div className="flex flex-1 min-h-0 flex-col bg-tg-bg-secondary">
             {/* Edge-to-Edge Map Header */}
-            <div className="relative h-[44%] min-h-[210px] w-full overflow-hidden bg-tg-surface shrink-0">
+            <div
+              className={clsx(
+                'relative h-[41%] min-h-[210px] w-full shrink-0 overflow-hidden transition-colors duration-300',
+                mapStyle === 'night' ? 'bg-[#0A1A13]' : 'bg-[#F3ECDE]'
+              )}
+            >
               {/* 3x3 Seamless 256x256 Map Tiles centered on exact lat/long */}
               <div
                 className={clsx(
-                  'absolute left-1/2 top-1/2 w-[768px] h-[768px] grid grid-cols-3 grid-rows-3 pointer-events-none select-none transition-all',
-                  mapStyle === 'dark_all' && 'invert hue-rotate-180 brightness-95 contrast-90'
+                  'absolute inset-0 transition-transform duration-500 ease-out',
+                  recentering && 'scale-[1.05]'
                 )}
-                style={{
-                  transform: `translate(${-256 - centerTile.fracX * 256}px, ${-256 - centerTile.fracY * 256}px)`,
-                }}
               >
-                {[-1, 0, 1].map((dy) =>
-                  [-1, 0, 1].map((dx) => (
-                    <img
-                      key={`${dx}_${dy}`}
-                      src={tileUrl(dx, dy)}
-                      alt=""
-                      referrerPolicy="no-referrer"
-                      className="w-[256px] h-[256px] block"
-                    />
-                  ))
-                )}
+                <div
+                  className={clsx(
+                    'pointer-events-none absolute left-1/2 top-1/2 grid h-[768px] w-[768px] grid-cols-3 grid-rows-3 select-none transition-[filter] duration-300',
+                    mapStyle === 'night' && 'map-emerald-night'
+                  )}
+                  style={{
+                    transform: `translate(${-256 - centerTile.fracX * 256}px, ${-256 - centerTile.fracY * 256}px)`,
+                    willChange: 'transform',
+                  }}
+                >
+                  {[-1, 0, 1].map((dy) =>
+                    [-1, 0, 1].map((dx) => (
+                      <img
+                        key={`${mapStyle}_${dx}_${dy}`}
+                        src={tileUrl(dx, dy)}
+                        alt=""
+                        referrerPolicy="no-referrer"
+                        className="block h-[256px] w-[256px]"
+                      />
+                    ))
+                  )}
+                </div>
               </div>
 
+              {/* Fade map into the sheet body */}
+              <div className="pointer-events-none absolute inset-x-0 bottom-0 z-[2] h-16 bg-gradient-to-t from-tg-bg-secondary via-tg-bg-secondary/60 to-transparent" />
+
               {/* Floating Top Bar: X | Location pill | Search */}
-              <div className="absolute top-3.5 inset-x-3.5 flex items-center justify-between z-10">
+              <div className="absolute inset-x-3.5 top-3.5 z-10 flex items-center justify-between">
                 <button
                   onClick={resetAndClose}
-                  className="w-9 h-9 rounded-full bg-tg-bg-secondary/95 backdrop-blur-md  border border-tg-border/30 flex items-center justify-center text-tg-text active:scale-95 transition-transform"
+                  className="flex h-9 w-9 items-center justify-center rounded-full bg-[rgba(8,22,16,0.76)] text-white backdrop-blur-xl transition-transform active:scale-95"
                   aria-label="Close"
                 >
                   <X className="w-4 h-4" />
                 </button>
-                <span className="px-4 py-1.5 rounded-full bg-tg-bg-secondary/95 backdrop-blur-md  border border-tg-border/30 text-tg-text text-sm font-semibold">
+                <span className="inline-flex h-[34px] items-center rounded-full bg-[rgba(8,22,16,0.76)] px-[17px] text-[13.5px] font-semibold tracking-[-0.005em] text-white backdrop-blur-xl">
                   Location
                 </span>
                 <button
                   onClick={() => setSearchOpen((v) => !v)}
                   className={clsx(
-                    'w-9 h-9 rounded-full backdrop-blur-md  border border-tg-border/30 flex items-center justify-center active:scale-95 transition-transform',
-                    searchOpen ? 'bg-tg-blue text-white' : 'bg-tg-bg-secondary/95 text-tg-text'
+                    'flex h-9 w-9 items-center justify-center rounded-full backdrop-blur-xl transition-all active:scale-95',
+                    searchOpen ? 'chat-go-gradient text-white' : 'bg-[rgba(8,22,16,0.76)] text-white'
                   )}
                   aria-label="Search places"
                 >
@@ -261,34 +378,38 @@ export function AttachmentSheet({
                 </button>
               </div>
 
-              {/* Center Location Pin with cone */}
-              <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
-                <div className="relative flex flex-col items-center">
-                  <div className="w-11 h-11 rounded-full bg-tg-blue border-[3px] border-white  flex items-center justify-center text-white z-10">
+              {/* Center Location Pin with halo + cone */}
+              <div
+                className="pointer-events-none absolute left-1/2 top-[47%] z-[4] flex -translate-x-1/2 -translate-y-1/2 flex-col items-center"
+                aria-hidden="true"
+              >
+                <div className="relative grid place-items-center">
+                  <div className="pin-halo absolute h-[88px] w-[88px] rounded-full bg-[radial-gradient(circle,rgba(38,197,148,0.36)_0%,rgba(38,197,148,0)_68%)]" />
+                  <div className="relative z-[2] grid h-[42px] w-[42px] place-items-center rounded-full bg-gradient-to-br from-[#2BD3A0] to-[#0A7A56] text-white">
                     <MapPin className="w-5 h-5" />
                   </div>
-                  <div className="w-3 h-3 rounded-full bg-tg-blue border-2 border-white -mt-1.5  z-10" />
-                  <div
-                    className="w-12 h-7 -mt-2 opacity-35"
-                    style={{
-                      background: 'radial-gradient(ellipse at top, var(--tg-blue, #7C3AED), transparent 75%)',
-                    }}
-                  />
                 </div>
+                <div className="relative z-[2] -mt-[3px] h-[9px] w-[9px] rounded-full bg-[#2BD3A0] ring-[3px] ring-[#07120E]/45" />
+                <div className="-mt-1.5 h-[26px] w-[46px] bg-[radial-gradient(ellipse_at_top,rgba(52,211,153,0.55),rgba(52,211,153,0)_70%)]" />
               </div>
 
               {/* Bottom-right floating map controls */}
-              <div className="absolute bottom-3 right-3 flex flex-col gap-2 z-10">
+              <div className="absolute bottom-[26px] right-3 z-10 flex flex-col gap-2">
                 <button
-                  onClick={() => setMapStyle((s) => (s === 'voyager' ? 'dark_all' : 'voyager'))}
-                  className="w-9 h-9 rounded-full bg-tg-bg-secondary/95 backdrop-blur-md  border border-tg-border/30 flex items-center justify-center text-tg-blue active:scale-95 transition-transform"
+                  onClick={handleToggleMapStyle}
+                  className={clsx(
+                    'flex h-9 w-9 items-center justify-center rounded-full backdrop-blur-xl transition-all active:scale-95',
+                    mapStyle === 'day'
+                      ? 'border border-emerald-400/45 bg-[rgba(8,22,16,0.92)] text-[#A7F3D0]'
+                      : 'bg-[rgba(8,22,16,0.76)] text-[#34D399]'
+                  )}
                   aria-label="Switch map style"
                 >
                   <Layers className="w-4 h-4" />
                 </button>
                 <button
                   onClick={handleRecenter}
-                  className="w-9 h-9 rounded-full bg-tg-bg-secondary/95 backdrop-blur-md  border border-tg-border/30 flex items-center justify-center text-tg-blue active:scale-95 transition-transform"
+                  className="flex h-9 w-9 items-center justify-center rounded-full bg-[rgba(8,22,16,0.76)] text-[#34D399] backdrop-blur-xl transition-transform active:scale-95"
                   aria-label="Recenter GPS"
                 >
                   <Navigation className="w-4 h-4 fill-current" />
@@ -297,16 +418,17 @@ export function AttachmentSheet({
             </div>
 
             {/* Places Body */}
-            <div className="flex-1 min-h-0 overflow-y-auto scrollbar-hide px-4 pt-3 pb-3 space-y-3">
+            <div className="relative z-[5] -mt-5 flex-1 min-h-0 overflow-y-auto scrollbar-hide rounded-t-[24px] bg-tg-bg-secondary px-4 pb-2.5 pt-3">
               {searchOpen && (
-                <div className="relative">
-                  <Search className="w-3.5 h-3.5 text-tg-text-hint absolute left-3.5 top-1/2 -translate-y-1/2" />
+                <div className="mb-3 flex h-10 items-center gap-2 rounded-full bg-tg-bg/70 px-3.5">
+                  <Search className="h-[15px] w-[15px] shrink-0 text-tg-text-hint" />
                   <input
                     autoFocus
                     value={placeQuery}
                     onChange={(e) => setPlaceQuery(e.target.value)}
-                    placeholder="Search places…"
-                    className="w-full bg-tg-surface border border-tg-border/35 rounded-full pl-9 pr-3 py-2 text-xs text-tg-text placeholder:text-tg-text-hint focus:outline-none"
+                    placeholder="Search places"
+                    aria-label="Search places"
+                    className="min-w-0 flex-1 bg-transparent text-[13.5px] text-tg-text placeholder:text-tg-text-hint focus:outline-none"
                   />
                 </div>
               )}
@@ -314,48 +436,59 @@ export function AttachmentSheet({
               {/* Send My Current Location */}
               <button
                 onClick={handleShareCurrentLocation}
-                className="w-full flex items-center gap-3.5 py-1.5 active:bg-tg-surface rounded-xl text-left transition-colors"
+                className="flex w-full items-center gap-[13px] rounded-[22px] border border-tg-blue/20 bg-gradient-to-b from-tg-blue/25 to-tg-blue/10 px-3.5 py-3 text-left transition-transform active:scale-[0.985]"
               >
-                <div className="w-10 h-10 rounded-full bg-tg-blue flex items-center justify-center text-white shrink-0 ">
-                  <MapPin className="w-5 h-5" />
-                </div>
-                <div className="min-w-0">
-                  <p className="text-tg-text text-[15px] font-semibold leading-snug">
+                <span className="chat-go-gradient grid h-11 w-11 shrink-0 place-items-center rounded-full text-white">
+                  <LocateFixed className="w-5 h-5" />
+                </span>
+                <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+                  <span className="text-[15px] font-semibold leading-tight tracking-[-0.01em] text-tg-text">
                     Send My Current Location
-                  </p>
-                  <p className="text-tg-text-hint text-xs">
+                  </span>
+                  <span className="attach-accent text-xs font-medium opacity-80">
                     Accurate to {coords.accuracy} metres
-                  </p>
-                </div>
+                  </span>
+                </span>
+                <span className="attach-accent grid h-7 w-7 shrink-0 place-items-center rounded-full bg-tg-blue/15">
+                  <ChevronRight className="h-3.5 w-3.5" />
+                </span>
               </button>
 
-              <div className="pt-1">
-                <p className="text-tg-text-hint text-[11px] font-semibold uppercase tracking-wider mb-2">
-                  Or choose a place
-                </p>
-                <div className="space-y-2.5">
-                  {filteredPlaces.map((p) => {
-                    const IconComp = p.icon;
-                    return (
-                      <button
-                        key={p.name}
-                        onClick={() => {
-                          onSendLocation?.(p.lat, p.long);
-                          resetAndClose();
-                        }}
-                        className="w-full flex items-center gap-3.5 py-1 active:bg-tg-surface rounded-xl text-left transition-colors"
+              <p className="mb-1.5 mt-3.5 px-1 text-[11px] font-bold uppercase tracking-[0.13em] text-tg-text-hint">
+                Or choose a place
+              </p>
+              <div>
+                {filteredPlaces.map((p) => {
+                  const IconComp = p.icon;
+                  return (
+                    <button
+                      key={p.name}
+                      onClick={() => {
+                        onSendLocation?.(p.lat, p.long);
+                        resetAndClose();
+                      }}
+                      className="flex w-full items-center gap-[13px] rounded-2xl p-1.5 text-left transition-colors active:bg-tg-surface/80"
+                    >
+                      <span
+                        className="grid h-10 w-10 shrink-0 place-items-center rounded-full text-white"
+                        style={{ background: p.gradient }}
                       >
-                        <div className={`w-10 h-10 rounded-full ${p.color} flex items-center justify-center text-white shrink-0 `}>
-                          <IconComp className="w-4 h-4" />
-                        </div>
-                        <div className="min-w-0 flex-1">
-                          <p className="text-tg-text text-[15px] font-medium truncate">{p.name}</p>
-                          <p className="text-tg-text-hint text-xs truncate">{p.addr}</p>
-                        </div>
-                      </button>
-                    );
-                  })}
-                </div>
+                        <IconComp className="h-[17px] w-[17px]" />
+                      </span>
+                      <span className="flex min-w-0 flex-1 flex-col gap-px">
+                        <span className="truncate text-[15px] font-semibold leading-[1.3] tracking-[-0.01em] text-tg-text">
+                          {p.name}
+                        </span>
+                        <span className="truncate text-xs leading-[1.35] text-tg-text-hint">{p.addr}</span>
+                      </span>
+                    </button>
+                  );
+                })}
+                {filteredPlaces.length === 0 && (
+                  <p className="py-6 pb-2.5 text-center text-[13px] text-tg-text-hint">
+                    No places match &ldquo;{placeQuery.trim()}&rdquo;
+                  </p>
+                )}
               </div>
             </div>
           </div>
@@ -363,149 +496,164 @@ export function AttachmentSheet({
 
         {/* TAB: GALLERY */}
         {activeTab === 'gallery' && (
-          <div className="flex-1 min-h-0 flex flex-col bg-tg-bg-tertiary">
+          <div className="flex flex-1 min-h-0 flex-col bg-tg-bg-secondary">
             {renderHeader('Gallery')}
-            <div className="flex-1 flex flex-col items-center justify-center p-6">
-              <div className="w-full max-w-[320px] bg-tg-bg-secondary border border-tg-border/35  rounded-3xl p-7 flex flex-col items-center text-center gap-4">
-                <div className="w-16 h-16 rounded-2xl bg-tg-blue/15 text-tg-blue flex items-center justify-center">
-                  <ImageIcon className="w-8 h-8" />
+            <div className="flex-1 min-h-0 overflow-y-auto scrollbar-hide px-4 pb-4 pt-3">
+              <div className="flex flex-col items-center rounded-[26px] bg-gradient-to-b from-tg-blue/20 to-tg-blue/5 px-[18px] pb-[18px] pt-[22px] text-center">
+                <div className="attach-accent grid h-[58px] w-[58px] place-items-center rounded-[19px] bg-gradient-to-br from-tg-blue/25 to-tg-blue/20">
+                  <ImageIcon className="h-[26px] w-[26px]" strokeWidth={1.8} />
                 </div>
-                <div>
-                  <p className="text-tg-text text-base font-semibold">Photos & Videos</p>
-                  <p className="text-tg-text-hint text-xs mt-1 leading-relaxed">
-                    Select photos or videos from your device to send in this chat
-                  </p>
-                </div>
-                <Button
+                <p className="mt-3.5 text-[17px] font-bold tracking-[-0.015em] text-tg-text">Photos &amp; Videos</p>
+                <p className="mt-1.5 max-w-[256px] text-[13px] leading-[1.5] text-tg-text-secondary">
+                  Choose what to share — the app never browses your photo library.
+                </p>
+                <button
+                  type="button"
                   onClick={() => galleryRef.current?.click()}
-                  className="!w-auto px-7 rounded-full whitespace-nowrap chat-go-gradient "
+                  className="chat-go-gradient mt-4 inline-flex h-[46px] items-center justify-center gap-2 rounded-full px-[22px] text-[14.5px] font-semibold tracking-[-0.005em] text-white transition-transform active:scale-[0.97]"
                 >
-                  <Upload className="w-4 h-4 shrink-0" />
+                  <ImageIcon className="h-[17px] w-[17px]" />
                   <span>Choose from Gallery</span>
-                </Button>
+                </button>
+                <p className="mt-[13px] flex items-center justify-center gap-1.5 text-[11.5px] leading-[1.4] text-tg-text-secondary">
+                  <ShieldCheck className="attach-accent h-[13px] w-[13px] shrink-0" />
+                  <span>System picker only · only selected items are shared</span>
+                </p>
               </div>
+              <InfoSteps steps={GALLERY_STEPS} />
             </div>
           </div>
         )}
 
         {/* TAB: FILE */}
         {activeTab === 'file' && (
-          <div className="flex-1 min-h-0 flex flex-col bg-tg-bg-tertiary">
+          <div className="flex flex-1 min-h-0 flex-col bg-tg-bg-secondary">
             {renderHeader('File')}
-            <div className="flex-1 flex flex-col items-center justify-center p-6">
-              <div className="w-full max-w-[320px] bg-tg-bg-secondary border border-tg-border/35  rounded-3xl p-7 flex flex-col items-center text-center gap-4">
-                <div className="w-16 h-16 rounded-2xl bg-tg-blue/15 text-tg-blue flex items-center justify-center">
-                  <FileText className="w-8 h-8" />
+            <div className="flex-1 min-h-0 overflow-y-auto scrollbar-hide px-4 pb-4 pt-3">
+              <div className="flex flex-col items-center rounded-[26px] bg-gradient-to-b from-tg-blue/20 to-tg-blue/5 px-[18px] pb-[18px] pt-[22px] text-center">
+                <div className="attach-accent grid h-[58px] w-[58px] place-items-center rounded-[19px] bg-gradient-to-br from-tg-blue/25 to-tg-blue/20">
+                  <FileText className="h-[26px] w-[26px]" strokeWidth={1.8} />
                 </div>
-                <div>
-                  <p className="text-tg-text text-base font-semibold">Send a Document</p>
-                  <p className="text-tg-text-hint text-xs mt-1 leading-relaxed">
-                    Share PDFs, audio files, archives, or any document
-                  </p>
-                </div>
-                <Button
+                <p className="mt-3.5 text-[17px] font-bold tracking-[-0.015em] text-tg-text">Send a Document</p>
+                <p className="mt-1.5 max-w-[256px] text-[13px] leading-[1.5] text-tg-text-secondary">
+                  Share PDFs, audio files, archives, or any document.
+                </p>
+                <button
+                  type="button"
                   onClick={() => fileRef.current?.click()}
-                  className="!w-auto px-7 rounded-full whitespace-nowrap chat-go-gradient "
+                  className="chat-go-gradient mt-4 inline-flex h-[46px] items-center justify-center gap-2 rounded-full px-[22px] text-[14.5px] font-semibold tracking-[-0.005em] text-white transition-transform active:scale-[0.97]"
                 >
-                  <Upload className="w-4 h-4 shrink-0" />
+                  <FileText className="h-[17px] w-[17px]" />
                   <span>Browse Files</span>
-                </Button>
+                </button>
+                <p className="mt-[13px] flex items-center justify-center gap-1.5 text-[11.5px] leading-[1.4] text-tg-text-secondary">
+                  <ShieldCheck className="attach-accent h-[13px] w-[13px] shrink-0" />
+                  <span>System file picker · only chosen files are shared</span>
+                </p>
               </div>
+              <InfoSteps steps={FILE_STEPS} />
             </div>
           </div>
         )}
 
         {/* TAB: POLL */}
         {activeTab === 'poll' && (
-          <div className="flex-1 min-h-0 flex flex-col bg-tg-bg-tertiary">
+          <div className="flex flex-1 min-h-0 flex-col bg-tg-bg-secondary">
             {renderHeader('Create Poll')}
-            <div className="flex-1 overflow-y-auto scrollbar-hide p-4 space-y-4">
-              <div>
-                <p className="text-tg-text-hint text-[11px] font-semibold uppercase tracking-wider px-1 mb-1.5">
-                  Question
-                </p>
-                <div className="bg-tg-bg-secondary border border-tg-border/35  rounded-2xl overflow-hidden">
-                  <input
-                    value={question}
-                    onChange={(e) => setQuestion(e.target.value)}
-                    placeholder="Ask a question..."
-                    className="w-full bg-transparent px-4 py-3 text-sm text-tg-text placeholder:text-tg-text-hint focus:outline-none"
-                  />
-                </div>
+            <div className="flex-1 min-h-0 overflow-y-auto scrollbar-hide px-4 pb-4 pt-3">
+              <p className="mb-2 px-1 text-[11px] font-bold uppercase tracking-[0.12em] text-tg-text-hint">Question</p>
+              <div className="overflow-hidden rounded-[18px] bg-tg-bg/70">
+                <input
+                  value={question}
+                  onChange={(e) => setQuestion(e.target.value)}
+                  placeholder="Ask a question..."
+                  aria-label="Poll question"
+                  className="w-full bg-transparent px-4 py-3.5 text-sm text-tg-text placeholder:text-tg-text-hint focus:outline-none"
+                />
               </div>
 
-              <div>
-                <p className="text-tg-text-hint text-[11px] font-semibold uppercase tracking-wider px-1 mb-1.5">
-                  Answer Options
-                </p>
-                <div className="bg-tg-bg-secondary border border-tg-border/35  rounded-2xl divide-y divide-tg-border/35 overflow-hidden">
-                  {pollOptions.map((opt, idx) => (
-                    <div key={idx} className="flex items-center pr-2">
-                      <input
-                        value={opt}
-                        onChange={(e) => {
-                          const next = [...pollOptions];
-                          next[idx] = e.target.value;
-                          setPollOptions(next);
-                        }}
-                        placeholder={idx === 0 ? 'Option 1 (e.g. Yes)' : idx === 1 ? 'Option 2 (e.g. No)' : `Option ${idx + 1}`}
-                        className="flex-1 bg-transparent px-4 py-3 text-sm text-tg-text placeholder:text-tg-text-hint focus:outline-none"
-                      />
-                      {pollOptions.length > 2 && (
-                        <button
-                          type="button"
-                          onClick={() => setPollOptions((prev) => prev.filter((_, i) => i !== idx))}
-                          className="p-1.5 text-tg-text-hint hover:text-rose-500 transition-colors"
-                          aria-label="Remove option"
-                        >
-                          <Trash2 className="w-4 h-4" />
-                        </button>
-                      )}
-                    </div>
-                  ))}
-                  {pollOptions.length < 6 && (
-                    <button
-                      type="button"
-                      onClick={() => setPollOptions((prev) => [...prev, ''])}
-                      className="w-full px-4 py-2.5 flex items-center gap-2 text-tg-blue text-sm font-medium active:bg-tg-surface text-left"
-                    >
-                      <Plus className="w-4 h-4" />
-                      <span>Add an Option</span>
-                    </button>
-                  )}
-                </div>
+              <p className="mb-2 mt-4 px-1 text-[11px] font-bold uppercase tracking-[0.12em] text-tg-text-hint">
+                Answer options
+              </p>
+              <div className="overflow-hidden rounded-[18px] bg-tg-bg/70">
+                {pollOptions.map((opt, idx) => (
+                  <div
+                    key={idx}
+                    className={clsx('flex items-center pl-3 pr-2', idx > 0 && 'border-t border-tg-border/50')}
+                  >
+                    <span className="attach-accent grid h-[22px] w-[22px] shrink-0 place-items-center rounded-full bg-tg-blue/[0.16] text-[11px] font-bold tabular-nums">
+                      {idx + 1}
+                    </span>
+                    <input
+                      value={opt}
+                      onChange={(e) => {
+                        const next = [...pollOptions];
+                        next[idx] = e.target.value;
+                        setPollOptions(next);
+                      }}
+                      placeholder={
+                        idx === 0 ? 'Option 1 (e.g. Yes)' : idx === 1 ? 'Option 2 (e.g. No)' : `Option ${idx + 1}`
+                      }
+                      aria-label={`Option ${idx + 1}`}
+                      className="min-w-0 flex-1 bg-transparent px-2.5 py-[13px] text-sm text-tg-text placeholder:text-tg-text-hint focus:outline-none"
+                    />
+                    {pollOptions.length > 2 && (
+                      <button
+                        type="button"
+                        onClick={() => setPollOptions((prev) => prev.filter((_, i) => i !== idx))}
+                        className="grid h-8 w-8 shrink-0 place-items-center rounded-full text-tg-text-hint transition-colors hover:text-rose-400"
+                        aria-label="Remove option"
+                      >
+                        <Trash2 className="h-[15px] w-[15px]" />
+                      </button>
+                    )}
+                  </div>
+                ))}
+                {pollOptions.length < 6 && (
+                  <button
+                    type="button"
+                    onClick={() => setPollOptions((prev) => [...prev, ''])}
+                    className="attach-accent flex w-full items-center gap-2 border-t border-tg-border/50 px-3.5 py-3 text-left text-[13.5px] font-semibold transition-colors active:bg-tg-surface/60"
+                  >
+                    <Plus className="h-4 w-4" />
+                    <span>Add an option</span>
+                  </button>
+                )}
               </div>
 
-              <Button
+              <button
+                type="button"
                 onClick={handleCreatePoll}
-                className="rounded-full chat-go-gradient "
+                className="chat-go-gradient mt-[18px] inline-flex h-[46px] w-full items-center justify-center gap-2 rounded-full text-[14.5px] font-semibold tracking-[-0.005em] text-white transition-transform active:scale-[0.97]"
               >
-                Send Poll
-              </Button>
+                <Send className="h-[17px] w-[17px]" />
+                <span>Send Poll</span>
+              </button>
             </div>
           </div>
         )}
 
         {/* TAB: CONTACT */}
         {activeTab === 'contact' && (
-          <div className="flex-1 min-h-0 flex flex-col bg-tg-bg-tertiary">
+          <div className="flex flex-1 min-h-0 flex-col bg-tg-bg-secondary">
             {renderHeader('Share Contact')}
-            <div className="px-4 pt-3 pb-2 shrink-0">
-              <div className="relative">
-                <Search className="w-4 h-4 text-tg-text-hint absolute left-3.5 top-1/2 -translate-y-1/2" />
-                <input
-                  value={contactQuery}
-                  onChange={(e) => setContactQuery(e.target.value)}
-                  placeholder="Search contacts…"
-                  className="w-full bg-tg-bg-secondary border border-tg-border/35 rounded-full pl-10 pr-4 py-2 text-sm text-tg-text placeholder:text-tg-text-hint focus:outline-none"
-                />
-              </div>
+            <div className="mx-4 mb-1.5 mt-1 flex h-10 shrink-0 items-center gap-2 rounded-full bg-tg-bg/70 px-3.5">
+              <Search className="h-[15px] w-[15px] shrink-0 text-tg-text-hint" />
+              <input
+                value={contactQuery}
+                onChange={(e) => setContactQuery(e.target.value)}
+                placeholder="Search contacts"
+                aria-label="Search contacts"
+                className="min-w-0 flex-1 bg-transparent text-[13.5px] text-tg-text placeholder:text-tg-text-hint focus:outline-none"
+              />
             </div>
-            <div className="flex-1 overflow-y-auto scrollbar-hide px-4 pb-4">
+            <div className="flex-1 min-h-0 overflow-y-auto scrollbar-hide px-4 pb-4 pt-1">
               {filteredContacts.length === 0 ? (
-                <p className="text-tg-text-hint text-sm text-center py-10">No contacts available</p>
+                <p className="py-8 text-center text-[13px] text-tg-text-hint">
+                  {contactQuery.trim() ? 'No contacts found' : 'No contacts available'}
+                </p>
               ) : (
-                <div className="bg-tg-bg-secondary border border-tg-border/35  rounded-2xl divide-y divide-tg-border/35 overflow-hidden">
+                <div className="rounded-[20px] bg-tg-bg/55 p-1">
                   {filteredContacts.map((c) => (
                     <button
                       key={c.id}
@@ -513,7 +661,7 @@ export function AttachmentSheet({
                         onSendContact?.(c);
                         resetAndClose();
                       }}
-                      className="w-full flex items-center gap-3 px-3.5 py-2.5 active:bg-tg-surface text-left transition-colors"
+                      className="flex w-full items-center gap-[11px] rounded-2xl px-2.5 py-2 text-left transition-colors active:bg-tg-surface/80"
                     >
                       <Avatar
                         letters={c.letters}
@@ -526,11 +674,13 @@ export function AttachmentSheet({
                         hasPhoto={c.hasPhoto}
                         photoId={c.photoId}
                       />
-                      <div className="flex-1 min-w-0">
-                        <p className="text-tg-text text-sm font-medium truncate">{c.name}</p>
-                        <p className="text-tg-text-hint text-xs truncate">{c.phone || c.username || 'Telegram user'}</p>
-                      </div>
-                      <span className="px-3 py-1 rounded-full bg-tg-blue/12 text-tg-blue text-xs font-semibold shrink-0">
+                      <span className="flex min-w-0 flex-1 flex-col">
+                        <span className="truncate text-sm font-semibold text-tg-text">{c.name}</span>
+                        <span className="mt-px truncate text-xs text-tg-text-hint">
+                          {c.username || c.phone || 'Telegram user'}
+                        </span>
+                      </span>
+                      <span className="attach-accent shrink-0 rounded-full bg-tg-blue/[0.16] px-3 py-[5px] text-[11.5px] font-bold">
                         Send
                       </span>
                     </button>
@@ -541,35 +691,30 @@ export function AttachmentSheet({
           </div>
         )}
 
-        {/* Persistent Bottom Tab Strip (no clipping, safe-bottom inside bar) */}
-        <div className="shrink-0 bg-tg-bg-secondary/95 backdrop-blur-md border-t border-tg-border/35 px-2 pt-2 pb-3 safe-bottom flex items-center justify-around">
-          {TABS.map((t) => {
-            const isActive = activeTab === t.id;
-            return (
-              <button
-                key={t.id}
-                onClick={() => setActiveTab(t.id)}
-                className="flex flex-col items-center gap-1 min-w-[56px] active:scale-95 transition-transform"
-              >
-                <div
+        {/* Bottom Tab Dock */}
+        <div
+          className="shrink-0 bg-gradient-to-t from-tg-bg-secondary via-tg-bg-secondary/85 to-transparent px-3 pt-2"
+          style={{ paddingBottom: 'calc(env(safe-area-inset-bottom, 0px) + 12px)' }}
+        >
+          <div className="flex items-center gap-0.5 rounded-full border border-tg-border/80 bg-tg-bg p-1">
+            {TABS.map((t) => {
+              const isActive = activeTab === t.id;
+              return (
+                <button
+                  key={t.id}
+                  type="button"
+                  onClick={() => setActiveTab(t.id)}
                   className={clsx(
-                    'px-3.5 py-1 rounded-full transition-colors flex items-center justify-center',
-                    isActive ? 'bg-tg-blue/15 text-tg-blue' : 'text-tg-text-hint'
+                    'flex flex-1 flex-col items-center justify-center gap-[3px] rounded-full pb-1.5 pt-[7px] transition-colors',
+                    isActive ? 'chat-go-gradient text-white' : 'text-tg-text-hint active:bg-tg-surface/60'
                   )}
                 >
-                  {t.icon}
-                </div>
-                <span
-                  className={clsx(
-                    'text-[10.5px] font-medium leading-tight',
-                    isActive ? 'text-tg-blue font-semibold' : 'text-tg-text-hint'
-                  )}
-                >
-                  {t.label}
-                </span>
-              </button>
-            );
-          })}
+                  <span className="flex items-center justify-center">{t.icon}</span>
+                  <span className="text-[10px] font-semibold leading-none tracking-[0.01em]">{t.label}</span>
+                </button>
+              );
+            })}
+          </div>
         </div>
 
         <input

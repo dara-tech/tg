@@ -102,6 +102,9 @@ export interface MediaAttachment {
   pollOptions?: string[];
   webPage?: WebPagePreview;
   localUrl?: string;
+  /** 0-100 while an outgoing file is uploading. */
+  uploadProgress?: number;
+  uploadError?: string;
   messageId?: number;
   chatId?: string;
 }
@@ -128,7 +131,7 @@ export interface RealMessageItem {
   text: string;
   out: boolean;
   date: number;
-  status: 'sending' | 'sent' | 'delivered' | 'read';
+  status: 'sending' | 'sent' | 'delivered' | 'read' | 'failed';
   replyTo?: number;
   media?: MediaAttachment;
   groupedId?: string;
@@ -2676,7 +2679,8 @@ export async function uploadAndSendMedia(
   asDocument = false,
   onProgress?: (pct: number) => void,
   topMsgId?: number,
-  videoMeta?: { duration: number; width: number; height: number }
+  videoMeta?: { duration: number; width: number; height: number },
+  audioDuration?: number
 ) {
   const fileId = Math.floor(Math.random() * Number.MAX_SAFE_INTEGER);
   const chunkSize = 512 * 1024;
@@ -2702,7 +2706,7 @@ export async function uploadAndSendMedia(
     docAttributes.push({
       _: 'documentAttributeAudio',
       voice: file.name.startsWith('voice-'),
-      duration: 0,
+      duration: Math.round(audioDuration ?? 0),
     });
   }
   if (isVideo) {

@@ -50,6 +50,7 @@ import {
   toUint8Array,
   toggleMuteRealChat,
   uploadAndSendMedia,
+  type MediaAttachment,
   type RawMedia,
   type RealContactItem,
   type RealMessageItem,
@@ -210,7 +211,20 @@ function persistHiddenMsgIds(chatId: string, ids: Set<number>) {
 // poll already merged the real message.
 function replaceTempMessage(prev: Msg[], tempId: number, serverId: number): Msg[] {
   if (prev.some((m) => m.id === serverId)) return prev.filter((m) => m.id !== tempId);
-  return prev.map((m) => (m.id === tempId ? { ...m, id: serverId, status: 'sent' as const } : m));
+  return prev.map((m) =>
+    m.id === tempId
+      ? {
+          ...m,
+          id: serverId,
+          status: 'sent' as const,
+          media: m.media ? { ...m.media, uploadProgress: undefined, uploadError: undefined } : m.media,
+        }
+      : m
+  );
+}
+
+function settledMessages(list: Msg[]): Msg[] {
+  return list.filter((m) => m.status !== 'sending' && m.status !== 'failed');
 }
 
 function describeTypingAction(action?: { _?: string }): string | null {
@@ -263,6 +277,52 @@ function probeAudioDuration(url: string): Promise<number | undefined> {
       finish(Number.isFinite(audio.duration) && audio.duration > 0 ? Math.round(audio.duration) : undefined);
     audio.onerror = () => finish(undefined);
     audio.src = url;
+  });
+}
+
+/** Reads local image dimensions before the optimistic bubble renders so skeleton and photo share one size. */
+function probeImageDimensions(url: string): Promise<{ width: number; height: number } | undefined> {
+  return new Promise((resolve) => {
+    let settled = false;
+    let timer = 0;
+    const img = new Image();
+    const finish = (value?: { width: number; height: number }) => {
+      if (settled) return;
+      settled = true;
+      window.clearTimeout(timer);
+      resolve(value);
+    };
+    timer = window.setTimeout(() => finish(undefined), 2500);
+    img.onload = () =>
+      finish(img.naturalWidth > 0 && img.naturalHeight > 0 ? { width: img.naturalWidth, height: img.naturalHeight } : undefined);
+    img.onerror = () => finish(undefined);
+    img.src = url;
+  });
+}
+
+function probeVideoMeta(url: string): Promise<{ width: number; height: number; duration: number } | undefined> {
+  return new Promise((resolve) => {
+    let settled = false;
+    let timer = 0;
+    const video = document.createElement('video');
+    const finish = (value?: { width: number; height: number; duration: number }) => {
+      if (settled) return;
+      settled = true;
+      window.clearTimeout(timer);
+      video.removeAttribute('src');
+      resolve(value);
+    };
+    timer = window.setTimeout(() => finish(undefined), 3000);
+    video.preload = 'metadata';
+    video.muted = true;
+    video.onloadedmetadata = () =>
+      finish({
+        width: video.videoWidth || 0,
+        height: video.videoHeight || 0,
+        duration: Number.isFinite(video.duration) && video.duration > 0 ? Math.round(video.duration) : 0,
+      });
+    video.onerror = () => finish(undefined);
+    video.src = url;
   });
 }
 
@@ -327,7 +387,7 @@ export default function ConversationScreen() {
     };
   }, [dialogs, id, myUserId, customPersonas]);
 
-  const [messages, setMessages] = useState<Msg[]>(() => (id ? getCachedMessages(id) : []));
+  const [messages, setMessages] = useState<Msg[]>(() => (id ? settledMessages(getCachedMessages(id)) : []));
   const messagesRef = useRef<Msg[]>(messages);
   useEffect(() => { messagesRef.current = messages; }, [messages]);
   const initialScrolledRef = useRef(false);
@@ -342,7 +402,8 @@ export default function ConversationScreen() {
 
   useEffect(() => {
     if (id && messages.length > 0) {
-      setCachedMessages(id, messages);
+      const cacheable = settledMessages(messages);
+      if (cacheable.length > 0) setCachedMessages(id, cacheable);
     }
   }, [id, messages]);
   const [loading, setLoading] = useState(() => Boolean(id && getCachedMessages(id).length === 0));
@@ -352,7 +413,7 @@ export default function ConversationScreen() {
   const [messagesChatId, setMessagesChatId] = useState(id);
   if (messagesChatId !== id) {
     setMessagesChatId(id);
-    const cached = id ? getCachedMessages(id) : [];
+    const cached = id ? settledMessages(getCachedMessages(id)) : [];
     setMessages(cached);
     setLoading(Boolean(id && cached.length === 0));
   }
@@ -472,6 +533,7 @@ export default function ConversationScreen() {
   }, [activeTopic, chatMeta?.peerId, accessHash]);
   accessHashRef.current = accessHash;
   const hiddenIdsRef = useRef<Set<number>>(new Set());
+  const retryHandlersRef = useRef<Map<number, () => Promise<void>>>(new Map());
   const hideMessages = useCallback((chatId: string, ids: number[]) => {
     const set = hiddenIdsRef.current;
     ids.forEach((msgId) => set.add(msgId));
@@ -556,7 +618,7 @@ export default function ConversationScreen() {
     if (!id) return;
 
     if (id.startsWith('ai_')) {
-      const cached = getCachedMessages(id);
+      const cached = settledMessages(getCachedMessages(id));
       if (cached.length > 0) {
         setMessages(cached);
       } else {
@@ -595,7 +657,7 @@ export default function ConversationScreen() {
     hiddenIdsRef.current = loadHiddenMsgIds(id);
 
     // Fast memory + localStorage cache (stale-while-revalidate): display immediately if already loaded
-    const cached = getCachedMessages(id).filter((m) => !hiddenIdsRef.current.has(m.id));
+    const cached = settledMessages(getCachedMessages(id)).filter((m) => !hiddenIdsRef.current.has(m.id));
     if (cached.length > 0) {
       setMessages(cached);
       setLoading(false);
@@ -617,12 +679,14 @@ export default function ConversationScreen() {
         setMessages((prev) => {
           // Keep optimistic messages that the fetch raced ahead of
           const pending = prev.filter(
-            (m) => m.status === 'sending' && !visibleReal.some((r) => r.id === m.id)
+            (m) => (m.status === 'sending' || m.status === 'failed') && !visibleReal.some((r) => r.id === m.id)
           );
           // Keep pages already loaded above the fetched window so re-opening a chat
           // never shrinks its history (and never jumps the scroll position).
           const oldestFetched = visibleReal[0]?.id ?? Number.POSITIVE_INFINITY;
-          const olderKept = prev.filter((m) => m.id < oldestFetched && m.status !== 'sending');
+          const olderKept = prev.filter(
+            (m) => m.id < oldestFetched && m.status !== 'sending' && m.status !== 'failed'
+          );
           const merged = [...olderKept, ...visibleReal, ...pending].sort((a, b) => a.id - b.id) as Msg[];
           // If prev already matches, avoid triggering an unnecessary full list re-render
           if (prev.length === merged.length && prev.length > 0) {
@@ -1104,6 +1168,100 @@ export default function ConversationScreen() {
     }
   };
 
+  const startMediaUpload = async (
+    tempId: number,
+    file: File,
+    asDocument: boolean,
+    kind: 'voice' | 'photo' | 'video' | 'document',
+    meta: { localUrl: string; width?: number; height?: number; duration?: number }
+  ) => {
+    if (!isMTProtoConfigured() || !id) return;
+    const chatId = id;
+    const chatHash = accessHash;
+    const topicId = activeTopic?.id;
+    const previousDialog = kind === 'voice' ? useDialogsStore.getState().dialogs.find((d) => d.id === chatId) : undefined;
+    const sentAt = Math.floor(Date.now() / 1000);
+    const pendingVoiceMeta: DialogMediaMeta | undefined = kind === 'voice'
+      ? {
+          kind,
+          id: String(tempId),
+          accessHash: '0',
+          mimeType: file.type,
+          fileName: file.name,
+          pending: true,
+          ...(meta.duration ? { duration: meta.duration } : {}),
+        }
+      : undefined;
+    if (pendingVoiceMeta) {
+      updateLastMessage(chatId, 'Voice message', sentAt, true, false, pendingVoiceMeta);
+    }
+
+    const setTempMedia = (patch: Partial<MediaAttachment>, status?: 'sending' | 'failed' | 'sent') => {
+      setMessages((m) =>
+        m.map((x) =>
+          x.id === tempId
+            ? { ...x, ...(status ? { status } : {}), media: x.media ? { ...x.media, ...patch } : x.media }
+            : x
+        )
+      );
+    };
+
+    const run = async () => {
+      try {
+        const res = await uploadAndSendMedia(
+          chatId,
+          file,
+          chatHash,
+          '',
+          asDocument,
+          (pct) => setTempMedia({ uploadProgress: pct }),
+          topicId,
+          kind === 'video' && meta.width && meta.height
+            ? { duration: meta.duration ?? 0, width: meta.width, height: meta.height }
+            : undefined,
+          kind === 'voice' ? meta.duration : undefined
+        );
+        const sentId = extractSentMessageId(res);
+        if (sentId) {
+          setMessages((m) => replaceTempMessage(m, tempId, sentId));
+          registerSentInTopic(sentId);
+        } else {
+          setTempMedia({ uploadProgress: undefined, uploadError: undefined }, 'sent');
+        }
+        retryHandlersRef.current.delete(tempId);
+        const label = kind === 'voice' ? 'Voice message' : kind === 'photo' ? 'Photo' : kind === 'video' ? 'Video' : file.name;
+        updateLastMessage(chatId, label, Math.floor(Date.now() / 1000), true, false, {
+          kind,
+          id: String(tempId),
+          accessHash: '0',
+          mimeType: file.type,
+          fileName: file.name,
+          ...(kind === 'voice' && meta.duration ? { duration: meta.duration } : {}),
+        });
+      } catch (e: unknown) {
+        const err = e as { error_message?: string; message?: string };
+        const message = err?.error_message || err?.message || `Failed to send ${file.name}`;
+        setTempMedia({ uploadProgress: undefined, uploadError: message }, 'failed');
+        if (pendingVoiceMeta && previousDialog) {
+          const current = useDialogsStore.getState().dialogs.find((d) => d.id === chatId);
+          if (current?.lastMessageMedia?.pending && current.lastMessageMedia.id === String(tempId)) {
+            updateLastMessage(
+              chatId,
+              previousDialog.lastMessage,
+              previousDialog.lastMessageDate,
+              Boolean(previousDialog.lastMessageOut),
+              Boolean(previousDialog.lastMessageRead),
+              previousDialog.lastMessageMedia
+            );
+          }
+        }
+        toast(message, 'error');
+      }
+    };
+    retryHandlersRef.current.set(tempId, run);
+    await run();
+  };
+
   const handleSendFiles = async (files: FileList | File[], asDocument = false) => {
     if (!isMTProtoConfigured() || !id) return;
     for (const file of Array.from(files)) {
@@ -1112,7 +1270,7 @@ export default function ConversationScreen() {
       const isVoice = file.name.startsWith('voice-') || file.type.startsWith('audio/');
       const isPhoto = file.type.startsWith('image/');
       const isVideo = file.type.startsWith('video/');
-      const kind = isVoice
+      const kind: 'voice' | 'photo' | 'video' | 'document' = isVoice
         ? 'voice'
         : asDocument
         ? 'document'
@@ -1133,7 +1291,26 @@ export default function ConversationScreen() {
           ? 'sendMessageUploadAudioAction'
           : 'sendMessageUploadDocumentAction'
       ).catch(() => {});
-      setMessages(m => [
+
+      // Probe dimensions/duration first so the bubble reserves the exact final size
+      // before any skeleton or local preview paints.
+      let width: number | undefined;
+      let height: number | undefined;
+      let duration: number | undefined;
+      if (kind === 'voice') {
+        duration = await probeAudioDuration(localUrl);
+      } else if (kind === 'photo') {
+        const dims = await probeImageDimensions(localUrl);
+        width = dims?.width;
+        height = dims?.height;
+      } else if (kind === 'video') {
+        const meta = await probeVideoMeta(localUrl);
+        width = meta?.width || undefined;
+        height = meta?.height || undefined;
+        duration = meta?.duration || undefined;
+      }
+
+      setMessages((m) => [
         ...m,
         {
           id: tempId,
@@ -1149,63 +1326,51 @@ export default function ConversationScreen() {
             fileName: file.name,
             size: file.size,
             localUrl,
+            ...(width ? { width } : {}),
+            ...(height ? { height } : {}),
+            ...(duration ? { duration } : {}),
+            uploadProgress: 0,
           },
         },
       ]);
-      const previousDialog = kind === 'voice' ? useDialogsStore.getState().dialogs.find((d) => d.id === id) : undefined;
-      const sentAt = Math.floor(Date.now() / 1000);
-      const pendingVoiceMeta: DialogMediaMeta | undefined = kind === 'voice'
-        ? { kind, id: String(tempId), accessHash: '0', mimeType: file.type, fileName: file.name, pending: true }
-        : undefined;
-      if (pendingVoiceMeta) {
-        updateLastMessage(id, 'Voice message', sentAt, true, false, pendingVoiceMeta);
-      }
-      try {
-        const voiceDuration = kind === 'voice' ? await probeAudioDuration(localUrl) : undefined;
-        if (pendingVoiceMeta && voiceDuration) {
-          updateLastMessage(id, 'Voice message', sentAt, true, false, { ...pendingVoiceMeta, duration: voiceDuration });
-        }
-        const res = await uploadAndSendMedia(id, file, accessHash, '', asDocument, undefined, activeTopic?.id);
-        const sentId = extractSentMessageId(res);
-        if (sentId) {
-          setMessages((m) => replaceTempMessage(m, tempId, sentId));
-          registerSentInTopic(sentId);
-        } else {
-          setMessages((m) => m.map((x) => (x.id === tempId ? { ...x, status: 'sent' } : x)));
-        }
-        const label = kind === 'voice' ? 'Voice message' : kind === 'photo' ? 'Photo' : kind === 'video' ? 'Video' : file.name;
-        updateLastMessage(id, label, Math.floor(Date.now() / 1000), true, false, {
-          kind,
-          id: String(tempId),
-          accessHash: '0',
-          mimeType: file.type,
-          fileName: file.name,
-          ...(kind === 'voice' ? { duration: voiceDuration } : {}),
-        });
-      } catch (e: unknown) {
-        setMessages((m) => m.filter((x) => x.id !== tempId));
-        URL.revokeObjectURL(localUrl);
-        if (pendingVoiceMeta && previousDialog) {
-          const current = useDialogsStore.getState().dialogs.find((d) => d.id === id);
-          if (current?.lastMessageMedia?.pending && current.lastMessageMedia.id === String(tempId)) {
-            updateLastMessage(
-              id,
-              previousDialog.lastMessage,
-              previousDialog.lastMessageDate,
-              Boolean(previousDialog.lastMessageOut),
-              Boolean(previousDialog.lastMessageRead),
-              previousDialog.lastMessageMedia
-            );
-          }
-        }
-        const err = e as { error_message?: string; message?: string };
-        toast(err?.error_message || err?.message || `Failed to send ${file.name}`, 'error');
-      }
+
+      await startMediaUpload(tempId, file, asDocument, kind, { localUrl, width, height, duration });
     }
+  };
+
+  const handleRetryMessage = async (msgId: number) => {
+    const handler = retryHandlersRef.current.get(msgId);
+    if (!handler) return;
+    setMessages((m) =>
+      m.map((x) =>
+        x.id === msgId
+          ? {
+              ...x,
+              status: 'sending' as const,
+              media: x.media
+                ? {
+                    ...x.media,
+                    uploadError: undefined,
+                    ...(typeof x.media.uploadProgress === 'number' ? { uploadProgress: 0 } : {}),
+                  }
+                : x.media,
+            }
+          : x
+      )
+    );
+    await handler();
+  };
+
+  const markSendFailed = (tempId: number, message: string) => {
+    setMessages((m) => m.map((x) => (x.id === tempId ? { ...x, status: 'failed' as const } : x)));
+    toast(message, 'error');
   };
 
   const handleSendSticker = async (s: StickerItem) => {
     if (!isMTProtoConfigured() || !id) return;
+    const chatId = id;
+    const chatHash = accessHash;
+    const topicId = activeTopic?.id;
     const tempId = Date.now();
     const isGif = s.mimeType === 'video/mp4';
     setMessages((m) => [
@@ -1228,29 +1393,35 @@ export default function ConversationScreen() {
         },
       },
     ]);
-    try {
-      const res = await sendRealSticker(id, s, accessHash, activeTopic?.id);
-      const sentId = extractSentMessageId(res);
-      if (sentId) {
-        setMessages((m) => replaceTempMessage(m, tempId, sentId));
-        registerSentInTopic(sentId);
-      } else {
-        setMessages((m) => {
-          const hasRealDuplicate = m.some(
-            (x) => x.id !== tempId && x.out && x.media?.id === s.id && Math.abs(x.date - tempId / 1000) < 15
-          );
-          if (hasRealDuplicate) return m.filter((x) => x.id !== tempId);
-          return m.map((x) => (x.id === tempId ? { ...x, status: 'sent' } : x));
-        });
+    const run = async () => {
+      try {
+        const res = await sendRealSticker(chatId, s, chatHash, topicId);
+        const sentId = extractSentMessageId(res);
+        if (sentId) {
+          setMessages((m) => replaceTempMessage(m, tempId, sentId));
+          registerSentInTopic(sentId);
+        } else {
+          setMessages((m) => {
+            const hasRealDuplicate = m.some(
+              (x) => x.id !== tempId && x.out && x.media?.id === s.id && Math.abs(x.date - tempId / 1000) < 15
+            );
+            if (hasRealDuplicate) return m.filter((x) => x.id !== tempId);
+            return m.map((x) => (x.id === tempId ? { ...x, status: 'sent' } : x));
+          });
+        }
+        retryHandlersRef.current.delete(tempId);
+      } catch {
+        markSendFailed(tempId, 'Failed to send sticker');
       }
-    } catch {
-      setMessages((m) => m.filter((x) => x.id !== tempId));
-      toast('Failed to send sticker', 'error');
-    }
+    };
+    retryHandlersRef.current.set(tempId, run);
+    await run();
   };
 
   const handleSendLocation = async (lat: number, long: number) => {
     if (!isMTProtoConfigured() || !id) return;
+    const chatId = id;
+    const chatHash = accessHash;
     const tempId = Date.now();
     setMessages((m) => [
       ...m,
@@ -1263,16 +1434,23 @@ export default function ConversationScreen() {
         media: { kind: 'geo', id: 'geo', accessHash: '0', lat, long },
       },
     ]);
-    try {
-      await sendRealGeo(id, lat, long, accessHash);
-      setMessages((m) => m.map((x) => (x.id === tempId ? { ...x, status: 'sent' } : x)));
-    } catch {
-      toast('Failed to send location', 'error');
-    }
+    const run = async () => {
+      try {
+        await sendRealGeo(chatId, lat, long, chatHash);
+        setMessages((m) => m.map((x) => (x.id === tempId ? { ...x, status: 'sent' } : x)));
+        retryHandlersRef.current.delete(tempId);
+      } catch {
+        markSendFailed(tempId, 'Failed to send location');
+      }
+    };
+    retryHandlersRef.current.set(tempId, run);
+    await run();
   };
 
   const handleSendContact = async (c: RealContactItem) => {
     if (!isMTProtoConfigured() || !id) return;
+    const chatId = id;
+    const chatHash = accessHash;
     const tempId = Date.now();
     setMessages((m) => [
       ...m,
@@ -1285,16 +1463,24 @@ export default function ConversationScreen() {
         media: { kind: 'contact', id: 'contact', accessHash: '0', contactName: c.name, contactPhone: c.phone },
       },
     ]);
-    try {
-      await sendRealContact(id, c.phone.replace(/\+/g, ''), c.name, '', accessHash);
-      setMessages((m) => m.map((x) => (x.id === tempId ? { ...x, status: 'sent' } : x)));
-    } catch {
-      toast('Failed to share contact', 'error');
-    }
+    const run = async () => {
+      try {
+        await sendRealContact(chatId, c.phone.replace(/\+/g, ''), c.name, '', chatHash);
+        setMessages((m) => m.map((x) => (x.id === tempId ? { ...x, status: 'sent' } : x)));
+        retryHandlersRef.current.delete(tempId);
+      } catch {
+        markSendFailed(tempId, 'Failed to share contact');
+      }
+    };
+    retryHandlersRef.current.set(tempId, run);
+    await run();
   };
 
   const handleSendPoll = async (question: string, options: string[]) => {
     if (!isMTProtoConfigured() || !id) return;
+    const chatId = id;
+    const chatHash = accessHash;
+    const topicId = activeTopic?.id;
     const tempId = Date.now();
     setMessages((m) => [
       ...m,
@@ -1307,19 +1493,23 @@ export default function ConversationScreen() {
         media: { kind: 'poll', id: 'poll', accessHash: '0', pollQuestion: question, pollOptions: options },
       },
     ]);
-    try {
-      const res = await sendRealPoll(id, question, options, accessHash, activeTopic?.id);
-      const sentId = extractSentMessageId(res);
-      if (sentId) {
-        setMessages((m) => replaceTempMessage(m, tempId, sentId));
-        registerSentInTopic(sentId);
-      } else {
-        setMessages((m) => m.map((x) => (x.id === tempId ? { ...x, status: 'sent' } : x)));
+    const run = async () => {
+      try {
+        const res = await sendRealPoll(chatId, question, options, chatHash, topicId);
+        const sentId = extractSentMessageId(res);
+        if (sentId) {
+          setMessages((m) => replaceTempMessage(m, tempId, sentId));
+          registerSentInTopic(sentId);
+        } else {
+          setMessages((m) => m.map((x) => (x.id === tempId ? { ...x, status: 'sent' } : x)));
+        }
+        retryHandlersRef.current.delete(tempId);
+      } catch {
+        markSendFailed(tempId, 'Failed to create poll');
       }
-    } catch {
-      setMessages((m) => m.filter((x) => x.id !== tempId));
-      toast('Failed to create poll', 'error');
-    }
+    };
+    retryHandlersRef.current.set(tempId, run);
+    await run();
   };
 
   const handlePin = async (msgId: number) => {
@@ -1341,11 +1531,21 @@ export default function ConversationScreen() {
     setDeleteTargetIds(null);
     setSelectMode(false);
     setSelectedIds([]);
-    if (id) hideMessages(id, ids);
+    const localOnlyIds: number[] = [];
+    for (const msgId of ids) {
+      const msg = messages.find((m) => m.id === msgId);
+      if (msg && (msg.status === 'failed' || msg.status === 'sending')) {
+        localOnlyIds.push(msgId);
+        retryHandlersRef.current.delete(msgId);
+        if (msg.media?.localUrl) URL.revokeObjectURL(msg.media.localUrl);
+      }
+    }
+    const serverIds = ids.filter((msgId) => !localOnlyIds.includes(msgId));
+    if (id && serverIds.length > 0) hideMessages(id, serverIds);
     setMessages((m) => m.filter((x) => !ids.includes(x.id)));
-    if (revoke && isMTProtoConfigured()) {
+    if (revoke && isMTProtoConfigured() && serverIds.length > 0) {
       try {
-        await deleteRealMessages(ids);
+        await deleteRealMessages(serverIds);
       } catch {
         toast('Could not delete for everyone', 'error');
         return;
@@ -1367,6 +1567,10 @@ export default function ConversationScreen() {
     }
     hiddenIdsRef.current = new Set();
     persistHiddenMsgIds(id, hiddenIdsRef.current);
+    for (const msg of messagesRef.current) {
+      if (msg.media?.localUrl) URL.revokeObjectURL(msg.media.localUrl);
+    }
+    retryHandlersRef.current.clear();
     setMessages([]);
     setCachedMessages(id, []);
     toast('Chat cleared', 'success');
@@ -1654,6 +1858,7 @@ export default function ConversationScreen() {
                       })
                     }
                     onOpenForwarded={(chatId) => router.push(`/chat/${chatId}`)}
+                    onRetry={handleRetryMessage}
                     onOpenLocation={(loc) =>
                       setLocationPreview({
                         ...loc,

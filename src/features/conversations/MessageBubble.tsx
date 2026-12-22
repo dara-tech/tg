@@ -1,6 +1,7 @@
 'use client';
 import { useState, useRef, useCallback, useEffect, useMemo, type CSSProperties } from 'react';
 import {
+  AlertCircle,
   BookPlus,
   Check,
   CheckCircle2,
@@ -23,6 +24,7 @@ import {
   Pause,
   Pin,
   Play,
+  RefreshCw,
   Reply,
   Trash2,
   Volume2,
@@ -43,7 +45,7 @@ interface Msg {
   text: string;
   out: boolean;
   date: number;
-  status?: 'sending' | 'sent' | 'delivered' | 'read';
+  status?: 'sending' | 'sent' | 'delivered' | 'read' | 'failed';
   replyTo?: number;
   reactions?: ReactionItem[];
   media?: MediaAttachment;
@@ -293,11 +295,13 @@ function VoicePlayer({
   time,
   isOut,
   status,
+  onRetry,
 }: {
   media: MediaAttachment;
   time: string;
   isOut: boolean;
   status?: string;
+  onRetry?: () => void;
 }) {
   const [blobUrl, setBlobUrl] = useState<string | null>(media.localUrl ?? null);
   const [loading, setLoading] = useState(false);
@@ -408,36 +412,52 @@ function VoicePlayer({
   };
 
   const isSending = status === 'sending';
+  const isFailed = status === 'failed';
   return (
     <div className="flex items-center gap-3 py-0.5 px-0.5 min-w-[212px] max-w-[272px] select-none">
       {blobUrl && <audio ref={audioRef} src={blobUrl} preload="metadata" />}
-      <button
-        type="button"
-        onClick={handleTogglePlay}
-        disabled={loading}
-        className={clsx(
-          'w-10 h-10 rounded-full flex items-center justify-center shrink-0 transition-transform active:scale-90 focus:outline-none',
-          isOut
-            ? 'bg-white text-zinc-900'
-            : 'bg-gradient-to-br from-[#26C594] to-[#0A7A56] text-white'
-        )}
-      >
-        {loading ? (
-          <Loader2 className="w-5 h-5 animate-spin" />
-        ) : isPlaying ? (
-          <Pause className="w-5 h-5 fill-current" />
-        ) : (
-          <Play className="w-5 h-5 fill-current ml-0.5" />
-        )}
-      </button>
+      {isFailed ? (
+        <button
+          type="button"
+          onClick={(e) => {
+            e.stopPropagation();
+            onRetry?.();
+          }}
+          aria-label="Retry sending voice message"
+          className="w-10 h-10 rounded-full flex items-center justify-center shrink-0 transition-transform active:scale-90 focus:outline-none bg-rose-500 text-white"
+        >
+          <RefreshCw className="w-5 h-5" />
+        </button>
+      ) : (
+        <button
+          type="button"
+          onClick={handleTogglePlay}
+          disabled={loading || isSending}
+          className={clsx(
+            'w-10 h-10 rounded-full flex items-center justify-center shrink-0 transition-transform active:scale-90 focus:outline-none',
+            isOut
+              ? 'bg-white text-zinc-900'
+              : 'bg-gradient-to-br from-[#26C594] to-[#0A7A56] text-white'
+          )}
+        >
+          {loading || isSending ? (
+            <Loader2 className="w-5 h-5 animate-spin" />
+          ) : isPlaying ? (
+            <Pause className="w-5 h-5 fill-current" />
+          ) : (
+            <Play className="w-5 h-5 fill-current ml-0.5" />
+          )}
+        </button>
+      )}
 
       <div className="flex-1 flex flex-col justify-center gap-1.5 min-w-0">
         <div
           ref={waveformRef}
-          onClick={handleWaveformClick}
+          onClick={isFailed || isSending ? undefined : handleWaveformClick}
           className={clsx(
             'flex items-center gap-[2.5px] h-6 cursor-pointer group py-1',
-            isSending && 'animate-pulse'
+            isSending && 'animate-pulse',
+            isFailed && 'opacity-70'
           )}
         >
           {bars.map((h, i) => {
@@ -468,15 +488,28 @@ function VoicePlayer({
           </span>
           <div className="flex items-center gap-1">
             {isSending ? (
-              <span className={clsx('text-[10px] font-medium', isOut ? 'text-white/75' : 'text-tg-text-secondary')}>
-                Sending…
+              <span className={clsx('text-[10px] font-medium tabular-nums flex items-center gap-1', isOut ? 'text-white/80' : 'text-tg-text-secondary')}>
+                <Loader2 className="w-2.5 h-2.5 animate-spin" />
+                {uploadStatusLabel(media)}
               </span>
+            ) : isFailed ? (
+              <button
+                type="button"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  onRetry?.();
+                }}
+                className={clsx('text-[10px] font-semibold flex items-center gap-1 active:opacity-75', isOut ? 'text-rose-100' : 'text-rose-500')}
+              >
+                <AlertCircle className="w-3 h-3" />
+                Not sent · Retry
+              </button>
             ) : (
               <span suppressHydrationWarning className={clsx('text-[10px]', isOut ? 'text-white/75' : 'text-tg-text-hint')}>
                 {time}
               </span>
             )}
-            {isOut && <StatusTick status={status ?? 'sent'} />}
+            {isOut && !isFailed && <StatusTick status={status ?? 'sent'} />}
           </div>
         </div>
       </div>
@@ -709,6 +742,120 @@ function AlbumGrid({
   );
 }
 
+function uploadStatusLabel(media: MediaAttachment): string {
+  const pct = media.uploadProgress;
+  if (typeof pct !== 'number' || !Number.isFinite(pct)) return 'Sending…';
+  const clamped = Math.max(0, Math.min(100, Math.round(pct)));
+  if (clamped >= 100) return 'Sending…';
+  if (clamped <= 0) return 'Preparing…';
+  return `Uploading ${clamped}%`;
+}
+
+function uploadProgressWidth(media: MediaAttachment): number {
+  const pct = media.uploadProgress;
+  if (typeof pct !== 'number' || !Number.isFinite(pct)) return 8;
+  return Math.max(6, Math.min(100, pct));
+}
+
+function UploadStatusLine({
+  status,
+  media,
+  isOut,
+  onRetry,
+  className,
+}: {
+  status?: string;
+  media: MediaAttachment;
+  isOut: boolean;
+  onRetry?: () => void;
+  className?: string;
+}) {
+  if (status === 'sending') {
+    return (
+      <div
+        className={clsx(
+          'flex items-center gap-1.5 text-[10.5px] font-medium',
+          isOut ? 'text-white/80' : 'text-tg-text-secondary',
+          className
+        )}
+      >
+        <Loader2 className="w-3 h-3 animate-spin shrink-0" />
+        <span className="tabular-nums">{uploadStatusLabel(media)}</span>
+      </div>
+    );
+  }
+  if (status === 'failed') {
+    return (
+      <button
+        type="button"
+        onClick={(e) => {
+          e.stopPropagation();
+          onRetry?.();
+        }}
+        className={clsx(
+          'flex items-center gap-1.5 text-[11px] font-semibold text-left active:opacity-75',
+          isOut ? 'text-rose-100' : 'text-rose-500',
+          className
+        )}
+      >
+        <AlertCircle className="w-3.5 h-3.5 shrink-0" />
+        <span>Failed to send — tap to retry</span>
+      </button>
+    );
+  }
+  return null;
+}
+
+function MediaUploadOverlay({
+  media,
+  status,
+  onRetry,
+}: {
+  media: MediaAttachment;
+  status?: string;
+  onRetry?: () => void;
+}) {
+  if (status === 'sending') {
+    const pct = media.uploadProgress;
+    const indeterminate = typeof pct !== 'number' || !Number.isFinite(pct) || pct <= 0;
+    return (
+      <>
+        <div className="pointer-events-none absolute inset-x-0 bottom-0 h-20 bg-gradient-to-t from-black/65 via-black/20 to-transparent z-[1]" />
+        <div className="pointer-events-none absolute bottom-2 left-2 z-[2] px-2 py-1 rounded-full bg-black/55 backdrop-blur-md text-white text-[10px] font-medium flex items-center gap-1.5 select-none">
+          <Loader2 className="w-3 h-3 animate-spin" />
+          <span className="tabular-nums">{uploadStatusLabel(media)}</span>
+        </div>
+        <div className="pointer-events-none absolute inset-x-0 bottom-0 h-[3px] bg-white/20 z-[3] overflow-hidden">
+          <div
+            className={clsx(
+              'h-full bg-white/90 transition-[width] duration-300',
+              indeterminate && 'w-1/4 animate-pulse'
+            )}
+            style={indeterminate ? undefined : { width: `${uploadProgressWidth(media)}%` }}
+          />
+        </div>
+      </>
+    );
+  }
+  if (status === 'failed') {
+    return (
+      <>
+        <div className="pointer-events-none absolute inset-0 z-[1] bg-black/50 backdrop-blur-[1px]" />
+        <div className="pointer-events-none absolute inset-0 z-[2] flex items-center justify-center">
+          <div className="w-11 h-11 rounded-full bg-rose-500/90 text-white flex items-center justify-center">
+            <RefreshCw className="w-5 h-5" />
+          </div>
+        </div>
+        <div className="pointer-events-none absolute bottom-2 left-2 z-[3] px-2 py-1 rounded-full bg-rose-500/90 backdrop-blur-md text-white text-[10px] font-semibold flex items-center gap-1 select-none">
+          <AlertCircle className="w-3 h-3" />
+          <span>Failed · Tap to retry</span>
+        </div>
+      </>
+    );
+  }
+  return null;
+}
+
 function getBoundedMediaBox(
   width?: number,
   height?: number,
@@ -753,7 +900,7 @@ function MediaTimePill({
 }
 
 function MediaContent({
-  media, time, isOut, status, hasCaption, hasBottomContent = false, hasHeader = false, onOpenMedia, onOpenLocation,
+  media, time, isOut, status, hasCaption, hasBottomContent = false, hasHeader = false, onOpenMedia, onOpenLocation, onRetry,
 }: {
   media: MediaAttachment;
   time: string;
@@ -764,6 +911,7 @@ function MediaContent({
   hasHeader?: boolean;
   onOpenMedia?: (src: string, type: 'image' | 'video') => void;
   onOpenLocation?: (loc: { lat: number; long: number; title?: string }) => void;
+  onRetry?: () => void;
 }) {
   const [blobUrl, setBlobUrl] = useState<string | null>(() => media.localUrl ?? getMediaUrlSync(media, false));
   const [thumbUrl, setThumbUrl] = useState<string | null>(() => media.thumbUrl ?? getMediaUrlSync(media, true));
@@ -816,6 +964,9 @@ function MediaContent({
 
   if (media.kind === 'photo') {
     const hasBottom = Boolean(hasCaption || hasBottomContent);
+    const sending = status === 'sending';
+    const failed = status === 'failed';
+    const busy = sending || failed;
     const radiusClass = hasHeader
       ? hasBottom
         ? 'rounded-none'
@@ -834,7 +985,14 @@ function MediaContent({
     return (
       <button
         type="button"
-        onClick={() => handleLoadAndOpen('image')}
+        onClick={() => {
+          if (failed) {
+            onRetry?.();
+            return;
+          }
+          if (sending) return;
+          handleLoadAndOpen('image');
+        }}
         style={boxStyle}
         className={clsx(
           'relative block overflow-hidden bg-tg-surface/50 focus:outline-none transition-transform active:scale-[0.99] text-left shrink-0',
@@ -860,65 +1018,112 @@ function MediaContent({
             className="w-full h-full object-contain block"
           />
         ) : (
-          <div className="absolute inset-0 bg-tg-surface/60 backdrop-blur-sm flex flex-col items-center justify-center gap-2 text-tg-text-hint select-none">
-            {loading ? (
-              <div className="w-8 h-8 rounded-full bg-black/40 backdrop-blur-md flex items-center justify-center">
-                <div className="w-5 h-5 border-2 border-white/30 border-t-white rounded-full animate-spin" />
-              </div>
-            ) : (
-              <div className="w-10 h-10 rounded-full bg-black/40 backdrop-blur-md flex items-center justify-center text-white/80">
-                <ImageIcon className="w-5 h-5 opacity-80" />
-              </div>
-            )}
-            <span className="text-[11px] font-medium opacity-75">
-              {loading ? 'Loading photo…' : 'Tap to load photo'}
-            </span>
+          <div className="absolute inset-0 bg-tg-surface/70">
+            <div className="absolute inset-0 shimmer-effect" />
+            <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 text-tg-text-secondary select-none">
+              {loading ? (
+                <div className="w-8 h-8 rounded-full bg-black/40 backdrop-blur-md flex items-center justify-center">
+                  <div className="w-5 h-5 border-2 border-white/30 border-t-white rounded-full animate-spin" />
+                </div>
+              ) : (
+                <div className="w-10 h-10 rounded-full bg-black/40 backdrop-blur-md flex items-center justify-center text-white/80">
+                  <ImageIcon className="w-5 h-5 opacity-80" />
+                </div>
+              )}
+              <span className="text-[11px] font-medium">
+                {loading ? 'Loading photo…' : 'Tap to load photo'}
+              </span>
+            </div>
           </div>
         )}
-        {!hasCaption && <MediaTimePill time={time} status={status} isOut={isOut} />}
+        <MediaUploadOverlay media={media} status={status} onRetry={onRetry} />
+        {!hasCaption && !busy && <MediaTimePill time={time} status={status} isOut={isOut} />}
       </button>
     );
   }
 
   if (media.kind === 'sticker') {
     const isVideoSticker = Boolean(media.mimeType?.startsWith('video/'));
+    const sending = status === 'sending';
+    const failed = status === 'failed';
+    const busy = sending || failed;
     return (
       <div className={clsx('relative inline-block select-none', hasBottomContent && 'p-2 pb-0.5')}>
-        {blobUrl ? (
-          isVideoSticker ? (
-            <video
-              src={blobUrl}
-              autoPlay
-              loop
-              muted
-              playsInline
-              className="w-40 h-40 object-contain "
-            />
+        <div className="relative">
+          {blobUrl ? (
+            isVideoSticker ? (
+              <video
+                src={blobUrl}
+                autoPlay
+                loop
+                muted
+                playsInline
+                className="w-40 h-40 object-contain "
+              />
+            ) : (
+              <img
+                src={blobUrl}
+                alt={media.fileName || 'Sticker'}
+                className={clsx('w-40 h-40 object-contain', busy && 'opacity-80')}
+              />
+            )
+          ) : loading ? (
+            <div className="w-40 h-40 rounded-2xl bg-tg-surface/50 animate-pulse flex items-center justify-center">
+              <div className="w-8 h-8 rounded-full bg-tg-border/50" />
+            </div>
           ) : (
-            <img
-              src={blobUrl}
-              alt={media.fileName || 'Sticker'}
-              className="w-40 h-40 object-contain "
-            />
-          )
-        ) : loading ? (
-          <div className="w-40 h-40 rounded-2xl bg-tg-surface/50 animate-pulse flex items-center justify-center">
-            <div className="w-8 h-8 rounded-full bg-tg-border/50" />
-          </div>
-        ) : (
-          <div className="w-40 h-40 rounded-2xl bg-tg-surface/30 border border-tg-border/40 flex flex-col items-center justify-center gap-1.5 text-tg-text-hint">
-            <svg className="w-8 h-8 text-tg-text-hint/40" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.5}>
-              <path strokeLinecap="round" strokeLinejoin="round" d="M15.182 15.182a4.5 4.5 0 01-6.364 0M21 12a9 9 0 11-18 0 9 9 0 0118 0zM9.75 9.75c0 .414-.168.75-.375.75S9 10.164 9 9.75 9.168 9 9.375 9s.375.336.375.75zm6 0c0 .414-.168.75-.375.75s-.375-.336-.375-.75.168-.75.375-.75.375.336.375.75z" />
-            </svg>
-            <span className="text-[11px] font-medium text-tg-text-hint/60">Sticker</span>
-          </div>
-        )}
+            <div className="w-40 h-40 rounded-2xl bg-tg-surface/30 border border-tg-border/40 flex flex-col items-center justify-center gap-1.5 text-tg-text-hint">
+              <svg className="w-8 h-8 text-tg-text-hint/40" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.5}>
+                <path strokeLinecap="round" strokeLinejoin="round" d="M15.182 15.182a4.5 4.5 0 01-6.364 0M21 12a9 9 0 11-18 0 9 9 0 0118 0zM9.75 9.75c0 .414-.168.75-.375.75S9 10.164 9 9.75 9.168 9 9.375 9s.375.336.375.75zm6 0c0 .414-.168.75-.375.75s-.375-.336-.375-.75.168-.75.375-.75.375.336.375.75z" />
+              </svg>
+              <span className="text-[11px] font-medium text-tg-text-hint/60">Sticker</span>
+            </div>
+          )}
+          {sending && (
+            <div className="pointer-events-none absolute inset-0 z-[2] rounded-2xl bg-black/35 flex items-center justify-center">
+              <span className="w-10 h-10 rounded-full bg-black/55 backdrop-blur-md text-white flex items-center justify-center">
+                <Loader2 className="w-5 h-5 animate-spin" />
+              </span>
+            </div>
+          )}
+          {failed && (
+            <button
+              type="button"
+              onClick={(e) => {
+                e.stopPropagation();
+                onRetry?.();
+              }}
+              className="absolute inset-0 z-[2] rounded-2xl bg-black/50 flex items-center justify-center"
+            >
+              <span className="w-10 h-10 rounded-full bg-rose-500/90 text-white flex items-center justify-center">
+                <RefreshCw className="w-5 h-5" />
+              </span>
+            </button>
+          )}
+        </div>
         <span
           suppressHydrationWarning
-          className="mt-1 ml-auto w-fit px-2 py-0.5 rounded-full bg-black/45 backdrop-blur-sm text-white text-[10px] flex items-center gap-1"
+          className={clsx(
+            'mt-1 ml-auto w-fit px-2 py-0.5 rounded-full backdrop-blur-sm text-white text-[10px] flex items-center gap-1',
+            failed ? 'bg-rose-500/85 font-semibold' : 'bg-black/45'
+          )}
         >
-          <span>{time}</span>
-          {isOut && <StatusTick status={status ?? 'sent'} />}
+          {sending ? (
+            <>
+              <Loader2 className="w-3 h-3 animate-spin" />
+              <span>{uploadStatusLabel(media)}</span>
+            </>
+          ) : failed ? (
+            <>
+              <AlertCircle className="w-3 h-3" />
+              <span>Failed · Tap to retry</span>
+            </>
+          ) : (
+            <>
+              <span>{time}</span>
+              {isOut && <StatusTick status={status ?? 'sent'} />}
+            </>
+          )}
         </span>
       </div>
     );
@@ -931,12 +1136,16 @@ function MediaContent({
         time={time}
         isOut={isOut}
         status={status}
+        onRetry={onRetry}
       />
     );
   }
 
   if (media.kind === 'video') {
     const hasBottom = Boolean(hasCaption || hasBottomContent);
+    const sending = status === 'sending';
+    const failed = status === 'failed';
+    const busy = sending || failed;
     const radiusClass = hasHeader
       ? hasBottom
         ? 'rounded-none'
@@ -953,7 +1162,14 @@ function MediaContent({
     return (
       <button
         type="button"
-        onClick={() => handleLoadAndOpen('video')}
+        onClick={() => {
+          if (failed) {
+            onRetry?.();
+            return;
+          }
+          if (sending) return;
+          handleLoadAndOpen('video');
+        }}
         style={{ width: box.width, maxWidth: '100%', aspectRatio: box.aspectRatio }}
         className={clsx(
           'relative block overflow-hidden bg-black/40 text-left focus:outline-none transition-transform active:scale-[0.99] shrink-0 group/video',
@@ -978,28 +1194,32 @@ function MediaContent({
             }}
           />
         ) : blobUrl ? (
-          <video src={blobUrl} className="w-full h-full object-cover" />
+          <video src={blobUrl} muted playsInline preload="metadata" className="w-full h-full object-cover" />
         ) : (
-          <div className="absolute inset-0 bg-tg-surface/60 backdrop-blur-sm" />
+          <div className="absolute inset-0 bg-tg-surface/70">
+            <div className="absolute inset-0 shimmer-effect" />
+          </div>
         )}
 
-        {/* Circular glass play button */}
-        <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
-          <div className="w-12 h-12 rounded-full bg-black/55 backdrop-blur-md border border-white/20 flex items-center justify-center text-white transition-transform group-hover/video:scale-105">
-            {loading ? (
-              <div className="w-5 h-5 border-2 border-white/30 border-t-white rounded-full animate-spin" />
-            ) : (
-              <Play className="w-5 h-5 fill-current ml-0.5 text-white/95" />
-            )}
+        {!busy && (
+          <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
+            <div className="w-12 h-12 rounded-full bg-black/55 backdrop-blur-md border border-white/20 flex items-center justify-center text-white transition-transform group-hover/video:scale-105">
+              {loading ? (
+                <div className="w-5 h-5 border-2 border-white/30 border-t-white rounded-full animate-spin" />
+              ) : (
+                <Play className="w-5 h-5 fill-current ml-0.5 text-white/95" />
+              )}
+            </div>
           </div>
-        </div>
+        )}
 
         {media.duration && (
           <span className="absolute top-2 left-2 z-[2] px-1.5 py-0.5 rounded-full bg-black/55 backdrop-blur-md text-white text-[10px] font-medium select-none pointer-events-none">
             {Math.floor(media.duration / 60)}:{String(Math.floor(media.duration % 60)).padStart(2, '0')}
           </span>
         )}
-        {!hasCaption && <MediaTimePill time={time} status={status} isOut={isOut} />}
+        <MediaUploadOverlay media={media} status={status} onRetry={onRetry} />
+        {!hasCaption && !busy && <MediaTimePill time={time} status={status} isOut={isOut} />}
       </button>
     );
   }
@@ -1027,6 +1247,7 @@ function MediaContent({
             </div>
           ))}
         </div>
+        <UploadStatusLine status={status} media={media} isOut={isOut} onRetry={onRetry} />
       </div>
     );
   }
@@ -1068,10 +1289,19 @@ function MediaContent({
     const zoom = 15;
     const centerTile = latLngToTile(lat, long, zoom);
     const hasBottom = Boolean(hasCaption || hasBottomContent);
+    const sending = status === 'sending';
+    const failed = status === 'failed';
     return (
       <button
         type="button"
-        onClick={() => onOpenLocation?.({ lat, long, title: (media as { title?: string }).title })}
+        onClick={() => {
+          if (failed) {
+            onRetry?.();
+            return;
+          }
+          if (sending) return;
+          onOpenLocation?.({ lat, long, title: (media as { title?: string }).title });
+        }}
         className={clsx(
           'block relative w-[260px] max-w-full h-[155px] overflow-hidden text-left focus:outline-none active:scale-[0.99] transition-transform',
           isDarkMap ? 'bg-[#0f2936]' : 'bg-[#e8eef2]',
@@ -1105,15 +1335,37 @@ function MediaContent({
             <MapPin className="w-5 h-5" />
           </div>
         </div>
-        <div className="absolute bottom-2 left-2 right-2 px-2.5 py-1 rounded-full bg-black/65 backdrop-blur-md text-white text-[10px] font-medium flex items-center gap-1 justify-between">
+        {sending && <div className="pointer-events-none absolute inset-0 z-[2] bg-black/35" />}
+        {failed && (
+          <div className="pointer-events-none absolute inset-0 z-[2] bg-black/50 backdrop-blur-[1px] flex items-center justify-center">
+            <div className="w-11 h-11 rounded-full bg-rose-500/90 text-white flex items-center justify-center">
+              <RefreshCw className="w-5 h-5" />
+            </div>
+          </div>
+        )}
+        <div className="absolute bottom-2 left-2 right-2 z-[3] px-2.5 py-1 rounded-full bg-black/65 backdrop-blur-md text-white text-[10px] font-medium flex items-center gap-1 justify-between">
           <div className="flex items-center gap-1 min-w-0">
             <MapPin className="w-3 h-3 text-sky-300 shrink-0" />
             <span className="truncate">{locationLabel}</span>
           </div>
           {!hasCaption && (
             <div className="flex items-center gap-1 shrink-0 ml-1">
-              <span>{time}</span>
-              {isOut && <StatusTick status={status ?? 'sent'} />}
+              {sending ? (
+                <span className="flex items-center gap-1 tabular-nums">
+                  <Loader2 className="w-3 h-3 animate-spin" />
+                  {uploadStatusLabel(media)}
+                </span>
+              ) : failed ? (
+                <span className="flex items-center gap-1 font-semibold text-rose-200">
+                  <AlertCircle className="w-3 h-3" />
+                  Tap to retry
+                </span>
+              ) : (
+                <>
+                  <span>{time}</span>
+                  {isOut && <StatusTick status={status ?? 'sent'} />}
+                </>
+              )}
             </div>
           )}
         </div>
@@ -1132,24 +1384,27 @@ function MediaContent({
     return (
       <div
         className={clsx(
-          'flex items-center gap-3 rounded-2xl px-2.5 py-2 min-w-[200px] max-w-full',
+          'flex flex-col gap-1.5 rounded-2xl px-2.5 py-2 min-w-[200px] max-w-full',
           isOut ? 'bg-black/15' : 'bg-tg-surface/70'
         )}
       >
-        <div
-          className={clsx(
-            'w-10 h-10 rounded-full flex items-center justify-center text-[13px] font-bold shrink-0',
-            isOut ? 'bg-white/20 text-white' : 'bg-tg-blue/15 text-tg-blue'
-          )}
-        >
-          {initials}
+        <div className="flex items-center gap-3">
+          <div
+            className={clsx(
+              'w-10 h-10 rounded-full flex items-center justify-center text-[13px] font-bold shrink-0',
+              isOut ? 'bg-white/20 text-white' : 'bg-tg-blue/15 text-tg-blue'
+            )}
+          >
+            {initials}
+          </div>
+          <div className="min-w-0">
+            <p className="text-[13.5px] font-semibold truncate">{media.contactName}</p>
+            <p className={clsx('text-[11.5px] tabular-nums truncate', isOut ? 'text-white/75' : 'text-tg-text-secondary')}>
+              {media.contactPhone}
+            </p>
+          </div>
         </div>
-        <div className="min-w-0">
-          <p className="text-[13.5px] font-semibold truncate">{media.contactName}</p>
-          <p className={clsx('text-[11.5px] tabular-nums truncate', isOut ? 'text-white/75' : 'text-tg-text-secondary')}>
-            {media.contactPhone}
-          </p>
-        </div>
+        <UploadStatusLine status={status} media={media} isOut={isOut} onRetry={onRetry} className="pl-[52px]" />
       </div>
     );
   }
@@ -1222,6 +1477,10 @@ function MediaContent({
 
   const isBookFile =
     media.kind === 'document' && isSupportedBookFile(media.fileName, media.mimeType);
+  const sending = status === 'sending';
+  const failed = status === 'failed';
+  const busy = sending || failed;
+  const pct = uploadProgressWidth(media);
 
   const importBookFromUrl = async (url: string) => {
     try {
@@ -1241,6 +1500,11 @@ function MediaContent({
     <div className="w-full min-w-0 max-w-full">
       <button
         onClick={async () => {
+          if (failed) {
+            onRetry?.();
+            return;
+          }
+          if (sending) return;
           setLoading(true);
           const url = await downloadMediaUrl(media);
           setLoading(false);
@@ -1259,7 +1523,7 @@ function MediaContent({
           } else toast('Download failed', 'error');
         }}
         className={clsx(
-          'flex items-center gap-3 text-left w-full min-w-0 max-w-full rounded-2xl px-2.5 py-2 transition-colors',
+          'relative overflow-hidden flex items-center gap-3 text-left w-full min-w-0 max-w-full rounded-2xl px-2.5 py-2 transition-colors',
           isOut ? 'bg-black/15 hover:bg-black/20' : 'bg-tg-surface/70 hover:bg-tg-surface'
         )}
       >
@@ -1269,7 +1533,7 @@ function MediaContent({
           isOut ? 'bg-white/15 text-white' : badge
         )}
       >
-        {loading ? <Loader2 className="w-4 h-4 animate-spin" /> : <FileExtIcon className="w-5 h-5" />}
+        {loading || sending ? <Loader2 className="w-4 h-4 animate-spin" /> : <FileExtIcon className="w-5 h-5" />}
       </div>
       <div className="min-w-0 flex-1">
         <p
@@ -1278,15 +1542,45 @@ function MediaContent({
         >
           {displayFileName}
         </p>
-        <p className={clsx('text-[11px] mt-0.5', isOut ? 'text-white/75' : 'text-tg-text-secondary')}>
-          {[sizeStr, ext].filter(Boolean).join(' · ') || 'Tap to download'}
-        </p>
+        {failed ? (
+          <p className={clsx('text-[11px] mt-0.5 font-medium flex items-center gap-1', isOut ? 'text-rose-100' : 'text-rose-500')}>
+            <AlertCircle className="w-3 h-3 shrink-0" />
+            Failed — tap to retry
+          </p>
+        ) : (
+          <p className={clsx('text-[11px] mt-0.5', isOut ? 'text-white/75' : 'text-tg-text-secondary')}>
+            {[sizeStr, ext].filter(Boolean).join(' · ') || 'Tap to download'}
+          </p>
+        )}
       </div>
-      <Download className={clsx('w-4 h-4 shrink-0', isOut ? 'text-white/70' : 'text-tg-text-hint')} />
+      {sending ? (
+        <div className="flex items-center gap-1.5 shrink-0">
+          <span className={clsx('text-[10px] font-semibold tabular-nums', isOut ? 'text-white/90' : 'text-tg-text-secondary')}>
+            {typeof media.uploadProgress === 'number' && media.uploadProgress > 0 && media.uploadProgress < 100
+              ? `${Math.round(media.uploadProgress)}%`
+              : ''}
+          </span>
+          <Loader2 className={clsx('w-4 h-4 animate-spin shrink-0', isOut ? 'text-white/80' : 'text-tg-blue')} />
+        </div>
+      ) : failed ? (
+        <RefreshCw className={clsx('w-4 h-4 shrink-0', isOut ? 'text-rose-100' : 'text-rose-500')} />
+      ) : (
+        <Download className={clsx('w-4 h-4 shrink-0', isOut ? 'text-white/70' : 'text-tg-text-hint')} />
+      )}
+      {sending && (
+        <>
+          <span className={clsx('pointer-events-none absolute inset-x-0 bottom-0 h-[2.5px]', isOut ? 'bg-white/15' : 'bg-tg-blue/15')} />
+          <span
+            className={clsx('pointer-events-none absolute left-0 bottom-0 h-[2.5px] transition-[width] duration-300', isOut ? 'bg-white/85' : 'bg-tg-blue')}
+            style={{ width: `${pct}%` }}
+          />
+        </>
+      )}
     </button>
     {isBankStatement && (
       <button
         type="button"
+        disabled={busy}
         onClick={async (e) => {
           e.stopPropagation();
           setLoading(true);
@@ -1299,7 +1593,7 @@ function MediaContent({
           }
         }}
         className={clsx(
-          'mt-2 w-full py-1.5 px-3 rounded-xl text-[11.5px] font-semibold flex items-center justify-center gap-1.5 transition-colors',
+          'mt-2 w-full py-1.5 px-3 rounded-xl text-[11.5px] font-semibold flex items-center justify-center gap-1.5 transition-colors disabled:opacity-50',
           isOut ? 'bg-white/20 hover:bg-white/30 text-white' : 'bg-tg-blue/10 hover:bg-tg-blue/20 text-tg-blue'
         )}
       >
@@ -1309,7 +1603,7 @@ function MediaContent({
     {isBookFile && (
       <button
         type="button"
-        disabled={bookImporting}
+        disabled={bookImporting || busy}
         onClick={async (e) => {
           e.stopPropagation();
           setBookImporting(true);
@@ -1352,6 +1646,7 @@ export function MessageBubble({
   onOpenMedia,
   onOpenLocation,
   onOpenForwarded,
+  onRetry,
 }: {
   message: Msg;
   replyPreviewText?: string;
@@ -1382,6 +1677,7 @@ export function MessageBubble({
   onOpenMedia?: (src: string, type: 'image' | 'video') => void;
   onOpenLocation?: (loc: { lat: number; long: number; title?: string }) => void;
   onOpenForwarded?: (chatId: string) => void;
+  onRetry?: (id: number) => void;
 }) {
   const [menu, setMenu] = useState<{ x: number; y: number } | null>(null);
   const [localReactions, setLocalReactions] = useState<ReactionItem[]>(message.reactions ?? []);
@@ -1395,7 +1691,7 @@ export function MessageBubble({
     ? message.date * 1000
     : Date.now();
   const time = new Date(safeDate).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
-  const statusText = `${message.status === 'read' ? 'read' : 'sent'} today at ${time}`;
+  const statusText = message.status === 'failed' ? `not sent at ${time}` : `${message.status === 'read' ? 'read' : 'sent'} today at ${time}`;
 
   const openMenu = useCallback((e: React.MouseEvent | React.TouchEvent) => {
     if (selectMode) return;
@@ -1575,6 +1871,7 @@ export function MessageBubble({
                   hasHeader={hasFwd || hasSenderName}
                   onOpenMedia={onOpenMedia}
                   onOpenLocation={onOpenLocation}
+                  onRetry={onRetry ? () => onRetry(message.id) : undefined}
                 />
               ) : null}
 
@@ -1689,6 +1986,7 @@ export function MessageBubble({
 
 export function StatusTick({ status }: { status: string }) {
   if (status === 'sending')   return <Clock className="w-3 h-3 text-white/75 shrink-0" />;
+  if (status === 'failed')    return <AlertCircle className="w-3 h-3 text-rose-300 shrink-0" />;
   if (status === 'sent')      return <TelegramTicks variant="single" className="w-3.5 h-3 text-white/80 shrink-0" />;
   if (status === 'delivered') return <TelegramTicks variant="double" className="w-4 h-3 text-white/80 shrink-0" />;
   if (status === 'read')      return <TelegramTicks variant="double" className="w-4 h-3 text-sky-300 shrink-0" />;

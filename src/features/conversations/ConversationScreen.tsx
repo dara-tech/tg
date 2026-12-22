@@ -1181,20 +1181,30 @@ export default function ConversationScreen() {
     const topicId = activeTopic?.id;
     const previousDialog = kind === 'voice' ? useDialogsStore.getState().dialogs.find((d) => d.id === chatId) : undefined;
     const sentAt = Math.floor(Date.now() / 1000);
-    const pendingVoiceMeta: DialogMediaMeta | undefined = kind === 'voice'
-      ? {
-          kind,
-          id: String(tempId),
-          accessHash: '0',
-          mimeType: file.type,
-          fileName: file.name,
-          pending: true,
-          ...(meta.duration ? { duration: meta.duration } : {}),
-        }
-      : undefined;
-    if (pendingVoiceMeta) {
-      updateLastMessage(chatId, 'Voice message', sentAt, true, false, pendingVoiceMeta);
-    }
+    const optimisticMediaMeta: DialogMediaMeta | undefined =
+      kind === 'voice'
+        ? {
+            kind,
+            id: String(tempId),
+            accessHash: '0',
+            mimeType: file.type,
+            fileName: file.name,
+            pending: true,
+            ...(meta.duration ? { duration: meta.duration } : {}),
+          }
+        : kind === 'document'
+        ? {
+            kind,
+            id: String(tempId),
+            accessHash: '0',
+            mimeType: file.type,
+            fileName: file.name,
+            size: file.size,
+            pending: true,
+            uploadProgress: 0,
+          }
+        : undefined;
+    const optimisticLabel = kind === 'voice' ? 'Voice message' : file.name;
 
     const setTempMedia = (patch: Partial<MediaAttachment>, status?: 'sending' | 'failed' | 'sent') => {
       setMessages((m) =>
@@ -1207,6 +1217,9 @@ export default function ConversationScreen() {
     };
 
     const run = async () => {
+      if (optimisticMediaMeta) {
+        updateLastMessage(chatId, optimisticLabel, sentAt, true, false, optimisticMediaMeta);
+      }
       try {
         const res = await uploadAndSendMedia(
           chatId,
@@ -1214,7 +1227,15 @@ export default function ConversationScreen() {
           chatHash,
           '',
           asDocument,
-          (pct) => setTempMedia({ uploadProgress: pct }),
+          (pct) => {
+            setTempMedia({ uploadProgress: pct });
+            if (optimisticMediaMeta?.kind === 'document') {
+              useDialogsStore.getState().updateLastMessage(chatId, optimisticLabel, sentAt, true, false, {
+                ...optimisticMediaMeta,
+                uploadProgress: pct,
+              });
+            }
+          },
           topicId,
           kind === 'video' && meta.width && meta.height
             ? { duration: meta.duration ?? 0, width: meta.width, height: meta.height }
@@ -1236,13 +1257,14 @@ export default function ConversationScreen() {
           accessHash: '0',
           mimeType: file.type,
           fileName: file.name,
+          size: file.size,
           ...(kind === 'voice' && meta.duration ? { duration: meta.duration } : {}),
         });
       } catch (e: unknown) {
         const err = e as { error_message?: string; message?: string };
         const message = err?.error_message || err?.message || `Failed to send ${file.name}`;
         setTempMedia({ uploadProgress: undefined, uploadError: message }, 'failed');
-        if (pendingVoiceMeta && previousDialog) {
+        if (kind === 'voice' && optimisticMediaMeta && previousDialog) {
           const current = useDialogsStore.getState().dialogs.find((d) => d.id === chatId);
           if (current?.lastMessageMedia?.pending && current.lastMessageMedia.id === String(tempId)) {
             updateLastMessage(
@@ -1254,6 +1276,13 @@ export default function ConversationScreen() {
               previousDialog.lastMessageMedia
             );
           }
+        } else if (optimisticMediaMeta?.kind === 'document') {
+          useDialogsStore.getState().updateLastMessage(chatId, optimisticLabel, sentAt, true, false, {
+            ...optimisticMediaMeta,
+            pending: false,
+            uploadProgress: undefined,
+            uploadError: message,
+          });
         }
         toast(message, 'error');
       }

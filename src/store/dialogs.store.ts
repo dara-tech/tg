@@ -11,9 +11,12 @@ export interface DialogMediaMeta {
   thumbSize?: string;
   mimeType?: string;
   fileName?: string;
+  size?: number;
   duration?: number;
   /** Optimistic outgoing state shown while the media is still uploading. */
   pending?: boolean;
+  uploadProgress?: number;
+  uploadError?: string;
 }
 
 export interface ChatPermissions {

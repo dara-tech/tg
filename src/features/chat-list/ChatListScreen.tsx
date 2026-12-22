@@ -25,6 +25,7 @@ import {
   Mic,
   Pin,
   Play,
+  RotateCw,
   Search,
   Smile,
   SquarePen,
@@ -139,6 +140,117 @@ const VoicePreviewChip = memo(function VoicePreviewChip({
       >
         {durLabel}
       </span>
+    </span>
+  );
+});
+
+type DocumentChipState = 'unread' | 'heard' | 'sending' | 'failed';
+
+function splitDocumentName(name: string): { base: string; ext: string } {
+  const match = name.match(/^(.*?)(\.[A-Za-z0-9]{1,8})$/);
+  if (!match || !match[1]) return { base: name, ext: '' };
+  return { base: match[1], ext: match[2] };
+}
+
+function formatDocumentSize(bytes?: number): string | undefined {
+  if (typeof bytes !== 'number' || !Number.isFinite(bytes) || bytes <= 0) return undefined;
+  if (bytes < 1024) return `${bytes} B`;
+  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1).replace(/\.0$/, '')} KB`;
+  if (bytes < 1024 * 1024 * 1024) return `${(bytes / (1024 * 1024)).toFixed(1).replace(/\.0$/, '')} MB`;
+  return `${(bytes / (1024 * 1024 * 1024)).toFixed(2).replace(/\.00$/, '')} GB`;
+}
+
+const DocumentPreviewChip = memo(function DocumentPreviewChip({
+  fileName,
+  size,
+  state,
+  progress,
+}: {
+  fileName?: string;
+  size?: number;
+  state: DocumentChipState;
+  progress?: number;
+}) {
+  const name = fileName?.trim() || 'Document';
+  const { base, ext } = splitDocumentName(name);
+  const rawLabel = ext ? ext.slice(1).toUpperCase() : '';
+  const anchorText = rawLabel.length > 0 && rawLabel.length <= 4 ? rawLabel : '';
+  const sizeLabel = formatDocumentSize(size);
+  const pctLabel = `${Math.max(0, Math.min(100, Math.round(progress ?? 0)))}%`;
+
+  const bright = state === 'unread' || state === 'sending';
+  const muted = state === 'heard';
+  const metaLabel = state === 'sending' ? pctLabel : state === 'failed' ? 'Tap to retry' : sizeLabel;
+
+  const ariaLabel =
+    state === 'sending'
+      ? `Document, ${name}, sending ${pctLabel}`
+      : state === 'failed'
+      ? `Document, ${name}, not sent`
+      : anchorText
+      ? `Document ${anchorText}, ${name}${sizeLabel ? `, ${sizeLabel}` : ''}${state === 'unread' ? ', new' : ''}`
+      : `Document, ${name}${sizeLabel ? `, ${sizeLabel}` : ''}${state === 'unread' ? ', new' : ''}`;
+
+  return (
+    <span
+      role="img"
+      aria-label={ariaLabel}
+      className={clsx(
+        'inline-flex items-center h-7 pl-[3px] pr-2.5 rounded-full align-middle max-w-full min-w-0 shrink select-none border',
+        bright
+          ? 'bg-gradient-to-b from-emerald-500/[0.26] to-emerald-500/[0.12] border-emerald-400/20'
+          : muted
+          ? 'bg-tg-surface/55 border-tg-border'
+          : 'bg-rose-500/[0.14] border-rose-400/[0.28]'
+      )}
+    >
+      <span
+        className={clsx(
+          'w-[22px] h-[22px] rounded-full flex items-center justify-center shrink-0',
+          bright
+            ? 'bg-gradient-to-br from-[#26C594] to-[#0A7A56] text-white'
+            : muted
+            ? 'bg-tg-surface text-[#5FD8B1] border border-emerald-400/15'
+            : 'bg-rose-600/90 text-white'
+        )}
+      >
+        {state === 'sending' ? (
+          <Loader2 className="w-3 h-3 animate-spin" strokeWidth={2.4} aria-hidden="true" />
+        ) : state === 'failed' ? (
+          <RotateCw className="w-3 h-3" strokeWidth={2.4} aria-hidden="true" />
+        ) : anchorText ? (
+          <span className="text-[7.5px] font-extrabold leading-none tracking-[0.02em]">{anchorText}</span>
+        ) : (
+          <FileText className="w-3 h-3" strokeWidth={2.2} aria-hidden="true" />
+        )}
+      </span>
+      <span
+        aria-hidden="true"
+        className={clsx(
+          'inline-flex min-w-0 overflow-hidden ml-[7px] text-[12.5px] font-semibold leading-none tracking-[-0.005em]',
+          bright ? 'text-[#EAF7F1]' : muted ? 'text-tg-text-secondary' : 'text-rose-100'
+        )}
+      >
+        <span className="min-w-0 truncate">{base}</span>
+        {ext && <span className="shrink-0">{ext}</span>}
+      </span>
+      {metaLabel && (
+        <span
+          aria-hidden="true"
+          className={clsx(
+            'ml-1.5 shrink-0 text-[11px] font-semibold leading-none tracking-[0.01em] tabular-nums',
+            state === 'unread'
+              ? 'text-emerald-200/85'
+              : state === 'sending'
+              ? 'text-emerald-200'
+              : state === 'heard'
+              ? 'text-tg-text-hint'
+              : 'text-rose-300'
+          )}
+        >
+          {metaLabel}
+        </span>
+      )}
     </span>
   );
 });
@@ -1742,8 +1854,9 @@ const DialogRow = memo(function DialogRow({
   };
   const displayTitle = isSaved ? 'Saved Messages' : dialog.title;
   const lastMsgStr = typeof dialog.lastMessage === 'string' ? dialog.lastMessage : '';
+  const docMedia = dialog.lastMessageMedia?.kind === 'document' ? dialog.lastMessageMedia : null;
   // Single-line previews clip early, so show the expand affordance for anything longer than a line.
-  const hasExpandable = lastMsgStr.trim().length > 40;
+  const hasExpandable = !docMedia && lastMsgStr.trim().length > 40;
 
   const isImageHighlight =
     Boolean(highlightColor) &&
@@ -1870,18 +1983,28 @@ const DialogRow = memo(function DialogRow({
             className={clsx(
               'text-[13.5px] flex-1 text-left break-words [overflow-wrap:anywhere] transition-all',
               dialog.unreadCount > 0 && !dialog.isMuted ? 'text-tg-text/90' : 'text-tg-text-secondary',
-              isExpanded
+              isExpanded && !docMedia
                 ? 'line-clamp-none whitespace-pre-line leading-relaxed py-0.5'
-                : dialog.lastMessageMedia?.kind === 'voice'
+                : docMedia || dialog.lastMessageMedia?.kind === 'voice'
                 ? 'flex items-center min-h-7 min-w-0'
                 : 'line-clamp-1 leading-[1.45]'
             )}
           >
-            {dialog.lastMessageMedia?.kind === 'document' ? (
-              <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-lg bg-white/[0.05] border border-white/10 text-tg-text text-[12px] font-medium align-middle max-w-full">
-                <DialogMediaBadge media={dialog.lastMessageMedia} lastMessage={dialog.lastMessage} inView={inView} />
-                <span className="truncate">{renderDialogLastMessage(dialog.lastMessage, dialog.unreadCount)}</span>
-              </span>
+            {docMedia ? (
+              <DocumentPreviewChip
+                fileName={docMedia.fileName}
+                size={docMedia.size}
+                state={
+                  docMedia.uploadError
+                    ? 'failed'
+                    : docMedia.pending
+                    ? 'sending'
+                    : dialog.unreadCount > 0
+                    ? 'unread'
+                    : 'heard'
+                }
+                progress={docMedia.uploadProgress}
+              />
             ) : dialog.lastMessageMedia?.kind === 'voice' ? (
               <VoicePreviewChip
                 duration={dialog.lastMessageMedia.duration}

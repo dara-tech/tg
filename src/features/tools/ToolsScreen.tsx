@@ -89,6 +89,14 @@ export const TOOLS_APPS: ToolAppItem[] = [
     route: '/nchads-contacts',
   },
   {
+    id: 'timesheet',
+    name: 'Timesheet',
+    khmerName: 'តារាងម៉ោងប្រចាំខែ',
+    iconSrc: '/icons/timesheet.svg',
+    hoverColor: 'group-hover:text-emerald-500',
+    route: '/timesheet',
+  },
+  {
     id: 'preart',
     name: 'PreART',
     khmerName: 'ប្រព័ន្ធ PreART',
@@ -255,7 +263,8 @@ export default function ToolsScreen() {
         (app.id === 'drive' && ('cloud'.includes(q) || 'storage'.includes(q) || 'channel'.includes(q) || 'file'.includes(q))) ||
         (app.id === 'planner' && ('goal'.includes(q) || 'task'.includes(q) || 'plan'.includes(q) || 'schedule'.includes(q) || 'calendar'.includes(q))) ||
         (app.id === 'autochat' && ('message'.includes(q) || 'send'.includes(q) || 'schedule'.includes(q) || 'chat'.includes(q) || 'auto'.includes(q))) ||
-        (app.id === 'fitness' && ('gym'.includes(q) || 'workout'.includes(q) || 'exercise'.includes(q) || 'home'.includes(q) || 'training'.includes(q)))
+        (app.id === 'fitness' && ('gym'.includes(q) || 'workout'.includes(q) || 'exercise'.includes(q) || 'home'.includes(q) || 'training'.includes(q))) ||
+        (app.id === 'timesheet' && ('timesheet'.includes(q) || 'attendance'.includes(q) || 'monthly'.includes(q) || 'nchads'.includes(q) || 'time'.includes(q) || 'sheet'.includes(q) || 'work'.includes(q) || 'excel'.includes(q) || 'pdf'.includes(q)))
     );
   }, [searchQuery, disabledApps]);
 

@@ -31,6 +31,7 @@ import {
   QrScannerScreen,
   SearchScreen,
   NchadsContactsScreen,
+  TimesheetScreen,
   ToolsScreen,
   AiScreen,
   CalendarScreen,
@@ -403,6 +404,7 @@ export default function App() {
                 <Route path="/ask-ai" element={<RouteAiAssistant />} />
                 <Route path="/nchads-contacts" element={<NchadsContactsScreen />} />
                 <Route path="/preart" element={<PreartScreen />} />
+                <Route path="/timesheet" element={<TimesheetScreen />} />
                 <Route path="*" element={<Navigate to="/dialogs" replace />} />
               </Routes>
             </Suspense>

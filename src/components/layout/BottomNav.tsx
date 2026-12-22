@@ -260,66 +260,38 @@ export function BottomNav() {
     );
   }
 
-  /* ── GLASS DOCK (v3 floating capsule) ── */
+  /* ── GLASS DOCK ── */
   if (navStyle === 'dock') {
     return (
       <div
-        className="shrink-0 w-full px-3.5 pt-0 z-30 pointer-events-none"
-        style={{ paddingBottom: 'max(10px, env(safe-area-inset-bottom, 0px))' }}
+        className="shrink-0 w-full px-3 pt-0 z-30 pointer-events-none"
+        style={{ paddingBottom: 'max(0px, calc(env(safe-area-inset-bottom, 0px) - 14px))' }}
       >
-        <nav className="max-w-md mx-auto w-full pointer-events-auto h-[66px] rounded-[33px] bg-tg-bg-secondary/90 backdrop-blur-2xl border border-tg-border/30 flex items-center justify-around px-2.5">
-          {TABS.map((tab) => {
-            const active = isTabActive(tab.href);
-            const badgeCount = tab.href === '/dialogs' ? totalUnread : 0;
-            return (
-              <Link
-                key={tab.href}
-                href={tab.href}
-                prefetch
-                aria-label={tab.label}
-                className="relative w-[52px] h-[52px] rounded-full flex items-center justify-center transition-transform active:scale-90"
-              >
-                {tab.href === '/dialogs' ? (
-                  <span className="relative inline-flex items-center justify-center">
-                    <svg
-                      width="31"
-                      height="31"
-                      viewBox="0 0 24 24"
-                      fill="currentColor"
-                      aria-hidden="true"
-                      className={active ? 'text-tg-blue' : 'text-tg-text-hint'}
-                    >
-                      <path d="M12 3C6.9 3 3 6.6 3 11.1c0 2.3 1 4.3 2.7 5.7-.1 1-.5 2.4-1.5 3.4 1.9-.1 3.6-.8 4.7-1.5 1 .3 2 .4 3.1.4 5.1 0 9-3.6 9-8.1S17.1 3 12 3Z" />
-                    </svg>
-                    {badgeCount > 0 && (
-                      <span className="absolute -top-1 -left-2.5 min-w-[24px] h-[19px] px-[5px] rounded-[10px] bg-[#ff3b30] text-white text-[11px] font-bold leading-none tabular-nums inline-flex items-center justify-center border-2 border-tg-bg-secondary">
-                        {badgeCount > 99 ? '99+' : badgeCount}
-                      </span>
-                    )}
+        <nav className="max-w-md mx-auto w-full pointer-events-auto bg-tg-bg-secondary border border-tg-border/40 rounded-full overflow-hidden  px-1.5 py-1">
+          <div className="flex items-center justify-between">
+            {TABS.map((tab) => {
+              const active = isTabActive(tab.href);
+              return (
+                <Link
+                  key={tab.href}
+                  href={tab.href}
+                  prefetch
+                  aria-label={tab.label}
+                  className={clsx(
+                    'flex-1 flex flex-col items-center justify-center gap-0.5 py-1 rounded-full transition-all duration-200 border-0 ',
+                    active ? 'bg-tg-blue text-white' : 'active:bg-tg-surface/60 bg-transparent'
+                  )}
+                >
+                  <span className="h-6 flex items-center justify-center">
+                    {renderTabIcon(tab, active, active ? 'text-white' : 'text-tg-text-hint', tab.href === '/dialogs' ? totalUnread : 0)}
                   </span>
-                ) : tab.customIconSrc ? (
-                  <img
-                    src={tab.customIconSrc}
-                    alt={tab.label}
-                    className={clsx(
-                      'w-10 h-10 object-contain rounded-[10px] transition-transform',
-                      active ? 'scale-105' : 'opacity-85'
-                    )}
-                  />
-                ) : (
-                  (() => {
-                    const Icon = tab.Icon;
-                    return (
-                      <Icon
-                        className={clsx('w-[26px] h-[26px]', active ? 'text-tg-blue' : 'text-tg-text-hint')}
-                        strokeWidth={active ? 2.1 : 1.8}
-                      />
-                    );
-                  })()
-                )}
-              </Link>
-            );
-          })}
+                  <span className={clsx('text-[10px] font-medium leading-none', active ? 'text-white' : 'text-tg-text-hint')}>
+                    {tab.label}
+                  </span>
+                </Link>
+              );
+            })}
+          </div>
         </nav>
       </div>
     );

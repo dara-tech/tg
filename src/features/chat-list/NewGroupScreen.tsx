@@ -27,6 +27,7 @@ import {
   BASIC_GROUP_MAX_INVITEES,
   createRealGroup,
   createRealMegagroup,
+  describeInviteError,
   fetchRealContacts,
   isMTProtoConfigured,
   type RealContactItem,
@@ -284,11 +285,12 @@ export default function NewGroupScreen() {
           upsertGroupDialog(fullId, Number(res.id) || 0, res.title || title, res.accessHash, true);
         }
         if (res.failedCount > 0) {
+          const reason = res.inviteError ? `: ${describeInviteError(res.inviteError)}` : '';
           toast(
-            `Group created, but ${res.failedCount} member${res.failedCount === 1 ? '' : 's'} could not be added${
-              res.inviteError ? `: ${res.inviteError}` : ''
-            }`,
-            'info'
+            res.addedCount > 0
+              ? `Group created, but ${res.failedCount} member${res.failedCount === 1 ? '' : 's'} could not be added${reason}`
+              : `Group created, but no members could be added${reason}`,
+            res.addedCount > 0 ? 'info' : 'error'
           );
         } else {
           toast('Group created successfully', 'success');

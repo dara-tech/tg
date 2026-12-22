@@ -1831,10 +1831,38 @@ export async function createRealGroup(title: string, userIds: (number | string)[
 
 /** Basic groups cap at 200 members including you, so at most 199 contacts fit in messages.createChat. */
 export const BASIC_GROUP_MAX_INVITEES = 199;
-const MEGAGROUP_INVITE_CHUNK = 200;
+
+// Small batches: one contact who blocks invites rejects the whole batch, and rapid large
+// batches trip Telegram's invite flood/quota limits.
+const MEGAGROUP_INVITE_CHUNK = 50;
+const MEGAGROUP_INVITE_GAP_MS = 600;
+const MEGAGROUP_FLOOD_RETRY_MAX_SECONDS = 20;
 
 const isFatalInviteError = (msg: string) =>
-  /FLOOD|AUTH_KEY|SESSION|CHANNEL_INVALID|CHANNEL_PRIVATE|CHAT_ADMIN_REQUIRED/i.test(msg);
+  /FLOOD|AUTH_KEY|SESSION|CHANNEL_INVALID|CHANNEL_PRIVATE|CHAT_ADMIN_REQUIRED|USER_RESTRICTED|USERS_TOO_MUCH/i.test(msg);
+
+const sleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
+
+const inviteErrorText = (e: any): string => String(e?.error_message || e?.message || 'Could not add some members');
+
+function floodWaitSeconds(msg: string): number | null {
+  const m = /FLOOD_WAIT_(\d+)/i.exec(msg);
+  return m ? Number(m[1]) : null;
+}
+
+export function describeInviteError(raw?: string): string {
+  if (!raw) return 'Could not add some members';
+  const flood = floodWaitSeconds(raw);
+  if (flood !== null) {
+    return flood >= 60
+      ? `Telegram asked to wait about ${Math.ceil(flood / 60)} min — try again later`
+      : `Telegram asked to wait ${flood}s — try again shortly`;
+  }
+  if (/USERS_TOO_MUCH/i.test(raw)) {
+    return 'Telegram’s invite limit was reached — try again later';
+  }
+  return raw;
+}
 
 export async function createRealMegagroup(
   title: string,
@@ -1867,17 +1895,36 @@ export async function createRealMegagroup(
   if (id) {
     onProgress?.(0, inputUsers.length);
     const channel = { _: 'inputChannel', channel_id: id, access_hash: accessHash };
+    const invite = async (users: typeof inputUsers) => {
+      for (let attempt = 0; ; attempt++) {
+        try {
+          await call('channels.inviteToChannel', { channel, users });
+          return;
+        } catch (e: any) {
+          const msg = inviteErrorText(e);
+          const waitSec = floodWaitSeconds(msg);
+          if (waitSec !== null && waitSec <= MEGAGROUP_FLOOD_RETRY_MAX_SECONDS && attempt === 0) {
+            await sleep((waitSec + 1) * 1000);
+            continue;
+          }
+          throw e;
+        }
+      }
+    };
+
     let stopped = false;
     for (let i = 0; i < inputUsers.length && !stopped; i += MEGAGROUP_INVITE_CHUNK) {
       const chunk = inputUsers.slice(i, i + MEGAGROUP_INVITE_CHUNK);
       try {
-        await call('channels.inviteToChannel', { channel, users: chunk });
+        await invite(chunk);
         addedCount += chunk.length;
         onProgress?.(addedCount, inputUsers.length);
+        if (i + MEGAGROUP_INVITE_CHUNK < inputUsers.length) await sleep(MEGAGROUP_INVITE_GAP_MS);
         continue;
       } catch (e: any) {
-        inviteError = e?.error_message || e?.message || 'Could not add some members';
+        inviteError = inviteErrorText(e);
       }
+      // Quota/flood/channel errors reject every invite, so stop instead of retrying the batch one-by-one.
       if (isFatalInviteError(inviteError || '')) {
         failedCount += inputUsers.length - i;
         break;
@@ -1886,11 +1933,11 @@ export async function createRealMegagroup(
       // batch, so retry this chunk one-by-one to add everyone else and only skip the bad users.
       for (let j = 0; j < chunk.length; j++) {
         try {
-          await call('channels.inviteToChannel', { channel, users: [chunk[j]] });
+          await invite([chunk[j]]);
           addedCount += 1;
         } catch (e2: any) {
           failedCount += 1;
-          inviteError = e2?.error_message || e2?.message || inviteError;
+          inviteError = inviteErrorText(e2);
           if (isFatalInviteError(inviteError || '')) {
             failedCount += chunk.length - j - 1 + (inputUsers.length - (i + chunk.length));
             stopped = true;
@@ -1898,7 +1945,9 @@ export async function createRealMegagroup(
           }
         }
         onProgress?.(addedCount, inputUsers.length);
+        if (j < chunk.length - 1) await sleep(MEGAGROUP_INVITE_GAP_MS);
       }
+      if (!stopped && i + MEGAGROUP_INVITE_CHUNK < inputUsers.length) await sleep(MEGAGROUP_INVITE_GAP_MS);
     }
   }
 

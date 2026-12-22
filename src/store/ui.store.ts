@@ -2,7 +2,7 @@ import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 
 export type AccentId = 'blue' | 'purple' | 'emerald' | 'orange' | 'rose' | 'slate';
-export type BgThemeId = 'white' | 'clay' | 'cream' | 'zen' | 'manga' | 'bento' | 'cyber' | 'liquid' | 'dark' | 'black' | 'sblack';
+export type BgThemeId = 'white' | 'clay' | 'cream' | 'zen' | 'manga' | 'bento' | 'cyber' | 'liquid' | 'emerald' | 'dark' | 'black' | 'sblack';
 export type NavStyleId = 'pill' | 'classic' | 'card' | 'dock' | 'minimal';
 export type BubbleStyleId = 'modern' | 'squircle' | 'sharp' | 'pill' | 'glass';
 
@@ -150,6 +150,7 @@ export const BG_THEMES: Record<BgThemeId, { name: string; subtitle: string; shor
   bento: { name: 'Bento Grid',    subtitle: 'Modular Frosted Glass', short: 'Bento', preview: 'linear-gradient(135deg, #27272A 0%, #09090B 100%)', isDark: true },
   cyber: { name: 'Cyber Noir',    subtitle: 'Graphite & Ice Blue',    short: 'Cyber', preview: 'linear-gradient(135deg, #0A0B0D 0%, #1B2530 55%, #0E7490 100%)', isDark: true },
   liquid:{ name: 'Liquid Glass',  subtitle: 'Frosted Graphite Depth', short: 'Liquid', preview: 'linear-gradient(135deg, #0A0D12 0%, #1E2A3A 55%, #3E6FB8 100%)', isDark: true },
+  emerald:{ name: 'Emerald Night', subtitle: 'Deep Green & Mint',      short: 'Emerald', preview: 'linear-gradient(135deg, #07120E 0%, #0E3B2C 55%, #0E9168 100%)', isDark: true },
   dark:  { name: 'Dark Slate',    subtitle: 'Modern Charcoal',       short: 'Slate', preview: '#0F172A', isDark: true },
   black: { name: 'OLED Black',    subtitle: 'Pitch Dark',            short: 'Black',  preview: '#000000', isDark: true },
   sblack:{ name: 'sblack',        subtitle: 'X Lights Out Pure Black',short: 'sblack', preview: '#000000', isDark: true },

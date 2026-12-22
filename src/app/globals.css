@@ -1028,6 +1028,54 @@ nav a, nav a * {
 }
 
 /* =========================================
+   EMERALD NIGHT THEME (DEEP GREEN & MINT)
+   ========================================= */
+
+[data-theme='emerald'] {
+  color-scheme: dark;
+
+  --tg-bg: #07120E;
+  --tg-bg-rgb: 7 18 14;
+  --tg-bg-secondary: #0E1E17;
+  --tg-bg-secondary-rgb: 14 30 23;
+  --tg-bg-tertiary: #0A1812;
+  --tg-bg-tertiary-rgb: 10 24 18;
+
+  --tg-surface: #163026;
+  --tg-surface-rgb: 22 48 38;
+
+  --tg-text: #F1FAF5;
+  --tg-text-rgb: 241 250 245;
+  --tg-text-secondary: #8FA99B;
+  --tg-text-secondary-rgb: 143 169 155;
+  --tg-text-hint: #5E7A6C;
+  --tg-text-hint-rgb: 94 122 108;
+
+  --tg-border: #1C382C;
+  --tg-border-rgb: 28 56 44;
+
+  --tg-blue: #0E9168;
+  --tg-blue-rgb: 14 145 104;
+  --tg-blue-dark: #0A7A56;
+  --tg-blue-dark-rgb: 10 122 86;
+
+  --tg-bubble: var(--tg-blue);
+  --tg-bubble-rgb: var(--tg-blue-rgb);
+}
+
+[data-theme='emerald'] body,
+[data-theme='emerald'] #app,
+[data-theme='emerald'] main {
+  background-color: #07120E !important;
+  background-image: radial-gradient(120% 50% at 50% -12%, rgba(16, 185, 129, 0.13) 0%, rgba(16, 185, 129, 0) 60%);
+}
+
+[data-theme='emerald'] ::selection {
+  background: rgba(14, 145, 104, 0.35);
+  color: #F1FAF5;
+}
+
+/* =========================================
    GLOBAL RESET
    ========================================= */
 
@@ -1550,6 +1598,15 @@ textarea,
   );
   --hl-bar-shadow: 0 0 10px var(--hl);
 }
+[data-theme='emerald'] .dialog-row-hl {
+  --hl-wash: linear-gradient(
+    135deg,
+    color-mix(in srgb, var(--hl) 34%, transparent) 0%,
+    color-mix(in srgb, var(--hl) 11%, transparent) 62%,
+    transparent 100%
+  );
+  --hl-bar-shadow: 0 0 10px var(--hl);
+}
 
 .dialog-row-hl-img {
   --img-scrim: linear-gradient(
@@ -1636,6 +1693,14 @@ textarea,
     rgba(10, 11, 13, 0.88) 0%,
     rgba(10, 11, 13, 0.62) 52%,
     rgba(10, 11, 13, 0.26) 100%
+  );
+}
+[data-theme='emerald'] .dialog-row-hl-img {
+  --img-scrim: linear-gradient(
+    90deg,
+    rgba(7, 18, 14, 0.88) 0%,
+    rgba(7, 18, 14, 0.62) 52%,
+    rgba(7, 18, 14, 0.26) 100%
   );
 }
 

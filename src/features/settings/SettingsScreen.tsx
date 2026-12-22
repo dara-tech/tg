@@ -873,7 +873,7 @@ export default function SettingsScreen() {
     { id: 'notifications', label: 'Notifications', desc: ui.notifySound ? 'Sounds on' : 'Muted', Icon: Bell, bg: 'bg-amber-500', active: false, onClick: () => setPanel('notifications') },
     { id: 'privacy', label: 'Privacy & Security', desc: ui.lastSeenPrivacy, Icon: Shield, bg: 'bg-emerald-500', active: false, onClick: () => setPanel('privacy') },
     { id: 'storage', label: 'Data & Storage', desc: ui.autoDownloadPhotos ? 'Auto-download' : 'Manual', Icon: Database, bg: 'bg-cyan-500', active: false, onClick: () => setPanel('storage') },
-    { id: 'appearance', label: 'Appearance', desc: ACCENT_COLORS[safeAccent].name, Icon: Palette, bg: 'bg-blue-500', active: themeExpanded, onClick: openAppearance },
+    { id: 'appearance', label: 'Appearance', desc: safeTheme === 'emerald' || safeTheme === 'liquid' ? BG_THEMES[safeTheme].name : ACCENT_COLORS[safeAccent].name, Icon: Palette, bg: 'bg-blue-500', active: themeExpanded, onClick: openAppearance },
     { id: 'aiCall', label: 'AI Voice Calling', desc: AI_PERSONAS[ui.aiPersona as AIPersona]?.name || 'Telegram AI', Icon: PhoneCall, bg: 'bg-violet-500', active: false, onClick: () => setPanel('aiCall') },
     { id: 'api-hub', label: 'API Hub', desc: ui.geminiKeys.length > 0 ? `${activeKeyCount}/${ui.geminiKeys.length} active` : 'Not configured', Icon: Key, bg: 'bg-indigo-600', active: false, onClick: () => setPanel('api-hub') },
   ];

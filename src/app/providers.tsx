@@ -38,6 +38,7 @@ export function Providers({ children }: { children: React.ReactNode }) {
       safeTheme === 'bento' ? '#09090B' :
       safeTheme === 'cyber' ? '#0A0B0D' :
       safeTheme === 'liquid' ? '#06080B' :
+      safeTheme === 'emerald' ? '#07120E' :
       safeTheme === 'dark' ? '#0F172A' :
       '#000000';
 
@@ -89,6 +90,14 @@ export function Providers({ children }: { children: React.ReactNode }) {
       root.style.setProperty('--tg-blue-dark-rgb', '0 113 227');
       root.style.setProperty('--tg-bubble', '#0A84FF');
       root.style.setProperty('--tg-bubble-rgb', '10 132 255');
+    } else if (safeTheme === 'emerald') {
+      // Emerald Night: single emerald accent regardless of selected accent color
+      root.style.setProperty('--tg-blue', '#0E9168');
+      root.style.setProperty('--tg-blue-rgb', '14 145 104');
+      root.style.setProperty('--tg-blue-dark', '#0A7A56');
+      root.style.setProperty('--tg-blue-dark-rgb', '10 122 86');
+      root.style.setProperty('--tg-bubble', '#0E9168');
+      root.style.setProperty('--tg-bubble-rgb', '14 145 104');
     } else {
       const colors = ACCENT_COLORS[accent] ?? ACCENT_COLORS.purple;
       root.style.setProperty('--tg-blue', colors.primary);

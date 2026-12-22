@@ -24,7 +24,9 @@ import {
 import { toast } from '@/components/ui/Toast';
 import { getAvatarColor, getInitials, useDialogsStore } from '@/store/dialogs.store';
 import {
+  BASIC_GROUP_MAX_INVITEES,
   createRealGroup,
+  createRealMegagroup,
   fetchRealContacts,
   isMTProtoConfigured,
   type RealContactItem,
@@ -95,6 +97,7 @@ export default function NewGroupScreen() {
   const [filter, setFilter] = useState<FilterKey>('all');
   const [order, setOrder] = useState<number[]>([]);
   const [creating, setCreating] = useState(false);
+  const [progress, setProgress] = useState<{ done: number; total: number } | null>(null);
   const [avatarPreview, setAvatarPreview] = useState<string | null>(null);
 
   const fileInputRef = useRef<HTMLInputElement | null>(null);
@@ -240,41 +243,70 @@ export default function NewGroupScreen() {
     e.target.value = '';
   };
 
+  const upsertGroupDialog = (
+    fullId: string,
+    numId: number,
+    groupTitle: string,
+    accessHash: string,
+    isMegagroup: boolean
+  ) => {
+    useDialogsStore.getState().upsertDialog({
+      id: fullId,
+      title: groupTitle,
+      avatarColor: getAvatarColor(numId),
+      avatarLetters: getInitials(groupTitle) || 'G',
+      lastMessage: 'Group created',
+      lastMessageDate: Math.floor(Date.now() / 1000),
+      unreadCount: 0,
+      isPinned: false,
+      isMuted: false,
+      isOnline: false,
+      peerType: 'chat',
+      peerId: numId,
+      accessHash: accessHash || '0',
+      isCreator: true,
+      isBroadcast: false,
+      isMegagroup,
+    });
+  };
+
   const handleCreate = async () => {
     const title = name.trim();
     if (!title || order.length === 0 || creating) return;
     setCreating(true);
+    setProgress(null);
     try {
-      const res = await createRealGroup(title, order);
-      toast('Group created successfully', 'success');
-      if (res?.id) {
-        const fullId = `g_${res.id}`;
-        const numId = Number(res.id) || 0;
-        const groupTitle = res.title || title;
-        useDialogsStore.getState().upsertDialog({
-          id: fullId,
-          title: groupTitle,
-          avatarColor: getAvatarColor(numId),
-          avatarLetters: getInitials(groupTitle) || 'G',
-          lastMessage: 'Group created',
-          lastMessageDate: Math.floor(Date.now() / 1000),
-          unreadCount: 0,
-          isPinned: false,
-          isMuted: false,
-          isOnline: false,
-          peerType: 'chat',
-          peerId: numId,
-          accessHash: res.accessHash || '0',
-          isCreator: true,
-        });
-        navigate(`/chat/${fullId}`);
+      let fullId: string | undefined;
+      if (order.length > BASIC_GROUP_MAX_INVITEES) {
+        const res = await createRealMegagroup(title, order, (done, total) => setProgress({ done, total }));
+        if (res.id) {
+          fullId = `c_${res.id}`;
+          upsertGroupDialog(fullId, Number(res.id) || 0, res.title || title, res.accessHash, true);
+        }
+        if (res.failedCount > 0) {
+          toast(
+            `Group created, but ${res.failedCount} member${res.failedCount === 1 ? '' : 's'} could not be added${
+              res.inviteError ? `: ${res.inviteError}` : ''
+            }`,
+            'info'
+          );
+        } else {
+          toast('Group created successfully', 'success');
+        }
       } else {
-        navigate('/dialogs');
+        const res = await createRealGroup(title, order);
+        toast('Group created successfully', 'success');
+        if (res?.id) {
+          fullId = `g_${res.id}`;
+          upsertGroupDialog(fullId, Number(res.id) || 0, res.title || title, res.accessHash, false);
+        }
       }
+      navigate(fullId ? `/chat/${fullId}` : '/dialogs');
     } catch (e: any) {
       toast(e?.error_message || e?.message || 'Could not create group', 'error');
     } finally {
       setCreating(false);
+      setProgress(null);
     }
   };
 
@@ -346,11 +378,29 @@ export default function NewGroupScreen() {
           }`}
         >
           {creating && <Loader2 className="h-3 w-3 animate-spin" />}
-          {creating ? 'Creating' : 'Create'}
+          {creating ? (progress ? 'Adding' : 'Creating') : 'Create'}
         </button>
       </div>
 
       <div className="flex min-h-0 flex-1 flex-col gap-2.5 overflow-y-auto scrollbar-hide px-4 pb-9 pt-3">
+        {progress && (
+          <div className="flex shrink-0 items-center gap-2.5 rounded-[16px] border border-tg-blue/30 bg-tg-blue/10 px-3.5 py-2.5">
+            <Loader2 className="h-4 w-4 shrink-0 animate-spin text-[#4DB4F5]" />
+            <div className="min-w-0 flex-1">
+              <p className="text-[12.5px] font-semibold tabular-nums text-tg-text">
+                Adding members… {progress.done} of {progress.total}
+              </p>
+              <div className="mt-1.5 h-1 w-full overflow-hidden rounded-full bg-tg-border/40">
+                <div
+                  className="h-full rounded-full bg-tg-blue transition-[width] duration-300"
+                  style={{
+                    width: `${Math.min(100, Math.round((progress.done / Math.max(1, progress.total)) * 100))}%`,
+                  }}
+                />
+              </div>
+            </div>
+          </div>
+        )}
         {/* Identity card */}
         <div
           className={`flex shrink-0 items-center gap-3 rounded-[22px] border bg-tg-surface p-3 transition-colors ${
@@ -542,6 +592,15 @@ export default function NewGroupScreen() {
                 Clear all
               </button>
             )}
+          </div>
+        )}
+
+        {order.length > BASIC_GROUP_MAX_INVITEES && (
+          <div className="flex shrink-0 items-start gap-2 rounded-[14px] border border-tg-blue/25 bg-tg-blue/10 px-3 py-2 text-[11px] font-medium leading-snug text-tg-text-secondary">
+            <Users className="mt-px h-3.5 w-3.5 shrink-0 text-[#4DB4F5]" />
+            <span>
+              Over {BASIC_GROUP_MAX_INVITEES} members — this will be created as a supergroup so everyone fits.
+            </span>
           </div>
         )}
 

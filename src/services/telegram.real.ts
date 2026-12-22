@@ -1829,6 +1829,66 @@ export async function createRealGroup(title: string, userIds: (number | string)[
   };
 }
 
+/** Basic groups cap at 200 members including you, so at most 199 contacts fit in messages.createChat. */
+export const BASIC_GROUP_MAX_INVITEES = 199;
+const MEGAGROUP_INVITE_CHUNK = 200;
+
+export async function createRealMegagroup(
+  title: string,
+  userIds: (number | string)[],
+  onProgress?: (added: number, total: number) => void
+) {
+  const inputUsers = userIds.map((id) => {
+    const hash = getPeerAccessHash(id);
+    return { _: 'inputUser', user_id: String(id), access_hash: hash && hash !== '0' ? hash : '0' };
+  });
+  const initialChunk = inputUsers.slice(0, MEGAGROUP_INVITE_CHUNK);
+
+  const res = (await call('channels.createChannel', {
+    broadcast: false,
+    megagroup: true,
+    title,
+    about: '',
+    users: initialChunk,
+  })) as any;
+  const chat = res?.chats?.[0];
+  const id = chat?.id ? String(chat.id) : undefined;
+  const accessHash = chat?.access_hash ? String(chat.access_hash) : '0';
+  if (id && accessHash !== '0') registerPeerAccessHash(id, accessHash);
+  if (id) megagroupIds.add(Number(id));
+
+  let addedCount = id ? initialChunk.length : 0;
+  let failedCount = 0;
+  let inviteError: string | undefined;
+  if (id) onProgress?.(addedCount, inputUsers.length);
+
+  if (id) {
+    const channel = { _: 'inputChannel', channel_id: id, access_hash: accessHash };
+    for (let i = initialChunk.length; i < inputUsers.length; i += MEGAGROUP_INVITE_CHUNK) {
+      const chunk = inputUsers.slice(i, i + MEGAGROUP_INVITE_CHUNK);
+      try {
+        await call('channels.inviteToChannel', { channel, users: chunk });
+        addedCount += chunk.length;
+        onProgress?.(addedCount, inputUsers.length);
+      } catch (e: any) {
+        failedCount += inputUsers.length - i;
+        inviteError = e?.error_message || e?.message || 'Could not add some members';
+        break;
+      }
+    }
+  }
+
+  return {
+    raw: res,
+    id,
+    accessHash,
+    title: chat?.title || title,
+    addedCount,
+    failedCount,
+    inviteError,
+  };
+}
+
 export async function createRealChannel(title: string, about = '') {
   const res = (await call('channels.createChannel', {
     broadcast: true,

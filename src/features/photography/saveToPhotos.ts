@@ -2,6 +2,7 @@ import { Capacitor, registerPlugin } from '@capacitor/core';
 
 interface PhotoLibraryPlugin {
   saveImage(options: { base64: string; fileName: string }): Promise<{ saved: boolean }>;
+  saveVideo(options: { base64: string; fileName: string }): Promise<{ saved: boolean }>;
 }
 
 const PhotoLibrary = registerPlugin<PhotoLibraryPlugin>('PhotoLibrary');
@@ -53,7 +54,9 @@ function blobToBase64(blob: Blob): Promise<string> {
 async function saveViaNativePlugin(blob: Blob, fileName: string): Promise<boolean> {
   if (!hasNativePhotoLibrary()) return false;
   const base64 = await blobToBase64(blob);
-  const result = await PhotoLibrary.saveImage({ base64, fileName });
+  const result = blob.type.startsWith('video/')
+    ? await PhotoLibrary.saveVideo({ base64, fileName })
+    : await PhotoLibrary.saveImage({ base64, fileName });
   return Boolean(result?.saved);
 }
 

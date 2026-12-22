@@ -56,6 +56,7 @@ import {
   MonthlySpendingScreen,
   RouteAiAssistant,
   ConversationScreen,
+  NewGroupScreen,
 } from './app/lazyRoutes';
 
 function RouteLoadingFallback() {
@@ -376,6 +377,7 @@ export default function App() {
                 <Route path="/calls" element={<Navigate to="/calendar" replace />} />
                 <Route path="/settings" element={<SettingsScreen />} />
                 <Route path="/chat/:id" element={<ChatRoute />} />
+                <Route path="/new-group" element={<NewGroupScreen />} />
                 <Route path="/profile/:id" element={<ProfileRoute />} />
                 <Route path="/qr-scan" element={<QrScannerScreen />} />
                 <Route path="/search" element={<SearchScreen />} />

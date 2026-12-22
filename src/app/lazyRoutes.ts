@@ -5,6 +5,7 @@ export const AiScreen = lazy(() => import('@/features/ai/AiScreen'));
 export const CalendarScreen = lazy(() => import('@/features/calendar/CalendarScreen'));
 export const SettingsScreen = lazy(() => import('@/features/settings/SettingsScreen'));
 export const ConversationScreen = lazy(() => import('@/features/conversations/ConversationScreen'));
+export const NewGroupScreen = lazy(() => import('@/features/chat-list/NewGroupScreen'));
 export const PlannerScreen = lazy(() => import('@/features/planner/PlannerScreen'));
 export const AutoChatScreen = lazy(() => import('@/features/autochat/AutoChatScreen'));
 export const ErpScreen = lazy(() => import('@/features/erp/ErpScreen'));

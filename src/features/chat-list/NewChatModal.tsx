@@ -9,14 +9,12 @@ import {
   Camera,
   ChevronLeft,
   Search,
-  Check,
   Loader2,
   X,
 } from 'lucide-react';
 import { toast } from '@/components/ui/Toast';
 import {
   createRealChannel,
-  createRealGroup,
   fetchRealContacts,
   isMTProtoConfigured,
   type RealContactItem,
@@ -28,13 +26,13 @@ interface NewChatModalProps {
   onCreated?: (chatId: string) => void;
 }
 
-type ModalView = 'menu' | 'channel' | 'group';
+type ModalView = 'menu' | 'channel';
 
 export function NewChatModal({ open, onClose, onCreated }: NewChatModalProps) {
   const router = useRouter();
   const [view, setView] = useState<ModalView>('menu');
 
-  // Channel & Group Form State
+  // Channel Form State
   const [title, setTitle] = useState('');
   const [description, setDescription] = useState('');
   const [avatarPreview, setAvatarPreview] = useState<string | null>(null);
@@ -45,7 +43,6 @@ export function NewChatModal({ open, onClose, onCreated }: NewChatModalProps) {
   const [contacts, setContacts] = useState<RealContactItem[]>([]);
   const [contactsLoading, setContactsLoading] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
-  const [selectedContactIds, setSelectedContactIds] = useState<string[]>([]);
 
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const titleInputRef = useRef<HTMLInputElement | null>(null);
@@ -58,7 +55,6 @@ export function NewChatModal({ open, onClose, onCreated }: NewChatModalProps) {
       setDescription('');
       setAvatarPreview(null);
       setAvatarFile(null);
-      setSelectedContactIds([]);
       setSearchQuery('');
 
       if (isMTProtoConfigured()) {
@@ -73,7 +69,7 @@ export function NewChatModal({ open, onClose, onCreated }: NewChatModalProps) {
 
   // Focus title input when entering create screen
   useEffect(() => {
-    if (view === 'channel' || view === 'group') {
+    if (view === 'channel') {
       const timer = setTimeout(() => {
         titleInputRef.current?.focus();
       }, 250);
@@ -126,34 +122,14 @@ export function NewChatModal({ open, onClose, onCreated }: NewChatModalProps) {
     }
   };
 
-  const handleCreateGroup = async () => {
-    if (!title.trim()) {
-      toast('Please enter a group name', 'error');
-      return;
-    }
-    setLoading(true);
-    try {
-      const res = await createRealGroup(title.trim(), selectedContactIds);
-      toast('Group created successfully', 'success');
-      onClose();
-      if (res?.id) {
-        const fullId = `g_${res.id}`;
-        onCreated?.(fullId);
-        router.push(`/chat/${fullId}`);
-      }
-    } catch (e: any) {
-      toast(e?.error_message || e?.message || 'Could not create group', 'error');
-    } finally {
-      setLoading(false);
-    }
-  };
-
   const filteredContacts = contacts.filter((c) => {
     if (!searchQuery.trim()) return true;
     const q = searchQuery.toLowerCase();
-    const name = `${c.firstName} ${c.lastName || ''}`.toLowerCase();
-    const phone = c.phone || '';
-    return name.includes(q) || phone.includes(q);
+    return (
+      c.name.toLowerCase().includes(q) ||
+      (c.username || '').toLowerCase().includes(q) ||
+      (c.phone || '').includes(q)
+    );
   });
 
   return (
@@ -216,7 +192,10 @@ export function NewChatModal({ open, onClose, onCreated }: NewChatModalProps) {
               <div className="py-2 border-b border-tg-border/30">
                 <button
                   type="button"
-                  onClick={() => setView('group')}
+                  onClick={() => {
+                    onClose();
+                    router.push('/new-group');
+                  }}
                   className="w-full flex items-center gap-3.5 px-4 py-3 hover:bg-tg-surface active:bg-tg-surface/80 transition-colors"
                 >
                   <div className="w-10 h-10 rounded-full bg-[#3390EC] flex items-center justify-center text-white shrink-0 ">
@@ -278,7 +257,7 @@ export function NewChatModal({ open, onClose, onCreated }: NewChatModalProps) {
               ) : (
                 <div className="divide-y divide-tg-border/15">
                   {filteredContacts.map((contact) => {
-                    const fullName = `${contact.firstName} ${contact.lastName || ''}`.trim() || 'Telegram User';
+                    const fullName = contact.name || 'Telegram User';
                     const initial = fullName.charAt(0).toUpperCase();
                     return (
                       <button
@@ -394,133 +373,6 @@ export function NewChatModal({ open, onClose, onCreated }: NewChatModalProps) {
                 <p>
                   📢 <strong>Channels</strong> are a one-to-many tool for broadcasting your messages to unlimited audiences.
                 </p>
-              </div>
-            </div>
-          </div>
-        )}
-
-        {/* ── View 3: "New Group" Screen (Telegram Style) ── */}
-        {view === 'group' && (
-          <div className="flex flex-col h-full max-h-[85vh] overflow-hidden">
-            {/* Header */}
-            <div className="flex items-center justify-between px-4 py-3 border-b border-tg-border/30 shrink-0">
-              <button
-                type="button"
-                onClick={() => setView('menu')}
-                className="flex items-center gap-1 text-tg-blue text-sm font-normal active:opacity-70 transition-opacity -ml-1"
-              >
-                <ChevronLeft className="w-4 h-4" />
-                Back
-              </button>
-              <h2 className="text-tg-text font-semibold text-base">New Group</h2>
-              <button
-                type="button"
-                onClick={handleCreateGroup}
-                disabled={!title.trim() || loading}
-                className="text-tg-blue font-semibold text-sm disabled:opacity-40 active:opacity-70 transition-all flex items-center gap-1"
-              >
-                {loading ? <Loader2 className="w-4 h-4 animate-spin" /> : 'Create'}
-              </button>
-            </div>
-
-            {/* Body */}
-            <div className="flex-1 overflow-y-auto p-4 space-y-4">
-              {/* Photo & Name Input Card */}
-              <div className="flex items-center gap-3.5 bg-tg-surface p-3.5 rounded-2xl border border-tg-border/40 ">
-                <input
-                  ref={fileInputRef}
-                  type="file"
-                  accept="image/*"
-                  onChange={handleAvatarSelect}
-                  className="hidden"
-                />
-                <button
-                  type="button"
-                  onClick={() => fileInputRef.current?.click()}
-                  className="w-14 h-14 rounded-full bg-tg-bg-secondary border border-tg-border/60 hover:border-tg-blue flex flex-col items-center justify-center text-tg-text-secondary active:scale-95 transition-all overflow-hidden shrink-0"
-                >
-                  {avatarPreview ? (
-                    <img src={avatarPreview} alt="Preview" className="w-full h-full object-cover" />
-                  ) : (
-                    <Camera className="w-5 h-5 text-tg-blue" />
-                  )}
-                </button>
-                <div className="flex-1">
-                  <input
-                    ref={titleInputRef}
-                    type="text"
-                    placeholder="Group Name"
-                    value={title}
-                    onChange={(e) => setTitle(e.target.value)}
-                    className="w-full bg-transparent text-tg-text placeholder-tg-text-secondary text-base font-medium outline-none"
-                    maxLength={128}
-                  />
-                  <p className="text-[11px] text-tg-text-secondary mt-0.5">
-                    {selectedContactIds.length} members selected
-                  </p>
-                </div>
-              </div>
-
-              {/* Members Selection List */}
-              <div className="pt-2">
-                <div className="px-1 pb-2 flex items-center justify-between">
-                  <span className="text-[11px] font-semibold uppercase tracking-wider text-tg-text-secondary">
-                    Add Members ({selectedContactIds.length})
-                  </span>
-                </div>
-
-                {contactsLoading ? (
-                  <div className="flex items-center justify-center py-6 text-tg-text-secondary gap-2 text-xs">
-                    <Loader2 className="w-4 h-4 animate-spin" />
-                    Loading contacts...
-                  </div>
-                ) : filteredContacts.length === 0 ? (
-                  <div className="text-center py-6 text-tg-text-secondary text-xs">
-                    No contacts available
-                  </div>
-                ) : (
-                  <div className="divide-y divide-tg-border/15 bg-tg-surface rounded-2xl border border-tg-border/40 overflow-hidden ">
-                    {filteredContacts.map((contact) => {
-                      const isSelected = selectedContactIds.includes(contact.id);
-                      const fullName = `${contact.firstName} ${contact.lastName || ''}`.trim() || 'Telegram User';
-                      const initial = fullName.charAt(0).toUpperCase();
-
-                      return (
-                        <button
-                          key={contact.id}
-                          type="button"
-                          onClick={() => {
-                            if (isSelected) {
-                              setSelectedContactIds((prev) => prev.filter((id) => id !== contact.id));
-                            } else {
-                              setSelectedContactIds((prev) => [...prev, contact.id]);
-                            }
-                          }}
-                          className="w-full flex items-center gap-3 px-3.5 py-2.5 hover:bg-tg-bg-secondary active:bg-tg-bg-secondary/80 transition-colors text-left"
-                        >
-                          <div className="w-9 h-9 rounded-full bg-gradient-to-tr from-tg-blue to-cyan-400 flex items-center justify-center text-white font-semibold text-xs shrink-0 ">
-                            {initial}
-                          </div>
-                          <div className="flex-1 min-w-0">
-                            <p className="text-sm font-medium text-tg-text truncate">{fullName}</p>
-                            <p className="text-xs text-tg-text-secondary truncate">
-                              {contact.phone || 'last seen recently'}
-                            </p>
-                          </div>
-                          <div
-                            className={`w-5 h-5 rounded-full border flex items-center justify-center transition-colors ${
-                              isSelected
-                                ? 'bg-tg-blue border-tg-blue text-white'
-                                : 'border-tg-border/70 bg-transparent'
-                            }`}
-                          >
-                            {isSelected && <Check className="w-3 h-3 stroke-[3]" />}
-                          </div>
-                        </button>
-                      );
-                    })}
-                  </div>
-                )}
               </div>
             </div>
           </div>

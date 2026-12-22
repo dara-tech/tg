@@ -36,6 +36,12 @@ import {
 } from './timesheetData';
 import { assetUrl, exportTimesheetXlsx } from './timesheetExport';
 import { exportTimesheetPdf } from './timesheetPdf';
+import {
+  hasSavedEntry,
+  mergeCalendarWork,
+  readCalendarWorkEvents,
+  type CalendarWorkMap,
+} from './timesheetCalendar';
 
 const ICON_SRC = '/icons/timesheet.svg';
 
@@ -59,10 +65,22 @@ const inputClass =
 
 export default function TimesheetScreen() {
   const navigate = useNavigate();
-  const entries = useTimesheetStore((s) => s.entries);
+  const storeEntries = useTimesheetStore((s) => s.entries);
   const month = useTimesheetStore((s) => s.month);
   const setMonth = useTimesheetStore((s) => s.setMonth);
   const saveEntry = useTimesheetStore((s) => s.saveEntry);
+
+  const [calendarWork, setCalendarWork] = useState<CalendarWorkMap>(() => readCalendarWorkEvents());
+  useEffect(() => {
+    const reload = () => setCalendarWork(readCalendarWorkEvents());
+    window.addEventListener('storage', reload);
+    window.addEventListener('tg-calendar-sync', reload);
+    return () => {
+      window.removeEventListener('storage', reload);
+      window.removeEventListener('tg-calendar-sync', reload);
+    };
+  }, []);
+  const entries = useMemo(() => mergeCalendarWork(storeEntries, calendarWork), [storeEntries, calendarWork]);
 
   const [selected, setSelected] = useState<string>(() => pickDay(month, entries));
   const [draft, setDraft] = useState<TimesheetEntry>(() => entryOf(entries, selected));
@@ -99,6 +117,8 @@ export default function TimesheetScreen() {
   const isSpecial = selectedInfo.weekend || Boolean(holiday);
   const claimed = hasContent(draft);
   const justFilled = Boolean((draft.just || '').trim());
+  const calendarTitles = calendarWork[selected] || [];
+  const fromCalendar = calendarTitles.length > 0 && !hasSavedEntry(storeEntries, selected);
 
   const clearSavedTimer = () => {
     if (savedTimer.current != null) {
@@ -148,7 +168,7 @@ export default function TimesheetScreen() {
 
   const handleSave = () => {
     const clean = cleanEntry(draft);
-    saveEntry(selected, clean);
+    saveEntry(selected, clean, calendarTitles.length > 0);
     setDraft(clean);
     setExported(false);
     setSaved(true);
@@ -389,6 +409,12 @@ export default function TimesheetScreen() {
               rows={3}
               className={`${inputClass} min-h-[78px] resize-none py-2 leading-relaxed`}
             />
+            {fromCalendar ? (
+              <div className="mt-2 inline-flex items-center gap-1.5 rounded-full border border-sky-500/30 bg-sky-500/10 px-2.5 py-1 text-[11px] font-medium leading-none text-sky-500">
+                <CalendarDays className="h-3 w-3 shrink-0" />
+                Prefilled from {calendarTitles.length} calendar Work event{calendarTitles.length === 1 ? '' : 's'}
+              </div>
+            ) : null}
             {holiday && !(draft.act || '').trim() ? (
               <div className="mt-2 rounded-xl border border-slate-400/30 bg-slate-400/10 px-2.5 py-2 text-[11.5px] leading-snug text-tg-text-secondary">
                 The template prints <b className="font-semibold text-tg-text">{holiday}</b> in Activity/Remarks
@@ -905,6 +931,7 @@ export default function TimesheetScreen() {
                   const e = entryOf(entries, day.iso);
                   const has = hasContent(e);
                   const flag = (day.weekend || Boolean(day.holiday)) && has && !(e.just || '').trim();
+                  const fromCal = !hasSavedEntry(storeEntries, day.iso) && (calendarWork[day.iso]?.length ?? 0) > 0;
                   const isSel = day.iso === selected;
                   const rowCls = isSel
                     ? 'border-emerald-500/55 bg-emerald-500/[0.08]'
@@ -962,7 +989,7 @@ export default function TimesheetScreen() {
                         >
                           {actText}
                         </span>
-                        {(e.loc || '').trim() || e.pd === 'Y' || flag || day.holiday || (day.weekend && has) ? (
+                        {(e.loc || '').trim() || e.pd === 'Y' || fromCal || flag || day.holiday || (day.weekend && has) ? (
                           <span className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1">
                             {(e.loc || '').trim() ? (
                               <span className="inline-flex max-w-full items-center gap-1 text-[11px] text-tg-text-secondary">
@@ -973,6 +1000,11 @@ export default function TimesheetScreen() {
                             {e.pd === 'Y' ? (
                               <span className="rounded-full border border-emerald-500/35 bg-emerald-500/12 px-2 py-0.5 text-[10px] font-semibold leading-none text-tg-text">
                                 Per diem Y
+                              </span>
+                            ) : null}
+                            {fromCal ? (
+                              <span className="rounded-full border border-sky-500/35 bg-sky-500/12 px-2 py-0.5 text-[10px] font-semibold leading-none text-sky-500">
+                                From calendar
                               </span>
                             ) : null}
                             {flag ? (

@@ -11,7 +11,7 @@ interface TimesheetState {
   entries: Record<string, TimesheetEntry>;
   month: string;
   setMonth: (month: string) => void;
-  saveEntry: (iso: string, entry: TimesheetEntry) => void;
+  saveEntry: (iso: string, entry: TimesheetEntry, keepEmpty?: boolean) => void;
 }
 
 export const useTimesheetStore = create<TimesheetState>()(
@@ -22,11 +22,11 @@ export const useTimesheetStore = create<TimesheetState>()(
 
       setMonth: (month) => set({ month }),
 
-      saveEntry: (iso, entry) =>
+      saveEntry: (iso, entry, keepEmpty) =>
         set((s) => {
           const clean = cleanEntry(entry);
           const next = { ...s.entries };
-          if (!clean.loc && !clean.pd && !clean.act && !clean.just) {
+          if (!clean.loc && !clean.pd && !clean.act && !clean.just && !keepEmpty) {
             delete next[iso];
           } else {
             next[iso] = clean;

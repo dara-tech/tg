@@ -122,6 +122,15 @@ import {
   type VideoFps,
   type VideoGrid,
 } from './components/VideoControlsSheet';
+import { ClipAdjustSheet } from './components/ClipAdjustSheet';
+import {
+  DEFAULT_CLIP_GRADE,
+  createClipGrader,
+  isDefaultClipGrade,
+  renderGradedClip,
+  type ClipGrade,
+  type ClipGrader,
+} from './engine/clipGrade';
 import { addPhoto, getLatestPhoto, subscribePhotos, type PhotoMeta } from './photoLibrary.service';
 import { uploadAndSendMedia } from '@/services/telegram.real';
 import type { NormalizedDialog } from '@/store/dialogs.store';
@@ -137,6 +146,9 @@ interface RecordedClip {
   duration: number;
   width: number;
   height: number;
+  aspect: number;
+  frameLabel: string;
+  bitrate: number;
   quality: VideoQuality;
   fps: VideoFps;
   muted: boolean;
@@ -165,6 +177,63 @@ function formatClipTime(sec: number) {
   const mm = Math.floor(total / 60);
   const ss = total % 60;
   return `${String(mm).padStart(2, '0')}:${String(ss).padStart(2, '0')}`;
+}
+
+function frameLabelForAspect(aspect: number): string {
+  if (!Number.isFinite(aspect) || aspect <= 0) return '9:16';
+  if (aspect > 1.6) return '16:9';
+  if (aspect < 0.65) return '9:16';
+  if (aspect > 1.25) return '4:3';
+  if (aspect < 0.8) return '3:4';
+  return '1:1';
+}
+
+// Output size for a recording: quality long edge with the on-screen frame aspect.
+function videoOutputDims(quality: VideoQuality, aspect: number) {
+  const dims = VIDEO_QUALITY_DIMS[quality];
+  const long = Math.max(dims.width, dims.height);
+  const safeAspect = Number.isFinite(aspect) && aspect > 0 ? aspect : 16 / 9;
+  let w: number;
+  let h: number;
+  if (safeAspect >= 1) {
+    w = long;
+    h = Math.round(long / safeAspect);
+  } else {
+    h = long;
+    w = Math.round(long * safeAspect);
+  }
+  w = Math.max(2, w - (w % 2));
+  h = Math.max(2, h - (h % 2));
+  return { w, h };
+}
+
+// Paints exactly what the viewfinder shows: cover-crop to the frame aspect, then digital zoom.
+function drawVideoCoverFrame(
+  ctx: CanvasRenderingContext2D,
+  video: HTMLVideoElement,
+  outW: number,
+  outH: number,
+  zoom: number
+) {
+  const vw = video.videoWidth;
+  const vh = video.videoHeight;
+  if (!vw || !vh || outW < 2 || outH < 2) return;
+  const targetAspect = outW / outH;
+  let baseSw: number;
+  let baseSh: number;
+  if (vw / vh > targetAspect) {
+    baseSh = vh;
+    baseSw = vh * targetAspect;
+  } else {
+    baseSw = vw;
+    baseSh = vw / targetAspect;
+  }
+  const z = Math.max(1, zoom || 1);
+  const sw = baseSw / z;
+  const sh = baseSh / z;
+  const sx = (vw - sw) / 2;
+  const sy = (vh - sh) / 2;
+  ctx.drawImage(video, sx, sy, sw, sh, 0, 0, outW, outH);
 }
 
 function applyVideoStabilization(track: MediaStreamTrack | null, on: boolean) {
@@ -504,6 +573,28 @@ export default function PhotographyScreen() {
   const recPauseStartedAtRef = useRef<number>(0);
   const recTimerTextRef = useRef<HTMLSpanElement>(null);
   const recStripMetaRef = useRef<HTMLSpanElement>(null);
+  const [recordingAspect, setRecordingAspect] = useState<number | null>(null);
+  const recordingAspectRef = useRef<number | null>(null);
+  const recDrawCancelRef = useRef<(() => void) | null>(null);
+  const recRawFallbackRef = useRef<boolean>(false);
+  const recDimsRef = useRef<{ w: number; h: number } | null>(null);
+  const recCanvasTrackRef = useRef<MediaStreamTrack | null>(null);
+  const recAudioCtxRef = useRef<AudioContext | null>(null);
+  const recAudioDestRef = useRef<MediaStreamAudioDestinationNode | null>(null);
+  const recAudioSrcRef = useRef<MediaStreamAudioSourceNode | null>(null);
+  const recSwapAudioRef = useRef<((stream: MediaStream | null) => void) | null>(null);
+
+  // Clip color adjust (post-capture, like Pro grading)
+  const [clipGrade, setClipGrade] = useState<ClipGrade>(DEFAULT_CLIP_GRADE);
+  const clipGradeRef = useRef<ClipGrade>(clipGrade);
+  clipGradeRef.current = clipGrade;
+  const [clipAdjustOpen, setClipAdjustOpen] = useState<boolean>(false);
+  const [clipGradeProgress, setClipGradeProgress] = useState<number | null>(null);
+  const gradingClipRef = useRef<boolean>(false);
+  const clipPreviewCanvasRef = useRef<HTMLCanvasElement>(null);
+  const clipGraderRef = useRef<ClipGrader | null>(null);
+  const clipTimeTextRef = useRef<HTMLSpanElement>(null);
+  const clipScrubRef = useRef<HTMLInputElement>(null);
 
   // Active captured / loaded image
   const [capturedImageSrc, setCapturedImageSrc] = useState<string | null>(null);
@@ -606,10 +697,12 @@ export default function PhotographyScreen() {
   })();
   const sim = getFilmSim(look.sim);
   const showLive = isLiveCamera && !capturedImageSrc;
+  const frozenVideoAspect = shootMode === 'video' && isRecording && recordingAspect ? recordingAspect : null;
   const videoFrameAspect =
-    streamInfo && streamInfo.width > 0 && streamInfo.height > 0
+    frozenVideoAspect ??
+    (streamInfo && streamInfo.width > 0 && streamInfo.height > 0
       ? streamInfo.width / streamInfo.height
-      : 9 / 16;
+      : 9 / 16);
   const frameSize = (() => {
     if (!viewfinderBox || viewfinderBox.w <= 0 || viewfinderBox.h <= 0) return null;
     const aspect =
@@ -626,15 +719,7 @@ export default function PhotographyScreen() {
     }
     return { w: Math.max(1, Math.round(fw)), h: Math.max(1, Math.round(fh)) };
   })();
-  const videoFrameLabel = (() => {
-    if (!streamInfo || !streamInfo.width || !streamInfo.height) return '9:16';
-    const r = streamInfo.width / streamInfo.height;
-    if (r > 1.6) return '16:9';
-    if (r < 0.65) return '9:16';
-    if (r > 1.25) return '4:3';
-    if (r < 0.8) return '3:4';
-    return '1:1';
-  })();
+  const videoFrameLabel = frameLabelForAspect(videoFrameAspect);
   const videoGridLabel =
     look.grid === 'thirds'
       ? 'Thirds'
@@ -788,6 +873,8 @@ export default function PhotographyScreen() {
         videoRef.current.srcObject = stream;
         videoRef.current.play().catch(() => {});
       }
+      // Mid-recording camera flips keep the recorder's audio destination fed from the new stream.
+      recSwapAudioRef.current?.(stream);
 
       const track = stream.getVideoTracks()[0] ?? null;
       if (track) {
@@ -811,9 +898,11 @@ export default function PhotographyScreen() {
           setActiveDeviceId(settings.deviceId);
         }
 
-        // Apply zoom: sensor zoom when supported, otherwise digital crop handles the rest
+        // Apply zoom: sensor zoom when supported, otherwise digital crop handles the rest.
+        // During video recording zoom stays a pure digital crop on the compositor so flipping
+        // cameras mid-clip keeps the same framing pipeline.
         let applied = 1;
-        if (caps.zoom) {
+        if (caps.zoom && !isRecordingRef.current) {
           const z = await applyZoomConstraint(track, opticalZoomRef.current);
           if (z !== null) applied = Math.max(1, z);
         }
@@ -1078,6 +1167,24 @@ export default function PhotographyScreen() {
       }
       bracketRenderTokenRef.current++;
       bracketVariantsRef.current.forEach((v) => URL.revokeObjectURL(v.url));
+      recSwapAudioRef.current = null;
+      recDrawCancelRef.current?.();
+      recDrawCancelRef.current = null;
+      if (recAudioSrcRef.current) {
+        try {
+          recAudioSrcRef.current.disconnect();
+        } catch {
+          // already detached
+        }
+        recAudioSrcRef.current = null;
+      }
+      if (recAudioCtxRef.current) {
+        void recAudioCtxRef.current.close().catch(() => {});
+        recAudioCtxRef.current = null;
+        recAudioDestRef.current = null;
+      }
+      clipGraderRef.current?.dispose();
+      clipGraderRef.current = null;
       const activeRec = recorderRef.current;
       if (activeRec && activeRec.state !== 'inactive') {
         activeRec.onstop = null;
@@ -2105,7 +2212,8 @@ export default function PhotographyScreen() {
   doCaptureRef.current = doCapture;
 
   // -------------------------------------------------------------
-  // Video recording (raw MediaRecorder capture of the live stream)
+  // Video recording: a canvas compositor fed by the live feed so the saved clip matches the
+  // viewfinder frame (crop + zoom) and keeps rolling across mid-recording camera flips.
   // -------------------------------------------------------------
   const getRecordingElapsed = useCallback(() => {
     if (!recStartedAtRef.current) return 0;
@@ -2122,10 +2230,185 @@ export default function PhotographyScreen() {
       return;
     }
     const stream = streamRef.current;
-    if (!stream) {
+    const video = videoRef.current;
+    if (!stream || !video) {
       toast('Camera is not ready yet', 'info');
       return;
     }
+
+    const trackSettings = (stream.getVideoTracks()[0]?.getSettings?.() ?? {}) as MediaTrackSettings;
+    const srcW = video.videoWidth || trackSettings.width || 0;
+    const srcH = video.videoHeight || trackSettings.height || 0;
+    const aspect = srcW > 0 && srcH > 0 ? srcW / srcH : 9 / 16;
+    const dims = videoOutputDims(videoQuality, aspect);
+    const videoBitsPerSecond = Math.round(
+      VIDEO_BITRATES[videoQuality] * (videoFps >= 60 ? 1.5 : 1)
+    );
+
+    // Canvas compositor path (matching screen crop/zoom + hot camera swap)
+    let canvas: HTMLCanvasElement | null = null;
+    let canvasCtx: CanvasRenderingContext2D | null = null;
+    let canvasStream: MediaStream | null = null;
+    if (typeof document !== 'undefined') {
+      const c = document.createElement('canvas');
+      c.width = dims.w;
+      c.height = dims.h;
+      const ctx2d = c.getContext('2d', { alpha: false });
+      if (ctx2d && typeof c.captureStream === 'function') {
+        canvas = c;
+        canvasCtx = ctx2d;
+        canvasStream = c.captureStream(videoFps);
+      }
+    }
+    const rawFallback = !canvas || !canvasStream || !canvasCtx;
+
+    // Swappable audio bridge: recorder captures from a destination node, so flipping the
+    // camera mid-recording can reconnect the new stream's mic without restarting the recorder.
+    const detachRecordingAudio = () => {
+      recSwapAudioRef.current = null;
+      if (recAudioSrcRef.current) {
+        try {
+          recAudioSrcRef.current.disconnect();
+        } catch {
+          // already detached
+        }
+        recAudioSrcRef.current = null;
+      }
+    };
+    const attachRecordingAudio = (nextStream: MediaStream | null) => {
+      const ctx = recAudioCtxRef.current;
+      const dest = recAudioDestRef.current;
+      if (!ctx || !dest) return;
+      if (recAudioSrcRef.current) {
+        try {
+          recAudioSrcRef.current.disconnect();
+        } catch {
+          // already detached
+        }
+        recAudioSrcRef.current = null;
+      }
+      const audioTracks = nextStream ? nextStream.getAudioTracks() : [];
+      if (!audioTracks.length) return;
+      try {
+        const src = ctx.createMediaStreamSource(new MediaStream(audioTracks));
+        src.connect(dest);
+        recAudioSrcRef.current = src;
+      } catch {
+        // audio bridge unavailable for this stream
+      }
+    };
+
+    let recordingStream: MediaStream = stream;
+    let hasAudio = stream.getAudioTracks().length > 0;
+    if (!rawFallback && canvasStream) {
+      let audioTrack: MediaStreamTrack | null = null;
+      if (hasAudio) {
+        try {
+          const AC =
+            window.AudioContext ||
+            (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+          if (AC) {
+            if (!recAudioCtxRef.current) recAudioCtxRef.current = new AC();
+            const actx = recAudioCtxRef.current;
+            if (actx.state === 'suspended') void actx.resume().catch(() => {});
+            if (!recAudioDestRef.current) {
+              recAudioDestRef.current = actx.createMediaStreamDestination();
+            }
+            recSwapAudioRef.current = attachRecordingAudio;
+            attachRecordingAudio(stream);
+            audioTrack = recAudioDestRef.current.stream.getAudioTracks()[0] ?? null;
+          }
+        } catch {
+          audioTrack = null;
+        }
+        if (!audioTrack) {
+          // Last resort: record the live audio track directly (audio stops if the camera flips).
+          detachRecordingAudio();
+          audioTrack = stream.getAudioTracks()[0] ?? null;
+        }
+      }
+      const tracks: MediaStreamTrack[] = [...canvasStream.getVideoTracks()];
+      if (audioTrack) tracks.push(audioTrack);
+      recordingStream = new MediaStream(tracks);
+      hasAudio = Boolean(audioTrack);
+    }
+
+    // Draw loop for the compositor (requestVideoFrameCallback with an rAF watchdog)
+    let startDrawLoop: () => void = () => {};
+    let stopDrawLoop: () => void = () => {};
+    if (!rawFallback && canvas && canvasCtx) {
+      let stopped = false;
+      let frameCb = 0;
+      let rafCb = 0;
+      let watchCb = 0;
+      let lastPaint = 0;
+      const targetCanvas = canvas;
+      const targetCtx = canvasCtx;
+      const vAny = video as HTMLVideoElement & {
+        requestVideoFrameCallback?: (cb: () => void) => number;
+        cancelVideoFrameCallback?: (handle: number) => void;
+      };
+      const paintFrame = () => {
+        const v = videoRef.current;
+        if (!v || v.readyState < 2 || !v.videoWidth || !v.videoHeight) return;
+        drawVideoCoverFrame(targetCtx, v, targetCanvas.width, targetCanvas.height, digitalZoomRef.current);
+        lastPaint = performance.now();
+      };
+      const onFrame = () => {
+        if (stopped) return;
+        paintFrame();
+        scheduleFrame();
+      };
+      const scheduleFrame = () => {
+        if (stopped) return;
+        if (typeof vAny.requestVideoFrameCallback === 'function') {
+          frameCb = vAny.requestVideoFrameCallback(onFrame);
+        } else {
+          rafCb = requestAnimationFrame(onFrame);
+        }
+      };
+      const watch = () => {
+        if (stopped) return;
+        if (performance.now() - lastPaint > 45) paintFrame();
+        watchCb = requestAnimationFrame(watch);
+      };
+      // First frame ready before the recorder starts capturing
+      paintFrame();
+      startDrawLoop = () => {
+        stopped = false;
+        paintFrame();
+        scheduleFrame();
+        watchCb = requestAnimationFrame(watch);
+      };
+      stopDrawLoop = () => {
+        if (stopped) return;
+        stopped = true;
+        if (frameCb && typeof vAny.cancelVideoFrameCallback === 'function') {
+          try {
+            vAny.cancelVideoFrameCallback(frameCb);
+          } catch {
+            // already fired
+          }
+        }
+        cancelAnimationFrame(rafCb);
+        cancelAnimationFrame(watchCb);
+        frameCb = 0;
+      };
+    }
+
+    const cleanupPipeline = () => {
+      stopDrawLoop();
+      detachRecordingAudio();
+      if (canvasStream) {
+        canvasStream.getTracks().forEach((t) => t.stop());
+      }
+      recCanvasTrackRef.current = null;
+      recDimsRef.current = null;
+      recRawFallbackRef.current = false;
+      recordingAspectRef.current = null;
+      setRecordingAspect(null);
+    };
+
     const mimeCandidates = [
       'video/mp4;codecs=avc1.42E01E,mp4a.40.2',
       'video/mp4;codecs=h264,aac',
@@ -2135,22 +2418,20 @@ export default function PhotographyScreen() {
       'video/webm',
     ];
     const mimeType = mimeCandidates.find((m) => MediaRecorder.isTypeSupported(m));
-    const videoBitsPerSecond = Math.round(
-      VIDEO_BITRATES[videoQuality] * (videoFps >= 60 ? 1.5 : 1)
-    );
     let recorder: MediaRecorder;
     try {
       recorder = mimeType
-        ? new MediaRecorder(stream, {
+        ? new MediaRecorder(recordingStream, {
             mimeType,
             videoBitsPerSecond,
             audioBitsPerSecond: 128_000,
           })
-        : new MediaRecorder(stream, { videoBitsPerSecond });
+        : new MediaRecorder(recordingStream, { videoBitsPerSecond });
     } catch {
       try {
-        recorder = new MediaRecorder(stream);
+        recorder = new MediaRecorder(recordingStream);
       } catch {
+        cleanupPipeline();
         toast('Could not start video recording', 'error');
         return;
       }
@@ -2166,6 +2447,7 @@ export default function PhotographyScreen() {
       recPausedMsRef.current = 0;
       recPauseStartedAtRef.current = 0;
       recChunksRef.current = [];
+      cleanupPipeline();
       setIsRecording(false);
       setIsRecordingPaused(false);
       toast('Recording stopped unexpectedly', 'error');
@@ -2175,11 +2457,12 @@ export default function PhotographyScreen() {
       recChunksRef.current = [];
       const duration = Math.max(0.5, getRecordingElapsed());
       const finalMime = recorder.mimeType || mimeType || 'video/webm';
-      const track = stream.getVideoTracks()[0] ?? null;
-      const settings = (track?.getSettings?.() ?? {}) as MediaTrackSettings;
-      const width = settings.width || videoRef.current?.videoWidth || 0;
-      const height = settings.height || videoRef.current?.videoHeight || 0;
-      const hasAudio = stream.getAudioTracks().length > 0;
+      const recordedAspect = recordingAspectRef.current ?? aspect;
+      const outDims = recDimsRef.current ?? {
+        w: rawFallback ? srcW : dims.w,
+        h: rawFallback ? srcH : dims.h,
+      };
+      cleanupPipeline();
       recorderRef.current = null;
       recStartedAtRef.current = 0;
       recPausedMsRef.current = 0;
@@ -2199,12 +2482,17 @@ export default function PhotographyScreen() {
         blob,
         mimeType: finalMime,
         duration,
-        width,
-        height,
+        width: outDims.w,
+        height: outDims.h,
+        aspect: recordedAspect,
+        frameLabel: frameLabelForAspect(recordedAspect),
+        bitrate: videoBitsPerSecond,
         quality: videoQuality,
         fps: videoFps,
         muted: !hasAudio,
       });
+      setClipGrade(DEFAULT_CLIP_GRADE);
+      setClipAdjustOpen(false);
       setClipPlaying(false);
       setClipTime(0);
       setClipMuted(false);
@@ -2213,6 +2501,12 @@ export default function PhotographyScreen() {
     };
 
     recorderRef.current = recorder;
+    recRawFallbackRef.current = rawFallback;
+    recDimsRef.current = rawFallback ? { w: srcW, h: srcH } : { w: dims.w, h: dims.h };
+    recCanvasTrackRef.current = canvasStream?.getVideoTracks()[0] ?? null;
+    recordingAspectRef.current = aspect;
+    setRecordingAspect(aspect);
+    recDrawCancelRef.current = cleanupPipeline;
     recStartedAtRef.current = performance.now();
     recPausedMsRef.current = 0;
     recPauseStartedAtRef.current = 0;
@@ -2221,12 +2515,16 @@ export default function PhotographyScreen() {
     } catch {
       recorderRef.current = null;
       recStartedAtRef.current = 0;
+      cleanupPipeline();
       toast('Could not start video recording', 'error');
       return;
     }
+    if (!rawFallback) {
+      startDrawLoop();
+    }
     setIsRecording(true);
     setIsRecordingPaused(false);
-    if (stream.getAudioTracks().length === 0) {
+    if (!hasAudio) {
       toast('Recording silent video', 'info');
     }
   };
@@ -2240,6 +2538,8 @@ export default function PhotographyScreen() {
       rec.stop();
     } catch {
       recorderRef.current = null;
+      recDrawCancelRef.current?.();
+      recDrawCancelRef.current = null;
       setIsRecording(false);
       setIsRecordingPaused(false);
       toast('Could not finish recording', 'error');
@@ -2288,6 +2588,8 @@ export default function PhotographyScreen() {
       v.currentTime = 0;
     }
     setIsClipPreviewOpen(false);
+    setClipAdjustOpen(false);
+    setClipGrade(DEFAULT_CLIP_GRADE);
     setClipPlaying(false);
     setClipTime(0);
     setClipMuted(false);
@@ -2296,13 +2598,83 @@ export default function PhotographyScreen() {
     toast('Video camera ready for new shot', 'info');
   };
 
+  const syncClipTimeDom = (t: number) => {
+    const dur = Math.max(0.1, recordedClip?.duration ?? 0.1);
+    const clamped = Math.max(0, Math.min(t, dur));
+    if (clipTimeTextRef.current) clipTimeTextRef.current.textContent = formatClipTime(clamped);
+    const scrub = clipScrubRef.current;
+    if (scrub) {
+      scrub.value = String(clamped);
+      scrub.style.setProperty('--p', `${(clamped / dur) * 100}%`);
+    }
+  };
+
+  // Re-encodes the recorded clip with the pending color grade; returns the baked clip or null.
+  const bakeClipGrade = async (clip: RecordedClip): Promise<RecordedClip | null> => {
+    if (isDefaultClipGrade(clipGradeRef.current)) return clip;
+    if (gradingClipRef.current) return null;
+    gradingClipRef.current = true;
+    setClipGradeProgress(0);
+    try {
+      const result = await renderGradedClip(
+        {
+          url: clip.url,
+          duration: clip.duration,
+          width: clip.width,
+          height: clip.height,
+          fps: clip.fps,
+          muted: clip.muted,
+          bitrate: clip.bitrate,
+        },
+        clipGradeRef.current,
+        (p) => setClipGradeProgress(Math.max(0, Math.min(1, p)))
+      );
+      if (!result) {
+        toast('Could not apply color adjustments', 'error');
+        return null;
+      }
+      const oldUrl = clipUrlRef.current;
+      const url = URL.createObjectURL(result.blob);
+      clipUrlRef.current = url;
+      const next: RecordedClip = {
+        ...clip,
+        url,
+        blob: result.blob,
+        mimeType: result.mimeType,
+        width: result.width,
+        height: result.height,
+        muted: result.muted,
+      };
+      setRecordedClip(next);
+      setClipGrade(DEFAULT_CLIP_GRADE);
+      setClipPlaying(false);
+      setClipTime(0);
+      if (oldUrl) {
+        // Give the preview element a beat to switch sources before releasing the old blob.
+        window.setTimeout(() => URL.revokeObjectURL(oldUrl), 1500);
+      }
+      return next;
+    } catch (err) {
+      console.error('Failed to apply clip color grade:', err);
+      toast('Could not apply color adjustments', 'error');
+      return null;
+    } finally {
+      gradingClipRef.current = false;
+      setClipGradeProgress(null);
+    }
+  };
+
   const handleSaveClip = async () => {
-    if (!recordedClip || isExporting) return;
+    if (!recordedClip || isExporting || gradingClipRef.current) return;
     setIsExporting(true);
     try {
-      const ext = recordedClip.mimeType.includes('mp4') ? 'mp4' : 'webm';
+      const finalClip = isDefaultClipGrade(clipGrade)
+        ? recordedClip
+        : await bakeClipGrade(recordedClip);
+      if (!finalClip) return;
+      const ext = finalClip.mimeType.includes('mp4') ? 'mp4' : 'webm';
       const fileName = `Film_Clip_${Date.now()}.${ext}`;
-      const file = new File([recordedClip.blob], fileName, { type: recordedClip.mimeType });
+      const file = new File([finalClip.blob], fileName, { type: finalClip.mimeType });
       const result = await savePhotoToDevice(file, fileName, 'Save video');
       if (result === 'saved') toast('Video saved to Photos', 'success');
       else if (result === 'shared') toast('Video saved via share sheet', 'success');
@@ -2333,6 +2705,90 @@ export default function PhotographyScreen() {
     if (!v) return;
     v.muted = clipMuted || Boolean(recordedClip?.muted);
   }, [clipMuted, recordedClip, isClipPreviewOpen]);
+
+  // Smooth clip playback: drive the scrubber + time label from rAF without re-rendering React.
+  useEffect(() => {
+    if (!clipPlaying || !isClipPreviewOpen) return;
+    let raf = 0;
+    const tick = () => {
+      const v = clipVideoRef.current;
+      if (v) {
+        const dur = Math.max(0.1, recordedClip?.duration ?? 0.1);
+        const t = Math.min(Number.isFinite(v.currentTime) ? v.currentTime : 0, dur);
+        if (clipTimeTextRef.current) clipTimeTextRef.current.textContent = formatClipTime(t);
+        const scrub = clipScrubRef.current;
+        if (scrub) {
+          scrub.value = String(t);
+          scrub.style.setProperty('--p', `${(t / dur) * 100}%`);
+        }
+      }
+      raf = requestAnimationFrame(tick);
+    };
+    raf = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(raf);
+  }, [clipPlaying, isClipPreviewOpen, recordedClip]);
+
+  const clipGradeActive = !isDefaultClipGrade(clipGrade);
+
+  // Live graded preview overlay: renders the clip through the WebGL grader on every frame
+  // while color adjustments are active, and on seeks/grade changes while paused.
+  useEffect(() => {
+    const visible = Boolean(recordedClip && isClipPreviewOpen && !showLive && !capturedImageSrc);
+    const v = clipVideoRef.current;
+    const canvas = clipPreviewCanvasRef.current;
+    const disposeGrader = () => {
+      clipGraderRef.current?.dispose();
+      clipGraderRef.current = null;
+    };
+    if (!visible || !v || !canvas || !clipGradeActive) {
+      disposeGrader();
+      return;
+    }
+    const syncSize = () => {
+      if (!v.videoWidth || !v.videoHeight) return;
+      const long = Math.max(v.videoWidth, v.videoHeight);
+      const scale = Math.min(1, 1920 / long);
+      const w = Math.max(2, Math.round((v.videoWidth * scale) / 2) * 2);
+      const h = Math.max(2, Math.round((v.videoHeight * scale) / 2) * 2);
+      if (canvas.width !== w || canvas.height !== h) {
+        canvas.width = w;
+        canvas.height = h;
+      }
+    };
+    let grader = clipGraderRef.current;
+    if (!grader || grader.canvas !== canvas) {
+      disposeGrader();
+      grader = createClipGrader(canvas);
+      clipGraderRef.current = grader;
+    }
+    if (!grader) return;
+    let alive = true;
+    let raf = 0;
+    let seed = 0;
+    const drawOnce = () => {
+      if (!alive || !grader) return;
+      const el = clipVideoRef.current;
+      if (!el || el.readyState < 2 || !el.videoWidth) return;
+      syncSize();
+      grader.draw(el, clipGradeRef.current, seed++);
+    };
+    const tick = () => {
+      if (!alive) return;
+      drawOnce();
+      raf = requestAnimationFrame(tick);
+    };
+    drawOnce();
+    if (clipPlaying) raf = requestAnimationFrame(tick);
+    const onSeeked = () => drawOnce();
+    v.addEventListener('loadeddata', onSeeked);
+    v.addEventListener('seeked', onSeeked);
+    return () => {
+      alive = false;
+      cancelAnimationFrame(raf);
+      v.removeEventListener('loadeddata', onSeeked);
+      v.removeEventListener('seeked', onSeeked);
+    };
+  }, [recordedClip, isClipPreviewOpen, showLive, capturedImageSrc, clipGrade, clipPlaying, clipGradeActive]);
 
   const handleVideoQualityChange = (q: VideoQuality) => {
     if (q === videoQuality || isRecordingRef.current) return;
@@ -2693,10 +3149,14 @@ export default function PhotographyScreen() {
     if (activeClip) {
       sendingRef.current = true;
       setIsSendingToTelegram(true);
+      const needsGrade = !isDefaultClipGrade(clipGrade);
+      if (needsGrade) setIsExporting(true);
       try {
-        const ext = activeClip.mimeType.includes('mp4') ? 'mp4' : 'webm';
+        const finalClip = needsGrade ? await bakeClipGrade(activeClip) : activeClip;
+        if (!finalClip) return;
+        const ext = finalClip.mimeType.includes('mp4') ? 'mp4' : 'webm';
         const filename = `Film_Clip_${Date.now()}.${ext}`;
-        const file = new File([activeClip.blob], filename, { type: activeClip.mimeType });
+        const file = new File([finalClip.blob], filename, { type: finalClip.mimeType });
         await uploadAndSendMedia(
           dialog.id,
           file,
@@ -2706,9 +3166,9 @@ export default function PhotographyScreen() {
           undefined,
           undefined,
           {
-            duration: activeClip.duration,
-            width: activeClip.width,
-            height: activeClip.height,
+            duration: finalClip.duration,
+            width: finalClip.width,
+            height: finalClip.height,
           }
         );
         toast(`Sent to ${dialog.title}`, 'success');
@@ -2719,6 +3179,7 @@ export default function PhotographyScreen() {
       } finally {
         sendingRef.current = false;
         setIsSendingToTelegram(false);
+        setIsExporting(false);
       }
       return;
     }
@@ -2845,6 +3306,8 @@ export default function PhotographyScreen() {
     setBracketVariants([]);
     setActiveVariantIdx(0);
     setIsClipPreviewOpen(false);
+    setClipAdjustOpen(false);
+    setClipGrade(DEFAULT_CLIP_GRADE);
     setIsLiveCamera(false);
     setCapturedImageSrc(url);
     setCameraMode('RECOMPOSE');
@@ -2957,8 +3420,21 @@ export default function PhotographyScreen() {
   };
 
   const toggleCameraFacing = () => {
-    if (isRecordingRef.current) {
+    if (isRecordingRef.current && recRawFallbackRef.current) {
       toast('Flip locked while recording', 'info');
+      return;
+    }
+    if (isRecordingRef.current) {
+      // The canvas compositor keeps recording across the swap; keep zoom so framing carries over
+      // as a digital crop on the incoming camera.
+      activeDeviceIdRef.current = null;
+      setActiveDeviceId(null);
+      lastHwZoomReqRef.current = null;
+      const next = cameraFacing === 'user' ? 'environment' : 'user';
+      setCameraFacing(next);
+      setHwCaps(null);
+      hwEvRef.current = 0;
+      setHwEv(0);
       return;
     }
     activeDeviceIdRef.current = null;
@@ -3339,6 +3815,11 @@ export default function PhotographyScreen() {
                   shootMode === 'video'
                     ? 'absolute inset-0 w-full h-full object-cover'
                     : 'absolute inset-0 w-full h-full object-cover opacity-0 pointer-events-none'
+                }
+                style={
+                  shootMode === 'video' && digitalZoom > 1.01
+                    ? { transform: `scale(${Math.min(digitalZoom, 12)})` }
+                    : undefined
                 }
               />
               {shootMode === 'photo' && (
@@ -3977,7 +4458,7 @@ export default function PhotographyScreen() {
                   onClick={toggleCameraFacing}
                   aria-label="Flip camera"
                   className={`w-12 h-12 rounded-full bg-[#1A1A1E] text-white flex items-center justify-center active:scale-90 transition-all shrink-0 cursor-pointer ${
-                    isRecording ? 'opacity-40' : ''
+                    isRecording && recRawFallbackRef.current ? 'opacity-40' : ''
                   }`}
                 >
                   <SwitchCamera className="w-[18px] h-[18px]" />
@@ -4042,17 +4523,47 @@ export default function PhotographyScreen() {
                   preload="metadata"
                   onClick={toggleClipPlayback}
                   onPlay={() => setClipPlaying(true)}
-                  onPause={() => setClipPlaying(false)}
+                  onPause={() => {
+                    setClipPlaying(false);
+                    const v = clipVideoRef.current;
+                    if (v) {
+                      const t = Number.isFinite(v.currentTime)
+                        ? Math.min(v.currentTime, recordedClip.duration)
+                        : 0;
+                      setClipTime(t);
+                      syncClipTimeDom(t);
+                    }
+                  }}
                   onEnded={() => {
                     setClipPlaying(false);
                     setClipTime(recordedClip.duration);
+                    syncClipTimeDom(recordedClip.duration);
                   }}
-                  onTimeUpdate={(e) => {
-                    const t = e.currentTarget.currentTime;
-                    setClipTime(Number.isFinite(t) ? Math.min(t, recordedClip.duration) : 0);
-                  }}
+                  onSeeked={(e) => syncClipTimeDom(e.currentTarget.currentTime)}
                   className="max-h-[min(72vh,calc(100dvh-420px))] max-w-full object-contain block mx-auto select-none cursor-pointer"
                 />
+                <canvas
+                  ref={clipPreviewCanvasRef}
+                  aria-hidden="true"
+                  className={`absolute inset-0 w-full h-full pointer-events-none transition-opacity duration-150 ${
+                    clipGradeActive ? 'opacity-100' : 'opacity-0'
+                  }`}
+                />
+
+                {clipGradeProgress !== null && (
+                  <div className="absolute inset-0 z-30 bg-black/60 flex flex-col items-center justify-center gap-2.5 pointer-events-none">
+                    <RefreshCw className="w-5 h-5 animate-spin text-[#FF453A]" />
+                    <span className="text-[11px] font-semibold text-white tabular-nums">
+                      Applying color · {Math.round(clipGradeProgress * 100)}%
+                    </span>
+                    <div className="w-36 h-1 rounded-full bg-white/15 overflow-hidden">
+                      <div
+                        className="h-full bg-[#FF453A] transition-[width] duration-150"
+                        style={{ width: `${Math.round(clipGradeProgress * 100)}%` }}
+                      />
+                    </div>
+                  </div>
+                )}
 
                 {!recordedClip.muted && (
                   <button
@@ -4092,10 +4603,11 @@ export default function PhotographyScreen() {
 
                 <div className="absolute left-0 right-0 bottom-0 z-10 pt-7 px-3 pb-2.5 flex flex-col gap-1.5 bg-gradient-to-t from-black/70 to-transparent">
                   <div className="flex justify-between font-mono text-[9.5px] font-bold text-white/85 tabular-nums">
-                    <span>{formatClipTime(clipTime)}</span>
+                    <span ref={clipTimeTextRef}>{formatClipTime(clipTime)}</span>
                     <span>{formatClipTime(recordedClip.duration)}</span>
                   </div>
                   <input
+                    ref={clipScrubRef}
                     type="range"
                     min={0}
                     max={Math.max(0.1, recordedClip.duration)}
@@ -4104,6 +4616,7 @@ export default function PhotographyScreen() {
                     onChange={(e) => {
                       const t = Number(e.target.value);
                       setClipTime(t);
+                      syncClipTimeDom(t);
                       const v = clipVideoRef.current;
                       if (v) v.currentTime = Math.min(t, recordedClip.duration);
                     }}
@@ -4126,7 +4639,7 @@ export default function PhotographyScreen() {
                   {recordedClip.fps} fps
                 </span>
                 <span className="h-7 px-2.5 rounded-full bg-[#18181B] text-[9.5px] font-bold tracking-[0.03em] text-[#A1A1A6] inline-flex items-center whitespace-nowrap shrink-0 tabular-nums">
-                  {videoFrameLabel}
+                  {recordedClip.frameLabel}
                 </span>
                 <span className="h-7 px-2.5 rounded-full bg-[#18181B] text-[9.5px] font-bold tracking-[0.03em] text-[#A1A1A6] inline-flex items-center whitespace-nowrap shrink-0 tabular-nums">
                   {(recordedClip.blob.size / (1024 * 1024)).toFixed(1)} MB
@@ -4147,8 +4660,23 @@ export default function PhotographyScreen() {
 
                 <button
                   type="button"
+                  onClick={() => setClipAdjustOpen(true)}
+                  disabled={isExporting}
+                  className="relative w-12 h-12 rounded-full bg-[#1B1B1E] hover:bg-[#252529] text-white flex items-center justify-center active:scale-90 transition-all shrink-0 cursor-pointer disabled:opacity-50"
+                  title="Adjust color"
+                  aria-label="Adjust color"
+                >
+                  <SlidersHorizontal className="w-[19px] h-[19px]" />
+                  {clipGradeActive && (
+                    <span className="absolute top-1 right-1 w-2 h-2 rounded-full bg-[#FF453A]" />
+                  )}
+                </button>
+
+                <button
+                  type="button"
                   onClick={() => setIsTelegramShareOpen(true)}
-                  className="flex-1 h-12 rounded-full bg-[#0A84FF] hover:bg-[#0A84FF]/90 text-white text-[13.5px] font-bold tracking-tight flex items-center justify-center gap-2 active:scale-[0.98] transition-all px-4 cursor-pointer"
+                  disabled={isExporting}
+                  className="flex-1 h-12 rounded-full bg-[#0A84FF] hover:bg-[#0A84FF]/90 text-white text-[13.5px] font-bold tracking-tight flex items-center justify-center gap-2 active:scale-[0.98] transition-all px-4 cursor-pointer disabled:opacity-50"
                   title="Send to Telegram"
                   aria-label="Send to Telegram"
                 >
@@ -4758,6 +5286,16 @@ export default function PhotographyScreen() {
         onReset={handleResetRelight}
         busy={studioBusy}
         active={relightActive}
+      />
+
+      {/* Color adjust sheet for recorded clips */}
+      <ClipAdjustSheet
+        isOpen={clipAdjustOpen && !showLive && isClipPreviewOpen && Boolean(recordedClip) && !capturedImageSrc && !isExporting}
+        onClose={() => setClipAdjustOpen(false)}
+        grade={clipGrade}
+        onChange={(patch) => setClipGrade((g) => ({ ...g, ...patch }))}
+        onReset={() => setClipGrade(DEFAULT_CLIP_GRADE)}
+        busy={isExporting}
       />
 
       {/* Send to Telegram sheet */}

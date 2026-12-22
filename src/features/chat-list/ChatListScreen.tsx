@@ -27,15 +27,14 @@ import {
   Search,
   Smile,
   SquarePen,
+  Star,
   Trash2,
   User as UserIcon,
-  UsersRound,
   VolumeX,
   X,
 } from 'lucide-react';
 import { Avatar }     from '@/components/ui/Avatar';
 import { TelegramTicks } from '@/components/ui/TelegramTicks';
-import { Badge }      from '@/components/ui/Badge';
 import { BottomSheet } from '@/components/ui/BottomSheet';
 import { Button }     from '@/components/ui/Button';
 import { Input }      from '@/components/ui/Input';
@@ -310,7 +309,7 @@ export default function ChatListScreen() {
   const [previewLoading, setPreviewLoading] = useState(false);
   const [editMode, setEditMode] = useState(false);
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
-  const [storiesExpanded, setStoriesExpanded] = useState(false);
+  const [storiesExpanded, setStoriesExpanded] = useState(true);
   const [stories, setStories] = useState<RealStoryItem[]>([]);
   const [myStories, setMyStories] = useState<RealStoryItem[]>([]);
   const [storyComposerOpen, setStoryComposerOpen] = useState(false);
@@ -640,16 +639,11 @@ export default function ChatListScreen() {
   }, [dialogs, tab, searchQuery]);
 
   const tabCounts = useMemo(() => ({
-    personal: dialogs.filter((d) => d.peerType === 'user' && d.unreadCount > 0).length,
-    groups:   dialogs.filter((d) => (d.peerType === 'chat' || Boolean(d.isMegagroup)) && d.unreadCount > 0).length,
-    channels: dialogs.filter((d) => (d.peerType === 'channel' || Boolean(d.isBroadcast)) && d.unreadCount > 0).length,
+    personal: dialogs.filter((d) => d.peerType === 'user').length,
+    groups:   dialogs.filter((d) => d.peerType === 'chat' || Boolean(d.isMegagroup)).length,
+    channels: dialogs.filter((d) => d.peerType === 'channel' || Boolean(d.isBroadcast)).length,
     unread:   dialogs.filter((d) => d.unreadCount > 0).length,
   }), [dialogs]);
-
-  const headerAvatars = useMemo(
-    () => [...myStories, ...stories].slice(0, 3),
-    [myStories, stories]
-  );
 
   const sections = useMemo(() => {
     if (searchQuery.trim()) return [];
@@ -663,21 +657,15 @@ export default function ChatListScreen() {
     const nowYear = new Date().getFullYear();
     const out: Array<{ key: string; label: string; items: RealDialogItem[] }> = [];
     for (const d of filtered) {
-      let key: string;
+      const when = new Date(d.lastMessageDate * 1000);
+      const start = startOfDay(when);
+      const diffDays = Math.round((todayStart - start) / dayMs);
+      const key = `day_${start}`;
       let label: string;
-      if (d.isPinned) {
-        key = 'pinned';
-        label = 'Pinned';
-      } else {
-        const when = new Date(d.lastMessageDate * 1000);
-        const start = startOfDay(when);
-        const diffDays = Math.round((todayStart - start) / dayMs);
-        key = `day_${start}`;
-        if (diffDays <= 0) label = 'Today';
-        else if (diffDays === 1) label = 'Yesterday';
-        else if (diffDays < 7) label = format(when, 'EEEE');
-        else label = format(when, when.getFullYear() === nowYear ? 'MMM d' : 'MMM d, yyyy');
-      }
+      if (diffDays <= 0) label = 'Today';
+      else if (diffDays === 1) label = 'Yesterday';
+      else if (diffDays < 7) label = format(when, 'EEEE');
+      else label = format(when, when.getFullYear() === nowYear ? 'MMM d' : 'MMM d, yyyy');
       const last = out[out.length - 1];
       if (last && last.key === key) last.items.push(d);
       else out.push({ key, label, items: [d] });
@@ -685,21 +673,19 @@ export default function ChatListScreen() {
     return out;
   }, [filtered, searchQuery]);
 
-  const renderDialogRow = (dialog: RealDialogItem, showDivider: boolean) => (
-    <div key={dialog.id}>
-      <DialogRow
-        dialog={dialog}
-        isSaved={Boolean(dialog.isSavedMessages || (myUserId && dialog.peerId === myUserId))}
-        editMode={editMode}
-        selected={selectedIds.includes(dialog.id)}
-        onOpen={openDialogFromRow}
-        onPrefetch={prefetchFromRow}
-        onLongPress={longPressFromRow}
-        highlightColor={chatHighlights[dialog.id]}
-        highlightBlur={chatHighlightBlur[dialog.id]}
-      />
-      {showDivider && <div className="ml-20 border-b border-tg-border/60" />}
-    </div>
+  const renderDialogRow = (dialog: RealDialogItem) => (
+    <DialogRow
+      key={dialog.id}
+      dialog={dialog}
+      isSaved={Boolean(dialog.isSavedMessages || (myUserId && dialog.peerId === myUserId))}
+      editMode={editMode}
+      selected={selectedIds.includes(dialog.id)}
+      onOpen={openDialogFromRow}
+      onPrefetch={prefetchFromRow}
+      onLongPress={longPressFromRow}
+      highlightColor={chatHighlights[dialog.id]}
+      highlightBlur={chatHighlightBlur[dialog.id]}
+    />
   );
 
   const toggleSelect = useCallback((id: string) => {
@@ -737,186 +723,167 @@ export default function ChatListScreen() {
 
   return (
     <div className="flex flex-col h-full min-h-0 bg-tg-bg relative">
-      {/* ── iOS-style Chats Header ── */}
-      <div className="px-4 pt-3 pb-2 safe-top bg-tg-bg shrink-0">
-        <div className="relative flex items-center justify-between mb-2.5 min-h-[36px]">
-          {/* Left: Edit button */}
-          <div className="flex items-center z-10">
-            <button
-              onClick={() => {
-                setEditMode((v) => !v);
-                setSelectedIds([]);
-              }}
-              className="-ml-2 min-h-11 px-2 text-[15px] font-normal text-tg-blue active:opacity-60 transition-opacity"
-            >
-              {editMode ? 'Done' : 'Edit'}
-            </button>
-          </div>
+      {/* ── v3 Chats Header ── */}
+      <div className="px-4 pt-2 pb-1 safe-top bg-tg-bg shrink-0">
+        <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-2 py-1">
+          {/* Left: Edit / Done */}
+          <button
+            onClick={() => {
+              setEditMode((v) => !v);
+              setSelectedIds([]);
+            }}
+            className={clsx(
+              'justify-self-start -ml-1 min-h-10 px-1 text-[17px] active:opacity-60 transition-opacity',
+              editMode ? 'text-tg-blue font-semibold' : 'text-tg-text-secondary font-normal'
+            )}
+          >
+            {editMode ? 'Done' : 'Edit'}
+          </button>
 
-          {/* Center: Title (Perfect Absolute Center) */}
-          <div className="absolute inset-0 flex items-center justify-center pointer-events-none px-24">
-            <button
-              type="button"
-              onClick={() => setStoriesExpanded((v) => !v)}
-              className="pointer-events-auto flex items-center gap-2 px-2 py-1 rounded-full active:scale-95 transition-transform max-w-full truncate"
-              aria-label="Toggle stories"
-            >
-              {!storiesExpanded && headerAvatars.length > 0 && (
-                <div className="flex items-center -space-x-2 shrink-0">
-                  {headerAvatars.map((d, idx) => (
-                    <div key={`${d.id}-${idx}`} className="rounded-full ring-2 ring-tg-bg">
-                      <Avatar
-                        letters={d.letters || d.name[0]}
-                        color={d.color.startsWith('linear') ? '#2563EB' : d.color}
-                        size="xs"
-                        peerType={d.peerType}
-                        peerId={d.peerId}
-                        accessHash={d.accessHash}
-                        hasPhoto={d.hasPhoto}
-                        photoId={d.photoId}
-                      />
-                    </div>
-                  ))}
-                </div>
+          {/* Center: Chats title (toggles stories) */}
+          <button
+            type="button"
+            onClick={() => setStoriesExpanded((v) => !v)}
+            className="justify-self-center inline-flex items-center gap-1.5 px-2 py-1 rounded-2xl active:scale-95 transition-transform"
+            aria-label="Toggle stories"
+          >
+            <h1 className="text-tg-text text-[21px] font-extrabold tracking-[-0.02em] leading-none">Chats</h1>
+            <ChevronDown
+              className={clsx(
+                'w-[15px] h-[15px] shrink-0 text-tg-text-secondary transition-transform duration-200 mt-0.5',
+                storiesExpanded && 'rotate-180'
               )}
-              <h1 className="text-tg-text text-[18px] font-bold tracking-tight leading-none truncate">Chats</h1>
-              <ChevronDown
-                className={`w-3.5 h-3.5 shrink-0 text-tg-text-hint transition-transform duration-200 ${
-                  storiesExpanded ? 'rotate-180' : ''
-                }`}
-              />
-            </button>
-          </div>
+              strokeWidth={2.6}
+            />
+          </button>
 
-          {/* Right: Actions (Contacts, Add Story, New Chat) */}
-          <div className="flex items-center gap-0.5 z-10">
+          {/* Right: Contacts, Add Story, New Chat */}
+          <div className="justify-self-end flex items-center gap-2">
             <button
               onClick={() => router.push('/contacts')}
-              className="w-9 h-9 rounded-full flex items-center justify-center text-tg-text active:bg-tg-surface/60 active:scale-95 transition-all"
+              className="w-9 h-9 rounded-full bg-tg-bg-secondary flex items-center justify-center text-tg-text active:bg-tg-surface active:scale-95 transition-all"
               aria-label="Contacts"
               title="Contacts"
             >
-              <UsersRound className="w-[18px] h-[18px]" />
+              <svg className="w-[19px] h-[19px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                <path d="M12 3a7 7 0 0 0-7 7v9.5c0 .8.9 1.2 1.5.7l1.6-1.3a1 1 0 0 1 1.3 0l1.2 1.1a1 1 0 0 0 1.4 0l1.1-1a1 1 0 0 1 1.3 0l1.2 1.1a1 1 0 0 0 1.4 0l1.1-1a1 1 0 0 1 1.3-.1l.8.6c.6.5 1.5.1 1.5-.7V10a7 7 0 0 0-7-7Z" />
+                <circle cx="9.4" cy="10.6" r="1.15" fill="currentColor" stroke="none" />
+                <circle cx="14.6" cy="10.6" r="1.15" fill="currentColor" stroke="none" />
+              </svg>
             </button>
             <button
               onClick={() => {
                 setStoriesExpanded(true);
                 setStoryComposerOpen(true);
               }}
-              className="w-9 h-9 rounded-full flex items-center justify-center text-tg-text active:bg-tg-surface/60 active:scale-95 transition-all"
+              className="w-9 h-9 rounded-full bg-tg-bg-secondary flex items-center justify-center text-tg-text active:bg-tg-surface active:scale-95 transition-all"
               aria-label="Add story"
               title="Add Story"
             >
-              <svg className="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8">
-                <circle cx="12" cy="12" r="9" strokeDasharray="3.2 2.6" strokeLinecap="round" />
-                <path d="M12 8.5v7M8.5 12h7" strokeLinecap="round" />
+              <svg className="w-[21px] h-[21px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" aria-hidden="true">
+                <circle cx="12" cy="12" r="8.6" strokeDasharray="3.4 2.9" />
+                <path d="M12 8.6v6.8M8.6 12h6.8" />
               </svg>
             </button>
             <button
               onClick={() => setNewChatOpen(true)}
-              className="w-9 h-9 rounded-full bg-tg-blue flex items-center justify-center text-white active:opacity-80 active:scale-95 transition-all "
+              className="w-[38px] h-[38px] rounded-full bg-tg-blue flex items-center justify-center text-white active:opacity-80 active:scale-95 transition-all"
               aria-label="New Chat"
               title="New Chat"
             >
-              <SquarePen className="w-4 h-4" />
+              <SquarePen className="w-[18px] h-[18px]" />
             </button>
           </div>
         </div>
 
-        {/* ── Always-visible search ── */}
-        <div className="relative flex items-center mb-2.5">
-          <div className="w-full h-9 rounded-full bg-tg-surface px-3.5 flex items-center gap-2 border border-tg-border/60">
-            <Search className="w-4 h-4 text-tg-text-hint shrink-0" />
-            <input
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              onKeyDown={(e) => {
-                if (e.key === 'Enter' && searchQuery.trim()) {
-                  router.push('/search');
-                }
-              }}
-              placeholder="Search"
-              className="w-full bg-transparent text-sm text-tg-text placeholder:text-tg-text-hint focus:outline-none"
-            />
-            {searchQuery && (
-              <button
-                type="button"
-                onClick={() => setSearchQuery('')}
-                className="text-tg-text-hint hover:text-tg-text p-0.5"
-                aria-label="Clear search"
-              >
-                <X className="w-3.5 h-3.5" />
-              </button>
-            )}
-          </div>
-        </div>
-
-        {/* ── Expandable Stories drawer (toggled by tapping the header title) ── */}
-        <div
-          className={`overflow-hidden transition-all duration-300 ease-out ${
-            storiesExpanded ? 'max-h-[190px] opacity-100 mb-2.5' : 'max-h-0 opacity-0'
-          }`}
-        >
-          <StoriesRow
-            stories={stories}
-            myStories={myStories}
-            myProfile={myProfile}
-            composerOpen={storyComposerOpen}
-            onOpenComposer={() => setStoryComposerOpen(true)}
-            onCloseComposer={() => setStoryComposerOpen(false)}
-            onCreateStory={(s) => {
-              setMyStories((prev) => {
-                const next = [s, ...prev];
-                try { localStorage.setItem('tg-my-stories', JSON.stringify(next)); } catch {}
-                return next;
-              });
+        {/* ── Pill search ── */}
+        <div className="mt-2 mb-1 relative flex items-center h-11 rounded-full bg-tg-bg-secondary border border-tg-border/30 px-3.5 gap-2 focus-within:border-tg-blue/60 transition-colors">
+          <Search className="w-5 h-5 text-tg-text-secondary shrink-0" strokeWidth={2.2} />
+          <input
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter' && searchQuery.trim()) {
+                router.push('/search');
+              }
             }}
-            onDeleteMyStory={(delId) => {
-              setMyStories((prev) => {
-                const next = prev.filter((x) => x.id !== delId);
-                try { localStorage.setItem('tg-my-stories', JSON.stringify(next)); } catch {}
-                return next;
-              });
-            }}
+            placeholder="Search"
+            className="w-full bg-transparent text-base text-tg-text placeholder:text-tg-text-secondary focus:outline-none"
           />
+          {searchQuery && (
+            <button
+              type="button"
+              onClick={() => setSearchQuery('')}
+              className="w-[22px] h-[22px] rounded-full bg-tg-surface flex items-center justify-center text-tg-text-secondary shrink-0"
+              aria-label="Clear search"
+            >
+              <X className="w-3 h-3" strokeWidth={3} />
+            </button>
+          )}
         </div>
+      </div>
 
-        {/* ── Folder Tabs Pill Bar ── */}
-        <div className="bg-tg-bg-secondary border border-tg-border/40 rounded-full p-1 overflow-hidden">
-          <div className="flex items-center justify-between gap-0.5 overflow-x-auto scrollbar-hide rounded-full">
-            {([
-              { id: 'all',      label: 'All',      count: 0 },
-              { id: 'personal', label: 'Personal', count: tabCounts.personal },
-              { id: 'groups',   label: 'Groups',   count: tabCounts.groups },
-              { id: 'channels', label: 'Channels', count: tabCounts.channels },
-              { id: 'unread',   label: 'Unread',   count: tabCounts.unread },
-            ] as { id: Tab; label: string; count: number }[]).map((t) => {
-              const active = tab === t.id;
-              return (
-                <button
-                  key={t.id}
-                  onClick={() => setTab(t.id)}
-                  className={`shrink-0 px-2.5 py-1.5 rounded-full text-[11.5px] flex items-center justify-center gap-1 transition-all ${
-                    active
-                      ? 'bg-tg-surface text-tg-text font-semibold '
-                      : 'text-tg-text-secondary font-medium active:opacity-70'
-                  }`}
-                >
-                  <span>{t.label}</span>
-                  {t.count > 0 && (
-                    <span
-                      className={`inline-flex items-center justify-center min-w-[18px] h-[18px] px-1.5 rounded-full text-[10px] font-bold leading-none tabular-nums transition-colors ${
-                        active ? 'bg-tg-blue text-white' : 'bg-tg-surface text-tg-text-secondary'
-                      }`}
-                    >
-                      {t.count > 99 ? '99+' : t.count}
-                    </span>
-                  )}
-                </button>
-              );
-            })}
-          </div>
-        </div>
+      {/* ── Filter chips ── */}
+      <div className="shrink-0 bg-tg-bg flex items-center gap-2 px-4 pt-2.5 pb-1 overflow-x-auto scrollbar-hide">
+        {([
+          { id: 'all',      label: 'All',      count: 0 },
+          { id: 'personal', label: 'Personal', count: tabCounts.personal },
+          { id: 'groups',   label: 'Groups',   count: tabCounts.groups },
+          { id: 'channels', label: 'Channels', count: tabCounts.channels },
+          { id: 'unread',   label: 'Unread',   count: tabCounts.unread },
+        ] as { id: Tab; label: string; count: number }[]).map((t) => {
+          const active = tab === t.id;
+          return (
+            <button
+              key={t.id}
+              onClick={() => setTab(t.id)}
+              className={clsx(
+                'shrink-0 h-[34px] px-3.5 rounded-[17px] text-[14.5px] font-semibold inline-flex items-center gap-1.5 whitespace-nowrap transition-colors',
+                active
+                  ? 'bg-tg-text text-tg-bg'
+                  : 'bg-tg-bg-secondary text-tg-text-secondary active:bg-tg-surface'
+              )}
+            >
+              <span>{t.label}</span>
+              {t.count > 0 && (
+                <span className={clsx('font-bold tabular-nums', active ? 'text-tg-bg' : 'text-tg-text-secondary')}>
+                  {t.count > 99 ? '99+' : t.count}
+                </span>
+              )}
+            </button>
+          );
+        })}
+      </div>
+
+      {/* ── Stories row (fixed under chips, collapsible via header title) ── */}
+      <div
+        className={clsx(
+          'shrink-0 bg-tg-bg overflow-hidden transition-all duration-300 ease-out',
+          storiesExpanded ? 'max-h-[130px] opacity-100 pt-1' : 'max-h-0 opacity-0'
+        )}
+      >
+        <StoriesRow
+          stories={stories}
+          myStories={myStories}
+          myProfile={myProfile}
+          composerOpen={storyComposerOpen}
+          onOpenComposer={() => setStoryComposerOpen(true)}
+          onCloseComposer={() => setStoryComposerOpen(false)}
+          onCreateStory={(s) => {
+            setMyStories((prev) => {
+              const next = [s, ...prev];
+              try { localStorage.setItem('tg-my-stories', JSON.stringify(next)); } catch {}
+              return next;
+            });
+          }}
+          onDeleteMyStory={(delId) => {
+            setMyStories((prev) => {
+              const next = prev.filter((x) => x.id !== delId);
+              try { localStorage.setItem('tg-my-stories', JSON.stringify(next)); } catch {}
+              return next;
+            });
+          }}
+        />
       </div>
 
       {/* ── Dialog list ── */}
@@ -931,7 +898,10 @@ export default function ChatListScreen() {
             setStoriesExpanded(false);
           }
         }}
-        className="flex-1 min-h-0 overflow-y-auto overscroll-contain"
+        className={clsx(
+          'flex-1 min-h-0 overflow-y-auto overscroll-contain scrollbar-hide',
+          editMode ? 'pb-16' : 'pb-2'
+        )}
       >
         {(!initialized || isLoading) && dialogs.length === 0 && <DialogSkeletonList />}
         {initialized && !isLoading && error && dialogs.length === 0 && (
@@ -967,17 +937,15 @@ export default function ChatListScreen() {
         {filtered.length > 0 && (
           <div>
             {searchQuery.trim()
-              ? filtered.map((dialog, idx) => renderDialogRow(dialog, idx < filtered.length - 1))
+              ? filtered.map((dialog) => renderDialogRow(dialog))
               : sections.map((section) => (
                   <div key={section.key}>
-                    <div className="px-4 pt-3 pb-1">
-                      <span className="text-[11px] font-semibold uppercase tracking-wider text-tg-text-hint">
+                    <div className="px-5 pt-3.5 pb-1">
+                      <span className="text-[12.5px] font-bold uppercase tracking-[0.06em] text-tg-text-hint">
                         {section.label}
                       </span>
                     </div>
-                    {section.items.map((dialog, idx) =>
-                      renderDialogRow(dialog, idx < section.items.length - 1)
-                    )}
+                    {section.items.map((dialog) => renderDialogRow(dialog))}
                   </div>
                 ))}
           </div>
@@ -1008,20 +976,22 @@ export default function ChatListScreen() {
         <div className="h-4" />
       </div>
 
-      {editMode && selectedIds.length > 0 && (
-        <div className="px-4 py-2.5 bg-tg-bg-secondary border-t border-tg-border flex items-center justify-around shrink-0">
+      {editMode && (
+        <div className="absolute left-3.5 right-3.5 bottom-3 z-30 h-[50px] rounded-full bg-tg-bg-secondary/95 backdrop-blur-2xl border border-tg-border/30 flex items-center justify-around px-2">
           <button
+            disabled={selectedIds.length === 0}
             onClick={() => {
               selectedIds.forEach((sid) => updateUnread(sid, 0));
               setEditMode(false);
               setSelectedIds([]);
               toast('Marked as read', 'success');
             }}
-            className="text-xs font-semibold text-tg-blue px-3 py-1.5 rounded-full active:bg-tg-surface"
+            className="text-sm font-semibold text-tg-blue px-3 py-2 rounded-full active:bg-tg-surface disabled:opacity-40 transition-opacity"
           >
             Read ({selectedIds.length})
           </button>
           <button
+            disabled={selectedIds.length === 0}
             onClick={() => {
               selectedIds.forEach((sid) => {
                 const target = dialogs.find((d) => d.id === sid);
@@ -1035,18 +1005,19 @@ export default function ChatListScreen() {
               setSelectedIds([]);
               toast('Updated mute status', 'info');
             }}
-            className="text-xs font-semibold text-tg-text px-3 py-1.5 rounded-full active:bg-tg-surface"
+            className="text-sm font-semibold text-tg-text px-3 py-2 rounded-full active:bg-tg-surface disabled:opacity-40 transition-opacity"
           >
             Mute
           </button>
           <button
+            disabled={selectedIds.length === 0}
             onClick={() => {
               setDialogs(dialogs.filter((d) => !selectedIds.includes(d.id)));
               setEditMode(false);
               setSelectedIds([]);
               toast('Removed from list', 'info');
             }}
-            className="text-xs font-semibold text-rose-500 px-3 py-1.5 rounded-full active:bg-rose-500/10"
+            className="text-sm font-semibold text-[#FF453A] px-3 py-2 rounded-full active:bg-rose-500/10 disabled:opacity-40 transition-opacity"
           >
             Delete
           </button>
@@ -1517,7 +1488,7 @@ function DialogMediaBadge({ media, lastMessage, inView = true }: { media?: Dialo
     );
   }
 
-  const iconProps = 'inline-block w-3.5 h-3.5 text-tg-blue align-text-bottom mr-1 shrink-0';
+  const iconProps = 'inline-block w-4 h-4 text-tg-text-secondary align-text-bottom mr-1.5 shrink-0';
   if (kind === 'photo') return <ImageIcon className={iconProps} />;
   if (kind === 'video') return <Film className={iconProps} />;
   if (kind === 'voice') return <Mic className={iconProps} />;
@@ -1589,7 +1560,7 @@ function renderDialogLastMessage(text: string | null | undefined, unreadCount: n
   }
 
   return (
-    <span className={unreadCount > 0 ? 'text-tg-text font-medium' : 'text-tg-text-secondary'}>
+    <span className={unreadCount > 0 ? 'text-tg-text/95' : 'text-tg-text-secondary'}>
       {text}
     </span>
   );
@@ -1697,7 +1668,10 @@ const DialogRow = memo(function DialogRow({
       onTouchEnd={clearRowTimers}
       onTouchMove={clearRowTimers}
       className={clsx(
-        'dialog-row w-full flex items-start gap-3 px-4 py-2 active:bg-tg-surface/60 transition-colors relative overflow-hidden text-left cursor-pointer select-none',
+        'dialog-row relative flex items-center gap-[13px] text-left cursor-pointer select-none transition-colors overflow-hidden',
+        dialog.isPinned
+          ? 'w-[calc(100%-1.5rem)] bg-tg-bg-secondary rounded-[22px] mx-3 my-1 px-3 py-2.5 active:bg-tg-surface/70'
+          : 'w-full px-4 py-[7.5px] active:bg-tg-surface/50',
         isColorHighlight && 'dialog-row-hl',
         isImageHighlight && 'dialog-row-hl-img'
       )}
@@ -1715,83 +1689,78 @@ const DialogRow = memo(function DialogRow({
       )}
       {editMode && (
         <div
-          className={`w-5 h-5 rounded-full border flex items-center justify-center shrink-0 transition-colors mt-2 ${
+          className={clsx(
+            'w-6 h-6 rounded-full border-[1.8px] flex items-center justify-center shrink-0 transition-colors',
             selected ? 'bg-tg-blue border-tg-blue text-white' : 'border-tg-text-hint'
-          }`}
+          )}
         >
-          {selected && <Check className="w-3 h-3" />}
+          {selected && <Check className="w-3.5 h-3.5" strokeWidth={3} />}
         </div>
       )}
 
-      <div className="shrink-0 mt-0.5">
-        <Avatar
-          chatId={dialog.id}
-          src={dialog.avatarUrl}
-          letters={dialog.avatarLetters}
-          color={dialog.avatarColor}
-          online={dialog.isOnline}
-          isSavedMessages={isSaved}
-          size="list"
-          roundedClass={dialog.isForum ? 'rounded-xl' : 'rounded-full'}
-          peerType={dialog.peerType}
-          peerId={dialog.peerId}
-          accessHash={dialog.accessHash}
-          hasPhoto={dialog.hasPhoto}
-          photoId={dialog.photoId}
-          dcId={dialog.dcId}
-        />
-      </div>
+      <Avatar
+        chatId={dialog.id}
+        src={dialog.avatarUrl}
+        letters={dialog.avatarLetters}
+        color={dialog.avatarColor}
+        online={dialog.isOnline}
+        isSavedMessages={isSaved}
+        size="list"
+        roundedClass={dialog.isForum ? 'rounded-xl' : 'rounded-full'}
+        peerType={dialog.peerType}
+        peerId={dialog.peerId}
+        accessHash={dialog.accessHash}
+        hasPhoto={dialog.hasPhoto}
+        photoId={dialog.photoId}
+        dcId={dialog.dcId}
+      />
 
       <div className="flex-1 min-w-0">
-        <div className="flex items-center justify-between gap-2 mb-0.5">
-          <div className="flex items-center gap-1 min-w-0">
-            <span className="text-tg-text font-semibold truncate text-[15px] leading-normal py-0.5">{displayTitle}</span>
+        <div className="flex items-center gap-2 min-w-0">
+          <div className="flex items-center gap-1 min-w-0 flex-1">
+            <span className="text-tg-text font-bold truncate text-[16.5px] tracking-[-0.01em] leading-[1.3]">
+              {displayTitle}
+            </span>
             {dialog.isMuted && (
-              <VolumeX className="w-3.5 h-3.5 text-tg-text-hint shrink-0" />
+              <VolumeX className="w-[15px] h-[15px] text-tg-text-secondary shrink-0" />
             )}
           </div>
-          <div className="flex items-center gap-1 shrink-0">
-            {dialog.lastMessageOut && (
-              dialog.lastMessageRead ? (
-                <TelegramTicks variant="double" className="w-4 h-3 text-tg-green shrink-0" />
-              ) : (
-                <TelegramTicks variant="single" className="w-3.5 h-3 text-tg-text-hint shrink-0" />
-              )
-            )}
-            <span suppressHydrationWarning className="text-tg-text-hint text-xs">{time}</span>
-          </div>
+          <span suppressHydrationWarning className="text-tg-text-secondary text-[13px] font-medium leading-none tabular-nums shrink-0">
+            {time}
+          </span>
         </div>
 
         {dialog.isForum && (
-          <div className="flex items-center gap-1.5 overflow-hidden mb-1">
+          <div className="flex items-center gap-1.5 overflow-hidden mt-1 mb-0.5">
             {(forumTopics.length > 0 ? forumTopics : ['General']).map((title, idx) => (
               <span
                 key={`${title}-${idx}`}
-                className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-tg-surface/90 border border-tg-border/20 text-[11px] font-medium text-tg-text-secondary shrink-0"
+                className="inline-flex items-center gap-1 h-6 px-2 rounded-lg bg-tg-surface text-[12.5px] font-medium text-tg-text shrink-0 max-w-[200px]"
               >
-                <span className="text-tg-blue font-bold">#</span> {title}
+                <span className="text-tg-text-secondary font-bold">#</span>
+                <span className="truncate">{title}</span>
               </span>
             ))}
           </div>
         )}
 
-        <div className="flex items-end justify-between gap-1.5">
+        <div className="flex items-end gap-2 min-w-0 mt-px">
           <div
             className={clsx(
-              'text-[13.5px] flex-1 text-left break-words [overflow-wrap:anywhere] transition-all',
-              dialog.unreadCount > 0 && !dialog.isMuted ? 'text-tg-text/90' : 'text-tg-text-secondary',
+              'text-[15px] flex-1 min-w-0 text-left break-words [overflow-wrap:anywhere] transition-all',
+              dialog.unreadCount > 0 ? 'text-tg-text/95' : 'text-tg-text-secondary',
               isExpanded
                 ? 'line-clamp-none whitespace-pre-line leading-relaxed py-0.5'
-                : 'line-clamp-1 leading-[1.45]'
+                : 'line-clamp-1 leading-[1.35]'
             )}
           >
             {dialog.lastMessageMedia?.kind === 'document' ? (
-              <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-lg bg-white/[0.05] border border-white/10 text-tg-text text-[12px] font-medium align-middle max-w-full">
+              <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-lg bg-tg-surface text-tg-text text-[12.5px] font-medium align-middle max-w-full">
                 <DialogMediaBadge media={dialog.lastMessageMedia} lastMessage={dialog.lastMessage} inView={inView} />
                 <span className="truncate">{renderDialogLastMessage(dialog.lastMessage, dialog.unreadCount)}</span>
               </span>
             ) : dialog.lastMessageMedia?.kind === 'voice' ? (
-              <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-lg bg-emerald-500/10 border border-emerald-500/25 text-emerald-400 text-[12px] font-medium align-middle">
+              <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-lg bg-tg-surface text-tg-blue text-[12px] font-medium align-middle">
                 <DialogMediaBadge media={dialog.lastMessageMedia} lastMessage={dialog.lastMessage} inView={inView} />
                 <span>Voice</span>
                 <span className="inline-flex items-center gap-0.5 opacity-80">
@@ -1808,32 +1777,47 @@ const DialogRow = memo(function DialogRow({
             )}
           </div>
 
-          <div className="flex items-center gap-1.5 shrink-0 pb-0.5 ml-1">
-            {dialog.unreadCount > 0 ? (
-              <Badge count={dialog.unreadCount} muted={dialog.isMuted} />
-            ) : dialog.isPinned ? (
-              <Pin className="w-3.5 h-3.5 text-tg-text-hint rotate-45" />
-            ) : null}
-
-            {hasExpandable && (
-              <button
-                type="button"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  setIsExpanded((v) => !v);
-                }}
-                className="w-5 h-5 rounded-full flex items-center justify-center text-tg-text-hint/70 hover:text-tg-text active:scale-90 transition-all shrink-0"
-                title={isExpanded ? 'Collapse' : 'Expand preview'}
-                aria-label={isExpanded ? 'Collapse' : 'Expand preview'}
-              >
-                {isExpanded ? (
-                  <ChevronUp className="w-3.5 h-3.5 text-tg-blue" />
-                ) : (
-                  <ChevronDown className="w-3.5 h-3.5" />
+          <div className="flex flex-col items-end gap-1 shrink-0">
+            {dialog.unreadCount > 0 && (
+              <span
+                className={clsx(
+                  'min-w-[26px] h-[26px] px-[7px] rounded-[13px] inline-flex items-center justify-center text-[14.5px] font-bold leading-none tabular-nums tracking-[-0.02em]',
+                  dialog.isMuted ? 'bg-tg-text-hint/50 text-white' : 'bg-tg-blue text-white'
                 )}
-              </button>
+              >
+                {dialog.unreadCount > 99 ? '99+' : dialog.unreadCount}
+              </span>
+            )}
+            {dialog.unreadCount === 0 && dialog.lastMessageOut && (
+              dialog.lastMessageRead ? (
+                <TelegramTicks variant="double" className="w-[19px] h-3.5 text-tg-green shrink-0" />
+              ) : (
+                <TelegramTicks variant="single" className="w-4 h-3.5 text-tg-text-hint shrink-0" />
+              )
+            )}
+            {dialog.isPinned && (
+              <Star className="w-[17px] h-[17px] text-tg-text-secondary shrink-0" strokeWidth={1.9} />
             )}
           </div>
+
+          {hasExpandable && (
+            <button
+              type="button"
+              onClick={(e) => {
+                e.stopPropagation();
+                setIsExpanded((v) => !v);
+              }}
+              className="-mb-0.5 w-5 h-5 rounded-full flex items-center justify-center text-tg-text-hint hover:text-tg-text active:scale-90 transition-all shrink-0"
+              title={isExpanded ? 'Collapse' : 'Expand preview'}
+              aria-label={isExpanded ? 'Collapse' : 'Expand preview'}
+            >
+              {isExpanded ? (
+                <ChevronUp className="w-3.5 h-3.5 text-tg-blue" />
+              ) : (
+                <ChevronDown className="w-3.5 h-3.5" />
+              )}
+            </button>
+          )}
         </div>
       </div>
     </div>

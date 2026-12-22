@@ -17,6 +17,16 @@ interface MyProfileSummary {
   photoId?: string;
 }
 
+const STORY_RING_GRADIENTS = [
+  'linear-gradient(135deg, #F97316, #A855F7)',
+  'linear-gradient(135deg, #EC4899, #7C3AED)',
+  'linear-gradient(135deg, #22C55E, #0891B2)',
+  'linear-gradient(135deg, #84CC16, #EAB308)',
+  'linear-gradient(135deg, #3B82F6, #22D3EE)',
+];
+
+const MY_STORY_RING = 'linear-gradient(135deg, #F59E0B, #EF4444)';
+
 const STORY_GRADIENTS = [
   'linear-gradient(160deg, #2563EB, #06B6D4)',
   'linear-gradient(160deg, #7C3AED, #EC4899)',
@@ -198,9 +208,9 @@ export function StoriesRow({
 
   return (
     <>
-      <div className="flex gap-3.5 px-4 pt-1 pb-2.5 overflow-x-auto scrollbar-hide shrink-0">
+      <div className="flex gap-3 px-4 pt-1 pb-2 overflow-x-auto scrollbar-hide shrink-0">
         {/* My Story */}
-        <div className="flex flex-col items-center gap-1 shrink-0 w-16">
+        <div className="flex flex-col items-center gap-1.5 shrink-0 w-16">
           <div className="relative">
             <button
               type="button"
@@ -211,17 +221,14 @@ export function StoriesRow({
               className="active:scale-95 transition-transform block"
             >
               <div
-                className={`rounded-full p-[2.5px] ${
-                  hasMyStories
-                    ? 'bg-gradient-to-tr from-tg-blue via-sky-400 to-emerald-400'
-                    : 'bg-transparent'
-                }`}
+                className="rounded-full p-[2.5px]"
+                style={{ background: MY_STORY_RING }}
               >
-                <div className={hasMyStories ? 'rounded-full p-[2px] bg-tg-bg' : ''}>
+                <div className="rounded-full p-[2px] bg-tg-bg">
                   <Avatar
                     letters={myProfile?.letters || 'ME'}
                     color={myProfile?.color || '#2563EB'}
-                    size="lg"
+                    size="md"
                     peerType="user"
                     peerId={myProfile?.id}
                     accessHash={myProfile?.accessHash}
@@ -235,13 +242,13 @@ export function StoriesRow({
               type="button"
               onClick={onOpenComposer}
               aria-label="Add story"
-              className="absolute bottom-0 right-0 w-5 h-5 rounded-full bg-tg-blue text-white border-2 border-tg-bg flex items-center justify-center active:scale-90 transition-transform"
+              className="absolute -bottom-0.5 -right-0.5 w-[20px] h-[20px] rounded-full bg-tg-blue text-white border-2 border-tg-bg flex items-center justify-center active:scale-90 transition-transform"
             >
               <Plus className="w-3 h-3 stroke-[3]" />
             </button>
           </div>
-          <span className="text-tg-text text-[11px] font-medium truncate w-full text-center">
-            My Story
+          <span className="text-tg-text text-[11px] font-semibold truncate w-full text-center">
+            My story
           </span>
         </div>
 
@@ -252,20 +259,17 @@ export function StoriesRow({
               key={`${s.id}-${idx}`}
               type="button"
               onClick={() => openViewer(stories, idx)}
-              className="flex flex-col items-center gap-1 shrink-0 active:scale-95 transition-transform w-16"
+              className="flex flex-col items-center gap-1.5 shrink-0 active:scale-95 transition-transform w-16"
             >
               <div
-                className={`rounded-full p-[2.5px] ${
-                  isSeen
-                    ? 'bg-tg-border'
-                    : 'bg-gradient-to-tr from-tg-blue via-sky-400 to-emerald-400'
-                }`}
+                className={isSeen ? 'rounded-full p-[2.5px] bg-tg-border' : 'rounded-full p-[2.5px]'}
+                style={isSeen ? undefined : { background: STORY_RING_GRADIENTS[idx % STORY_RING_GRADIENTS.length] }}
               >
                 <div className="rounded-full p-[2px] bg-tg-bg">
                   <Avatar
                     letters={s.letters || s.name[0]}
                     color={s.color}
-                    size="lg"
+                    size="md"
                     peerType={s.peerType}
                     peerId={s.peerId}
                     accessHash={s.accessHash}
@@ -274,7 +278,7 @@ export function StoriesRow({
                   />
                 </div>
               </div>
-              <span className="text-tg-text text-[11px] font-medium flex items-center justify-center gap-0.5 w-full">
+              <span className="text-tg-text-secondary text-[11px] font-medium flex items-center justify-center gap-0.5 w-full">
                 <span className="truncate">{s.name}</span>
                 {s.verified && <BadgeCheck className="w-3 h-3 text-tg-blue shrink-0" />}
               </span>

@@ -227,7 +227,7 @@ export const useUIStore = create<UIState>()(
     (set) => ({
       theme: 'black',
       accent: 'purple',
-      navStyle: 'minimal',
+      navStyle: 'dock',
       bubbleStyle: 'modern',
       bubbleColor: null,
       khmerFont: 'hanuman',
@@ -336,11 +336,16 @@ export const useUIStore = create<UIState>()(
     }),
     {
       name: 'tg-ui',
-      version: 2,
+      version: 3,
       migrate: (persistedState: any, version: number) => {
         if (version < 2 && persistedState) {
           if (persistedState.navStyle === 'pill') {
             persistedState.navStyle = 'minimal';
+          }
+        }
+        if (version < 3 && persistedState) {
+          if (persistedState.navStyle === 'minimal') {
+            persistedState.navStyle = 'dock';
           }
         }
         return persistedState as UIState;

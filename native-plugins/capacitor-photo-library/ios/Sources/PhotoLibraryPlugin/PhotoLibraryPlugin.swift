@@ -80,15 +80,15 @@ public class PhotoLibraryPlugin: CAPPlugin, CAPBridgedPlugin {
                 PHAssetMediaType.image.rawValue,
                 PHAssetMediaType.video.rawValue
             )
-            options.fetchOffset = offset
-            options.fetchLimit = limit + 1
+            options.fetchLimit = offset + limit + 1
 
             let result = PHAsset.fetchAssets(with: options)
             let count = result.count
-            let upper = min(count, limit)
+            let start = min(offset, count)
+            let upper = min(count, offset + limit)
             var assets: [[String: Any]] = []
-            assets.reserveCapacity(upper)
-            for index in 0..<upper {
+            assets.reserveCapacity(max(0, upper - start))
+            for index in start..<max(start, upper) {
                 let asset = result.object(at: index)
                 assets.append([
                     "id": asset.localIdentifier,
@@ -102,7 +102,7 @@ public class PhotoLibraryPlugin: CAPPlugin, CAPBridgedPlugin {
             call.resolve([
                 "status": status == .limited ? "limited" : "authorized",
                 "assets": assets,
-                "hasMore": count > limit
+                "hasMore": count > offset + limit
             ])
         }
     }

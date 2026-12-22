@@ -1,6 +1,6 @@
 'use client';
 import React, { useState, useMemo } from 'react';
-import { X, Search, Send, FileImage, RefreshCw } from 'lucide-react';
+import { X, Search, Send, FileImage, FileVideo, RefreshCw } from 'lucide-react';
 import { useDialogsStore, type NormalizedDialog } from '@/store/dialogs.store';
 import { Avatar } from '@/components/ui/Avatar';
 
@@ -10,6 +10,7 @@ interface TelegramShareSheetProps {
   onSendToChat: (dialog: NormalizedDialog, asDocument: boolean, caption: string) => Promise<void>;
   isSending: boolean;
   previewUrl: string | null;
+  mode?: 'photo' | 'video';
 }
 
 export const TelegramShareSheet: React.FC<TelegramShareSheetProps> = ({
@@ -18,6 +19,7 @@ export const TelegramShareSheet: React.FC<TelegramShareSheetProps> = ({
   onSendToChat,
   isSending,
   previewUrl,
+  mode = 'photo',
 }) => {
   const dialogs = useDialogsStore((s) => s.dialogs);
   const [searchQuery, setSearchQuery] = useState('');
@@ -67,34 +69,47 @@ export const TelegramShareSheet: React.FC<TelegramShareSheetProps> = ({
           <div className="flex items-center justify-between p-2.5 rounded-2xl bg-white/10 border border-white/10">
             <div className="flex items-center gap-2.5">
               <div className="w-8 h-8 rounded-xl bg-amber-400/20 text-amber-300 flex items-center justify-center border border-amber-300/30">
-                <FileImage className="w-4 h-4" />
+                {mode === 'video' ? <FileVideo className="w-4 h-4" /> : <FileImage className="w-4 h-4" />}
               </div>
-              <div>
-                <p className="text-xs font-bold text-white flex items-center gap-1.5">
-                  <span>Full Original Quality</span>
-                  <span className="text-[9px] font-mono font-bold px-1.5 py-0.5 rounded-md bg-[#ffd60a] text-black">
-                    100% RAW
-                  </span>
-                </p>
-                <p className="text-[10px] text-white/60">
-                  {asDocument ? 'Uncompressed document without compression' : 'Standard compressed photo'}
-                </p>
-              </div>
+              {mode === 'video' ? (
+                <div>
+                  <p className="text-xs font-bold text-white flex items-center gap-1.5">
+                    <span>Original video quality</span>
+                  </p>
+                  <p className="text-[10px] text-white/60">
+                    Uploaded without re-compression and plays inline
+                  </p>
+                </div>
+              ) : (
+                <div>
+                  <p className="text-xs font-bold text-white flex items-center gap-1.5">
+                    <span>Full Original Quality</span>
+                    <span className="text-[9px] font-mono font-bold px-1.5 py-0.5 rounded-md bg-[#ffd60a] text-black">
+                      100% RAW
+                    </span>
+                  </p>
+                  <p className="text-[10px] text-white/60">
+                    {asDocument ? 'Uncompressed document without compression' : 'Standard compressed photo'}
+                  </p>
+                </div>
+              )}
             </div>
 
-            <button
-              type="button"
-              onClick={() => setAsDocument((p) => !p)}
-              className={`w-11 h-6 rounded-full transition-colors relative flex items-center p-0.5 cursor-pointer ${
-                asDocument ? 'bg-[#ffd60a]' : 'bg-white/20'
-              }`}
-            >
-              <div
-                className={`w-5 h-5 rounded-full bg-black  transition-transform duration-200 ${
-                  asDocument ? 'translate-x-5' : 'translate-x-0'
+            {mode === 'photo' && (
+              <button
+                type="button"
+                onClick={() => setAsDocument((p) => !p)}
+                className={`w-11 h-6 rounded-full transition-colors relative flex items-center p-0.5 cursor-pointer ${
+                  asDocument ? 'bg-[#ffd60a]' : 'bg-white/20'
                 }`}
-              />
-            </button>
+              >
+                <div
+                  className={`w-5 h-5 rounded-full bg-black  transition-transform duration-200 ${
+                    asDocument ? 'translate-x-5' : 'translate-x-0'
+                  }`}
+                />
+              </button>
+            )}
           </div>
 
           {/* Caption Input (Consistent height h-10, no emojis) */}

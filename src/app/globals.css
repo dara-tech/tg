@@ -1752,3 +1752,12 @@ textarea,
   border: 0;
   background: #fff;
 }
+
+@keyframes tg-eq {
+  0%, 100% { transform: scaleY(0.4); }
+  50% { transform: scaleY(1); }
+}
+.tg-eq-bar {
+  transform-origin: bottom;
+  animation: tg-eq 0.9s ease-in-out infinite;
+}

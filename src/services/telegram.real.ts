@@ -2674,7 +2674,8 @@ export async function uploadAndSendMedia(
   caption = '',
   asDocument = false,
   onProgress?: (pct: number) => void,
-  topMsgId?: number
+  topMsgId?: number,
+  videoMeta?: { duration: number; width: number; height: number }
 ) {
   const fileId = Math.floor(Math.random() * Number.MAX_SAFE_INTEGER);
   const chunkSize = 512 * 1024;
@@ -2692,6 +2693,7 @@ export async function uploadAndSendMedia(
   const inputFile = { _: 'inputFile', id: fileId, parts, name: file.name, md5_checksum: '' };
   const isImage = file.type.startsWith('image/');
   const isVoice = file.name.startsWith('voice-') || file.type.startsWith('audio/');
+  const isVideo = file.type.startsWith('video/');
   const docAttributes: Array<Record<string, unknown>> = [
     { _: 'documentAttributeFilename', file_name: file.name },
   ];
@@ -2702,13 +2704,23 @@ export async function uploadAndSendMedia(
       duration: 0,
     });
   }
+  if (isVideo) {
+    docAttributes.push({
+      _: 'documentAttributeVideo',
+      round_message: false,
+      supports_streaming: true,
+      duration: videoMeta?.duration ?? 0,
+      w: videoMeta?.width ?? 0,
+      h: videoMeta?.height ?? 0,
+    });
+  }
   // If asDocument is true, send as uncompressed document preserving 100% full original resolution
   const media = (isImage && !asDocument)
     ? { _: 'inputMediaUploadedPhoto', file: inputFile }
     : {
         _: 'inputMediaUploadedDocument',
         file: inputFile,
-        mime_type: file.type || 'application/octet-stream',
+        mime_type: file.type || (isVideo ? 'video/mp4' : 'application/octet-stream'),
         attributes: docAttributes,
       };
 

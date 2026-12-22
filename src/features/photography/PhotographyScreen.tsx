@@ -19,6 +19,16 @@ import {
   SlidersHorizontal,
   RectangleHorizontal,
   Sun,
+  Film,
+  Mic,
+  MicOff,
+  Pause,
+  Play,
+  Volume2,
+  VolumeX,
+  Lock,
+  LayoutGrid,
+  Waves,
 } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { toast } from '@/components/ui/Toast';
@@ -106,17 +116,67 @@ import {
   type ControlsTab,
 } from './components/ControlsSheet';
 import { ReviewStudioSheet } from './components/ReviewStudioSheet';
+import {
+  VideoControlsSheet,
+  type VideoQuality,
+  type VideoFps,
+  type VideoGrid,
+} from './components/VideoControlsSheet';
 import { addPhoto, getLatestPhoto, subscribePhotos, type PhotoMeta } from './photoLibrary.service';
 import { uploadAndSendMedia } from '@/services/telegram.real';
 import type { NormalizedDialog } from '@/store/dialogs.store';
 
 type CameraMode = 'PHOTO' | 'RECOMPOSE' | '3D_CAMERA' | 'DEPTH';
 type DevelopStage = 'film' | 'hdr' | 'night' | 'burst' | 'long' | 'stack' | 'motion' | 'ai';
+type ShootMode = 'photo' | 'video';
+
+interface RecordedClip {
+  url: string;
+  blob: Blob;
+  mimeType: string;
+  duration: number;
+  width: number;
+  height: number;
+  quality: VideoQuality;
+  fps: VideoFps;
+  muted: boolean;
+}
 
 interface BracketVariant {
   simId: FilmSimId;
   simName: string;
   url: string;
+}
+
+const VIDEO_QUALITY_DIMS: Record<VideoQuality, { width: number; height: number }> = {
+  '720p': { width: 1280, height: 720 },
+  '1080p': { width: 1920, height: 1080 },
+  '4K': { width: 3840, height: 2160 },
+};
+const VIDEO_BITRATES: Record<VideoQuality, number> = {
+  '720p': 4_000_000,
+  '1080p': 8_000_000,
+  '4K': 24_000_000,
+};
+const VIDEO_GRID_ORDER: VideoGrid[] = ['off', 'thirds', 'golden', 'center'];
+
+function formatClipTime(sec: number) {
+  const total = Math.max(0, Math.floor(sec));
+  const mm = Math.floor(total / 60);
+  const ss = total % 60;
+  return `${String(mm).padStart(2, '0')}:${String(ss).padStart(2, '0')}`;
+}
+
+function applyVideoStabilization(track: MediaStreamTrack | null, on: boolean) {
+  if (!track) return;
+  try {
+    const p = track.applyConstraints({
+      advanced: [{ videoStabilizationMode: on ? 1 : 0 }],
+    } as unknown as MediaTrackConstraints);
+    if (p && typeof p.catch === 'function') p.catch(() => {});
+  } catch {
+    // stabilization constraint unsupported on this device
+  }
 }
 
 const ROLL_KEY = 'tg_film_roll_v1';
@@ -415,6 +475,36 @@ export default function PhotographyScreen() {
   const focusTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const bracketRenderTokenRef = useRef(0);
 
+  // Video capture state
+  const [shootMode, setShootMode] = useState<ShootMode>('photo');
+  const shootModeRef = useRef<ShootMode>(shootMode);
+  shootModeRef.current = shootMode;
+  const [micOn, setMicOn] = useState<boolean>(true);
+  const [videoQuality, setVideoQuality] = useState<VideoQuality>('1080p');
+  const [videoFps, setVideoFps] = useState<VideoFps>(30);
+  const [videoStab, setVideoStab] = useState<boolean>(true);
+  const videoStabRef = useRef<boolean>(videoStab);
+  videoStabRef.current = videoStab;
+  const [videoControlsOpen, setVideoControlsOpen] = useState<boolean>(false);
+  const [isRecording, setIsRecording] = useState<boolean>(false);
+  const isRecordingRef = useRef<boolean>(isRecording);
+  isRecordingRef.current = isRecording;
+  const [isRecordingPaused, setIsRecordingPaused] = useState<boolean>(false);
+  const [recordedClip, setRecordedClip] = useState<RecordedClip | null>(null);
+  const [isClipPreviewOpen, setIsClipPreviewOpen] = useState<boolean>(false);
+  const [clipPlaying, setClipPlaying] = useState<boolean>(false);
+  const [clipTime, setClipTime] = useState<number>(0);
+  const [clipMuted, setClipMuted] = useState<boolean>(false);
+  const clipUrlRef = useRef<string | null>(null);
+  const clipVideoRef = useRef<HTMLVideoElement>(null);
+  const recorderRef = useRef<MediaRecorder | null>(null);
+  const recChunksRef = useRef<Blob[]>([]);
+  const recStartedAtRef = useRef<number>(0);
+  const recPausedMsRef = useRef<number>(0);
+  const recPauseStartedAtRef = useRef<number>(0);
+  const recTimerTextRef = useRef<HTMLSpanElement>(null);
+  const recStripMetaRef = useRef<HTMLSpanElement>(null);
+
   // Active captured / loaded image
   const [capturedImageSrc, setCapturedImageSrc] = useState<string | null>(null);
   const [isAnalyzing, setIsAnalyzing] = useState<boolean>(false);
@@ -516,9 +606,18 @@ export default function PhotographyScreen() {
   })();
   const sim = getFilmSim(look.sim);
   const showLive = isLiveCamera && !capturedImageSrc;
+  const videoFrameAspect =
+    streamInfo && streamInfo.width > 0 && streamInfo.height > 0
+      ? streamInfo.width / streamInfo.height
+      : 9 / 16;
   const frameSize = (() => {
     if (!viewfinderBox || viewfinderBox.w <= 0 || viewfinderBox.h <= 0) return null;
-    const aspect = look.aspect > 0 ? look.aspect : 4 / 3;
+    const aspect =
+      shootMode === 'video'
+        ? videoFrameAspect
+        : look.aspect > 0
+          ? look.aspect
+          : 4 / 3;
     let fw = viewfinderBox.w;
     let fh = fw / aspect;
     if (fh > viewfinderBox.h) {
@@ -527,6 +626,25 @@ export default function PhotographyScreen() {
     }
     return { w: Math.max(1, Math.round(fw)), h: Math.max(1, Math.round(fh)) };
   })();
+  const videoFrameLabel = (() => {
+    if (!streamInfo || !streamInfo.width || !streamInfo.height) return '9:16';
+    const r = streamInfo.width / streamInfo.height;
+    if (r > 1.6) return '16:9';
+    if (r < 0.65) return '9:16';
+    if (r > 1.25) return '4:3';
+    if (r < 0.8) return '3:4';
+    return '1:1';
+  })();
+  const videoGridLabel =
+    look.grid === 'thirds'
+      ? 'Thirds'
+      : look.grid === 'golden'
+        ? 'Golden'
+        : look.grid === 'center'
+          ? 'Center'
+          : look.grid === 'diagonal'
+            ? 'Grid'
+            : 'Off';
   const activeLens = lenses.find((l) => l.deviceId === activeDeviceId);
   const focalMm = Math.round(24 * lensFocalBase(activeLens) * opticalZoom);
   const zoomRangeMin = hwCaps?.zoom ? Math.min(1, hwCaps.zoom.min) : 1;
@@ -556,48 +674,106 @@ export default function PhotographyScreen() {
       }
       lastHwZoomReqRef.current = null;
 
+      const isVideoMode = shootMode === 'video';
       const deviceId = activeDeviceIdRef.current;
-      const attempts: MediaTrackConstraints[] = deviceId
-        ? [
-            { deviceId: { exact: deviceId }, width: { ideal: 4032 }, height: { ideal: 3024 } },
-            { deviceId: { exact: deviceId }, width: { ideal: 1920 }, height: { ideal: 1080 } },
-            { deviceId: { exact: deviceId } },
-          ]
-        : [
-            {
-              facingMode: { ideal: cameraFacing },
-              width: { ideal: 4032, min: 1920 },
-              height: { ideal: 3024, min: 1080 },
-              aspectRatio: { ideal: 4 / 3 },
-            },
-            {
-              facingMode: { ideal: cameraFacing },
-              width: { ideal: 1920 },
-              height: { ideal: 1440 },
-            },
-            {
-              facingMode: { ideal: cameraFacing },
-              width: { ideal: 1920 },
-              height: { ideal: 1080 },
-            },
-            {
-              facingMode: { ideal: cameraFacing },
-              width: { ideal: 1280 },
-              height: { ideal: 720 },
-            },
-            { facingMode: { ideal: cameraFacing } },
-            {},
-          ];
+      const videoDims = VIDEO_QUALITY_DIMS[videoQuality];
+      const attempts: MediaTrackConstraints[] = isVideoMode
+        ? deviceId
+          ? [
+              {
+                deviceId: { exact: deviceId },
+                width: { ideal: videoDims.width },
+                height: { ideal: videoDims.height },
+                frameRate: { ideal: videoFps },
+              },
+              {
+                deviceId: { exact: deviceId },
+                width: { ideal: 1920 },
+                height: { ideal: 1080 },
+                frameRate: { ideal: videoFps },
+              },
+              { deviceId: { exact: deviceId } },
+            ]
+          : [
+              {
+                facingMode: { ideal: cameraFacing },
+                width: { ideal: videoDims.width },
+                height: { ideal: videoDims.height },
+                aspectRatio: { ideal: 16 / 9 },
+                frameRate: { ideal: videoFps },
+              },
+              {
+                facingMode: { ideal: cameraFacing },
+                width: { ideal: 1920 },
+                height: { ideal: 1080 },
+                frameRate: { ideal: videoFps },
+              },
+              {
+                facingMode: { ideal: cameraFacing },
+                width: { ideal: 1280 },
+                height: { ideal: 720 },
+              },
+              { facingMode: { ideal: cameraFacing } },
+              {},
+            ]
+        : deviceId
+          ? [
+              { deviceId: { exact: deviceId }, width: { ideal: 4032 }, height: { ideal: 3024 } },
+              { deviceId: { exact: deviceId }, width: { ideal: 1920 }, height: { ideal: 1080 } },
+              { deviceId: { exact: deviceId } },
+            ]
+          : [
+              {
+                facingMode: { ideal: cameraFacing },
+                width: { ideal: 4032, min: 1920 },
+                height: { ideal: 3024, min: 1080 },
+                aspectRatio: { ideal: 4 / 3 },
+              },
+              {
+                facingMode: { ideal: cameraFacing },
+                width: { ideal: 1920 },
+                height: { ideal: 1440 },
+              },
+              {
+                facingMode: { ideal: cameraFacing },
+                width: { ideal: 1920 },
+                height: { ideal: 1080 },
+              },
+              {
+                facingMode: { ideal: cameraFacing },
+                width: { ideal: 1280 },
+                height: { ideal: 720 },
+              },
+              { facingMode: { ideal: cameraFacing } },
+              {},
+            ];
 
+      const wantAudio = isVideoMode && micOn;
       let stream: MediaStream | null = null;
       let lastErr: unknown = null;
       for (const video of attempts) {
         if (seq !== feedSeqRef.current) return;
         try {
-          stream = await navigator.mediaDevices.getUserMedia({ video, audio: false });
+          stream = await navigator.mediaDevices.getUserMedia({ video, audio: wantAudio });
           break;
         } catch (e) {
           lastErr = e;
+        }
+      }
+      if (!stream && wantAudio) {
+        // Some devices reject video+audio together — retry with video only and flag the mic off.
+        for (const video of attempts) {
+          if (seq !== feedSeqRef.current) return;
+          try {
+            stream = await navigator.mediaDevices.getUserMedia({ video, audio: false });
+            break;
+          } catch (e) {
+            lastErr = e;
+          }
+        }
+        if (stream && seq === feedSeqRef.current) {
+          setMicOn(false);
+          toast('Microphone unavailable — recording silent video', 'info');
         }
       }
       if (!stream) throw lastErr ?? new Error('Camera unavailable');
@@ -617,6 +793,10 @@ export default function PhotographyScreen() {
       if (track) {
         const caps = readHwCapabilities(track);
         setHwCaps(caps);
+
+        if (isVideoMode && videoStabRef.current) {
+          applyVideoStabilization(track, true);
+        }
 
         const settings = (track.getSettings?.() ?? {}) as MediaTrackSettings & {
           deviceId?: string;
@@ -674,7 +854,7 @@ export default function PhotographyScreen() {
       setIsLiveCamera(true);
       setCameraPermissionDenied(true);
     }
-  }, [cameraFacing]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [cameraFacing, shootMode, micOn, videoQuality, videoFps]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
     if (isLiveCamera) {
@@ -699,7 +879,8 @@ export default function PhotographyScreen() {
   // -------------------------------------------------------------
   // 2. Live film preview loop (WYSIWYG processing, zebra/peaking, RGB histogram)
   // -------------------------------------------------------------
-  const previewActive = showLive && !isDeveloping && !cameraPermissionDenied;
+  const previewActive =
+    showLive && shootMode === 'photo' && !isDeveloping && !cameraPermissionDenied;
 
   useEffect(() => {
     if (!previewActive) return;
@@ -897,6 +1078,21 @@ export default function PhotographyScreen() {
       }
       bracketRenderTokenRef.current++;
       bracketVariantsRef.current.forEach((v) => URL.revokeObjectURL(v.url));
+      const activeRec = recorderRef.current;
+      if (activeRec && activeRec.state !== 'inactive') {
+        activeRec.onstop = null;
+        activeRec.onerror = null;
+        try {
+          activeRec.stop();
+        } catch {
+          // already stopped
+        }
+      }
+      recorderRef.current = null;
+      if (clipUrlRef.current) {
+        URL.revokeObjectURL(clipUrlRef.current);
+        clipUrlRef.current = null;
+      }
     };
   }, []);
 
@@ -1908,12 +2104,310 @@ export default function PhotographyScreen() {
   const doCaptureRef = useRef(doCapture);
   doCaptureRef.current = doCapture;
 
+  // -------------------------------------------------------------
+  // Video recording (raw MediaRecorder capture of the live stream)
+  // -------------------------------------------------------------
+  const getRecordingElapsed = useCallback(() => {
+    if (!recStartedAtRef.current) return 0;
+    const now = performance.now();
+    let elapsed = now - recStartedAtRef.current - recPausedMsRef.current;
+    if (recPauseStartedAtRef.current) elapsed -= now - recPauseStartedAtRef.current;
+    return Math.max(0, elapsed / 1000);
+  }, []);
+
+  const startRecording = async () => {
+    if (isRecordingRef.current) return;
+    if (typeof MediaRecorder === 'undefined') {
+      toast('Video recording is not supported in this browser', 'error');
+      return;
+    }
+    const stream = streamRef.current;
+    if (!stream) {
+      toast('Camera is not ready yet', 'info');
+      return;
+    }
+    const mimeCandidates = [
+      'video/mp4;codecs=avc1.42E01E,mp4a.40.2',
+      'video/mp4;codecs=h264,aac',
+      'video/mp4',
+      'video/webm;codecs=vp9,opus',
+      'video/webm;codecs=vp8,opus',
+      'video/webm',
+    ];
+    const mimeType = mimeCandidates.find((m) => MediaRecorder.isTypeSupported(m));
+    const videoBitsPerSecond = Math.round(
+      VIDEO_BITRATES[videoQuality] * (videoFps >= 60 ? 1.5 : 1)
+    );
+    let recorder: MediaRecorder;
+    try {
+      recorder = mimeType
+        ? new MediaRecorder(stream, {
+            mimeType,
+            videoBitsPerSecond,
+            audioBitsPerSecond: 128_000,
+          })
+        : new MediaRecorder(stream, { videoBitsPerSecond });
+    } catch {
+      try {
+        recorder = new MediaRecorder(stream);
+      } catch {
+        toast('Could not start video recording', 'error');
+        return;
+      }
+    }
+
+    recChunksRef.current = [];
+    recorder.ondataavailable = (ev) => {
+      if (ev.data && ev.data.size > 0) recChunksRef.current.push(ev.data);
+    };
+    recorder.onerror = () => {
+      recorderRef.current = null;
+      recStartedAtRef.current = 0;
+      recPausedMsRef.current = 0;
+      recPauseStartedAtRef.current = 0;
+      recChunksRef.current = [];
+      setIsRecording(false);
+      setIsRecordingPaused(false);
+      toast('Recording stopped unexpectedly', 'error');
+    };
+    recorder.onstop = () => {
+      const chunks = recChunksRef.current;
+      recChunksRef.current = [];
+      const duration = Math.max(0.5, getRecordingElapsed());
+      const finalMime = recorder.mimeType || mimeType || 'video/webm';
+      const track = stream.getVideoTracks()[0] ?? null;
+      const settings = (track?.getSettings?.() ?? {}) as MediaTrackSettings;
+      const width = settings.width || videoRef.current?.videoWidth || 0;
+      const height = settings.height || videoRef.current?.videoHeight || 0;
+      const hasAudio = stream.getAudioTracks().length > 0;
+      recorderRef.current = null;
+      recStartedAtRef.current = 0;
+      recPausedMsRef.current = 0;
+      recPauseStartedAtRef.current = 0;
+      setIsRecording(false);
+      setIsRecordingPaused(false);
+      if (!chunks.length) {
+        toast('Recording was empty', 'error');
+        return;
+      }
+      const blob = new Blob(chunks, { type: finalMime });
+      if (clipUrlRef.current) URL.revokeObjectURL(clipUrlRef.current);
+      const url = URL.createObjectURL(blob);
+      clipUrlRef.current = url;
+      setRecordedClip({
+        url,
+        blob,
+        mimeType: finalMime,
+        duration,
+        width,
+        height,
+        quality: videoQuality,
+        fps: videoFps,
+        muted: !hasAudio,
+      });
+      setClipPlaying(false);
+      setClipTime(0);
+      setClipMuted(false);
+      setIsClipPreviewOpen(true);
+      setIsLiveCamera(false);
+    };
+
+    recorderRef.current = recorder;
+    recStartedAtRef.current = performance.now();
+    recPausedMsRef.current = 0;
+    recPauseStartedAtRef.current = 0;
+    try {
+      recorder.start(1000);
+    } catch {
+      recorderRef.current = null;
+      recStartedAtRef.current = 0;
+      toast('Could not start video recording', 'error');
+      return;
+    }
+    setIsRecording(true);
+    setIsRecordingPaused(false);
+    if (stream.getAudioTracks().length === 0) {
+      toast('Recording silent video', 'info');
+    }
+  };
+  const startRecordingRef = useRef(startRecording);
+  startRecordingRef.current = startRecording;
+
+  const stopRecording = () => {
+    const rec = recorderRef.current;
+    if (!rec || rec.state === 'inactive') return;
+    try {
+      rec.stop();
+    } catch {
+      recorderRef.current = null;
+      setIsRecording(false);
+      setIsRecordingPaused(false);
+      toast('Could not finish recording', 'error');
+    }
+  };
+
+  const toggleRecordingPause = () => {
+    const rec = recorderRef.current;
+    if (!rec || rec.state === 'inactive') return;
+    try {
+      if (rec.state === 'recording') {
+        rec.pause();
+        recPauseStartedAtRef.current = performance.now();
+        setIsRecordingPaused(true);
+      } else if (rec.state === 'paused') {
+        if (recPauseStartedAtRef.current) {
+          recPausedMsRef.current += performance.now() - recPauseStartedAtRef.current;
+          recPauseStartedAtRef.current = 0;
+        }
+        rec.resume();
+        setIsRecordingPaused(false);
+      }
+    } catch {
+      // pause/resume unsupported — keep recording
+    }
+  };
+
+  useEffect(() => {
+    if (!isRecording) return;
+    const paint = () => {
+      const t = formatClipTime(getRecordingElapsed());
+      if (recTimerTextRef.current) recTimerTextRef.current.textContent = t;
+      if (recStripMetaRef.current) {
+        recStripMetaRef.current.textContent = `${t} · ${videoQuality} · ${videoFps}`;
+      }
+    };
+    paint();
+    const id = setInterval(paint, 100);
+    return () => clearInterval(id);
+  }, [isRecording, isRecordingPaused, videoQuality, videoFps, getRecordingElapsed]);
+
+  const handleRetakeClip = () => {
+    const v = clipVideoRef.current;
+    if (v) {
+      v.pause();
+      v.currentTime = 0;
+    }
+    setIsClipPreviewOpen(false);
+    setClipPlaying(false);
+    setClipTime(0);
+    setClipMuted(false);
+    setShootMode('video');
+    setIsLiveCamera(true);
+    toast('Video camera ready for new shot', 'info');
+  };
+
+  const handleSaveClip = async () => {
+    if (!recordedClip || isExporting) return;
+    setIsExporting(true);
+    try {
+      const ext = recordedClip.mimeType.includes('mp4') ? 'mp4' : 'webm';
+      const fileName = `Film_Clip_${Date.now()}.${ext}`;
+      const file = new File([recordedClip.blob], fileName, { type: recordedClip.mimeType });
+      const result = await savePhotoToDevice(file, fileName, 'Save video');
+      if (result === 'saved') toast('Video saved to Photos', 'success');
+      else if (result === 'shared') toast('Video saved via share sheet', 'success');
+      else if (result === 'downloaded') toast('Video downloaded', 'success');
+      else if (result === 'failed') toast('Could not save video', 'error');
+    } catch {
+      toast('Could not save video', 'error');
+    } finally {
+      setIsExporting(false);
+    }
+  };
+
+  const toggleClipPlayback = () => {
+    const v = clipVideoRef.current;
+    if (!v) return;
+    if (v.paused) {
+      if (v.ended || (Number.isFinite(v.duration) && v.duration - v.currentTime < 0.05)) {
+        v.currentTime = 0;
+      }
+      v.play().catch(() => {});
+    } else {
+      v.pause();
+    }
+  };
+
+  useEffect(() => {
+    const v = clipVideoRef.current;
+    if (!v) return;
+    v.muted = clipMuted || Boolean(recordedClip?.muted);
+  }, [clipMuted, recordedClip, isClipPreviewOpen]);
+
+  const handleVideoQualityChange = (q: VideoQuality) => {
+    if (q === videoQuality || isRecordingRef.current) return;
+    setVideoQuality(q);
+    if (q === '4K' && videoFps === 60) {
+      setVideoFps(30);
+      toast('60 fps unavailable at 4K — switched to 30 fps', 'info');
+    }
+  };
+
+  const handleVideoFpsChange = (fps: VideoFps) => {
+    if (fps === videoFps || isRecordingRef.current) return;
+    if (fps === 60 && videoQuality === '4K') {
+      toast('60 fps unavailable at 4K', 'info');
+      return;
+    }
+    setVideoFps(fps);
+  };
+
+  const handleToggleMic = () => {
+    if (isRecordingRef.current) {
+      toast('Mic locked while recording', 'info');
+      return;
+    }
+    setMicOn((p) => !p);
+  };
+
+  const handleToggleStab = () => {
+    if (isRecordingRef.current) {
+      toast('Stabilization locked while recording', 'info');
+      return;
+    }
+    const next = !videoStab;
+    setVideoStab(next);
+    applyVideoStabilization(streamRef.current?.getVideoTracks()[0] ?? null, next);
+  };
+
+  const handleVideoGridChange = (g: VideoGrid) => {
+    if (isRecordingRef.current) {
+      toast('Grid locked while recording', 'info');
+      return;
+    }
+    updateLook({ grid: g });
+  };
+
+  const cycleVideoGrid = () => {
+    if (isRecordingRef.current) {
+      toast('Grid locked while recording', 'info');
+      return;
+    }
+    const idx = VIDEO_GRID_ORDER.indexOf(lookRef.current.grid as VideoGrid);
+    updateLook({ grid: VIDEO_GRID_ORDER[(idx + 1) % VIDEO_GRID_ORDER.length] });
+  };
+
+  const handleShootModeChange = (mode: ShootMode) => {
+    if (mode === shootMode) return;
+    if (isRecordingRef.current) {
+      toast('Stop recording to switch modes', 'info');
+      return;
+    }
+    setShootMode(mode);
+    setFilmSheetOpen(false);
+    setControlsOpen(false);
+    setVideoControlsOpen(false);
+    setCountdown(null);
+    setFocusPoint(null);
+  };
+
   // Self-timer countdown
   useEffect(() => {
     if (countdown === null) return;
     if (countdown <= 0) {
       setCountdown(null);
-      void doCaptureRef.current();
+      if (shootModeRef.current === 'video') void startRecordingRef.current();
+      else void doCaptureRef.current();
       return;
     }
     const t = setTimeout(() => {
@@ -1926,6 +2420,18 @@ export default function PhotographyScreen() {
     if (countdown !== null) return;
     if (!showLive) {
       handleRetake();
+      return;
+    }
+    if (shootMode === 'video') {
+      if (isRecordingRef.current) {
+        stopRecording();
+        return;
+      }
+      if (look.timer > 0) {
+        setCountdown(look.timer);
+        return;
+      }
+      void startRecording();
       return;
     }
     if (look.timer > 0) {
@@ -2183,6 +2689,39 @@ export default function PhotographyScreen() {
     captionText: string
   ) => {
     if (sendingRef.current) return;
+    const activeClip = recordedClip && isClipPreviewOpen && !capturedImageSrc ? recordedClip : null;
+    if (activeClip) {
+      sendingRef.current = true;
+      setIsSendingToTelegram(true);
+      try {
+        const ext = activeClip.mimeType.includes('mp4') ? 'mp4' : 'webm';
+        const filename = `Film_Clip_${Date.now()}.${ext}`;
+        const file = new File([activeClip.blob], filename, { type: activeClip.mimeType });
+        await uploadAndSendMedia(
+          dialog.id,
+          file,
+          dialog.accessHash || '0',
+          captionText,
+          true,
+          undefined,
+          undefined,
+          {
+            duration: activeClip.duration,
+            width: activeClip.width,
+            height: activeClip.height,
+          }
+        );
+        toast(`Sent to ${dialog.title}`, 'success');
+        setIsTelegramShareOpen(false);
+      } catch (err: unknown) {
+        console.error('Failed to send clip to Telegram:', err);
+        toast('Failed to send video to Telegram', 'error');
+      } finally {
+        sendingRef.current = false;
+        setIsSendingToTelegram(false);
+      }
+      return;
+    }
     if (isAnalyzing || !sourceImageRef.current || !selectedCrop) {
       toast(
         isAnalyzing
@@ -2227,6 +2766,10 @@ export default function PhotographyScreen() {
   // Flash / torch / selfie fill
   // -------------------------------------------------------------
   const handleToggleFlash = async () => {
+    if (isRecordingRef.current) {
+      toast('Torch locked while recording', 'info');
+      return;
+    }
     const nextState = !flashOn;
     setFlashOn(nextState);
 
@@ -2301,6 +2844,7 @@ export default function PhotographyScreen() {
     bracketVariantsRef.current = [];
     setBracketVariants([]);
     setActiveVariantIdx(0);
+    setIsClipPreviewOpen(false);
     setIsLiveCamera(false);
     setCapturedImageSrc(url);
     setCameraMode('RECOMPOSE');
@@ -2324,6 +2868,10 @@ export default function PhotographyScreen() {
   // Hardware: lens switching, zoom, sensor exposure
   // -------------------------------------------------------------
   const handleSelectLens = (deviceId: string) => {
+    if (isRecordingRef.current) {
+      toast('Lens locked while recording', 'info');
+      return;
+    }
     if (deviceId === activeDeviceIdRef.current) return;
     const info = lenses.find((l) => l.deviceId === deviceId);
     const targetFacing: 'user' | 'environment' =
@@ -2348,6 +2896,10 @@ export default function PhotographyScreen() {
   };
 
   const handleSetOpticalZoom = useCallback(async (zoomVal: number) => {
+    if (isRecordingRef.current) {
+      toast('Zoom locked while recording', 'info');
+      return;
+    }
     opticalZoomRef.current = zoomVal;
     setOpticalZoom(zoomVal);
     if (!streamRef.current) return;
@@ -2405,6 +2957,10 @@ export default function PhotographyScreen() {
   };
 
   const toggleCameraFacing = () => {
+    if (isRecordingRef.current) {
+      toast('Flip locked while recording', 'info');
+      return;
+    }
     activeDeviceIdRef.current = null;
     setActiveDeviceId(null);
     lastHwZoomReqRef.current = null;
@@ -2663,38 +3219,63 @@ export default function PhotographyScreen() {
           >
             <button
               type="button"
-              onClick={() => router.push('/ai')}
+              onClick={() => {
+                if (isRecordingRef.current) {
+                  toast('Stop recording before leaving', 'info');
+                  return;
+                }
+                router.push('/ai');
+              }}
               aria-label="Back to AI Hub"
               className="w-[38px] h-[38px] rounded-full bg-[#17171A] flex items-center justify-center text-white active:scale-90 transition-all cursor-pointer shrink-0"
             >
               <ChevronLeft className="w-[18px] h-[18px]" />
             </button>
 
-            <button
-              type="button"
-              onClick={() => setFilmSheetOpen(true)}
-              aria-label="Film simulation"
-              title="Film simulation"
-              className="flex-1 min-w-0 h-[38px] rounded-full bg-[#17171A] flex items-center justify-center gap-[7px] px-3.5 text-xs font-bold tracking-wide text-white active:bg-[#202024] transition-colors cursor-pointer"
-            >
-              <span
-                className="w-[7px] h-[7px] rounded-full shrink-0"
-                style={{ background: sim.dot }}
-              />
-              <span className="truncate">{sim.name}</span>
-              <ChevronDown className="w-3 h-3 text-white/55 shrink-0" />
-            </button>
-
-            <div className="flex items-center gap-1.5 shrink-0">
+            {shootMode === 'video' ? (
               <button
                 type="button"
-                onClick={() => nativeCameraInputRef.current?.click()}
-                title="48MP native camera"
-                aria-label="48 megapixel native camera"
-                className="w-[38px] h-[38px] rounded-full bg-[#17171A] text-white text-[11px] font-extrabold tracking-wide flex items-center justify-center active:scale-90 transition-all cursor-pointer"
+                onClick={() => setVideoControlsOpen(true)}
+                disabled={isRecording}
+                aria-label="Video controls"
+                title="Video controls"
+                className="flex-1 min-w-0 h-[38px] rounded-full bg-[#17171A] flex items-center justify-center gap-[7px] px-3.5 text-xs font-bold tracking-wide text-white active:bg-[#202024] transition-colors cursor-pointer disabled:opacity-60"
               >
-                48
+                <Film className="w-3.5 h-3.5 text-white/80 shrink-0" />
+                <span className="truncate tabular-nums">
+                  {videoQuality} · {videoFps}
+                </span>
+                <ChevronDown className="w-3 h-3 text-white/55 shrink-0" />
               </button>
+            ) : (
+              <button
+                type="button"
+                onClick={() => setFilmSheetOpen(true)}
+                aria-label="Film simulation"
+                title="Film simulation"
+                className="flex-1 min-w-0 h-[38px] rounded-full bg-[#17171A] flex items-center justify-center gap-[7px] px-3.5 text-xs font-bold tracking-wide text-white active:bg-[#202024] transition-colors cursor-pointer"
+              >
+                <span
+                  className="w-[7px] h-[7px] rounded-full shrink-0"
+                  style={{ background: sim.dot }}
+                />
+                <span className="truncate">{sim.name}</span>
+                <ChevronDown className="w-3 h-3 text-white/55 shrink-0" />
+              </button>
+            )}
+
+            <div className="flex items-center gap-1.5 shrink-0">
+              {shootMode === 'photo' && (
+                <button
+                  type="button"
+                  onClick={() => nativeCameraInputRef.current?.click()}
+                  title="48MP native camera"
+                  aria-label="48 megapixel native camera"
+                  className="w-[38px] h-[38px] rounded-full bg-[#17171A] text-white text-[11px] font-extrabold tracking-wide flex items-center justify-center active:scale-90 transition-all cursor-pointer"
+                >
+                  48
+                </button>
+              )}
 
               <button
                 type="button"
@@ -2715,10 +3296,14 @@ export default function PhotographyScreen() {
 
               <button
                 type="button"
-                onClick={() => setControlsOpen(true)}
-                aria-label="All controls"
-                title="All controls"
-                className="w-[38px] h-[38px] rounded-full bg-[#17171A] flex items-center justify-center text-white active:scale-90 transition-all cursor-pointer"
+                onClick={() => {
+                  if (shootMode === 'video') setVideoControlsOpen(true);
+                  else setControlsOpen(true);
+                }}
+                disabled={isRecording}
+                aria-label={shootMode === 'video' ? 'Video controls' : 'All controls'}
+                title={shootMode === 'video' ? 'Video controls' : 'All controls'}
+                className="w-[38px] h-[38px] rounded-full bg-[#17171A] flex items-center justify-center text-white active:scale-90 transition-all cursor-pointer disabled:opacity-40"
               >
                 <SlidersHorizontal className="w-[18px] h-[18px]" />
               </button>
@@ -2734,13 +3319,6 @@ export default function PhotographyScreen() {
             onTouchEnd={handleTouchEnd}
             className="flex-1 min-h-0 relative overflow-hidden bg-black select-none flex items-center justify-center"
           >
-            <video
-              ref={videoRef}
-              playsInline
-              muted
-              autoPlay
-              className="absolute inset-0 w-full h-full object-cover opacity-0 pointer-events-none"
-            />
             {/* Capture frame: letterboxed to the active aspect ratio, matching the saved crop */}
             <div
               ref={frameRef}
@@ -2752,11 +3330,24 @@ export default function PhotographyScreen() {
                   : { width: '100%', height: '100%' }
               }
             >
-              <canvas
-                ref={previewCanvasRef}
-                className="absolute inset-0 w-full h-full object-cover"
-                aria-label="Film viewfinder preview"
+              <video
+                ref={videoRef}
+                playsInline
+                muted
+                autoPlay
+                className={
+                  shootMode === 'video'
+                    ? 'absolute inset-0 w-full h-full object-cover'
+                    : 'absolute inset-0 w-full h-full object-cover opacity-0 pointer-events-none'
+                }
               />
+              {shootMode === 'photo' && (
+                <canvas
+                  ref={previewCanvasRef}
+                  className="absolute inset-0 w-full h-full object-cover"
+                  aria-label="Film viewfinder preview"
+                />
+              )}
 
               {/* Composition grid */}
               {look.grid !== 'off' && (
@@ -2800,10 +3391,10 @@ export default function PhotographyScreen() {
             )}
 
             {/* Horizon level */}
-            {look.level && <HorizonLevel tilt={tilt} />}
+            {shootMode === 'photo' && look.level && <HorizonLevel tilt={tilt} />}
 
             {/* Composition coach markers (subject vs target third) */}
-            {look.coach && coachInfo && !cameraPermissionDenied && (
+            {shootMode === 'photo' && look.coach && coachInfo && !cameraPermissionDenied && (
               <div className="absolute inset-0 z-[8] pointer-events-none">
                 <div
                   className="absolute w-10 h-10 rounded-full border border-dashed border-white/75 -translate-x-1/2 -translate-y-1/2 transition-all duration-300"
@@ -2822,6 +3413,31 @@ export default function PhotographyScreen() {
               </div>
             )}
 
+            {/* Recording frame + timer */}
+            {isRecording && (
+              <>
+                <div
+                  className="absolute inset-0 pointer-events-none z-[12] rounded-[26px]"
+                  style={{
+                    border: `2px solid ${
+                      isRecordingPaused ? 'rgba(255,214,10,0.55)' : 'rgba(255,69,58,0.6)'
+                    }`,
+                  }}
+                />
+                <div className="absolute top-3 left-1/2 -translate-x-1/2 z-20 pointer-events-none flex items-center gap-1.5 h-7 px-2.5 rounded-full bg-[#0A0A0C]/70 backdrop-blur-md">
+                  <span
+                    className={`w-1.5 h-1.5 rounded-full shrink-0 ${
+                      isRecordingPaused ? 'bg-[#FFD60A]' : 'bg-[#FF453A] animate-pulse'
+                    }`}
+                  />
+                  <span
+                    ref={recTimerTextRef}
+                    className="text-[11px] font-mono font-bold tabular-nums text-white leading-none"
+                  />
+                </div>
+              </>
+            )}
+
             {/* Tap-to-focus box */}
             {focusPoint && (
               <div
@@ -2832,7 +3448,7 @@ export default function PhotographyScreen() {
             </div>
 
             {/* Composition coach live tip */}
-            {look.coach && coachInfo && !cameraPermissionDenied && (
+            {shootMode === 'photo' && look.coach && coachInfo && !cameraPermissionDenied && (
               <div
                 className="absolute left-1/2 -translate-x-1/2 bottom-[54px] z-20 max-w-[calc(100%-24px)] flex items-center gap-1.5 px-2.5 py-1.5 rounded-full bg-[#0A0A0C]/55 backdrop-blur-md pointer-events-none"
                 title={`COACH ${coachInfo.score}`}
@@ -2847,7 +3463,7 @@ export default function PhotographyScreen() {
             )}
 
             {/* Pro heads-up display */}
-            {proHud && !cameraPermissionDenied && (
+            {shootMode === 'photo' && proHud && !cameraPermissionDenied && (
               <div className="absolute top-3 right-3 z-20 max-w-[64%] truncate pointer-events-none font-mono text-[8.5px] font-semibold tracking-[0.03em] text-white/85 bg-[#0A0A0C]/50 backdrop-blur-md rounded-full px-2.5 py-[5px] whitespace-nowrap">
                 {[
                   `${focalMm}mm`,
@@ -2873,14 +3489,14 @@ export default function PhotographyScreen() {
             )}
 
             {/* Exposure compensation ruler */}
-            {showEvRuler && !cameraPermissionDenied && (
+            {shootMode === 'photo' && showEvRuler && !cameraPermissionDenied && (
               <div className="absolute right-2 top-1/2 -translate-y-1/2 z-20">
                 <EvRuler ev={look.ev} onChange={(ev) => updateLook({ ev })} />
               </div>
             )}
 
             {/* Live RGB histogram */}
-            {showHistogram && !cameraPermissionDenied && (
+            {shootMode === 'photo' && showHistogram && !cameraPermissionDenied && (
               <div className="absolute left-3 bottom-[54px] z-20">
                 <LiveHistogram binsRef={histBinsRef} active={previewActive} />
               </div>
@@ -2888,7 +3504,11 @@ export default function PhotographyScreen() {
 
             {/* Zoom presets */}
             {!cameraPermissionDenied && (
-              <div className="absolute left-1/2 -translate-x-1/2 bottom-3 z-20 flex items-center gap-0.5 p-[3px] rounded-full bg-[#0A0A0C]/55 backdrop-blur-md">
+              <div
+                className={`absolute left-1/2 -translate-x-1/2 bottom-3 z-20 flex items-center gap-0.5 p-[3px] rounded-full bg-[#0A0A0C]/55 backdrop-blur-md transition-opacity ${
+                  isRecording ? 'opacity-40 pointer-events-none' : ''
+                }`}
+              >
                 {zoomPresets.map((z) => {
                   const active = Math.abs(opticalZoom - z) < 0.05;
                   return (
@@ -2950,7 +3570,7 @@ export default function PhotographyScreen() {
             )}
 
             {/* Active mode chips: capture mode, compute stack summary, pro aids, scene */}
-            {hasStatusChips && !cameraPermissionDenied && (
+            {shootMode === 'photo' && hasStatusChips && !cameraPermissionDenied && (
               <div className="absolute top-3 left-3 z-20 flex flex-wrap items-center gap-1.5 pointer-events-none max-w-[66%]">
                 {rollChip && (
                   <span className={`${statusChip} text-white/90`}>{rollChip}</span>
@@ -3032,110 +3652,512 @@ export default function PhotographyScreen() {
           {!cameraPermissionDenied && (
             <section className="shrink-0 z-20 bg-[#0F0F12] rounded-t-[28px] px-3.5 pt-3 pb-[max(env(safe-area-inset-bottom),22px)] flex flex-col gap-2.5">
               {/* Quick control chips */}
-              <div className="flex gap-1.5">
-                <button
-                  type="button"
-                  onClick={cycleTimer}
-                  aria-label="Self timer"
-                  aria-pressed={look.timer !== 0}
-                  className={`${quickChip} ${
-                    look.timer !== 0
-                      ? 'bg-[#F5F5F7] text-black font-bold'
-                      : 'bg-[#18181B] text-[#A1A1A6]'
-                  }`}
-                >
-                  <Timer className="w-3.5 h-3.5 shrink-0" />
-                  <span className="truncate">{look.timer !== 0 ? `${look.timer}s` : 'Timer'}</span>
-                </button>
+              {shootMode === 'video' ? (
+                isRecording ? (
+                  <div className="h-10 rounded-[14px] bg-[#18181B] px-3 flex items-center gap-2 min-w-0">
+                    <span
+                      className={`w-2 h-2 rounded-full shrink-0 ${
+                        isRecordingPaused ? 'bg-[#FFD60A]' : 'bg-[#FF453A] animate-pulse'
+                      }`}
+                    />
+                    <span
+                      className={`text-[9.5px] font-extrabold tracking-[0.12em] uppercase shrink-0 ${
+                        isRecordingPaused ? 'text-[#FFD60A]' : 'text-[#FF453A]'
+                      }`}
+                    >
+                      {isRecordingPaused ? 'Paused' : 'REC'}
+                    </span>
+                    <span
+                      ref={recStripMetaRef}
+                      className="text-[10.5px] font-semibold font-mono text-[#C7C7CC] tabular-nums truncate min-w-0"
+                    />
+                    <span className="flex-1" />
+                    {micOn ? (
+                      <span className="flex items-end gap-[2px] h-4 shrink-0" aria-hidden="true">
+                        {[0, 1, 2, 3, 4].map((i) => (
+                          <span
+                            key={i}
+                            className="tg-eq-bar w-[2.5px] rounded-full bg-[#30D158]"
+                            style={{
+                              height: `${[40, 90, 60, 100, 45][i]}%`,
+                              animationDelay: `${[0, 0.14, 0.3, 0.06, 0.24][i]}s`,
+                              animationPlayState: isRecordingPaused ? 'paused' : 'running',
+                            }}
+                          />
+                        ))}
+                      </span>
+                    ) : (
+                      <span className="flex items-center gap-1 text-[10px] font-semibold text-[#8E8E93] shrink-0">
+                        <MicOff className="w-3.5 h-3.5" />
+                        <span>Mic off</span>
+                      </span>
+                    )}
+                  </div>
+                ) : (
+                  <div className="flex gap-1.5">
+                    <button
+                      type="button"
+                      onClick={handleToggleMic}
+                      aria-label="Record microphone"
+                      aria-pressed={micOn}
+                      className={`${quickChip} ${
+                        micOn
+                          ? 'bg-[#F5F5F7] text-black font-bold'
+                          : 'bg-[#18181B] text-[#A1A1A6]'
+                      }`}
+                    >
+                      {micOn ? (
+                        <Mic className="w-3.5 h-3.5 shrink-0" />
+                      ) : (
+                        <MicOff className="w-3.5 h-3.5 shrink-0" />
+                      )}
+                      <span className="truncate">{micOn ? 'Mic' : 'Muted'}</span>
+                    </button>
 
-                <button
-                  type="button"
-                  onClick={cycleAspect}
-                  aria-label="Aspect ratio"
-                  aria-pressed={Math.abs(look.aspect - 4 / 3) > 0.01}
-                  className={`${quickChip} ${
-                    Math.abs(look.aspect - 4 / 3) > 0.01
-                      ? 'bg-[#F5F5F7] text-black font-bold'
-                      : 'bg-[#18181B] text-[#A1A1A6]'
-                  }`}
-                >
-                  <RectangleHorizontal className="w-3.5 h-3.5 shrink-0" />
-                  <span className="truncate">{aspectLabel}</span>
-                </button>
+                    <button
+                      type="button"
+                      onClick={cycleTimer}
+                      aria-label="Self timer"
+                      aria-pressed={look.timer !== 0}
+                      className={`${quickChip} ${
+                        look.timer !== 0
+                          ? 'bg-[#F5F5F7] text-black font-bold'
+                          : 'bg-[#18181B] text-[#A1A1A6]'
+                      }`}
+                    >
+                      <Timer className="w-3.5 h-3.5 shrink-0" />
+                      <span className="truncate">{look.timer !== 0 ? `${look.timer}s` : 'Timer'}</span>
+                    </button>
 
-                <button
-                  type="button"
-                  onClick={cycleGrain}
-                  aria-label="Film grain"
-                  aria-pressed={look.grain > 0}
-                  className={`${quickChip} ${
-                    look.grain > 0
-                      ? 'bg-[#F5F5F7] text-black font-bold'
-                      : 'bg-[#18181B] text-[#A1A1A6]'
-                  }`}
-                >
-                  <Grip className="w-3.5 h-3.5 shrink-0" />
-                  <span className="truncate">Grain</span>
-                </button>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        toast(
+                          `${videoFrameLabel} frame · matches the recorded video orientation`,
+                          'info'
+                        )
+                      }
+                      aria-label="Video frame aspect"
+                      className={`${quickChip} bg-[#18181B] text-[#A1A1A6]`}
+                    >
+                      <RectangleHorizontal className="w-3.5 h-3.5 shrink-0" />
+                      <span className="truncate">{videoFrameLabel}</span>
+                    </button>
 
-                <button
-                  type="button"
-                  onClick={() => updateLook({ bracket: !look.bracket })}
-                  disabled={look.raw}
-                  aria-label="Film bracketing"
-                  aria-pressed={look.bracket && !look.raw}
-                  title={look.raw ? 'Film bracketing is unavailable with ProRAW' : 'Film bracketing'}
-                  className={`${quickChip} ${
-                    look.bracket && !look.raw
-                      ? 'bg-[#F5F5F7] text-black font-bold'
-                      : 'bg-[#18181B] text-[#A1A1A6]'
-                  } ${look.raw ? 'opacity-40' : ''}`}
-                >
-                  <Layers className="w-3.5 h-3.5 shrink-0" />
-                  <span className="truncate">Bracket</span>
-                  {look.bracket && !look.raw && (
-                    <span className="text-[8px] font-bold leading-none">3</span>
-                  )}
-                </button>
-              </div>
+                    <button
+                      type="button"
+                      onClick={cycleVideoGrid}
+                      aria-label="Composition grid"
+                      className={`${quickChip} bg-[#18181B] text-[#A1A1A6]`}
+                    >
+                      <LayoutGrid className="w-3.5 h-3.5 shrink-0" />
+                      <span className="truncate">{videoGridLabel}</span>
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={handleToggleStab}
+                      aria-label="Electronic stabilization"
+                      aria-pressed={videoStab}
+                      className={`${quickChip} ${
+                        videoStab
+                          ? 'bg-[#F5F5F7] text-black font-bold'
+                          : 'bg-[#18181B] text-[#A1A1A6]'
+                      }`}
+                    >
+                      <Waves className="w-3.5 h-3.5 shrink-0" />
+                      <span className="truncate">Steady</span>
+                    </button>
+                  </div>
+                )
+              ) : (
+                <div className="flex gap-1.5">
+                  <button
+                    type="button"
+                    onClick={cycleTimer}
+                    aria-label="Self timer"
+                    aria-pressed={look.timer !== 0}
+                    className={`${quickChip} ${
+                      look.timer !== 0
+                        ? 'bg-[#F5F5F7] text-black font-bold'
+                        : 'bg-[#18181B] text-[#A1A1A6]'
+                    }`}
+                  >
+                    <Timer className="w-3.5 h-3.5 shrink-0" />
+                    <span className="truncate">{look.timer !== 0 ? `${look.timer}s` : 'Timer'}</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={cycleAspect}
+                    aria-label="Aspect ratio"
+                    aria-pressed={Math.abs(look.aspect - 4 / 3) > 0.01}
+                    className={`${quickChip} ${
+                      Math.abs(look.aspect - 4 / 3) > 0.01
+                        ? 'bg-[#F5F5F7] text-black font-bold'
+                        : 'bg-[#18181B] text-[#A1A1A6]'
+                    }`}
+                  >
+                    <RectangleHorizontal className="w-3.5 h-3.5 shrink-0" />
+                    <span className="truncate">{aspectLabel}</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={cycleGrain}
+                    aria-label="Film grain"
+                    aria-pressed={look.grain > 0}
+                    className={`${quickChip} ${
+                      look.grain > 0
+                        ? 'bg-[#F5F5F7] text-black font-bold'
+                        : 'bg-[#18181B] text-[#A1A1A6]'
+                    }`}
+                  >
+                    <Grip className="w-3.5 h-3.5 shrink-0" />
+                    <span className="truncate">Grain</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => updateLook({ bracket: !look.bracket })}
+                    disabled={look.raw}
+                    aria-label="Film bracketing"
+                    aria-pressed={look.bracket && !look.raw}
+                    title={look.raw ? 'Film bracketing is unavailable with ProRAW' : 'Film bracketing'}
+                    className={`${quickChip} ${
+                      look.bracket && !look.raw
+                        ? 'bg-[#F5F5F7] text-black font-bold'
+                        : 'bg-[#18181B] text-[#A1A1A6]'
+                    } ${look.raw ? 'opacity-40' : ''}`}
+                  >
+                    <Layers className="w-3.5 h-3.5 shrink-0" />
+                    <span className="truncate">Bracket</span>
+                    {look.bracket && !look.raw && (
+                      <span className="text-[8px] font-bold leading-none">3</span>
+                    )}
+                  </button>
+                </div>
+              )}
+
+              {/* Photo / Video capsule — swaps to lock hint while recording */}
+              {isRecording ? (
+                <div className="flex items-center justify-center h-[38px]">
+                  <span className="inline-flex items-center gap-1.5 h-[30px] px-3 rounded-full bg-[#17171A] text-[10px] font-semibold tracking-[0.01em] text-[#8E8E93]">
+                    <Lock className="w-3 h-3 shrink-0" />
+                    <span>{isRecordingPaused ? 'Paused · resume or stop' : 'Recording · tap stop to finish'}</span>
+                  </span>
+                </div>
+              ) : (
+                <div className="flex items-center justify-center h-[38px]">
+                  <div
+                    className="inline-flex items-center gap-[2px] p-[3px] rounded-full bg-[#17171A] h-[38px]"
+                    role="tablist"
+                    aria-label="Capture mode"
+                  >
+                    <button
+                      type="button"
+                      role="tab"
+                      aria-selected={shootMode === 'photo'}
+                      onClick={() => handleShootModeChange('photo')}
+                      className={`h-8 px-5 rounded-full text-[11.5px] font-bold tracking-[0.01em] transition-colors cursor-pointer ${
+                        shootMode === 'photo' ? 'bg-[#F5F5F7] text-black' : 'text-[#8E8E93]'
+                      }`}
+                    >
+                      Photo
+                    </button>
+                    <button
+                      type="button"
+                      role="tab"
+                      aria-selected={shootMode === 'video'}
+                      onClick={() => handleShootModeChange('video')}
+                      className={`h-8 px-5 rounded-full text-[11.5px] font-bold tracking-[0.01em] transition-colors cursor-pointer ${
+                        shootMode === 'video' ? 'bg-[#F5F5F7] text-black' : 'text-[#8E8E93]'
+                      }`}
+                    >
+                      Video
+                    </button>
+                  </div>
+                </div>
+              )}
 
               {/* Shutter row */}
               <footer className="flex items-center justify-between px-7 pt-0.5">
-                <button
-                  type="button"
-                  onClick={() => router.push('/photos')}
-                  className="w-[46px] h-[46px] rounded-full overflow-hidden bg-[#242429] active:scale-90 transition-transform flex items-center justify-center shrink-0 cursor-pointer"
-                  title="Open Photos"
-                  aria-label="Open Photos"
-                >
-                  {latestPhoto?.thumb ? (
-                    <img src={latestPhoto.thumb} alt="Latest photo" className="w-full h-full object-cover" />
-                  ) : (
-                    <ImageIcon className="w-5 h-5 text-white/80" />
+                <div className="relative w-[46px] h-[46px] shrink-0">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (shootMode === 'video' && recordedClip) {
+                        setClipTime(0);
+                        setClipPlaying(false);
+                        setClipMuted(false);
+                        setIsClipPreviewOpen(true);
+                        setIsLiveCamera(false);
+                        return;
+                      }
+                      router.push('/photos');
+                    }}
+                    className={`absolute inset-0 w-full h-full rounded-full overflow-hidden bg-[#242429] active:scale-90 transition-all flex items-center justify-center cursor-pointer ${
+                      isRecording ? 'opacity-0 scale-75 pointer-events-none' : 'opacity-100'
+                    }`}
+                    title={shootMode === 'video' ? 'Open latest clip' : 'Open Photos'}
+                    aria-label={shootMode === 'video' ? 'Open latest clip' : 'Open Photos'}
+                  >
+                    {shootMode === 'video' && recordedClip ? (
+                      <>
+                        <video
+                          src={`${recordedClip.url}#t=0.1`}
+                          muted
+                          playsInline
+                          preload="metadata"
+                          className="w-full h-full object-cover pointer-events-none"
+                        />
+                        <span className="absolute left-0 right-0 bottom-0 pt-2 pb-[3px] bg-gradient-to-t from-black/80 to-transparent text-[8px] font-bold tracking-[0.03em] text-center text-white tabular-nums">
+                          {formatClipTime(recordedClip.duration)}
+                        </span>
+                      </>
+                    ) : latestPhoto?.thumb ? (
+                      <img src={latestPhoto.thumb} alt="Latest photo" className="w-full h-full object-cover" />
+                    ) : (
+                      <ImageIcon className="w-5 h-5 text-white/80" />
+                    )}
+                  </button>
+
+                  {isRecording && (
+                    <button
+                      type="button"
+                      onClick={toggleRecordingPause}
+                      aria-label={isRecordingPaused ? 'Resume recording' : 'Pause recording'}
+                      className="absolute inset-0 w-full h-full rounded-full bg-[#1A1A1E] text-white flex items-center justify-center active:scale-90 transition-all z-10 cursor-pointer"
+                    >
+                      {isRecordingPaused ? (
+                        <Play className="w-[18px] h-[18px] fill-current" />
+                      ) : (
+                        <Pause className="w-[18px] h-[18px] fill-current" />
+                      )}
+                    </button>
                   )}
-                </button>
+                </div>
 
                 <button
                   type="button"
                   onClick={handleShutterPress}
                   disabled={isDeveloping || countdown !== null}
-                  className="w-[74px] h-[74px] rounded-full border-[3.5px] border-[#F5F5F7] flex items-center justify-center active:scale-[0.92] transition-transform focus:outline-none shrink-0 relative disabled:opacity-60 cursor-pointer"
-                  aria-label="Take photograph"
+                  className={`w-[74px] h-[74px] rounded-full border-[3.5px] flex items-center justify-center active:scale-[0.92] transition-all focus:outline-none shrink-0 relative disabled:opacity-60 cursor-pointer ${
+                    shootMode === 'video' && isRecording
+                      ? isRecordingPaused
+                        ? 'border-[#FF453A]/55'
+                        : 'border-[#FF453A]'
+                      : 'border-[#F5F5F7]'
+                  }`}
+                  aria-label={
+                    shootMode === 'video'
+                      ? isRecording
+                        ? 'Stop recording'
+                        : 'Record video'
+                      : 'Take photograph'
+                  }
                 >
-                  <span className="w-[58px] h-[58px] rounded-full bg-[#F5F5F7] block" />
+                  {shootMode === 'video' ? (
+                    isRecording ? (
+                      <span
+                        className={`block w-[26px] h-[26px] rounded-[9px] transition-all duration-200 ${
+                          isRecordingPaused ? 'bg-white/85' : 'bg-[#F5F5F7]'
+                        }`}
+                      />
+                    ) : (
+                      <span className="w-[58px] h-[58px] rounded-full bg-[#FF453A] block transition-all duration-200" />
+                    )
+                  ) : (
+                    <span className="w-[58px] h-[58px] rounded-full bg-[#F5F5F7] block" />
+                  )}
                 </button>
 
                 <button
                   type="button"
                   onClick={toggleCameraFacing}
                   aria-label="Flip camera"
-                  className="w-12 h-12 rounded-full bg-[#1A1A1E] text-white flex items-center justify-center active:scale-90 transition-all shrink-0 cursor-pointer"
+                  className={`w-12 h-12 rounded-full bg-[#1A1A1E] text-white flex items-center justify-center active:scale-90 transition-all shrink-0 cursor-pointer ${
+                    isRecording ? 'opacity-40' : ''
+                  }`}
                 >
                   <SwitchCamera className="w-[18px] h-[18px]" />
                 </button>
               </footer>
             </section>
           )}
+        </>
+      ) : recordedClip && isClipPreviewOpen && !capturedImageSrc ? (
+        // ============================================================
+        // CLIP PREVIEW (recorded video)
+        // ============================================================
+        <>
+          <header
+            className="w-full px-3 pb-2 z-30 flex items-center gap-2 text-white bg-black shrink-0"
+            style={{ paddingTop: 'max(env(safe-area-inset-top, 48px), 48px)' }}
+          >
+            <button
+              type="button"
+              onClick={handleRetakeClip}
+              className="w-[38px] h-[38px] rounded-full bg-[#17171A] hover:bg-[#222226] text-white flex items-center justify-center active:scale-90 transition-all shrink-0 cursor-pointer"
+              title="Retake video"
+              aria-label="Retake video"
+            >
+              <RotateCcw className="w-[18px] h-[18px]" />
+            </button>
+
+            <div className="flex items-baseline gap-1.5 min-w-0">
+              <h1 className="text-[15px] font-bold tracking-tight whitespace-nowrap">Clip</h1>
+              <span className="text-[10px] font-semibold text-[#6E6E73] tabular-nums whitespace-nowrap truncate">
+                {formatClipTime(recordedClip.duration)} · {recordedClip.quality} · {recordedClip.fps} fps
+              </span>
+            </div>
+
+            <div className="flex-1 min-w-0" />
+
+            <button
+              type="button"
+              onClick={() => void handleSaveClip()}
+              disabled={isExporting}
+              className="h-[34px] px-3 rounded-full bg-[#17171A] hover:bg-[#222226] text-white text-[11.5px] font-bold flex items-center justify-center gap-1.5 active:scale-95 transition-all cursor-pointer shrink-0 disabled:opacity-50"
+              title="Save video"
+              aria-label="Save video"
+            >
+              {isExporting ? (
+                <RefreshCw className="w-3.5 h-3.5 animate-spin text-[#FF453A]" />
+              ) : (
+                <Download className="w-3.5 h-3.5 text-[#FF453A]" />
+              )}
+              <span>Save</span>
+            </button>
+          </header>
+
+          <div className="flex-1 min-h-0 relative flex flex-col bg-black overflow-hidden select-none">
+            <div className="relative flex-1 min-h-0 w-full flex items-center justify-center overflow-hidden px-3.5 pt-2 pb-2">
+              <div className="relative max-h-full max-w-full flex items-center justify-center rounded-[26px] overflow-hidden bg-[#0C0C0E]">
+                <video
+                  ref={clipVideoRef}
+                  src={recordedClip.url}
+                  playsInline
+                  muted={clipMuted || recordedClip.muted}
+                  preload="metadata"
+                  onClick={toggleClipPlayback}
+                  onPlay={() => setClipPlaying(true)}
+                  onPause={() => setClipPlaying(false)}
+                  onEnded={() => {
+                    setClipPlaying(false);
+                    setClipTime(recordedClip.duration);
+                  }}
+                  onTimeUpdate={(e) => {
+                    const t = e.currentTarget.currentTime;
+                    setClipTime(Number.isFinite(t) ? Math.min(t, recordedClip.duration) : 0);
+                  }}
+                  className="max-h-[min(72vh,calc(100dvh-420px))] max-w-full object-contain block mx-auto select-none cursor-pointer"
+                />
+
+                {!recordedClip.muted && (
+                  <button
+                    type="button"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      setClipMuted((p) => !p);
+                    }}
+                    aria-label={clipMuted ? 'Unmute clip preview' : 'Mute clip preview'}
+                    className="absolute top-3 right-3 z-10 w-8 h-8 rounded-full bg-[#0A0A0C]/55 backdrop-blur-md flex items-center justify-center text-white active:scale-90 transition-transform cursor-pointer"
+                  >
+                    {clipMuted ? (
+                      <VolumeX className="w-[15px] h-[15px]" />
+                    ) : (
+                      <Volume2 className="w-[15px] h-[15px]" />
+                    )}
+                  </button>
+                )}
+
+                <button
+                  type="button"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    toggleClipPlayback();
+                  }}
+                  aria-label={clipPlaying ? 'Pause clip' : 'Play clip'}
+                  className={`absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 z-10 w-[62px] h-[62px] rounded-full bg-[#0A0A0C]/50 backdrop-blur-md flex items-center justify-center text-white active:scale-90 transition-all cursor-pointer ${
+                    clipPlaying ? 'opacity-20' : 'opacity-100'
+                  }`}
+                >
+                  {clipPlaying ? (
+                    <Pause className="w-[22px] h-[22px] fill-current" />
+                  ) : (
+                    <Play className="w-[22px] h-[22px] fill-current ml-0.5" />
+                  )}
+                </button>
+
+                <div className="absolute left-0 right-0 bottom-0 z-10 pt-7 px-3 pb-2.5 flex flex-col gap-1.5 bg-gradient-to-t from-black/70 to-transparent">
+                  <div className="flex justify-between font-mono text-[9.5px] font-bold text-white/85 tabular-nums">
+                    <span>{formatClipTime(clipTime)}</span>
+                    <span>{formatClipTime(recordedClip.duration)}</span>
+                  </div>
+                  <input
+                    type="range"
+                    min={0}
+                    max={Math.max(0.1, recordedClip.duration)}
+                    step={0.05}
+                    value={Math.min(clipTime, recordedClip.duration)}
+                    onChange={(e) => {
+                      const t = Number(e.target.value);
+                      setClipTime(t);
+                      const v = clipVideoRef.current;
+                      if (v) v.currentTime = Math.min(t, recordedClip.duration);
+                    }}
+                    aria-label="Scrub clip"
+                    className="review-range w-full"
+                    style={{
+                      '--p': `${(Math.min(clipTime, recordedClip.duration) / Math.max(0.1, recordedClip.duration)) * 100}%`,
+                    } as React.CSSProperties}
+                  />
+                </div>
+              </div>
+            </div>
+
+            <section className="shrink-0 z-20 bg-[#0F0F12] rounded-t-[28px] px-3.5 pt-3 pb-[max(env(safe-area-inset-bottom),22px)] flex flex-col gap-2.5">
+              <div className="flex gap-1.5 overflow-hidden">
+                <span className="h-7 px-2.5 rounded-full bg-[#18181B] text-[9.5px] font-bold tracking-[0.03em] text-[#A1A1A6] inline-flex items-center whitespace-nowrap shrink-0 tabular-nums">
+                  {recordedClip.quality}
+                </span>
+                <span className="h-7 px-2.5 rounded-full bg-[#18181B] text-[9.5px] font-bold tracking-[0.03em] text-[#A1A1A6] inline-flex items-center whitespace-nowrap shrink-0 tabular-nums">
+                  {recordedClip.fps} fps
+                </span>
+                <span className="h-7 px-2.5 rounded-full bg-[#18181B] text-[9.5px] font-bold tracking-[0.03em] text-[#A1A1A6] inline-flex items-center whitespace-nowrap shrink-0 tabular-nums">
+                  {videoFrameLabel}
+                </span>
+                <span className="h-7 px-2.5 rounded-full bg-[#18181B] text-[9.5px] font-bold tracking-[0.03em] text-[#A1A1A6] inline-flex items-center whitespace-nowrap shrink-0 tabular-nums">
+                  {(recordedClip.blob.size / (1024 * 1024)).toFixed(1)} MB
+                </span>
+              </div>
+
+              <div className="flex items-center gap-2.5 pt-0.5">
+                <button
+                  type="button"
+                  onClick={handleRetakeClip}
+                  disabled={isExporting}
+                  className="w-12 h-12 rounded-full bg-[#1B1B1E] hover:bg-[#252529] text-white flex items-center justify-center active:scale-90 transition-all shrink-0 cursor-pointer disabled:opacity-50"
+                  title="Retake video"
+                  aria-label="Retake video"
+                >
+                  <RotateCcw className="w-[19px] h-[19px]" />
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => setIsTelegramShareOpen(true)}
+                  className="flex-1 h-12 rounded-full bg-[#0A84FF] hover:bg-[#0A84FF]/90 text-white text-[13.5px] font-bold tracking-tight flex items-center justify-center gap-2 active:scale-[0.98] transition-all px-4 cursor-pointer"
+                  title="Send to Telegram"
+                  aria-label="Send to Telegram"
+                >
+                  <Send className="w-4 h-4 fill-current -ml-0.5" />
+                  <span>Send to Telegram</span>
+                </button>
+              </div>
+            </section>
+          </div>
         </>
       ) : (
         // ============================================================
@@ -3663,15 +4685,31 @@ export default function PhotographyScreen() {
 
       {/* Film simulation picker */}
       <FilmPickerSheet
-        isOpen={filmSheetOpen && showLive && !cameraPermissionDenied}
+        isOpen={filmSheetOpen && showLive && !cameraPermissionDenied && shootMode === 'photo'}
         onClose={() => setFilmSheetOpen(false)}
         value={look.sim}
         onChange={(id) => updateLook({ sim: id })}
       />
 
+      {/* Video controls sheet */}
+      <VideoControlsSheet
+        isOpen={videoControlsOpen && showLive && !cameraPermissionDenied && shootMode === 'video' && !isRecording}
+        onClose={() => setVideoControlsOpen(false)}
+        quality={videoQuality}
+        fps={videoFps}
+        micOn={micOn}
+        stabilization={videoStab}
+        grid={look.grid === 'diagonal' ? 'off' : look.grid}
+        onQualityChange={handleVideoQualityChange}
+        onFpsChange={handleVideoFpsChange}
+        onToggleMic={handleToggleMic}
+        onToggleStabilization={handleToggleStab}
+        onGridChange={handleVideoGridChange}
+      />
+
       {/* Unified Controls sheet: Look · Pro · Camera OS */}
       <ControlsSheet
-        isOpen={controlsOpen && showLive && !cameraPermissionDenied}
+        isOpen={controlsOpen && showLive && !cameraPermissionDenied && shootMode === 'photo'}
         onClose={() => setControlsOpen(false)}
         tab={controlsTab}
         onTabChange={setControlsTab}
@@ -3729,6 +4767,7 @@ export default function PhotographyScreen() {
         onSendToChat={handleSendToTelegram}
         isSending={isSendingToTelegram}
         previewUrl={capturedImageSrc}
+        mode={recordedClip && isClipPreviewOpen && !capturedImageSrc ? 'video' : 'photo'}
       />
 
       <input

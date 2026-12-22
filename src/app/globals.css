@@ -1779,3 +1779,9 @@ textarea,
 [data-theme='emerald'] .attach-accent {
   color: #6EE7B7;
 }
+.attach-pin-halo {
+  background: radial-gradient(circle, rgb(var(--tg-blue-rgb) / 0.36) 0%, rgb(var(--tg-blue-rgb) / 0) 68%);
+}
+.attach-pin-cone {
+  background: radial-gradient(ellipse at top, rgb(var(--tg-blue-rgb) / 0.55), rgb(var(--tg-blue-rgb) / 0) 70%);
+}

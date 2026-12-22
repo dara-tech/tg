@@ -1083,7 +1083,7 @@ export default function ConversationScreen() {
     }
   };
 
-  const handleSendFiles = async (files: FileList, asDocument = false) => {
+  const handleSendFiles = async (files: FileList | File[], asDocument = false) => {
     if (!isMTProtoConfigured() || !id) return;
     for (const file of Array.from(files)) {
       const tempId = Date.now() + Math.random();

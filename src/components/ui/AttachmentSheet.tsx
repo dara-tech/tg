@@ -6,11 +6,14 @@ import {
   Coffee,
   FileText,
   Image as ImageIcon,
+  ImagePlus,
   Layers,
   LocateFixed,
+  Lock,
   MapPin,
   Music,
   Navigation,
+  Play,
   Plus,
   Search,
   Send,
@@ -25,12 +28,21 @@ import { Avatar } from './Avatar';
 import { toast } from './Toast';
 import { fetchRealContacts, isMTProtoConfigured, type RealContactItem } from '@/services/telegram.real';
 import { getCartoTileUrl, latLngToTile } from '@/lib/mapTiles';
+import {
+  deviceMediaAssetToFile,
+  getDeviceThumbnails,
+  hasNativePhotoLibrary,
+  listDeviceMedia,
+  openAppSettings,
+  type DeviceMediaAsset,
+} from '@/services/deviceMedia.service';
+import { getPhotoBlob, listPhotos, type PhotoMeta } from '@/features/photography/photoLibrary.service';
 import clsx from 'clsx';
 
 interface AttachmentSheetProps {
   open: boolean;
   onClose: () => void;
-  onFileSelect: (files: FileList, asDocument?: boolean) => void;
+  onFileSelect: (files: FileList | File[], asDocument?: boolean) => void;
   onSendLocation?: (lat: number, long: number) => void;
   onSendContact?: (contact: RealContactItem) => void;
   onSendPoll?: (question: string, options: string[]) => void;
@@ -82,21 +94,6 @@ const NEARBY_PLACES = [
   },
 ];
 
-const GALLERY_STEPS = [
-  {
-    title: 'You open the system picker',
-    body: "Your device's own picker opens on top — the app can't see inside it.",
-  },
-  {
-    title: 'You select items',
-    body: 'Only the photos and videos you tap are handed to the app.',
-  },
-  {
-    title: "They're sent to this chat",
-    body: 'Nothing else is read, kept, or uploaded.',
-  },
-];
-
 const FILE_STEPS = [
   {
     title: 'Tap Browse Files',
@@ -107,6 +104,70 @@ const FILE_STEPS = [
     body: 'Only the files you select are handed to the chat — nothing else on your device is read.',
   },
 ];
+
+function formatDuration(seconds?: number) {
+  const total = Math.max(0, Math.round(seconds ?? 0));
+  const h = Math.floor(total / 3600);
+  const m = Math.floor((total % 3600) / 60);
+  const s = total % 60;
+  if (h > 0) return `${h}:${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+  return `${m}:${String(s).padStart(2, '0')}`;
+}
+
+function MediaTile({
+  thumb,
+  video,
+  duration,
+  selected,
+  order,
+  onToggle,
+}: {
+  thumb?: string;
+  video?: boolean;
+  duration?: number;
+  selected: boolean;
+  order: number;
+  onToggle: () => void;
+}) {
+  return (
+    <button
+      type="button"
+      onClick={onToggle}
+      aria-pressed={selected}
+      className="relative aspect-square overflow-hidden rounded-[10px] bg-tg-bg transition-transform active:scale-[0.97]"
+    >
+      {thumb ? (
+        <img src={thumb} alt="" draggable={false} loading="lazy" className="h-full w-full object-cover" />
+      ) : (
+        <span className="grid h-full w-full place-items-center bg-tg-surface/60 text-tg-text-hint">
+          <ImageIcon className="h-5 w-5 opacity-60" />
+        </span>
+      )}
+      {video && (
+        <>
+          <span className="pointer-events-none absolute inset-x-0 bottom-0 h-1/2 bg-gradient-to-t from-black/45 to-transparent" />
+          <span className="absolute left-1/2 top-1/2 grid h-9 w-9 -translate-x-1/2 -translate-y-1/2 place-items-center rounded-full bg-black/45 text-white backdrop-blur-sm">
+            <Play className="ml-0.5 h-4 w-4 fill-current" />
+          </span>
+          <span className="absolute bottom-1.5 right-1.5 rounded-full bg-black/55 px-1.5 py-0.5 text-[10px] font-semibold leading-none tabular-nums text-white">
+            {formatDuration(duration)}
+          </span>
+        </>
+      )}
+      {selected && (
+        <span className="pointer-events-none absolute inset-0 rounded-[10px] bg-black/20 ring-[3px] ring-inset ring-tg-blue" />
+      )}
+      <span
+        className={clsx(
+          'absolute right-1.5 top-1.5 grid h-[22px] w-[22px] place-items-center rounded-full text-[11px] font-bold leading-none tabular-nums transition-all',
+          selected ? 'bg-tg-blue text-white' : 'border-[1.5px] border-white/75 bg-black/25'
+        )}
+      >
+        {selected ? order : ''}
+      </span>
+    </button>
+  );
+}
 
 function InfoSteps({ steps }: { steps: Array<{ title: string; body: string }> }) {
   return (
@@ -138,6 +199,9 @@ export function AttachmentSheet({
   const galleryRef = useRef<HTMLInputElement>(null);
   const fileRef = useRef<HTMLInputElement>(null);
   const recenterTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const thumbsRef = useRef<Record<string, string>>({});
+  const galleryBusyRef = useRef(false);
+  const loadMoreRef = useRef<HTMLDivElement | null>(null);
 
   const [activeTab, setActiveTab] = useState<AttachTab>('location');
   const [searchOpen, setSearchOpen] = useState(false);
@@ -154,6 +218,18 @@ export function AttachmentSheet({
   const [pollOptions, setPollOptions] = useState<string[]>(['', '']);
   const [contacts, setContacts] = useState<RealContactItem[]>([]);
   const [contactQuery, setContactQuery] = useState('');
+
+  const [galleryStatus, setGalleryStatus] = useState<
+    'idle' | 'loading' | 'ready' | 'empty' | 'denied' | 'unavailable'
+  >('idle');
+  const [deviceAssets, setDeviceAssets] = useState<DeviceMediaAsset[]>([]);
+  const [thumbs, setThumbs] = useState<Record<string, string>>({});
+  const [galleryLimited, setGalleryLimited] = useState(false);
+  const [galleryHasMore, setGalleryHasMore] = useState(false);
+  const [loadingMore, setLoadingMore] = useState(false);
+  const [selectedMedia, setSelectedMedia] = useState<string[]>([]);
+  const [sendingMedia, setSendingMedia] = useState(false);
+  const [localPhotos, setLocalPhotos] = useState<PhotoMeta[]>([]);
 
   useEffect(() => {
     if (!open) return;
@@ -188,13 +264,143 @@ export function AttachmentSheet({
     []
   );
 
+  const applyThumbs = (incoming: Record<string, string>) => {
+    if (!Object.keys(incoming).length) return;
+    thumbsRef.current = { ...thumbsRef.current, ...incoming };
+    setThumbs(thumbsRef.current);
+  };
+
+  const fetchThumbsFor = async (assets: DeviceMediaAsset[]) => {
+    const missing = assets.map((a) => a.id).filter((id) => !thumbsRef.current[id]);
+    for (let i = 0; i < missing.length; i += 12) {
+      try {
+        applyThumbs(await getDeviceThumbnails(missing.slice(i, i + 12), 300));
+      } catch {
+        break;
+      }
+    }
+  };
+
+  const loadDeviceMedia = async (offset: number) => {
+    if (offset === 0) {
+      if (galleryBusyRef.current) return;
+      galleryBusyRef.current = true;
+      setGalleryStatus('loading');
+    } else {
+      setLoadingMore(true);
+    }
+    try {
+      const page = await listDeviceMedia(60, offset);
+      if (page.status === 'denied') {
+        setDeviceAssets([]);
+        setGalleryHasMore(false);
+        setGalleryStatus('denied');
+        return;
+      }
+      setGalleryLimited(page.status === 'limited');
+      setDeviceAssets((prev) => {
+        if (offset === 0) return page.assets;
+        const seen = new Set(prev.map((a) => a.id));
+        return [...prev, ...page.assets.filter((a) => !seen.has(a.id))];
+      });
+      setGalleryHasMore(Boolean(page.hasMore));
+      setGalleryStatus(offset === 0 && page.assets.length === 0 ? 'empty' : 'ready');
+      void fetchThumbsFor(page.assets);
+    } catch {
+      // Older native builds lack media listing — fall back to the picker + app library surface
+      setGalleryStatus('unavailable');
+    } finally {
+      galleryBusyRef.current = false;
+      if (offset > 0) setLoadingMore(false);
+    }
+  };
+
+  useEffect(() => {
+    if (!open || activeTab !== 'gallery') return;
+    const useNative = hasNativePhotoLibrary() && galleryStatus !== 'unavailable';
+    if (useNative) {
+      if (galleryStatus === 'idle') void loadDeviceMedia(0);
+      return;
+    }
+    let alive = true;
+    listPhotos()
+      .then((photos) => {
+        if (alive) setLocalPhotos(photos);
+      })
+      .catch(() => {});
+    return () => {
+      alive = false;
+    };
+  }, [open, activeTab, galleryStatus]);
+
+  useEffect(() => {
+    if (!open || activeTab !== 'gallery' || galleryStatus !== 'ready' || !galleryHasMore) return;
+    const el = loadMoreRef.current;
+    if (!el) return;
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((e) => e.isIntersecting) && !loadingMore) {
+          void loadDeviceMedia(deviceAssets.length);
+        }
+      },
+      { rootMargin: '240px' }
+    );
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [open, activeTab, galleryStatus, galleryHasMore, loadingMore, deviceAssets.length]);
+
   const resetAndClose = () => {
     setSearchOpen(false);
     setPlaceQuery('');
     setQuestion('');
     setPollOptions(['', '']);
     setContactQuery('');
+    setSelectedMedia([]);
+    setSendingMedia(false);
+    setGalleryStatus((s) => (s === 'denied' || s === 'empty' ? 'idle' : s));
     onClose();
+  };
+
+  const toggleMedia = (key: string) => {
+    setSelectedMedia((prev) => (prev.includes(key) ? prev.filter((k) => k !== key) : [...prev, key]));
+  };
+
+  const handleSendSelected = async () => {
+    if (!selectedMedia.length || sendingMedia) return;
+    setSendingMedia(true);
+    try {
+      const files: File[] = [];
+      const nativeGrid = hasNativePhotoLibrary() && galleryStatus !== 'unavailable';
+      if (nativeGrid) {
+        for (const id of selectedMedia) {
+          const asset = deviceAssets.find((a) => a.id === id);
+          if (!asset) continue;
+          files.push(await deviceMediaAssetToFile(asset));
+        }
+      } else {
+        for (const key of selectedMedia) {
+          if (!key.startsWith('local:')) continue;
+          const photoId = key.slice(6);
+          const meta = localPhotos.find((p) => p.id === photoId);
+          const blob = await getPhotoBlob(photoId);
+          if (!meta || !blob) continue;
+          const ext = blob.type === 'image/png' ? 'png' : 'jpg';
+          files.push(new File([blob], `photo-${meta.createdAt}.${ext}`, { type: blob.type || 'image/jpeg' }));
+        }
+      }
+      if (!files.length) {
+        toast('Could not load selected items', 'error');
+        setSendingMedia(false);
+        return;
+      }
+      onFileSelect(files, false);
+      setSelectedMedia([]);
+      setSendingMedia(false);
+      resetAndClose();
+    } catch {
+      toast('Could not load selected items', 'error');
+      setSendingMedia(false);
+    }
   };
 
   const handleShareCurrentLocation = () => {
@@ -273,28 +479,30 @@ export function AttachmentSheet({
       (c.username && c.username.toLowerCase().includes(contactQuery.toLowerCase()))
   );
 
+  const nativeGallery = hasNativePhotoLibrary() && galleryStatus !== 'unavailable';
+
   const TABS: Array<{ id: AttachTab; label: string; icon: React.ReactNode }> = [
-    { id: 'gallery',  label: 'Gallery',  icon: <ImageIcon className="w-[19px] h-[19px]" /> },
-    { id: 'file',     label: 'File',     icon: <FileText  className="w-[19px] h-[19px]" /> },
-    { id: 'location', label: 'Location', icon: <MapPin    className="w-[19px] h-[19px]" /> },
-    ...(canSendPoll ? [{ id: 'poll' as const, label: 'Poll', icon: <BarChart2 className="w-[19px] h-[19px]" /> }] : []),
-    { id: 'contact',  label: 'Contact',  icon: <User      className="w-[19px] h-[19px]" /> },
+    { id: 'gallery',  label: 'Gallery',  icon: <ImageIcon className="w-[21px] h-[21px]" /> },
+    { id: 'file',     label: 'File',     icon: <FileText  className="w-[21px] h-[21px]" /> },
+    { id: 'location', label: 'Location', icon: <MapPin    className="w-[21px] h-[21px]" /> },
+    ...(canSendPoll ? [{ id: 'poll' as const, label: 'Poll', icon: <BarChart2 className="w-[21px] h-[21px]" /> }] : []),
+    { id: 'contact',  label: 'Contact',  icon: <User      className="w-[21px] h-[21px]" /> },
   ];
 
-  const renderHeader = (label: string) => (
+  const renderHeader = (label: string, right?: React.ReactNode) => (
     <>
       <div className="mx-auto mt-[9px] h-1 w-9 shrink-0 rounded-full bg-tg-text-secondary/30" />
-      <div className="flex shrink-0 items-center justify-between px-4 pb-1.5 pt-2">
+      <div className="relative flex min-h-[50px] shrink-0 items-center justify-center px-4 pb-1.5 pt-2">
         <button
           type="button"
           onClick={resetAndClose}
-          className="flex h-9 w-9 items-center justify-center rounded-full bg-tg-surface text-tg-text transition-transform active:scale-95"
+          className="absolute left-4 top-1/2 flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-full bg-tg-surface text-tg-text transition-transform active:scale-95"
           aria-label="Close"
         >
           <X className="w-4 h-4" />
         </button>
         <span className="text-[15px] font-semibold tracking-[-0.01em] text-tg-text">{label}</span>
-        <div className="w-9" />
+        {right && <div className="absolute right-4 top-1/2 -translate-y-1/2">{right}</div>}
       </div>
     </>
   );
@@ -384,13 +592,13 @@ export function AttachmentSheet({
                 aria-hidden="true"
               >
                 <div className="relative grid place-items-center">
-                  <div className="pin-halo absolute h-[88px] w-[88px] rounded-full bg-[radial-gradient(circle,rgba(38,197,148,0.36)_0%,rgba(38,197,148,0)_68%)]" />
-                  <div className="relative z-[2] grid h-[42px] w-[42px] place-items-center rounded-full bg-gradient-to-br from-[#2BD3A0] to-[#0A7A56] text-white">
+                  <div className="attach-pin-halo pin-halo absolute h-[88px] w-[88px] rounded-full" />
+                  <div className="chat-go-gradient relative z-[2] grid h-[42px] w-[42px] place-items-center rounded-full text-white">
                     <MapPin className="w-5 h-5" />
                   </div>
                 </div>
-                <div className="relative z-[2] -mt-[3px] h-[9px] w-[9px] rounded-full bg-[#2BD3A0] ring-[3px] ring-[#07120E]/45" />
-                <div className="-mt-1.5 h-[26px] w-[46px] bg-[radial-gradient(ellipse_at_top,rgba(52,211,153,0.55),rgba(52,211,153,0)_70%)]" />
+                <div className="relative z-[2] -mt-[3px] h-[9px] w-[9px] rounded-full bg-tg-blue ring-[3px] ring-black/40" />
+                <div className="attach-pin-cone -mt-1.5 h-[26px] w-[46px]" />
               </div>
 
               {/* Bottom-right floating map controls */}
@@ -398,10 +606,10 @@ export function AttachmentSheet({
                 <button
                   onClick={handleToggleMapStyle}
                   className={clsx(
-                    'flex h-9 w-9 items-center justify-center rounded-full backdrop-blur-xl transition-all active:scale-95',
+                    'attach-accent flex h-9 w-9 items-center justify-center rounded-full backdrop-blur-xl transition-all active:scale-95',
                     mapStyle === 'day'
-                      ? 'border border-emerald-400/45 bg-[rgba(8,22,16,0.92)] text-[#A7F3D0]'
-                      : 'bg-[rgba(8,22,16,0.76)] text-[#34D399]'
+                      ? 'border border-tg-blue/45 bg-[rgba(8,22,16,0.92)]'
+                      : 'bg-[rgba(8,22,16,0.76)]'
                   )}
                   aria-label="Switch map style"
                 >
@@ -409,7 +617,7 @@ export function AttachmentSheet({
                 </button>
                 <button
                   onClick={handleRecenter}
-                  className="flex h-9 w-9 items-center justify-center rounded-full bg-[rgba(8,22,16,0.76)] text-[#34D399] backdrop-blur-xl transition-transform active:scale-95"
+                  className="attach-accent flex h-9 w-9 items-center justify-center rounded-full bg-[rgba(8,22,16,0.76)] backdrop-blur-xl transition-transform active:scale-95"
                   aria-label="Recenter GPS"
                 >
                   <Navigation className="w-4 h-4 fill-current" />
@@ -497,31 +705,154 @@ export function AttachmentSheet({
         {/* TAB: GALLERY */}
         {activeTab === 'gallery' && (
           <div className="flex flex-1 min-h-0 flex-col bg-tg-bg-secondary">
-            {renderHeader('Gallery')}
-            <div className="flex-1 min-h-0 overflow-y-auto scrollbar-hide px-4 pb-4 pt-3">
-              <div className="flex flex-col items-center rounded-[26px] bg-gradient-to-b from-tg-blue/20 to-tg-blue/5 px-[18px] pb-[18px] pt-[22px] text-center">
-                <div className="attach-accent grid h-[58px] w-[58px] place-items-center rounded-[19px] bg-gradient-to-br from-tg-blue/25 to-tg-blue/20">
-                  <ImageIcon className="h-[26px] w-[26px]" strokeWidth={1.8} />
-                </div>
-                <p className="mt-3.5 text-[17px] font-bold tracking-[-0.015em] text-tg-text">Photos &amp; Videos</p>
-                <p className="mt-1.5 max-w-[256px] text-[13px] leading-[1.5] text-tg-text-secondary">
-                  Choose what to share — the app never browses your photo library.
-                </p>
+            {renderHeader(
+              'Gallery',
+              selectedMedia.length > 0 ? (
                 <button
                   type="button"
-                  onClick={() => galleryRef.current?.click()}
-                  className="chat-go-gradient mt-4 inline-flex h-[46px] items-center justify-center gap-2 rounded-full px-[22px] text-[14.5px] font-semibold tracking-[-0.005em] text-white transition-transform active:scale-[0.97]"
+                  onClick={handleSendSelected}
+                  disabled={sendingMedia}
+                  className="flex h-9 items-center gap-1.5 rounded-full bg-tg-blue px-3.5 text-[13px] font-semibold tracking-[-0.005em] text-white transition-transform active:scale-95 disabled:opacity-55"
                 >
-                  <ImageIcon className="h-[17px] w-[17px]" />
-                  <span>Choose from Gallery</span>
+                  {sendingMedia ? (
+                    <span>Sending…</span>
+                  ) : (
+                    <>
+                      <span>Send</span>
+                      <span className="grid h-[18px] min-w-[18px] place-items-center rounded-full bg-white/25 px-1 text-[11px] font-bold leading-none tabular-nums">
+                        {selectedMedia.length}
+                      </span>
+                    </>
+                  )}
                 </button>
-                <p className="mt-[13px] flex items-center justify-center gap-1.5 text-[11.5px] leading-[1.4] text-tg-text-secondary">
-                  <ShieldCheck className="attach-accent h-[13px] w-[13px] shrink-0" />
-                  <span>System picker only · only selected items are shared</span>
-                </p>
+              ) : undefined
+            )}
+
+            {nativeGallery ? (
+              galleryStatus === 'idle' || galleryStatus === 'loading' ? (
+                <div className="flex-1 min-h-0 overflow-hidden px-3 pb-4 pt-2">
+                  <div className="grid grid-cols-3 gap-1">
+                    {Array.from({ length: 12 }).map((_, i) => (
+                      <div key={i} className="aspect-square animate-pulse rounded-[10px] bg-tg-bg/70" />
+                    ))}
+                  </div>
+                </div>
+              ) : galleryStatus === 'denied' ? (
+                <div className="flex flex-1 min-h-0 flex-col items-center justify-center px-8 pb-6 text-center">
+                  <div className="attach-accent grid h-[58px] w-[58px] place-items-center rounded-[19px] bg-tg-blue/[0.16]">
+                    <Lock className="h-[26px] w-[26px]" strokeWidth={1.8} />
+                  </div>
+                  <p className="mt-3.5 text-[16px] font-bold tracking-[-0.01em] text-tg-text">Photo access is off</p>
+                  <p className="mt-1.5 max-w-[264px] text-[13px] leading-[1.5] text-tg-text-secondary">
+                    Allow photo access in Settings to browse your gallery here, or pick photos with the system picker.
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      void openAppSettings().then((opened) => {
+                        if (!opened) toast('Open Settings to allow photo access', 'info');
+                      });
+                    }}
+                    className="mt-4 inline-flex h-[44px] items-center justify-center rounded-full bg-tg-blue px-6 text-[14px] font-semibold text-white transition-transform active:scale-[0.97]"
+                  >
+                    Open Settings
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => galleryRef.current?.click()}
+                    className="attach-accent mt-1.5 inline-flex h-10 items-center justify-center rounded-full px-4 text-[13px] font-semibold active:opacity-70"
+                  >
+                    Choose from Gallery
+                  </button>
+                </div>
+              ) : galleryStatus === 'empty' ? (
+                <div className="flex flex-1 min-h-0 flex-col items-center justify-center px-8 pb-6 text-center">
+                  <div className="attach-accent grid h-[58px] w-[58px] place-items-center rounded-[19px] bg-tg-blue/[0.16]">
+                    <ImageIcon className="h-[26px] w-[26px]" strokeWidth={1.8} />
+                  </div>
+                  <p className="mt-3.5 text-[16px] font-bold tracking-[-0.01em] text-tg-text">No photos or videos</p>
+                  <p className="mt-1.5 max-w-[250px] text-[13px] leading-[1.5] text-tg-text-secondary">
+                    Photos and videos on this device will show up here.
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => galleryRef.current?.click()}
+                    className="mt-4 inline-flex h-[44px] items-center justify-center rounded-full bg-tg-blue px-6 text-[14px] font-semibold text-white transition-transform active:scale-[0.97]"
+                  >
+                    Choose from Gallery
+                  </button>
+                </div>
+              ) : (
+                <div className="flex-1 min-h-0 overflow-y-auto scrollbar-hide px-3 pb-4 pt-2">
+                  <div className="grid grid-cols-3 gap-1">
+                    {deviceAssets.map((asset) => {
+                      const order = selectedMedia.indexOf(asset.id) + 1;
+                      return (
+                        <MediaTile
+                          key={asset.id}
+                          thumb={thumbs[asset.id]}
+                          video={asset.type === 'video'}
+                          duration={asset.duration}
+                          selected={order > 0}
+                          order={order}
+                          onToggle={() => toggleMedia(asset.id)}
+                        />
+                      );
+                    })}
+                    {galleryLimited && (
+                      <button
+                        type="button"
+                        onClick={() => galleryRef.current?.click()}
+                        className="flex aspect-square flex-col items-center justify-center gap-1.5 rounded-[10px] bg-tg-bg/70 text-tg-text transition-colors active:bg-tg-surface/70"
+                      >
+                        <span className="attach-accent grid h-9 w-9 place-items-center rounded-full bg-tg-blue/[0.16]">
+                          <ImagePlus className="h-[17px] w-[17px]" />
+                        </span>
+                        <span className="text-[11px] font-semibold leading-none">Choose more</span>
+                      </button>
+                    )}
+                  </div>
+                  {galleryHasMore && (
+                    <div ref={loadMoreRef} className="flex h-10 items-center justify-center text-[11.5px] text-tg-text-hint">
+                      {loadingMore ? 'Loading…' : ''}
+                    </div>
+                  )}
+                </div>
+              )
+            ) : (
+              <div className="flex-1 min-h-0 overflow-y-auto scrollbar-hide px-3 pb-4 pt-2">
+                <div className="grid grid-cols-3 gap-1">
+                  <button
+                    type="button"
+                    onClick={() => galleryRef.current?.click()}
+                    className="flex aspect-square flex-col items-center justify-center gap-2 rounded-[10px] bg-tg-bg/70 text-tg-text transition-colors active:bg-tg-surface/70"
+                  >
+                    <span className="chat-go-gradient grid h-10 w-10 place-items-center rounded-full text-white">
+                      <ImagePlus className="h-[18px] w-[18px]" />
+                    </span>
+                    <span className="text-[11.5px] font-semibold leading-none">Choose from Gallery</span>
+                  </button>
+                  {localPhotos.map((photo) => {
+                    const key = `local:${photo.id}`;
+                    const order = selectedMedia.indexOf(key) + 1;
+                    return (
+                      <MediaTile
+                        key={photo.id}
+                        thumb={photo.thumb}
+                        selected={order > 0}
+                        order={order}
+                        onToggle={() => toggleMedia(key)}
+                      />
+                    );
+                  })}
+                </div>
+                {localPhotos.length === 0 && (
+                  <p className="mt-4 px-2 text-center text-[12px] leading-[1.5] text-tg-text-secondary">
+                    Tap to choose photos or videos from your device.
+                  </p>
+                )}
               </div>
-              <InfoSteps steps={GALLERY_STEPS} />
-            </div>
+            )}
           </div>
         )}
 
@@ -691,12 +1022,12 @@ export function AttachmentSheet({
           </div>
         )}
 
-        {/* Bottom Tab Dock */}
+        {/* Bottom Tab Dock — mirrors the app's themed bottom navigation */}
         <div
-          className="shrink-0 bg-gradient-to-t from-tg-bg-secondary via-tg-bg-secondary/85 to-transparent px-3 pt-2"
+          className="shrink-0 bg-tg-bg-secondary px-3 pt-2"
           style={{ paddingBottom: 'calc(env(safe-area-inset-bottom, 0px) + 12px)' }}
         >
-          <div className="flex items-center gap-0.5 rounded-full border border-tg-border/80 bg-tg-bg p-1">
+          <div className="flex items-center gap-0.5 rounded-full border border-tg-border/40 bg-tg-bg px-1.5 py-1">
             {TABS.map((t) => {
               const isActive = activeTab === t.id;
               return (
@@ -705,12 +1036,12 @@ export function AttachmentSheet({
                   type="button"
                   onClick={() => setActiveTab(t.id)}
                   className={clsx(
-                    'flex flex-1 flex-col items-center justify-center gap-[3px] rounded-full pb-1.5 pt-[7px] transition-colors',
-                    isActive ? 'chat-go-gradient text-white' : 'text-tg-text-hint active:bg-tg-surface/60'
+                    'flex flex-1 flex-col items-center justify-center gap-0.5 rounded-full py-1 transition-colors',
+                    isActive ? 'bg-tg-blue text-white' : 'text-tg-text-hint active:bg-tg-surface/60'
                   )}
                 >
-                  <span className="flex items-center justify-center">{t.icon}</span>
-                  <span className="text-[10px] font-semibold leading-none tracking-[0.01em]">{t.label}</span>
+                  <span className="flex h-6 items-center justify-center">{t.icon}</span>
+                  <span className="text-[10px] font-medium leading-none">{t.label}</span>
                 </button>
               );
             })}
@@ -725,10 +1056,12 @@ export function AttachmentSheet({
           tabIndex={-1}
           className="hidden"
           onChange={(e) => {
-            if (e.target.files?.length) {
-              onFileSelect(e.target.files, false);
+            const files = e.target.files;
+            if (files?.length) {
+              onFileSelect(files, false);
               resetAndClose();
             }
+            e.currentTarget.value = '';
           }}
         />
         <input

@@ -23,6 +23,7 @@ import {
   User,
   Utensils,
   X,
+  type LucideIcon,
 } from 'lucide-react';
 import { Avatar } from './Avatar';
 import { toast } from './Toast';
@@ -203,7 +204,7 @@ export function AttachmentSheet({
   const galleryBusyRef = useRef(false);
   const loadMoreRef = useRef<HTMLDivElement | null>(null);
 
-  const [activeTab, setActiveTab] = useState<AttachTab>('location');
+  const [activeTab, setActiveTab] = useState<AttachTab>('gallery');
   const [searchOpen, setSearchOpen] = useState(false);
   const [placeQuery, setPlaceQuery] = useState('');
   const [coords, setCoords] = useState<{ lat: number; long: number; accuracy: number }>({
@@ -350,6 +351,7 @@ export function AttachmentSheet({
   }, [open, activeTab, galleryStatus, galleryHasMore, loadingMore, deviceAssets.length]);
 
   const resetAndClose = () => {
+    setActiveTab('gallery');
     setSearchOpen(false);
     setPlaceQuery('');
     setQuestion('');
@@ -481,12 +483,12 @@ export function AttachmentSheet({
 
   const nativeGallery = hasNativePhotoLibrary() && galleryStatus !== 'unavailable';
 
-  const TABS: Array<{ id: AttachTab; label: string; icon: React.ReactNode }> = [
-    { id: 'gallery',  label: 'Gallery',  icon: <ImageIcon className="w-[21px] h-[21px]" /> },
-    { id: 'file',     label: 'File',     icon: <FileText  className="w-[21px] h-[21px]" /> },
-    { id: 'location', label: 'Location', icon: <MapPin    className="w-[21px] h-[21px]" /> },
-    ...(canSendPoll ? [{ id: 'poll' as const, label: 'Poll', icon: <BarChart2 className="w-[21px] h-[21px]" /> }] : []),
-    { id: 'contact',  label: 'Contact',  icon: <User      className="w-[21px] h-[21px]" /> },
+  const TABS: Array<{ id: AttachTab; label: string; Icon: LucideIcon }> = [
+    { id: 'gallery',  label: 'Gallery',  Icon: ImageIcon },
+    { id: 'file',     label: 'File',     Icon: FileText },
+    { id: 'location', label: 'Location', Icon: MapPin },
+    ...(canSendPoll ? [{ id: 'poll' as const, label: 'Poll', Icon: BarChart2 }] : []),
+    { id: 'contact',  label: 'Contact',  Icon: User },
   ];
 
   const renderHeader = (label: string, right?: React.ReactNode) => (
@@ -1022,29 +1024,39 @@ export function AttachmentSheet({
           </div>
         )}
 
-        {/* Bottom Tab Dock — mirrors the app's themed bottom navigation */}
+        {/* Bottom Tab Bar — mirrors the app's bottom navigation */}
         <div
-          className="shrink-0 bg-tg-bg-secondary px-3 pt-2"
-          style={{ paddingBottom: 'calc(env(safe-area-inset-bottom, 0px) + 12px)' }}
+          className="w-full shrink-0 bg-tg-bg px-4 pb-2 pt-2"
+          style={{ paddingBottom: 'max(8px, calc(env(safe-area-inset-bottom, 0px) - 14px))' }}
         >
-          <div className="flex items-center gap-0.5 rounded-full border border-tg-border/40 bg-tg-bg px-1.5 py-1">
-            {TABS.map((t) => {
-              const isActive = activeTab === t.id;
-              return (
-                <button
-                  key={t.id}
-                  type="button"
-                  onClick={() => setActiveTab(t.id)}
-                  className={clsx(
-                    'flex flex-1 flex-col items-center justify-center gap-0.5 rounded-full py-1 transition-colors',
-                    isActive ? 'bg-tg-blue text-white' : 'text-tg-text-hint active:bg-tg-surface/60'
-                  )}
-                >
-                  <span className="flex h-6 items-center justify-center">{t.icon}</span>
-                  <span className="text-[10px] font-medium leading-none">{t.label}</span>
-                </button>
-              );
-            })}
+          <div className="mx-auto w-full overflow-hidden rounded-t-none rounded-b-[38px] border border-tg-border/25 bg-tg-bg-secondary">
+            <div className="flex items-stretch justify-around px-3 pb-2.5 pt-2">
+              {TABS.map((t) => {
+                const isActive = activeTab === t.id;
+                const Icon = t.Icon;
+                return (
+                  <button
+                    key={t.id}
+                    type="button"
+                    onClick={() => setActiveTab(t.id)}
+                    aria-label={t.label}
+                    aria-current={isActive ? 'page' : undefined}
+                    className="flex flex-1 flex-col items-center justify-center gap-1.5 px-1 py-1 transition-all active:scale-95"
+                  >
+                    <Icon
+                      className={clsx('h-6 w-6 transition-transform', isActive ? 'scale-105 text-tg-text' : 'text-tg-text-hint')}
+                      strokeWidth={isActive ? 2.2 : 1.75}
+                    />
+                    <span
+                      className={clsx(
+                        'h-1.5 w-1.5 rounded-full transition-all duration-200',
+                        isActive ? 'scale-100 bg-[#ff3b30] opacity-100' : 'scale-0 bg-transparent opacity-0'
+                      )}
+                    />
+                  </button>
+                );
+              })}
+            </div>
           </div>
         </div>
 

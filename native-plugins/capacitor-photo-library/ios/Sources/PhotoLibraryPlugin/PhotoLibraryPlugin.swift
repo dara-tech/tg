@@ -14,6 +14,7 @@ public class PhotoLibraryPlugin: CAPPlugin, CAPBridgedPlugin {
         CAPPluginMethod(name: "listMedia", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "getThumbnails", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "getMediaFile", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "readMediaFile", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "openSettings", returnType: CAPPluginReturnPromise)
     ]
 
@@ -261,6 +262,55 @@ public class PhotoLibraryPlugin: CAPPlugin, CAPBridgedPlugin {
                         "width": width,
                         "height": height
                     ])
+                }
+            }
+        }
+    }
+
+    /// Reads a previously exported media file in base64 chunks. The web layer cannot fetch
+    /// capacitor:// file URLs from the remote server origin, so bytes travel over the bridge.
+    @objc func readMediaFile(_ call: CAPPluginCall) {
+        guard let uri = call.getString("uri"),
+              let url = URL(string: uri),
+              url.isFileURL else {
+            call.reject("Media file URI is missing", "missing_uri")
+            return
+        }
+        let directory = mediaCacheDirectory().standardizedFileURL.path
+        let path = url.standardizedFileURL.path
+        guard path.hasPrefix(directory + "/") else {
+            call.reject("Media file is outside the attachment cache", "invalid_uri")
+            return
+        }
+        let offset = max(0, call.getInt("offset") ?? 0)
+        let length = max(1, min(4 * 1024 * 1024, call.getInt("length") ?? 2 * 1024 * 1024))
+
+        DispatchQueue.global(qos: .userInitiated).async {
+            guard let handle = try? FileHandle(forReadingFrom: url) else {
+                DispatchQueue.main.async {
+                    call.reject("Could not open media file", "read_failed")
+                }
+                return
+            }
+            defer { try? handle.close() }
+            do {
+                let size = (try? FileManager.default.attributesOfItem(atPath: path)[.size] as? NSNumber)?.intValue ?? 0
+                let start = min(offset, size)
+                try handle.seek(toOffset: UInt64(start))
+                let data = try handle.read(upToCount: length) ?? Data()
+                let nextOffset = start + data.count
+                let payload: [String: Any] = [
+                    "data": data.base64EncodedString(),
+                    "offset": nextOffset,
+                    "size": size,
+                    "done": nextOffset >= size || data.isEmpty
+                ]
+                DispatchQueue.main.async {
+                    call.resolve(payload)
+                }
+            } catch {
+                DispatchQueue.main.async {
+                    call.reject("Could not read media file", "read_failed", error)
                 }
             }
         }

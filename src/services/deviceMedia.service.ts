@@ -36,8 +36,18 @@ interface PhotoLibraryPlugin {
   listMedia(options: { limit?: number; offset?: number }): Promise<DeviceMediaPage>;
   getThumbnails(options: { ids: string[]; size?: number }): Promise<{ thumbnails: Record<string, string> }>;
   getMediaFile(options: { id: string }): Promise<DeviceMediaFileInfo>;
+  readMediaFile(options: { uri: string; offset?: number; length?: number }): Promise<MediaFileChunk>;
   openSettings(): Promise<{ opened: boolean }>;
 }
+
+interface MediaFileChunk {
+  data: string;
+  offset: number;
+  size: number;
+  done: boolean;
+}
+
+const FILE_CHUNK_BYTES = 2 * 1024 * 1024;
 
 const PhotoLibrary = registerPlugin<PhotoLibraryPlugin>('PhotoLibrary');
 
@@ -61,11 +71,22 @@ export async function getDeviceThumbnails(ids: string[], size = 300): Promise<Re
 /** Copies the asset out of Photos into app cache and builds a File ready for the upload pipeline. */
 export async function deviceMediaAssetToFile(asset: DeviceMediaAsset): Promise<File> {
   const info = await PhotoLibrary.getMediaFile({ id: asset.id });
-  const res = await fetch(Capacitor.convertFileSrc(info.uri));
-  if (!res.ok) throw new Error('Could not read selected media');
-  const blob = await res.blob();
-  const type = info.mimeType || blob.type || (asset.type === 'video' ? 'video/mp4' : 'image/jpeg');
-  return new File([blob], info.fileName || (asset.type === 'video' ? 'video.mp4' : 'photo.jpg'), { type });
+  const parts: BlobPart[] = [];
+  let offset = 0;
+  for (let i = 0; i < 4096; i++) {
+    const chunk = await PhotoLibrary.readMediaFile({ uri: info.uri, offset, length: FILE_CHUNK_BYTES });
+    if (chunk.data) {
+      const binary = atob(chunk.data);
+      const bytes = new Uint8Array(binary.length);
+      for (let j = 0; j < binary.length; j++) bytes[j] = binary.charCodeAt(j);
+      parts.push(bytes);
+    }
+    offset = chunk.offset;
+    if (chunk.done || !chunk.data) break;
+  }
+  if (!parts.length) throw new Error('Could not read selected media');
+  const type = info.mimeType || (asset.type === 'video' ? 'video/mp4' : 'image/jpeg');
+  return new File(parts, info.fileName || (asset.type === 'video' ? 'video.mp4' : 'photo.jpg'), { type });
 }
 
 export async function openAppSettings(): Promise<boolean> {

@@ -1,5 +1,5 @@
 'use client';
-import { useState, useRef, useCallback, useEffect, useMemo } from 'react';
+import { useState, useRef, useCallback, useEffect, useMemo, type CSSProperties } from 'react';
 import {
   BookPlus,
   Check,
@@ -7,6 +7,7 @@ import {
   Clock,
   Copy,
   Database,
+  Download,
   Edit3,
   FileArchive,
   FileAudio,
@@ -406,18 +407,19 @@ function VoicePlayer({
     return `${mins}:${String(secs).padStart(2, '0')}`;
   };
 
+  const isSending = status === 'sending';
   return (
-    <div className="flex items-center gap-3 py-0.5 px-0.5 min-w-[210px] max-w-[260px] select-none">
+    <div className="flex items-center gap-3 py-0.5 px-0.5 min-w-[212px] max-w-[272px] select-none">
       {blobUrl && <audio ref={audioRef} src={blobUrl} preload="metadata" />}
       <button
         type="button"
         onClick={handleTogglePlay}
         disabled={loading}
         className={clsx(
-          'w-10 h-10 rounded-full flex items-center justify-center shrink-0 transition-transform active:scale-90  focus:outline-none',
+          'w-10 h-10 rounded-full flex items-center justify-center shrink-0 transition-transform active:scale-90 focus:outline-none',
           isOut
-            ? 'bg-white text-zinc-900 hover:bg-white/95'
-            : 'bg-tg-blue text-white hover:bg-tg-blue/90'
+            ? 'bg-white text-zinc-900'
+            : 'bg-gradient-to-br from-[#26C594] to-[#0A7A56] text-white'
         )}
       >
         {loading ? (
@@ -429,11 +431,14 @@ function VoicePlayer({
         )}
       </button>
 
-      <div className="flex-1 flex flex-col justify-center gap-1 min-w-0">
+      <div className="flex-1 flex flex-col justify-center gap-1.5 min-w-0">
         <div
           ref={waveformRef}
           onClick={handleWaveformClick}
-          className="flex items-center gap-[2.5px] h-6 cursor-pointer group py-1"
+          className={clsx(
+            'flex items-center gap-[2.5px] h-6 cursor-pointer group py-1',
+            isSending && 'animate-pulse'
+          )}
         >
           {bars.map((h, i) => {
             const progress = activeDuration > 0 ? currentTime / activeDuration : 0;
@@ -447,24 +452,30 @@ function VoicePlayer({
                   isOut
                     ? isPlayed
                       ? 'bg-white'
-                      : 'bg-white/40 group-hover:bg-white/50'
+                      : 'bg-white/40 group-hover:bg-white/55'
                     : isPlayed
                     ? 'bg-tg-blue'
-                    : 'bg-tg-text-hint/40 group-hover:bg-tg-text-hint/60'
+                    : 'bg-tg-blue/25 group-hover:bg-tg-blue/40'
                 )}
               />
             );
           })}
         </div>
 
-        <div className="flex items-center justify-between text-[11px] leading-tight select-none">
-          <span className={clsx('font-medium tabular-nums', isOut ? 'text-white/85' : 'text-tg-text-secondary')}>
+        <div className="flex items-center justify-between text-[11px] leading-none select-none">
+          <span className={clsx('font-bold tabular-nums tracking-[0.01em]', isOut ? 'text-white/90' : 'text-tg-text')}>
             {formatTimer(currentSecs)}
           </span>
           <div className="flex items-center gap-1">
-            <span suppressHydrationWarning className={clsx('text-[10px]', isOut ? 'text-white/75' : 'text-tg-text-hint')}>
-              {time}
-            </span>
+            {isSending ? (
+              <span className={clsx('text-[10px] font-medium', isOut ? 'text-white/75' : 'text-tg-text-secondary')}>
+                Sending…
+              </span>
+            ) : (
+              <span suppressHydrationWarning className={clsx('text-[10px]', isOut ? 'text-white/75' : 'text-tg-text-hint')}>
+                {time}
+              </span>
+            )}
             {isOut && <StatusTick status={status ?? 'sent'} />}
           </div>
         </div>
@@ -698,64 +709,47 @@ function AlbumGrid({
   );
 }
 
-function getMediaBoxSize(w?: number, h?: number, isFullWidth = false, maxW = 380, maxH = 420) {
-  if (w && h && w > 0 && h > 0) {
-    if (isFullWidth) {
-      return {
-        width: '100%',
-        maxWidth: '100%',
-        height: 'auto',
-        aspectRatio: `${w} / ${h}`,
-      };
-    }
-
-    const aspect = w / h;
-    let targetW = w;
-    let targetH = h;
-
-    if (aspect >= 1) {
-      // Landscape: limit width first
-      targetW = Math.min(w, maxW);
-      targetH = Math.round(targetW / aspect);
-      if (targetH > 280) {
-        targetH = 280;
-        targetW = Math.round(targetH * aspect);
-      }
-      if (targetH < 140) {
-        targetH = 140;
-        targetW = Math.round(targetH * aspect);
-      }
-    } else {
-      // Portrait: limit height first
-      targetH = Math.min(h, maxH);
-      targetW = Math.round(targetH * aspect);
-      if (targetW > maxW) {
-        targetW = maxW;
-        targetH = Math.round(targetW / aspect);
-      }
-      if (targetW < 180) {
-        targetW = 180;
-        targetH = Math.round(targetW / aspect);
-      }
-    }
-
-    targetW = Math.min(maxW, Math.max(180, targetW));
-    targetH = Math.min(maxH, Math.max(140, targetH));
-
-    return {
-      width: `${targetW}px`,
-      maxWidth: `${targetW}px`,
-      height: `${targetH}px`,
-      aspectRatio: `${w} / ${h}`,
-    };
+function getBoundedMediaBox(
+  width?: number,
+  height?: number,
+  maxW = 300,
+  maxH = 420
+): { width: number; aspectRatio: string } | null {
+  if (!width || !height || width <= 0 || height <= 0) return null;
+  const ratio = width / height;
+  let w = Math.min(width, maxW);
+  let h = w / ratio;
+  if (h > maxH) {
+    h = maxH;
+    w = h * ratio;
   }
+  w = Math.max(56, Math.round(w));
+  return { width: w, aspectRatio: `${width} / ${height}` };
+}
 
-  return {
-    width: isFullWidth ? '100%' : '300px',
-    maxWidth: isFullWidth ? '100%' : '300px',
-    height: isFullWidth ? 'auto' : '220px',
-    aspectRatio: '16 / 9',
-  };
+function MediaTimePill({
+  time,
+  status,
+  isOut,
+  className,
+}: {
+  time: string;
+  status?: string;
+  isOut: boolean;
+  className?: string;
+}) {
+  return (
+    <span
+      suppressHydrationWarning
+      className={clsx(
+        'absolute bottom-2 right-2 z-[2] px-1.5 py-0.5 rounded-full bg-black/55 backdrop-blur-md text-white/95 text-[10px] font-medium flex items-center gap-1 select-none pointer-events-none',
+        className
+      )}
+    >
+      <span>{time}</span>
+      {isOut && <StatusTick status={status ?? 'sent'} />}
+    </span>
+  );
 }
 
 function MediaContent({
@@ -775,6 +769,7 @@ function MediaContent({
   const [thumbUrl, setThumbUrl] = useState<string | null>(() => media.thumbUrl ?? getMediaUrlSync(media, true));
   const [loading, setLoading] = useState(false);
   const [bookImporting, setBookImporting] = useState(false);
+  const [naturalDims, setNaturalDims] = useState<{ w: number; h: number } | null>(null);
   const theme = useUIStore((s) => s.theme);
   const isDarkMap = BG_THEMES[theme]?.isDark ?? true;
 
@@ -821,7 +816,6 @@ function MediaContent({
 
   if (media.kind === 'photo') {
     const hasBottom = Boolean(hasCaption || hasBottomContent);
-    const isFullWidth = Boolean(hasBottom || hasHeader);
     const radiusClass = hasHeader
       ? hasBottom
         ? 'rounded-none'
@@ -833,22 +827,18 @@ function MediaContent({
       : isOut
       ? 'rounded-[18px] rounded-br-[5px]'
       : 'rounded-[18px] rounded-bl-[5px]';
-    const box = getMediaBoxSize(media.width, media.height, isFullWidth);
+    const dims = naturalDims ?? (media.width && media.height ? { w: media.width, h: media.height } : null);
+    const box = getBoundedMediaBox(dims?.w, dims?.h) ?? { width: 240, aspectRatio: '4 / 3' };
+    const boxStyle: CSSProperties = { width: box.width, maxWidth: '100%', aspectRatio: box.aspectRatio };
 
     return (
       <button
         type="button"
         onClick={() => handleLoadAndOpen('image')}
-        style={{
-          width: isFullWidth ? '100%' : box.width,
-          maxWidth: isFullWidth ? '100%' : box.maxWidth,
-          height: isFullWidth ? undefined : box.height,
-          maxHeight: isFullWidth ? '440px' : undefined,
-          aspectRatio: box.aspectRatio,
-        }}
+        style={boxStyle}
         className={clsx(
-          'relative block overflow-hidden focus:outline-none transition-transform active:scale-[0.99] text-left shrink-0',
-          isFullWidth ? 'w-full' : '',
+          'relative block overflow-hidden bg-tg-surface/50 focus:outline-none transition-transform active:scale-[0.99] text-left shrink-0',
+          isOut && hasBottom && 'ml-auto',
           radiusClass
         )}
       >
@@ -856,18 +846,27 @@ function MediaContent({
           <img
             src={blobUrl}
             alt="Photo"
-            className="w-full h-full object-cover block"
+            draggable={false}
+            onLoad={(e) => {
+              const img = e.currentTarget;
+              if (img.naturalWidth && img.naturalHeight) {
+                setNaturalDims((prev) =>
+                  prev && prev.w === img.naturalWidth && prev.h === img.naturalHeight
+                    ? prev
+                    : { w: img.naturalWidth, h: img.naturalHeight }
+                );
+              }
+            }}
+            className="w-full h-full object-contain block"
           />
         ) : (
-          <div
-            className="w-full h-full bg-tg-surface/60 backdrop-blur-sm flex flex-col items-center justify-center gap-2 text-tg-text-hint select-none"
-          >
+          <div className="absolute inset-0 bg-tg-surface/60 backdrop-blur-sm flex flex-col items-center justify-center gap-2 text-tg-text-hint select-none">
             {loading ? (
               <div className="w-8 h-8 rounded-full bg-black/40 backdrop-blur-md flex items-center justify-center">
                 <div className="w-5 h-5 border-2 border-white/30 border-t-white rounded-full animate-spin" />
               </div>
             ) : (
-              <div className="w-10 h-10 rounded-full bg-black/40 backdrop-blur-md flex items-center justify-center text-white/80 ">
+              <div className="w-10 h-10 rounded-full bg-black/40 backdrop-blur-md flex items-center justify-center text-white/80">
                 <ImageIcon className="w-5 h-5 opacity-80" />
               </div>
             )}
@@ -876,15 +875,7 @@ function MediaContent({
             </span>
           </div>
         )}
-        {!hasCaption && (
-          <span
-            suppressHydrationWarning
-            className="absolute bottom-2 right-2 px-2 py-0.5 rounded-full bg-black/60 backdrop-blur-md text-white/95 text-[10px] flex items-center gap-1  select-none"
-          >
-            <span>{time}</span>
-            {isOut && <StatusTick status={status ?? 'sent'} />}
-          </span>
-        )}
+        {!hasCaption && <MediaTimePill time={time} status={status} isOut={isOut} />}
       </button>
     );
   }
@@ -946,7 +937,6 @@ function MediaContent({
 
   if (media.kind === 'video') {
     const hasBottom = Boolean(hasCaption || hasBottomContent);
-    const isFullWidth = Boolean(hasBottom || hasHeader);
     const radiusClass = hasHeader
       ? hasBottom
         ? 'rounded-none'
@@ -958,21 +948,16 @@ function MediaContent({
       : isOut
       ? 'rounded-[18px] rounded-br-[5px]'
       : 'rounded-[18px] rounded-bl-[5px]';
-    const box = getMediaBoxSize(media.width, media.height, isFullWidth);
+    const dims = naturalDims ?? (media.width && media.height ? { w: media.width, h: media.height } : null);
+    const box = getBoundedMediaBox(dims?.w, dims?.h) ?? { width: 260, aspectRatio: '16 / 9' };
     return (
       <button
         type="button"
         onClick={() => handleLoadAndOpen('video')}
-        style={{
-          width: isFullWidth ? '100%' : box.width,
-          maxWidth: isFullWidth ? '100%' : box.maxWidth,
-          height: isFullWidth ? undefined : box.height,
-          maxHeight: isFullWidth ? '440px' : undefined,
-          aspectRatio: box.aspectRatio,
-        }}
+        style={{ width: box.width, maxWidth: '100%', aspectRatio: box.aspectRatio }}
         className={clsx(
           'relative block overflow-hidden bg-black/40 text-left focus:outline-none transition-transform active:scale-[0.99] shrink-0 group/video',
-          isFullWidth ? 'w-full' : '',
+          isOut && hasBottom && 'ml-auto',
           radiusClass
         )}
       >
@@ -981,16 +966,26 @@ function MediaContent({
             src={thumbUrl}
             alt="Video thumbnail"
             className="w-full h-full object-cover block"
+            onLoad={(e) => {
+              const img = e.currentTarget;
+              if (img.naturalWidth && img.naturalHeight) {
+                setNaturalDims((prev) =>
+                  prev && prev.w === img.naturalWidth && prev.h === img.naturalHeight
+                    ? prev
+                    : { w: img.naturalWidth, h: img.naturalHeight }
+                );
+              }
+            }}
           />
         ) : blobUrl ? (
           <video src={blobUrl} className="w-full h-full object-cover" />
         ) : (
-          <div className="w-full h-full min-h-[160px] bg-tg-surface/60 backdrop-blur-sm" />
+          <div className="absolute inset-0 bg-tg-surface/60 backdrop-blur-sm" />
         )}
 
         {/* Circular glass play button */}
         <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
-          <div className="w-12 h-12 rounded-full bg-black/60 backdrop-blur-md border border-white/25 flex items-center justify-center text-white  transition-transform group-hover/video:scale-105">
+          <div className="w-12 h-12 rounded-full bg-black/55 backdrop-blur-md border border-white/20 flex items-center justify-center text-white transition-transform group-hover/video:scale-105">
             {loading ? (
               <div className="w-5 h-5 border-2 border-white/30 border-t-white rounded-full animate-spin" />
             ) : (
@@ -1000,30 +995,38 @@ function MediaContent({
         </div>
 
         {media.duration && (
-          <span className="absolute top-2 left-2 px-1.5 py-0.5 rounded-md bg-black/60 backdrop-blur-sm text-white text-[10px] font-medium select-none pointer-events-none">
+          <span className="absolute top-2 left-2 z-[2] px-1.5 py-0.5 rounded-full bg-black/55 backdrop-blur-md text-white text-[10px] font-medium select-none pointer-events-none">
             {Math.floor(media.duration / 60)}:{String(Math.floor(media.duration % 60)).padStart(2, '0')}
           </span>
         )}
-        {!hasCaption && (
-          <span
-            suppressHydrationWarning
-            className="absolute bottom-2 right-2 px-2 py-0.5 rounded-full bg-black/60 backdrop-blur-md text-white/95 text-[10px] flex items-center gap-1  select-none pointer-events-none"
-          >
-            <span>{time}</span>
-            {isOut && <StatusTick status={status ?? 'sent'} />}
-          </span>
-        )}
+        {!hasCaption && <MediaTimePill time={time} status={status} isOut={isOut} />}
       </button>
     );
   }
 
   if (media.kind === 'poll') {
     return (
-      <div className="py-1 space-y-1.5 min-w-[180px]">
-        <p className="text-xs font-bold">{media.pollQuestion}</p>
-        {(media.pollOptions ?? []).map((opt, idx) => (
-          <div key={idx} className="px-2.5 py-1.5 rounded-lg bg-black/20 text-xs">{opt}</div>
-        ))}
+      <div className="py-1 space-y-2 min-w-[200px]">
+        <p className="text-[13.5px] font-semibold leading-snug">{media.pollQuestion}</p>
+        <div className="space-y-1.5">
+          {(media.pollOptions ?? []).map((opt, idx) => (
+            <div
+              key={idx}
+              className={clsx(
+                'flex items-center gap-2 px-2.5 py-2 rounded-xl text-xs',
+                isOut ? 'bg-black/15' : 'bg-tg-surface/70'
+              )}
+            >
+              <span
+                className={clsx(
+                  'w-3.5 h-3.5 rounded-full border-[1.5px] shrink-0',
+                  isOut ? 'border-white/60' : 'border-tg-blue/60'
+                )}
+              />
+              <span className="min-w-0 truncate">{opt}</span>
+            </div>
+          ))}
+        </div>
       </div>
     );
   }
@@ -1035,22 +1038,22 @@ function MediaContent({
         target="_blank"
         rel="noreferrer"
         className={clsx(
-          'block pl-2.5 my-1.5 text-left transition-opacity hover:opacity-90',
-          isOut ? 'border-l-[3px] border-white/80' : 'border-l-[3px] border-tg-blue'
+          'block rounded-2xl px-3 py-2 my-1 text-left transition-opacity hover:opacity-90 max-w-[320px]',
+          isOut ? 'bg-black/15' : 'bg-tg-surface/70'
         )}
       >
         {media.webPage.siteName && (
-          <p className={clsx('text-[11.5px] font-semibold tracking-tight', isOut ? 'text-white/90' : 'text-tg-blue')}>
+          <p className={clsx('text-[11px] font-semibold tracking-tight', isOut ? 'text-white/90' : 'text-tg-blue')}>
             {media.webPage.siteName}
           </p>
         )}
         {media.webPage.title && (
-          <p className={clsx('text-[13px] font-semibold line-clamp-2 mt-0.5', isOut ? 'text-white' : 'text-tg-text')}>
+          <p className={clsx('text-[13px] font-semibold line-clamp-2 mt-0.5 leading-snug', isOut ? 'text-white' : 'text-tg-text')}>
             {media.webPage.title}
           </p>
         )}
         {media.webPage.description && (
-          <p className={clsx('text-[11.5px] line-clamp-2 mt-0.5 leading-snug', isOut ? 'text-white/80' : 'text-tg-text-secondary')}>
+          <p className={clsx('text-[11.5px] line-clamp-2 mt-1 leading-snug', isOut ? 'text-white/80' : 'text-tg-text-secondary')}>
             {media.webPage.description}
           </p>
         )}
@@ -1070,7 +1073,7 @@ function MediaContent({
         type="button"
         onClick={() => onOpenLocation?.({ lat, long, title: (media as { title?: string }).title })}
         className={clsx(
-          'block relative w-[260px] h-[155px] overflow-hidden  text-left focus:outline-none active:scale-[0.99] transition-transform',
+          'block relative w-[260px] max-w-full h-[155px] overflow-hidden text-left focus:outline-none active:scale-[0.99] transition-transform',
           isDarkMap ? 'bg-[#0f2936]' : 'bg-[#e8eef2]',
           hasBottom
             ? 'w-full rounded-t-[18px]'
@@ -1119,10 +1122,34 @@ function MediaContent({
   }
 
   if (media.kind === 'contact') {
+    const initials = (media.contactName || 'Contact')
+      .split(/\s+/)
+      .map((part) => part[0])
+      .filter(Boolean)
+      .slice(0, 2)
+      .join('')
+      .toUpperCase();
     return (
-      <div className="py-1">
-        <p className="text-xs font-semibold">{media.contactName}</p>
-        <p className="text-[11px] opacity-80">{media.contactPhone}</p>
+      <div
+        className={clsx(
+          'flex items-center gap-3 rounded-2xl px-2.5 py-2 min-w-[200px] max-w-full',
+          isOut ? 'bg-black/15' : 'bg-tg-surface/70'
+        )}
+      >
+        <div
+          className={clsx(
+            'w-10 h-10 rounded-full flex items-center justify-center text-[13px] font-bold shrink-0',
+            isOut ? 'bg-white/20 text-white' : 'bg-tg-blue/15 text-tg-blue'
+          )}
+        >
+          {initials}
+        </div>
+        <div className="min-w-0">
+          <p className="text-[13.5px] font-semibold truncate">{media.contactName}</p>
+          <p className={clsx('text-[11.5px] tabular-nums truncate', isOut ? 'text-white/75' : 'text-tg-text-secondary')}>
+            {media.contactPhone}
+          </p>
+        </div>
       </div>
     );
   }
@@ -1231,12 +1258,15 @@ function MediaContent({
             }
           } else toast('Download failed', 'error');
         }}
-        className="flex items-center gap-2.5 text-left w-full min-w-0 max-w-full"
+        className={clsx(
+          'flex items-center gap-3 text-left w-full min-w-0 max-w-full rounded-2xl px-2.5 py-2 transition-colors',
+          isOut ? 'bg-black/15 hover:bg-black/20' : 'bg-tg-surface/70 hover:bg-tg-surface'
+        )}
       >
       <div
         className={clsx(
-          'w-10 h-10 rounded-full flex items-center justify-center shrink-0',
-          isOut ? 'bg-white/20 text-white' : badge
+          'w-11 h-11 rounded-xl flex items-center justify-center shrink-0',
+          isOut ? 'bg-white/15 text-white' : badge
         )}
       >
         {loading ? <Loader2 className="w-4 h-4 animate-spin" /> : <FileExtIcon className="w-5 h-5" />}
@@ -1244,14 +1274,15 @@ function MediaContent({
       <div className="min-w-0 flex-1">
         <p
           title={media.fileName || 'File'}
-          className={clsx('text-[13.5px] font-medium truncate', isOut ? 'text-white' : 'text-tg-text')}
+          className={clsx('text-[13.5px] font-semibold truncate', isOut ? 'text-white' : 'text-tg-text')}
         >
           {displayFileName}
         </p>
-        <p className={clsx('text-[11px]', isOut ? 'text-white/75' : 'text-tg-text-secondary')}>
+        <p className={clsx('text-[11px] mt-0.5', isOut ? 'text-white/75' : 'text-tg-text-secondary')}>
           {[sizeStr, ext].filter(Boolean).join(' · ') || 'Tap to download'}
         </p>
       </div>
+      <Download className={clsx('w-4 h-4 shrink-0', isOut ? 'text-white/70' : 'text-tg-text-hint')} />
     </button>
     {isBankStatement && (
       <button

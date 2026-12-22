@@ -15,6 +15,7 @@ import {
   Camera,
   Check,
   ChevronLeft,
+  Copy,
   Loader2,
   Minus,
   Search,
@@ -99,6 +100,14 @@ export default function NewGroupScreen() {
   const [order, setOrder] = useState<number[]>([]);
   const [creating, setCreating] = useState(false);
   const [progress, setProgress] = useState<{ done: number; total: number } | null>(null);
+  const [inviteResult, setInviteResult] = useState<{
+    path: string;
+    added: number;
+    failed: number;
+    reason: string;
+    link?: string;
+  } | null>(null);
+  const [linkCopied, setLinkCopied] = useState(false);
   const [avatarPreview, setAvatarPreview] = useState<string | null>(null);
 
   const fileInputRef = useRef<HTMLInputElement | null>(null);
@@ -276,6 +285,8 @@ export default function NewGroupScreen() {
     if (!title || order.length === 0 || creating) return;
     setCreating(true);
     setProgress(null);
+    setInviteResult(null);
+    setLinkCopied(false);
     try {
       let fullId: string | undefined;
       if (order.length > BASIC_GROUP_MAX_INVITEES) {
@@ -285,16 +296,17 @@ export default function NewGroupScreen() {
           upsertGroupDialog(fullId, Number(res.id) || 0, res.title || title, res.accessHash, true);
         }
         if (res.failedCount > 0) {
-          const reason = res.inviteError ? `: ${describeInviteError(res.inviteError)}` : '';
-          toast(
-            res.addedCount > 0
-              ? `Group created, but ${res.failedCount} member${res.failedCount === 1 ? '' : 's'} could not be added${reason}`
-              : `Group created, but no members could be added${reason}`,
-            res.addedCount > 0 ? 'info' : 'error'
-          );
-        } else {
-          toast('Group created successfully', 'success');
+          // Stay on this screen with a full, readable summary (the toast truncates long text).
+          setInviteResult({
+            path: fullId ? `/chat/${fullId}` : '/dialogs',
+            added: res.addedCount,
+            failed: res.failedCount,
+            reason: res.inviteError ? describeInviteError(res.inviteError) : 'Could not add some members',
+            link: res.inviteLink,
+          });
+          return;
         }
+        toast('Group created successfully', 'success');
       } else {
         const res = await createRealGroup(title, order);
         toast('Group created successfully', 'success');
@@ -403,6 +415,63 @@ export default function NewGroupScreen() {
             </div>
           </div>
         )}
+        {inviteResult && (
+          <div className="flex shrink-0 flex-col gap-2.5 rounded-[18px] border border-amber-500/35 bg-tg-surface p-3.5">
+            <div className="flex items-start gap-2.5">
+              <span className="mt-0.5 grid h-6 w-6 shrink-0 place-items-center rounded-full bg-amber-500/15 text-amber-500">
+                <AlertCircle className="h-3.5 w-3.5" />
+              </span>
+              <div className="min-w-0 flex-1">
+                <p className="text-[13px] font-bold text-tg-text">Group created</p>
+                <p className="mt-0.5 text-[12px] leading-snug text-tg-text-secondary">
+                  {inviteResult.added > 0
+                    ? `${inviteResult.added} of ${inviteResult.added + inviteResult.failed} members were added.`
+                    : 'No members were added yet.'}{' '}
+                  {inviteResult.reason}.
+                </p>
+              </div>
+            </div>
+
+            {inviteResult.link && (
+              <>
+                <div className="flex items-center gap-2 rounded-[12px] border border-tg-border/45 bg-tg-bg px-3 py-2">
+                  <span className="min-w-0 flex-1 truncate text-[12px] font-medium text-tg-text">
+                    {inviteResult.link}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      try {
+                        await navigator.clipboard.writeText(inviteResult.link || '');
+                        setLinkCopied(true);
+                        toast('Invite link copied', 'success');
+                        setTimeout(() => setLinkCopied(false), 1800);
+                      } catch {
+                        toast('Could not copy link', 'error');
+                      }
+                    }}
+                    className="inline-flex shrink-0 items-center gap-1 rounded-full bg-tg-blue/15 px-2.5 py-1 text-[11px] font-bold text-[#4DB4F5] transition-transform active:scale-95"
+                  >
+                    {linkCopied ? <Check className="h-3 w-3" /> : <Copy className="h-3 w-3" />}
+                    {linkCopied ? 'Copied' : 'Copy link'}
+                  </button>
+                </div>
+                <p className="text-[11px] leading-snug text-tg-text-hint">
+                  Share this link with the remaining members so they can join now.
+                </p>
+              </>
+            )}
+
+            <button
+              type="button"
+              onClick={() => navigate(inviteResult.path)}
+              className="h-9 w-full rounded-full bg-tg-blue text-[12.5px] font-bold text-white transition-transform active:scale-[0.98]"
+            >
+              Open group
+            </button>
+          </div>
+        )}
+
         {/* Identity card */}
         <div
           className={`flex shrink-0 items-center gap-3 rounded-[22px] border bg-tg-surface p-3 transition-colors ${
@@ -602,6 +671,8 @@ export default function NewGroupScreen() {
             <Users className="mt-px h-3.5 w-3.5 shrink-0 text-[#4DB4F5]" />
             <span>
               Over {BASIC_GROUP_MAX_INVITEES} members — this will be created as a supergroup so everyone fits.
+              Telegram allows adding about 200 members per day from one account; the rest can join via the
+              invite link.
             </span>
           </div>
         )}

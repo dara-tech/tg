@@ -1859,9 +1859,20 @@ export function describeInviteError(raw?: string): string {
       : `Telegram asked to wait ${flood}s — try again shortly`;
   }
   if (/USERS_TOO_MUCH/i.test(raw)) {
-    return 'Telegram’s invite limit was reached — try again later';
+    return 'Telegram allows adding about 200 members per day from one account';
   }
   return raw;
+}
+
+export async function exportRealInviteLink(channelId: string, accessHash: string): Promise<string | undefined> {
+  try {
+    const res = (await call('messages.exportChatInvite', {
+      peer: buildInputPeer(`c_${channelId}`, accessHash),
+    })) as any;
+    return typeof res?.link === 'string' && res.link ? res.link : undefined;
+  } catch {
+    return undefined;
+  }
 }
 
 export async function createRealMegagroup(
@@ -1891,6 +1902,7 @@ export async function createRealMegagroup(
   let addedCount = 0;
   let failedCount = 0;
   let inviteError: string | undefined;
+  let inviteLink: string | undefined;
 
   if (id) {
     onProgress?.(0, inputUsers.length);
@@ -1949,6 +1961,7 @@ export async function createRealMegagroup(
       }
       if (!stopped && i + MEGAGROUP_INVITE_CHUNK < inputUsers.length) await sleep(MEGAGROUP_INVITE_GAP_MS);
     }
+    if (failedCount > 0) inviteLink = await exportRealInviteLink(id, accessHash);
   }
 
   return {
@@ -1959,6 +1972,7 @@ export async function createRealMegagroup(
     addedCount,
     failedCount,
     inviteError,
+    inviteLink,
   };
 }
 

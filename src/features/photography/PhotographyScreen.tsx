@@ -172,6 +172,16 @@ const VIDEO_BITRATES: Record<VideoQuality, number> = {
 };
 const VIDEO_GRID_ORDER: VideoGrid[] = ['off', 'thirds', 'golden', 'center'];
 
+type VideoFrameRatio = 'native' | '9:16' | '3:4' | '1:1' | '4:3' | '16:9';
+const VIDEO_FRAME_RATIO_ORDER: VideoFrameRatio[] = ['native', '9:16', '3:4', '1:1', '4:3', '16:9'];
+const VIDEO_FRAME_RATIO_VALUES: Record<Exclude<VideoFrameRatio, 'native'>, number> = {
+  '9:16': 9 / 16,
+  '3:4': 3 / 4,
+  '1:1': 1,
+  '4:3': 4 / 3,
+  '16:9': 16 / 9,
+};
+
 function formatClipTime(sec: number) {
   const total = Math.max(0, Math.floor(sec));
   const mm = Math.floor(total / 60);
@@ -554,6 +564,9 @@ export default function PhotographyScreen() {
   const [videoStab, setVideoStab] = useState<boolean>(true);
   const videoStabRef = useRef<boolean>(videoStab);
   videoStabRef.current = videoStab;
+  const [videoFrameRatio, setVideoFrameRatio] = useState<VideoFrameRatio>('native');
+  const videoFrameRatioRef = useRef<VideoFrameRatio>(videoFrameRatio);
+  videoFrameRatioRef.current = videoFrameRatio;
   const [videoControlsOpen, setVideoControlsOpen] = useState<boolean>(false);
   const [isRecording, setIsRecording] = useState<boolean>(false);
   const isRecordingRef = useRef<boolean>(isRecording);
@@ -697,12 +710,16 @@ export default function PhotographyScreen() {
   })();
   const sim = getFilmSim(look.sim);
   const showLive = isLiveCamera && !capturedImageSrc;
-  const frozenVideoAspect = shootMode === 'video' && isRecording && recordingAspect ? recordingAspect : null;
-  const videoFrameAspect =
-    frozenVideoAspect ??
-    (streamInfo && streamInfo.width > 0 && streamInfo.height > 0
+  const nativeVideoAspect =
+    streamInfo && streamInfo.width > 0 && streamInfo.height > 0
       ? streamInfo.width / streamInfo.height
-      : 9 / 16);
+      : 9 / 16;
+  const selectedVideoAspect =
+    videoFrameRatio === 'native' ? nativeVideoAspect : VIDEO_FRAME_RATIO_VALUES[videoFrameRatio];
+  const frozenVideoAspect = shootMode === 'video' && isRecording && recordingAspect ? recordingAspect : null;
+  const videoFrameAspect = frozenVideoAspect ?? selectedVideoAspect;
+  const videoFrameRatioLabel =
+    videoFrameRatio === 'native' ? frameLabelForAspect(nativeVideoAspect) : videoFrameRatio;
   const frameSize = (() => {
     if (!viewfinderBox || viewfinderBox.w <= 0 || viewfinderBox.h <= 0) return null;
     const aspect =
@@ -2239,7 +2256,9 @@ export default function PhotographyScreen() {
     const trackSettings = (stream.getVideoTracks()[0]?.getSettings?.() ?? {}) as MediaTrackSettings;
     const srcW = video.videoWidth || trackSettings.width || 0;
     const srcH = video.videoHeight || trackSettings.height || 0;
-    const aspect = srcW > 0 && srcH > 0 ? srcW / srcH : 9 / 16;
+    const nativeAspect = srcW > 0 && srcH > 0 ? srcW / srcH : 9 / 16;
+    const ratio = videoFrameRatioRef.current;
+    const aspect = ratio === 'native' ? nativeAspect : VIDEO_FRAME_RATIO_VALUES[ratio];
     const dims = videoOutputDims(videoQuality, aspect);
     const videoBitsPerSecond = Math.round(
       VIDEO_BITRATES[videoQuality] * (videoFps >= 60 ? 1.5 : 1)
@@ -2841,6 +2860,15 @@ export default function PhotographyScreen() {
     }
     const idx = VIDEO_GRID_ORDER.indexOf(lookRef.current.grid as VideoGrid);
     updateLook({ grid: VIDEO_GRID_ORDER[(idx + 1) % VIDEO_GRID_ORDER.length] });
+  };
+
+  const cycleVideoFrameRatio = () => {
+    if (isRecordingRef.current) {
+      toast('Frame locked while recording', 'info');
+      return;
+    }
+    const idx = VIDEO_FRAME_RATIO_ORDER.indexOf(videoFrameRatioRef.current);
+    setVideoFrameRatio(VIDEO_FRAME_RATIO_ORDER[(idx + 1) % VIDEO_FRAME_RATIO_ORDER.length]);
   };
 
   const handleShootModeChange = (mode: ShootMode) => {
@@ -4212,17 +4240,17 @@ export default function PhotographyScreen() {
 
                     <button
                       type="button"
-                      onClick={() =>
-                        toast(
-                          `${videoFrameLabel} frame · matches the recorded video orientation`,
-                          'info'
-                        )
-                      }
+                      onClick={cycleVideoFrameRatio}
                       aria-label="Video frame aspect"
-                      className={`${quickChip} bg-[#18181B] text-[#A1A1A6]`}
+                      aria-pressed={videoFrameRatio !== 'native'}
+                      className={`${quickChip} ${
+                        videoFrameRatio !== 'native'
+                          ? 'bg-[#F5F5F7] text-black font-bold'
+                          : 'bg-[#18181B] text-[#A1A1A6]'
+                      }`}
                     >
                       <RectangleHorizontal className="w-3.5 h-3.5 shrink-0" />
-                      <span className="truncate">{videoFrameLabel}</span>
+                      <span className="truncate">{videoFrameRatioLabel}</span>
                     </button>
 
                     <button

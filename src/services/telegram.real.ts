@@ -429,6 +429,7 @@ export function toDialogMediaMeta(m?: MediaAttachment): DialogMediaMeta | undefi
     thumbSize: m.thumbSize,
     mimeType: m.mimeType,
     fileName: m.fileName,
+    duration: m.duration,
   };
 }
 

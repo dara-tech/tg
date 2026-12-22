@@ -11,6 +11,7 @@ export interface DialogMediaMeta {
   thumbSize?: string;
   mimeType?: string;
   fileName?: string;
+  duration?: number;
 }
 
 export interface ChatPermissions {

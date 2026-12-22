@@ -53,6 +53,80 @@ import { format, isToday, differenceInCalendarDays } from 'date-fns';
 
 type Tab = 'all' | 'personal' | 'groups' | 'channels' | 'unread';
 
+const VOICE_WAVE_BARS: Array<{ h: number; o: number }> = [
+  { h: 4, o: 1 },
+  { h: 7, o: 1 },
+  { h: 11, o: 0.95 },
+  { h: 6, o: 0.9 },
+  { h: 13, o: 0.85 },
+  { h: 9, o: 0.75 },
+  { h: 5, o: 0.65 },
+  { h: 10, o: 0.55 },
+  { h: 4, o: 0.42 },
+];
+
+function formatVoiceDuration(seconds?: number): string {
+  const total = typeof seconds === 'number' && Number.isFinite(seconds) && seconds > 0 ? Math.round(seconds) : 0;
+  return `${Math.floor(total / 60)}:${String(total % 60).padStart(2, '0')}`;
+}
+
+const VoicePreviewChip = memo(function VoicePreviewChip({
+  duration,
+  heard,
+}: {
+  duration?: number;
+  heard: boolean;
+}) {
+  const durLabel = formatVoiceDuration(duration);
+  return (
+    <span
+      role="img"
+      aria-label={`Voice message, ${heard ? '' : 'new, '}${durLabel}`}
+      className={clsx(
+        'inline-flex items-center h-7 pl-[3px] pr-2.5 rounded-full align-middle max-w-full shrink-0 select-none border',
+        heard
+          ? 'bg-tg-surface/55 border-tg-border'
+          : 'bg-gradient-to-b from-emerald-500/[0.26] to-emerald-500/[0.12] border-emerald-400/20'
+      )}
+    >
+      <span
+        className={clsx(
+          'w-[22px] h-[22px] rounded-full flex items-center justify-center shrink-0',
+          heard
+            ? 'bg-tg-surface text-[#5FD8B1] border border-emerald-400/15'
+            : 'bg-gradient-to-br from-[#26C594] to-[#0A7A56] text-white'
+        )}
+      >
+        <Mic className="w-3 h-3" strokeWidth={2.4} aria-hidden="true" />
+      </span>
+      <span
+        aria-hidden="true"
+        className={clsx(
+          'inline-flex items-center gap-[2.5px] h-3.5 ml-[7px]',
+          heard ? 'text-emerald-400 opacity-50' : 'text-emerald-300'
+        )}
+      >
+        {VOICE_WAVE_BARS.map((bar, i) => (
+          <span
+            key={i}
+            className="block w-[2.5px] rounded-[2px] bg-current"
+            style={{ height: `${bar.h}px`, opacity: bar.o }}
+          />
+        ))}
+      </span>
+      <span
+        aria-hidden="true"
+        className={clsx(
+          'ml-[7px] text-[12.5px] font-bold leading-none tracking-[0.01em] tabular-nums',
+          heard ? 'text-tg-text-secondary' : 'text-emerald-200'
+        )}
+      >
+        {durLabel}
+      </span>
+    </span>
+  );
+});
+
 function formatDialogTime(ts: number) {
   const d = new Date(ts * 1000);
   if (isToday(d)) return format(d, 'HH:mm');
@@ -1782,6 +1856,8 @@ const DialogRow = memo(function DialogRow({
               dialog.unreadCount > 0 && !dialog.isMuted ? 'text-tg-text/90' : 'text-tg-text-secondary',
               isExpanded
                 ? 'line-clamp-none whitespace-pre-line leading-relaxed py-0.5'
+                : dialog.lastMessageMedia?.kind === 'voice'
+                ? 'flex items-center min-h-7'
                 : 'line-clamp-1 leading-[1.45]'
             )}
           >
@@ -1791,15 +1867,10 @@ const DialogRow = memo(function DialogRow({
                 <span className="truncate">{renderDialogLastMessage(dialog.lastMessage, dialog.unreadCount)}</span>
               </span>
             ) : dialog.lastMessageMedia?.kind === 'voice' ? (
-              <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-lg bg-emerald-500/10 border border-emerald-500/25 text-emerald-400 text-[12px] font-medium align-middle">
-                <DialogMediaBadge media={dialog.lastMessageMedia} lastMessage={dialog.lastMessage} inView={inView} />
-                <span>Voice</span>
-                <span className="inline-flex items-center gap-0.5 opacity-80">
-                  {[3, 6, 4, 8, 5, 7, 3].map((h, i) => (
-                    <span key={i} className="w-0.5 bg-current rounded-full" style={{ height: `${h * 1.5}px` }} />
-                  ))}
-                </span>
-              </span>
+              <VoicePreviewChip
+                duration={dialog.lastMessageMedia.duration}
+                heard={dialog.unreadCount === 0}
+              />
             ) : (
               <>
                 <DialogMediaBadge media={dialog.lastMessageMedia} lastMessage={dialog.lastMessage} inView={inView} />

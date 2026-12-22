@@ -12,6 +12,8 @@ export interface DialogMediaMeta {
   mimeType?: string;
   fileName?: string;
   duration?: number;
+  /** Optimistic outgoing state shown while the media is still uploading. */
+  pending?: boolean;
 }
 
 export interface ChatPermissions {

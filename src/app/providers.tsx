@@ -271,7 +271,12 @@ export function Providers({ children }: { children: React.ReactNode }) {
       navigator.serviceWorker
         .register('/sw.js', { updateViaCache: 'none' })
         .then((reg) => {
-          reg.update().catch(() => {});
+          const checkForUpdate = () => {
+            if (document.visibilityState === 'visible') reg.update().catch(() => {});
+          };
+          checkForUpdate();
+          document.addEventListener('visibilitychange', checkForUpdate);
+          window.addEventListener('online', checkForUpdate);
         })
         .catch(() => {});
       const hadController = !!navigator.serviceWorker.controller;

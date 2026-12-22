@@ -19,6 +19,7 @@ import {
   FolderPlus,
   Image as ImageIcon,
   Link2,
+  Loader2,
   MapPin,
   MessageCircle,
   Mic,
@@ -73,18 +74,28 @@ function formatVoiceDuration(seconds?: number): string {
 const VoicePreviewChip = memo(function VoicePreviewChip({
   duration,
   heard,
+  sending = false,
 }: {
   duration?: number;
   heard: boolean;
+  sending?: boolean;
 }) {
-  const durLabel = formatVoiceDuration(duration);
+  const hasDuration = typeof duration === 'number' && Number.isFinite(duration) && duration > 0;
+  const loading = !sending && !hasDuration;
+  const muted = heard && !sending && hasDuration;
+  const durLabel = hasDuration ? formatVoiceDuration(duration) : '···';
+  const ariaLabel = sending
+    ? 'Voice message, sending'
+    : loading
+    ? 'Voice message, loading'
+    : `Voice message, ${heard ? '' : 'new, '}${durLabel}`;
   return (
     <span
       role="img"
-      aria-label={`Voice message, ${heard ? '' : 'new, '}${durLabel}`}
+      aria-label={ariaLabel}
       className={clsx(
         'inline-flex items-center h-7 pl-[3px] pr-2.5 rounded-full align-middle max-w-full shrink-0 select-none border',
-        heard
+        muted
           ? 'bg-tg-surface/55 border-tg-border'
           : 'bg-gradient-to-b from-emerald-500/[0.26] to-emerald-500/[0.12] border-emerald-400/20'
       )}
@@ -92,18 +103,23 @@ const VoicePreviewChip = memo(function VoicePreviewChip({
       <span
         className={clsx(
           'w-[22px] h-[22px] rounded-full flex items-center justify-center shrink-0',
-          heard
+          muted
             ? 'bg-tg-surface text-[#5FD8B1] border border-emerald-400/15'
             : 'bg-gradient-to-br from-[#26C594] to-[#0A7A56] text-white'
         )}
       >
-        <Mic className="w-3 h-3" strokeWidth={2.4} aria-hidden="true" />
+        {sending ? (
+          <Loader2 className="w-3 h-3 animate-spin" strokeWidth={2.4} aria-hidden="true" />
+        ) : (
+          <Mic className="w-3 h-3" strokeWidth={2.4} aria-hidden="true" />
+        )}
       </span>
       <span
         aria-hidden="true"
         className={clsx(
           'inline-flex items-center gap-[2.5px] h-3.5 ml-[7px]',
-          heard ? 'text-emerald-400 opacity-50' : 'text-emerald-300'
+          muted ? 'text-emerald-400 opacity-50' : 'text-emerald-300',
+          (sending || loading) && 'animate-pulse'
         )}
       >
         {VOICE_WAVE_BARS.map((bar, i) => (
@@ -118,7 +134,7 @@ const VoicePreviewChip = memo(function VoicePreviewChip({
         aria-hidden="true"
         className={clsx(
           'ml-[7px] text-[12.5px] font-bold leading-none tracking-[0.01em] tabular-nums',
-          heard ? 'text-tg-text-secondary' : 'text-emerald-200'
+          muted ? 'text-tg-text-secondary' : 'text-emerald-200'
         )}
       >
         {durLabel}
@@ -1857,7 +1873,7 @@ const DialogRow = memo(function DialogRow({
               isExpanded
                 ? 'line-clamp-none whitespace-pre-line leading-relaxed py-0.5'
                 : dialog.lastMessageMedia?.kind === 'voice'
-                ? 'flex items-center min-h-7'
+                ? 'flex items-center min-h-7 min-w-0'
                 : 'line-clamp-1 leading-[1.45]'
             )}
           >
@@ -1870,6 +1886,7 @@ const DialogRow = memo(function DialogRow({
               <VoicePreviewChip
                 duration={dialog.lastMessageMedia.duration}
                 heard={dialog.unreadCount === 0}
+                sending={Boolean(dialog.lastMessageMedia.pending)}
               />
             ) : (
               <>

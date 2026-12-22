@@ -18,7 +18,7 @@ import { MessageInput }  from './MessageInput';
 import { ForumTopicsSheet, type ForumTopicItem } from './ForumTopicsSheet';
 import { ForumTopicsView } from './ForumTopicsView';
 import { useAuthStore } from '@/store/auth.store';
-import { useDialogsStore, getAvatarColor, getInitials } from '@/store/dialogs.store';
+import { useDialogsStore, getAvatarColor, getInitials, type DialogMediaMeta } from '@/store/dialogs.store';
 import { useUIStore }    from '@/store/ui.store';
 import { usePersonaStore } from '@/store/persona.store';
 import { getPersonaConfig } from '@/services/aiCall/personas';
@@ -244,6 +244,27 @@ function describeTypingAction(action?: { _?: string }): string | null {
   }
 }
 
+
+function probeAudioDuration(url: string): Promise<number | undefined> {
+  return new Promise((resolve) => {
+    let settled = false;
+    let timer = 0;
+    const audio = new Audio();
+    const finish = (value?: number) => {
+      if (settled) return;
+      settled = true;
+      window.clearTimeout(timer);
+      audio.removeAttribute('src');
+      resolve(value);
+    };
+    timer = window.setTimeout(() => finish(undefined), 1500);
+    audio.preload = 'metadata';
+    audio.onloadedmetadata = () =>
+      finish(Number.isFinite(audio.duration) && audio.duration > 0 ? Math.round(audio.duration) : undefined);
+    audio.onerror = () => finish(undefined);
+    audio.src = url;
+  });
+}
 
 export default function ConversationScreen() {
   const { id } = useParams<{ id: string }>();
@@ -1131,7 +1152,19 @@ export default function ConversationScreen() {
           },
         },
       ]);
+      const previousDialog = kind === 'voice' ? useDialogsStore.getState().dialogs.find((d) => d.id === id) : undefined;
+      const sentAt = Math.floor(Date.now() / 1000);
+      const pendingVoiceMeta: DialogMediaMeta | undefined = kind === 'voice'
+        ? { kind, id: String(tempId), accessHash: '0', mimeType: file.type, fileName: file.name, pending: true }
+        : undefined;
+      if (pendingVoiceMeta) {
+        updateLastMessage(id, 'Voice message', sentAt, true, false, pendingVoiceMeta);
+      }
       try {
+        const voiceDuration = kind === 'voice' ? await probeAudioDuration(localUrl) : undefined;
+        if (pendingVoiceMeta && voiceDuration) {
+          updateLastMessage(id, 'Voice message', sentAt, true, false, { ...pendingVoiceMeta, duration: voiceDuration });
+        }
         const res = await uploadAndSendMedia(id, file, accessHash, '', asDocument, undefined, activeTopic?.id);
         const sentId = extractSentMessageId(res);
         if (sentId) {
@@ -1147,10 +1180,24 @@ export default function ConversationScreen() {
           accessHash: '0',
           mimeType: file.type,
           fileName: file.name,
+          ...(kind === 'voice' ? { duration: voiceDuration } : {}),
         });
       } catch (e: unknown) {
         setMessages((m) => m.filter((x) => x.id !== tempId));
         URL.revokeObjectURL(localUrl);
+        if (pendingVoiceMeta && previousDialog) {
+          const current = useDialogsStore.getState().dialogs.find((d) => d.id === id);
+          if (current?.lastMessageMedia?.pending && current.lastMessageMedia.id === String(tempId)) {
+            updateLastMessage(
+              id,
+              previousDialog.lastMessage,
+              previousDialog.lastMessageDate,
+              Boolean(previousDialog.lastMessageOut),
+              Boolean(previousDialog.lastMessageRead),
+              previousDialog.lastMessageMedia
+            );
+          }
+        }
         const err = e as { error_message?: string; message?: string };
         toast(err?.error_message || err?.message || `Failed to send ${file.name}`, 'error');
       }

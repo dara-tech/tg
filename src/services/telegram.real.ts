@@ -1833,6 +1833,9 @@ export async function createRealGroup(title: string, userIds: (number | string)[
 export const BASIC_GROUP_MAX_INVITEES = 199;
 const MEGAGROUP_INVITE_CHUNK = 200;
 
+const isFatalInviteError = (msg: string) =>
+  /FLOOD|AUTH_KEY|SESSION|CHANNEL_INVALID|CHANNEL_PRIVATE|CHAT_ADMIN_REQUIRED/i.test(msg);
+
 export async function createRealMegagroup(
   title: string,
   userIds: (number | string)[],
@@ -1842,14 +1845,14 @@ export async function createRealMegagroup(
     const hash = getPeerAccessHash(id);
     return { _: 'inputUser', user_id: String(id), access_hash: hash && hash !== '0' ? hash : '0' };
   });
-  const initialChunk = inputUsers.slice(0, MEGAGROUP_INVITE_CHUNK);
 
+  // channels.createChannel does not accept an initial users list (the field was removed from
+  // the TL schema), so the supergroup starts empty and every member is added via inviteToChannel.
   const res = (await call('channels.createChannel', {
     broadcast: false,
     megagroup: true,
     title,
     about: '',
-    users: initialChunk,
   })) as any;
   const chat = res?.chats?.[0];
   const id = chat?.id ? String(chat.id) : undefined;
@@ -1857,23 +1860,44 @@ export async function createRealMegagroup(
   if (id && accessHash !== '0') registerPeerAccessHash(id, accessHash);
   if (id) megagroupIds.add(Number(id));
 
-  let addedCount = id ? initialChunk.length : 0;
+  let addedCount = 0;
   let failedCount = 0;
   let inviteError: string | undefined;
-  if (id) onProgress?.(addedCount, inputUsers.length);
 
   if (id) {
+    onProgress?.(0, inputUsers.length);
     const channel = { _: 'inputChannel', channel_id: id, access_hash: accessHash };
-    for (let i = initialChunk.length; i < inputUsers.length; i += MEGAGROUP_INVITE_CHUNK) {
+    let stopped = false;
+    for (let i = 0; i < inputUsers.length && !stopped; i += MEGAGROUP_INVITE_CHUNK) {
       const chunk = inputUsers.slice(i, i + MEGAGROUP_INVITE_CHUNK);
       try {
         await call('channels.inviteToChannel', { channel, users: chunk });
         addedCount += chunk.length;
         onProgress?.(addedCount, inputUsers.length);
+        continue;
       } catch (e: any) {
-        failedCount += inputUsers.length - i;
         inviteError = e?.error_message || e?.message || 'Could not add some members';
+      }
+      if (isFatalInviteError(inviteError || '')) {
+        failedCount += inputUsers.length - i;
         break;
+      }
+      // A single user (privacy, deactivated, already in too many channels...) rejects the whole
+      // batch, so retry this chunk one-by-one to add everyone else and only skip the bad users.
+      for (let j = 0; j < chunk.length; j++) {
+        try {
+          await call('channels.inviteToChannel', { channel, users: [chunk[j]] });
+          addedCount += 1;
+        } catch (e2: any) {
+          failedCount += 1;
+          inviteError = e2?.error_message || e2?.message || inviteError;
+          if (isFatalInviteError(inviteError || '')) {
+            failedCount += chunk.length - j - 1 + (inputUsers.length - (i + chunk.length));
+            stopped = true;
+            break;
+          }
+        }
+        onProgress?.(addedCount, inputUsers.length);
       }
     }
   }

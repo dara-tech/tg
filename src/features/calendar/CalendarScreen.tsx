@@ -22,6 +22,7 @@ import { toast } from '@/components/ui/Toast';
 import { useHabitSavingStore, getDailySavingTarget } from '@/store/habitSaving.store';
 import { useTimesheetStore } from '@/store/timesheet.store';
 import { dayInfo } from '@/features/timesheet/timesheetData';
+import { mirrorCalendarEvents, readMirroredEvents } from './calendarVault';
 import clsx from 'clsx';
 import {
   format,
@@ -70,6 +71,7 @@ export interface SyncConfig {
 }
 
 const STORAGE_KEY = 'tg_calendar_events_v3';
+const DEMO_IDS = ['evt-1', 'evt-2', 'evt-3'];
 const SYNC_CONFIG_KEY = 'tg_calendar_sync_config_v2';
 const TS_FOCUS_KEY = 'tg_timesheet_focus_day';
 
@@ -220,7 +222,7 @@ export default function CalendarScreen() {
             const cleanLocal = parsed.filter(
               (e: any) =>
                 e.source === 'local' ||
-                (!e.id.startsWith('gh-') && !e.id.startsWith('erp-') && !['evt-1', 'evt-2', 'evt-3'].includes(e.id))
+                (!e.id.startsWith('gh-') && !e.id.startsWith('erp-') && !DEMO_IDS.includes(e.id))
             );
             localStorage.setItem(STORAGE_KEY, JSON.stringify(cleanLocal));
             return cleanLocal;
@@ -229,7 +231,7 @@ export default function CalendarScreen() {
       } else {
         const parsed = JSON.parse(stored);
         if (Array.isArray(parsed)) {
-          return parsed.filter((e: any) => !['evt-1', 'evt-2', 'evt-3'].includes(e.id));
+          return parsed.filter((e: any) => !DEMO_IDS.includes(e.id));
         }
       }
     } catch {}
@@ -312,29 +314,65 @@ export default function CalendarScreen() {
   }, []);
 
   const storageBroken = useRef(false);
+  const [mirrorChecked, setMirrorChecked] = useState(false);
 
-  /** Returns false when the device refuses the write (private mode, restricted storage). */
+  /** Returns false when the device refuses or silently drops the browser write; the mirror is still attempted. */
   const persistEvents = useCallback((next: CalendarEvent[]) => {
+    let localOk = true;
     try {
       const serialized = JSON.stringify(next);
-      if (localStorage.getItem(STORAGE_KEY) === serialized) return true;
-      localStorage.setItem(STORAGE_KEY, serialized);
-      window.dispatchEvent(new CustomEvent('tg-calendar-sync'));
-      return true;
+      if (localStorage.getItem(STORAGE_KEY) !== serialized) {
+        localStorage.setItem(STORAGE_KEY, serialized);
+        // A restricted webview accepts the write and drops it, so confirm before telling others to re-read.
+        localOk = localStorage.getItem(STORAGE_KEY) === serialized;
+        if (localOk) window.dispatchEvent(new CustomEvent('tg-calendar-sync'));
+      }
     } catch {
-      return false;
+      localOk = false;
     }
+    void mirrorCalendarEvents(next);
+    return localOk;
+  }, []);
+
+  /**
+   * Some iOS launches drop or silently lose web storage writes, so the mirrored copy is merged back
+   * on boot. Deletions are mirrored too, so nothing a user removed comes back.
+   */
+  useEffect(() => {
+    let alive = true;
+    const recover = async () => {
+      try {
+        const mirrored = await readMirroredEvents();
+        const restored = Array.isArray(mirrored)
+          ? (mirrored as CalendarEvent[]).filter((e) => !DEMO_IDS.includes(e.id))
+          : [];
+        if (alive && restored.length > 0) {
+          setEvents((prev) => {
+            const ids = new Set(prev.map((e) => e.id));
+            const missing = restored.filter((e) => !ids.has(e.id));
+            return missing.length > 0 ? [...prev, ...missing] : prev;
+          });
+        }
+      } finally {
+        if (alive) setMirrorChecked(true);
+      }
+    };
+    void recover();
+    return () => {
+      alive = false;
+    };
   }, []);
 
   useEffect(() => {
+    if (!mirrorChecked) return;
     if (persistEvents(events)) {
       storageBroken.current = false;
       return;
     }
     if (storageBroken.current) return;
     storageBroken.current = true;
-    toast('This device is blocking calendar storage — events disappear once the app closes', 'error');
-  }, [events, persistEvents]);
+    toast('This device blocks calendar storage — keeping a backup copy instead', 'error');
+  }, [events, persistEvents, mirrorChecked]);
 
   useEffect(() => {
     const reloadFromStorage = () => {
@@ -640,7 +678,7 @@ export default function CalendarScreen() {
       });
       setEvents(next);
       if (persistEvents(next)) toast('Event updated', 'success');
-      else toast('Changed in this session only — the device refused to save', 'error');
+      else toast('Updated — calendar storage is blocked, backup copy used', 'error');
     } else {
       const newEvent: CalendarEvent = {
         id: `evt-${Date.now()}`,
@@ -654,7 +692,7 @@ export default function CalendarScreen() {
       const next = [...events, newEvent];
       setEvents(next);
       if (persistEvents(next)) toast('Event added to calendar', 'success');
-      else toast('Added in this session only — the device refused to save', 'error');
+      else toast('Added — calendar storage is blocked, backup copy used', 'error');
     }
     setNewTitle('');
     setNewEndDate(formBaseKey);
@@ -665,7 +703,7 @@ export default function CalendarScreen() {
     const next = events.filter((e) => e.id !== id);
     setEvents(next);
     if (persistEvents(next)) toast('Event removed');
-    else toast('Removed in this session only — the device refused to save', 'error');
+    else toast('Removed — calendar storage is blocked, backup copy used', 'error');
   };
 
   const handleToggleComplete = (id: string) => {

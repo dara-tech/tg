@@ -834,7 +834,7 @@ export default function CalendarScreen() {
           </header>
 
           <form onSubmit={handleAddEvent} noValidate className="flex min-h-0 flex-1 flex-col">
-            <div className="min-h-0 flex-1 overflow-y-auto scrollbar-hide px-3.5 pb-8 pt-2">
+            <div className="min-h-0 flex-1 touch-pan-y overflow-x-hidden overflow-y-auto scrollbar-hide px-3.5 pb-8 pt-2">
               <div>
                 <label
                   htmlFor="calendar-event-title"
@@ -876,7 +876,7 @@ export default function CalendarScreen() {
                     min={selectedKey}
                     value={newEndDate}
                     onChange={(e) => setNewEndDate(e.target.value)}
-                    className="block h-11 w-full min-w-0 max-w-full rounded-[14px] bg-tg-surface px-3 text-[13px] font-bold tabular-nums text-[#D6E8DE] outline-none ring-1 ring-inset ring-tg-border/90 focus:ring-emerald-400/50 [&::-webkit-date-and-time-value]:text-left"
+                    className="block h-11 w-full min-w-0 max-w-full appearance-none rounded-[14px] bg-tg-surface px-3 text-[13px] font-bold tabular-nums text-[#D6E8DE] outline-none ring-1 ring-inset ring-tg-border/90 focus:ring-emerald-400/50 [&::-webkit-date-and-time-value]:text-left"
                   />
                 </div>
               </div>
@@ -893,7 +893,7 @@ export default function CalendarScreen() {
                   type="time"
                   value={newTime}
                   onChange={(e) => setNewTime(e.target.value)}
-                  className="block h-11 w-full min-w-0 max-w-full rounded-[14px] bg-tg-surface px-3.5 text-[14px] font-semibold tabular-nums text-tg-text outline-none ring-1 ring-inset ring-tg-border/90 focus:ring-emerald-400/50 [&::-webkit-date-and-time-value]:text-left"
+                  className="block h-11 w-full min-w-0 max-w-full appearance-none rounded-[14px] bg-tg-surface px-3.5 text-[14px] font-semibold tabular-nums text-tg-text outline-none ring-1 ring-inset ring-tg-border/90 focus:ring-emerald-400/50 [&::-webkit-date-and-time-value]:text-left"
                 />
               </div>
 

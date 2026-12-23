@@ -1,5 +1,5 @@
 'use client';
-import { useState, useMemo, useEffect, useCallback, lazy, Suspense } from 'react';
+import { useState, useMemo, useEffect, useCallback, useRef, lazy, Suspense } from 'react';
 import { useRouter } from 'next/navigation';
 import {
   ChevronLeft,
@@ -10,6 +10,7 @@ import {
   Circle,
   Calendar as CalendarIcon,
   Trash2,
+  Pencil,
   RefreshCw,
   ExternalLink,
   Landmark,
@@ -253,6 +254,7 @@ export default function CalendarScreen() {
 
   const [isSyncing, setIsSyncing] = useState(false);
   const [addOpen, setAddOpen] = useState(false);
+  const [editingId, setEditingId] = useState<string | null>(null);
   const [bankModalOpen, setBankModalOpen] = useState(false);
 
   // Bank ERP transactions for financial cashflow insights
@@ -604,25 +606,38 @@ export default function CalendarScreen() {
       toast('Add a title first', 'error');
       return;
     }
-    const endDate = ISO_RE.test(newEndDate) ? newEndDate : selectedKey;
-    if (endDate < selectedKey) {
+    const endDate = ISO_RE.test(newEndDate) ? newEndDate : formBaseKey;
+    if (endDate < formBaseKey) {
       toast("End date can't be before the date", 'error');
       return;
     }
-    const newEvent: CalendarEvent = {
-      id: `evt-${Date.now()}`,
-      title,
-      date: selectedKey,
-      ...(endDate > selectedKey ? { endDate } : {}),
-      time: newTime || '09:00',
-      category: newCategory,
-      source: 'local',
-    };
-    setEvents((prev) => [...prev, newEvent]);
+    if (editingEvent) {
+      setEvents((prev) =>
+        prev.map((ev) => {
+          if (ev.id !== editingEvent.id) return ev;
+          const updated: CalendarEvent = { ...ev, title, time: newTime || '09:00', category: newCategory };
+          if (endDate > ev.date) updated.endDate = endDate;
+          else delete updated.endDate;
+          return updated;
+        })
+      );
+      toast('Event updated', 'success');
+    } else {
+      const newEvent: CalendarEvent = {
+        id: `evt-${Date.now()}`,
+        title,
+        date: selectedKey,
+        ...(endDate > selectedKey ? { endDate } : {}),
+        time: newTime || '09:00',
+        category: newCategory,
+        source: 'local',
+      };
+      setEvents((prev) => [...prev, newEvent]);
+      toast('Event added to calendar', 'success');
+    }
     setNewTitle('');
-    setNewEndDate(selectedKey);
-    setAddOpen(false);
-    toast('Event added to calendar', 'success');
+    setNewEndDate(formBaseKey);
+    closeAddScreen();
   };
 
   const handleDeleteEvent = (id: string) => {
@@ -661,10 +676,25 @@ export default function CalendarScreen() {
   const nowLabel = format(currentTime, 'HH:mm');
   const monthLabel = format(view === 'month' ? currentMonth : selectedDate, 'MMMM yyyy');
 
-  const weekDates = useMemo(() => {
-    const start = startOfWeek(selectedDate, { weekStartsOn: 1 });
-    return Array.from({ length: 7 }, (_, i) => addDays(start, i));
-  }, [selectedDate]);
+  const editingEvent = editingId ? events.find((e) => e.id === editingId) ?? null : null;
+  const formBaseKey = editingEvent ? editingEvent.date : selectedKey;
+  const formBaseDate = parseIsoDate(formBaseKey) ?? selectedDate;
+
+  const stripRef = useRef<HTMLDivElement | null>(null);
+  const stripDates = useMemo(() => {
+    const start = addDays(startOfWeek(new Date(), { weekStartsOn: 1 }), -84);
+    return Array.from({ length: 365 }, (_, i) => addDays(start, i));
+  }, []);
+
+  useEffect(() => {
+    if (view !== 'week') return;
+    const strip = stripRef.current;
+    if (!strip || strip.clientWidth === 0) return;
+    const el = strip.querySelector<HTMLElement>(`[data-day="${selectedKey}"]`);
+    if (!el) return;
+    const target = el.offsetLeft - (strip.clientWidth - el.offsetWidth) / 2;
+    strip.scrollTo({ left: Math.max(0, target), behavior: 'smooth' });
+  }, [selectedKey, view]);
 
   const calendarDays = useMemo(() => {
     const start = startOfWeek(startOfMonth(currentMonth), { weekStartsOn: 1 });
@@ -745,10 +775,6 @@ export default function CalendarScreen() {
   const atToday = isToday(selectedDate) && (view === 'week' || isSameMonth(currentMonth, new Date()));
 
   const stepNav = (dir: 1 | -1) => {
-    if (view === 'week') {
-      setSelectedDate((d) => addDays(d, dir * 7));
-      return;
-    }
     const next = dir > 0 ? addMonths(currentMonth, 1) : subMonths(currentMonth, 1);
     setCurrentMonth(next);
     if (!isSameMonth(selectedDate, next)) {
@@ -778,7 +804,13 @@ export default function CalendarScreen() {
     if (view === 'month' && !isSameMonth(day, currentMonth)) setCurrentMonth(startOfMonth(day));
   };
 
+  const closeAddScreen = () => {
+    setAddOpen(false);
+    setEditingId(null);
+  };
+
   const openAddScreen = (time = '09:00') => {
+    setEditingId(null);
     setNewTitle('');
     setNewTime(time);
     setNewEndDate(selectedKey);
@@ -786,10 +818,22 @@ export default function CalendarScreen() {
     setAddOpen(true);
   };
 
+  const openEditScreen = (evt: CalendarEvent) => {
+    setEditingId(evt.id);
+    setNewTitle(evt.title);
+    setNewTime(evt.time || '09:00');
+    setNewEndDate(eventEndOf(evt));
+    setNewCategory(evt.category);
+    setAddOpen(true);
+  };
+
   useEffect(() => {
     if (!addOpen) return;
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setAddOpen(false);
+      if (e.key === 'Escape') {
+        setAddOpen(false);
+        setEditingId(null);
+      }
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
@@ -819,7 +863,7 @@ export default function CalendarScreen() {
             <div className="flex items-center gap-1.5">
               <button
                 type="button"
-                onClick={() => setAddOpen(false)}
+                onClick={closeAddScreen}
                 aria-label="Back to calendar"
                 title="Back to calendar"
                 className="grid h-8 w-8 place-items-center rounded-full bg-tg-bg-secondary text-[#9DB8AA] ring-1 ring-inset ring-tg-border/90 transition-transform active:scale-95"
@@ -828,7 +872,7 @@ export default function CalendarScreen() {
               </button>
             </div>
             <div className="whitespace-nowrap text-center text-[17.5px] font-extrabold tracking-[-0.015em] text-tg-text">
-              New event
+              {editingEvent ? 'Edit event' : 'New event'}
             </div>
             <div />
           </header>
@@ -860,7 +904,7 @@ export default function CalendarScreen() {
                   </div>
                   <div className="flex h-11 min-w-0 items-center gap-1.5 rounded-[14px] bg-tg-surface px-3 text-[13px] font-bold text-[#D6E8DE] ring-1 ring-inset ring-tg-border/90">
                     <CalendarIcon className="h-[14px] w-[14px] shrink-0 text-emerald-300" />
-                    <span className="truncate">{format(selectedDate, 'EEE d MMM')}</span>
+                    <span className="truncate">{format(formBaseDate, 'EEE d MMM')}</span>
                   </div>
                 </div>
                 <div className="min-w-0">
@@ -873,7 +917,7 @@ export default function CalendarScreen() {
                   <input
                     id="calendar-event-end-date"
                     type="date"
-                    min={selectedKey}
+                    min={formBaseKey}
                     value={newEndDate}
                     onChange={(e) => setNewEndDate(e.target.value)}
                     className="block h-11 w-full min-w-0 max-w-full appearance-none rounded-[14px] bg-tg-surface px-3 text-[13px] font-bold tabular-nums text-[#D6E8DE] outline-none ring-1 ring-inset ring-tg-border/90 focus:ring-emerald-400/50 [&::-webkit-date-and-time-value]:text-left"
@@ -940,8 +984,17 @@ export default function CalendarScreen() {
                 type="submit"
                 className="mt-4 flex h-12 w-full items-center justify-center gap-1.5 rounded-2xl bg-[linear-gradient(180deg,#129C71,#0B7E59)] text-[14.5px] font-bold text-white transition-transform active:scale-[0.985]"
               >
-                <Plus className="h-4 w-4" strokeWidth={2.6} />
-                Add event
+                {editingEvent ? (
+                  <>
+                    <Check className="h-4 w-4" strokeWidth={2.6} />
+                    Save changes
+                  </>
+                ) : (
+                  <>
+                    <Plus className="h-4 w-4" strokeWidth={2.6} />
+                    Add event
+                  </>
+                )}
               </button>
             </div>
           </form>
@@ -999,15 +1052,17 @@ export default function CalendarScreen() {
 
         {/* Navigation */}
         <div className="flex shrink-0 items-center gap-1.5 px-3.5 pb-1.5">
-          <button
-            type="button"
-            onClick={() => stepNav(-1)}
-            aria-label={view === 'week' ? 'Previous week' : 'Previous month'}
-            title={view === 'week' ? 'Previous week' : 'Previous month'}
-            className="grid h-[30px] w-[30px] shrink-0 place-items-center rounded-full bg-tg-bg-secondary text-[#8FB7A6] ring-1 ring-inset ring-tg-border/90 transition-transform active:scale-95"
-          >
-            <ChevronLeft className="h-4 w-4" strokeWidth={2.2} />
-          </button>
+          {view === 'month' && (
+            <button
+              type="button"
+              onClick={() => stepNav(-1)}
+              aria-label="Previous month"
+              title="Previous month"
+              className="grid h-[30px] w-[30px] shrink-0 place-items-center rounded-full bg-tg-bg-secondary text-[#8FB7A6] ring-1 ring-inset ring-tg-border/90 transition-transform active:scale-95"
+            >
+              <ChevronLeft className="h-4 w-4" strokeWidth={2.2} />
+            </button>
+          )}
 
           <button
             type="button"
@@ -1023,15 +1078,17 @@ export default function CalendarScreen() {
             />
           </button>
 
-          <button
-            type="button"
-            onClick={() => stepNav(1)}
-            aria-label={view === 'week' ? 'Next week' : 'Next month'}
-            title={view === 'week' ? 'Next week' : 'Next month'}
-            className="grid h-[30px] w-[30px] shrink-0 place-items-center rounded-full bg-tg-bg-secondary text-[#8FB7A6] ring-1 ring-inset ring-tg-border/90 transition-transform active:scale-95"
-          >
-            <ChevronRight className="h-4 w-4" strokeWidth={2.2} />
-          </button>
+          {view === 'month' && (
+            <button
+              type="button"
+              onClick={() => stepNav(1)}
+              aria-label="Next month"
+              title="Next month"
+              className="grid h-[30px] w-[30px] shrink-0 place-items-center rounded-full bg-tg-bg-secondary text-[#8FB7A6] ring-1 ring-inset ring-tg-border/90 transition-transform active:scale-95"
+            >
+              <ChevronRight className="h-4 w-4" strokeWidth={2.2} />
+            </button>
+          )}
 
           <button
             type="button"
@@ -1048,10 +1105,13 @@ export default function CalendarScreen() {
           </button>
         </div>
 
-        {/* Week strip */}
+        {/* Day strip: horizontally scrollable */}
         {view === 'week' ? (
-          <div className="grid shrink-0 grid-cols-7 gap-[3px] px-[13px] pb-2">
-            {weekDates.map((day) => {
+          <div
+            ref={stripRef}
+            className="relative flex shrink-0 gap-1.5 overflow-x-auto scrollbar-hide px-3.5 pb-2"
+          >
+            {stripDates.map((day) => {
               const iso = isoDate(day);
               const dow = day.getDay();
               const isSel = iso === selectedKey;
@@ -1060,12 +1120,13 @@ export default function CalendarScreen() {
               return (
                 <button
                   key={iso}
+                  data-day={iso}
                   type="button"
                   onClick={() => selectDay(day)}
                   aria-label={format(day, 'EEEE, d MMMM')}
                   aria-pressed={isSel}
                   className={clsx(
-                    'flex flex-col items-center gap-0.5 rounded-2xl pb-1.5 pt-1.5 transition-colors',
+                    'flex w-[46px] shrink-0 flex-col items-center gap-0.5 rounded-2xl pb-1.5 pt-1.5 transition-colors',
                     isSel
                       ? 'bg-[linear-gradient(180deg,rgba(18,156,113,0.28),rgba(18,156,113,0.12))] ring-1 ring-inset ring-emerald-400/30'
                       : 'hover:bg-tg-bg-secondary/45'
@@ -1275,12 +1336,14 @@ export default function CalendarScreen() {
                           )}
                         />
                       </div>
-                      <div
-                        className={clsx(
-                          'flex min-w-0 items-start gap-2 rounded-2xl bg-tg-bg-secondary/60 pb-2.5 pl-2.5 pr-2 pt-[9px] ring-1 ring-inset ring-tg-border/85 transition-colors hover:bg-tg-bg-secondary/80',
-                          evt.completed && 'opacity-55'
-                        )}
-                      >
+                      <div className="min-w-0 overflow-hidden rounded-2xl">
+                        <div className="flex snap-x snap-mandatory overflow-x-auto overflow-y-hidden scrollbar-hide">
+                          <div
+                            className={clsx(
+                              'flex w-full shrink-0 snap-start snap-always items-start gap-2 rounded-2xl bg-tg-bg-secondary/60 pb-2.5 pl-2.5 pr-2 pt-[9px] ring-1 ring-inset ring-tg-border/85 transition-colors hover:bg-tg-bg-secondary/80',
+                              evt.completed && 'opacity-55'
+                            )}
+                          >
                         <button
                           type="button"
                           onClick={() => handleToggleComplete(evt.id)}
@@ -1365,18 +1428,33 @@ export default function CalendarScreen() {
                             <div className="mt-1 text-[10px] font-semibold leading-snug text-[#F6CE82]">{ts.note}</div>
                           )}
                         </div>
+                          </div>
 
-                        {isLocal && (
-                          <button
-                            type="button"
-                            onClick={() => handleDeleteEvent(evt.id)}
-                            aria-label="Delete event"
-                            title="Delete event"
-                            className="-mr-0.5 -mt-0.5 grid h-6 w-6 shrink-0 place-items-center rounded-lg text-[#44604F] transition-colors hover:bg-rose-400/10 hover:text-rose-300 active:scale-90"
-                          >
-                            <Trash2 className="h-3.5 w-3.5" strokeWidth={2} />
-                          </button>
-                        )}
+                          {isLocal && (
+                            <div className="flex shrink-0 snap-end snap-always items-stretch gap-1 pl-1.5">
+                              <button
+                                type="button"
+                                onClick={() => openEditScreen(evt)}
+                                aria-label="Edit event"
+                                title="Edit event"
+                                className="flex w-[56px] flex-col items-center justify-center gap-1 rounded-2xl bg-emerald-500/15 text-emerald-200 ring-1 ring-inset ring-emerald-400/25 transition-transform active:scale-95"
+                              >
+                                <Pencil className="h-3.5 w-3.5" strokeWidth={2.2} />
+                                <span className="text-[10px] font-bold">Edit</span>
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => handleDeleteEvent(evt.id)}
+                                aria-label="Delete event"
+                                title="Delete event"
+                                className="flex w-[56px] flex-col items-center justify-center gap-1 rounded-2xl bg-rose-500/15 text-rose-200 ring-1 ring-inset ring-rose-400/25 transition-transform active:scale-95"
+                              >
+                                <Trash2 className="h-3.5 w-3.5" strokeWidth={2.2} />
+                                <span className="text-[10px] font-bold">Delete</span>
+                              </button>
+                            </div>
+                          )}
+                        </div>
                       </div>
                     </div>
                   );

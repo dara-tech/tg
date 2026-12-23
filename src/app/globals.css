@@ -1787,7 +1787,8 @@ textarea,
 }
 
 /* iOS WebKit gives native date/time inputs an intrinsic width that ignores w-full and overflows its container,
-   which pans the whole screen sideways. Resetting appearance restores normal width/max-width behavior. */
+   which pans the whole screen sideways. Resetting appearance restores normal width/max-width behavior, and
+   keeping the UA's flex layout vertically centers the value (block layout pins it to the top). */
 @supports (-webkit-touch-callout: none) {
   input[type='date'],
   input[type='time'],
@@ -1796,6 +1797,8 @@ textarea,
     -webkit-appearance: none;
     appearance: none;
     box-sizing: border-box;
+    display: inline-flex;
+    align-items: center;
     min-width: 0;
     max-width: 100%;
   }

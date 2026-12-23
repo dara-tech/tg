@@ -1108,9 +1108,19 @@ export default function CalendarScreen() {
             </button>
           </div>
 
-          <div className="whitespace-nowrap text-center text-[17.5px] font-extrabold tracking-[-0.015em] text-tg-text">
-            Calendar
-          </div>
+          <button
+            type="button"
+            onClick={toggleView}
+            aria-label="Switch between week strip and month grid"
+            aria-expanded={view === 'month'}
+            className="flex min-w-0 items-center justify-center gap-1 whitespace-nowrap text-center text-[17.5px] font-extrabold tracking-[-0.015em] text-tg-text"
+          >
+            <span className="truncate">{monthLabel}</span>
+            <ChevronDown
+              className={clsx('h-3.5 w-3.5 shrink-0 text-tg-text opacity-70 transition-transform duration-200', view === 'month' && 'rotate-180')}
+              strokeWidth={2.4}
+            />
+          </button>
 
           <div className="flex items-center justify-end gap-1.5">
             <button
@@ -1135,44 +1145,31 @@ export default function CalendarScreen() {
         </header>
 
         {/* Navigation */}
-        <div className="flex shrink-0 items-center gap-1.5 px-3.5 pb-1.5">
-          {view === 'month' && (
-            <button
-              type="button"
-              onClick={() => stepNav(-1)}
-              aria-label="Previous month"
-              title="Previous month"
-              className="grid h-[30px] w-[30px] shrink-0 place-items-center rounded-full bg-tg-bg-secondary text-[#8FB7A6] ring-1 ring-inset ring-tg-border/90 transition-transform active:scale-95"
-            >
-              <ChevronLeft className="h-4 w-4" strokeWidth={2.2} />
-            </button>
-          )}
-
-          <button
-            type="button"
-            onClick={toggleView}
-            aria-label="Switch between week strip and month grid"
-            aria-expanded={view === 'month'}
-            className="flex h-8 min-w-0 flex-1 items-center justify-center gap-1 rounded-[10px] text-[15.5px] font-extrabold tracking-[-0.015em] text-tg-text"
-          >
-            <span className="truncate">{monthLabel}</span>
-            <ChevronDown
-              className={clsx('h-3 w-3 shrink-0 text-tg-text-hint transition-transform duration-200', view === 'month' && 'rotate-180')}
-              strokeWidth={2.4}
-            />
-          </button>
-
-          {view === 'month' && (
-            <button
-              type="button"
-              onClick={() => stepNav(1)}
-              aria-label="Next month"
-              title="Next month"
-              className="grid h-[30px] w-[30px] shrink-0 place-items-center rounded-full bg-tg-bg-secondary text-[#8FB7A6] ring-1 ring-inset ring-tg-border/90 transition-transform active:scale-95"
-            >
-              <ChevronRight className="h-4 w-4" strokeWidth={2.2} />
-            </button>
-          )}
+        <div className="flex shrink-0 items-center justify-between gap-1.5 px-3.5 pb-1.5">
+          <div className="flex items-center gap-1.5">
+            {view === 'month' && (
+              <>
+                <button
+                  type="button"
+                  onClick={() => stepNav(-1)}
+                  aria-label="Previous month"
+                  title="Previous month"
+                  className="grid h-[30px] w-[30px] shrink-0 place-items-center rounded-full bg-tg-bg-secondary text-[#8FB7A6] ring-1 ring-inset ring-tg-border/90 transition-transform active:scale-95"
+                >
+                  <ChevronLeft className="h-4 w-4" strokeWidth={2.2} />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => stepNav(1)}
+                  aria-label="Next month"
+                  title="Next month"
+                  className="grid h-[30px] w-[30px] shrink-0 place-items-center rounded-full bg-tg-bg-secondary text-[#8FB7A6] ring-1 ring-inset ring-tg-border/90 transition-transform active:scale-95"
+                >
+                  <ChevronRight className="h-4 w-4" strokeWidth={2.2} />
+                </button>
+              </>
+            )}
+          </div>
 
           <button
             type="button"

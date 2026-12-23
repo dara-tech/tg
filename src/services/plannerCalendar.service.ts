@@ -1,4 +1,5 @@
 import type { PlannerGoal, PlannerSession, PlannerTask } from '@/store/planner.store';
+import { EVENTS_STAMP_KEY } from '@/features/calendar/calendarVault';
 
 const CALENDAR_STORAGE_KEY = 'tg_calendar_events_v3';
 const PLAN_EVENT_PREFIX = 'plan-ps-';
@@ -28,6 +29,8 @@ function readEvents(): CalendarEventLike[] {
 
 function writeEvents(events: CalendarEventLike[]) {
   localStorage.setItem(CALENDAR_STORAGE_KEY, JSON.stringify(events));
+  // Keeps the volatile copy's stamp honest for readers that compare it against the durable mirror.
+  localStorage.setItem(EVENTS_STAMP_KEY, String(Date.now()));
   if (typeof window !== 'undefined') {
     window.dispatchEvent(new CustomEvent(SYNC_EVENT));
   }

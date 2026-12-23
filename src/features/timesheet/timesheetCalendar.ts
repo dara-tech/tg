@@ -1,5 +1,5 @@
 import { entryOf, type TimesheetEntry } from './timesheetData';
-import { readMirroredEvents } from '../calendar/calendarVault';
+import { readLocalEventsStamp, readMirroredSnapshot } from '../calendar/calendarVault';
 
 const CALENDAR_EVENTS_KEY = 'tg_calendar_events_v3';
 
@@ -60,17 +60,21 @@ export function readCalendarWorkEvents(): CalendarWorkMap {
 
 /**
  * A restricted iOS webview can accept a localStorage write and then discard it, which leaves the
- * calendar populated but this reader empty — so fall back to the calendar's durable mirror.
+ * volatile copy holding an older schedule than the mirror while the Calendar screen shows the
+ * restored one. The stamp tells the two apart, so the fresher array wins rather than the first
+ * non-empty one.
  */
 export async function readCalendarWorkEventsWithVault(): Promise<CalendarWorkMap> {
   const local = readCalendarWorkEvents();
-  if (Object.keys(local).length > 0) return local;
   try {
-    const mirrored = await readMirroredEvents();
-    return mirrored ? groupWorkEvents(mirrored) : local;
+    const mirrored = await readMirroredSnapshot();
+    if (!mirrored) return local;
+    const localHasSchedule = Object.keys(local).length > 0;
+    if (!localHasSchedule || mirrored.at > readLocalEventsStamp()) return groupWorkEvents(mirrored.events);
   } catch {
-    return local;
+    // The volatile copy is all that could be read.
   }
+  return local;
 }
 
 /**

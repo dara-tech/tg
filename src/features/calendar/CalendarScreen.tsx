@@ -22,7 +22,7 @@ import { toast } from '@/components/ui/Toast';
 import { useHabitSavingStore, getDailySavingTarget } from '@/store/habitSaving.store';
 import { useTimesheetStore } from '@/store/timesheet.store';
 import { dayInfo } from '@/features/timesheet/timesheetData';
-import { mirrorCalendarEvents, readMirroredEvents } from './calendarVault';
+import { EVENTS_STAMP_KEY, mirrorCalendarEvents, readMirroredEvents } from './calendarVault';
 import clsx from 'clsx';
 import {
   format,
@@ -328,20 +328,25 @@ export default function CalendarScreen() {
   /** 'saved' = browser storage, 'backup' = durable mirror only, 'lost' = neither accepted the write. */
   const persistEvents = useCallback(async (next: CalendarEvent[]): Promise<SaveOutcome> => {
     const serialized = JSON.stringify(next);
+    const at = Date.now();
     let localOk = true;
     try {
       if (localStorage.getItem(STORAGE_KEY) !== serialized) {
         localStorage.setItem(STORAGE_KEY, serialized);
         // A restricted webview accepts the write and drops it, so confirm before telling others to re-read.
         localOk = localStorage.getItem(STORAGE_KEY) === serialized;
-        if (localOk) window.dispatchEvent(new CustomEvent('tg-calendar-sync'));
+        if (localOk) {
+          // Readers compare this stamp with the mirror's age: a dropped write leaves both stale together.
+          localStorage.setItem(EVENTS_STAMP_KEY, String(at));
+          window.dispatchEvent(new CustomEvent('tg-calendar-sync'));
+        }
       }
     } catch {
       localOk = false;
     }
     let mirrored = true;
     if (serialized !== lastMirrorRef.current) {
-      mirrored = await mirrorCalendarEvents(next);
+      mirrored = await mirrorCalendarEvents(next, at);
       if (mirrored) lastMirrorRef.current = serialized;
     }
     if (mirrored && !localOk) {

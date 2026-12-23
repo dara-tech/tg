@@ -75,6 +75,15 @@ const DEMO_IDS = ['evt-1', 'evt-2', 'evt-3'];
 const SYNC_CONFIG_KEY = 'tg_calendar_sync_config_v2';
 const TS_FOCUS_KEY = 'tg_timesheet_focus_day';
 
+type SaveOutcome = 'saved' | 'backup' | 'lost';
+
+/** A blocked webview write is not a failure while the mirror holds the data, so it must not shout. */
+function reportSave(outcome: SaveOutcome, label: string) {
+  if (outcome === 'backup') toast(`${label} — kept as backup copy`, 'info');
+  else if (outcome === 'lost') toast(`${label} — this device blocked the save`, 'error');
+  else toast(label, 'success');
+}
+
 const DEFAULT_SYNC_CONFIG: SyncConfig = {
   githubUsername: 'dara-tech',
   githubRepo: 'dara-tech/tg',
@@ -313,14 +322,14 @@ export default function CalendarScreen() {
     return () => window.removeEventListener('focus', reloadConfig);
   }, []);
 
-  const storageBroken = useRef(false);
+  const lastMirrorRef = useRef('');
   const [mirrorChecked, setMirrorChecked] = useState(false);
 
-  /** Returns false when the device refuses or silently drops the browser write; the mirror is still attempted. */
-  const persistEvents = useCallback((next: CalendarEvent[]) => {
+  /** 'saved' = browser storage, 'backup' = durable mirror only, 'lost' = neither accepted the write. */
+  const persistEvents = useCallback(async (next: CalendarEvent[]): Promise<SaveOutcome> => {
+    const serialized = JSON.stringify(next);
     let localOk = true;
     try {
-      const serialized = JSON.stringify(next);
       if (localStorage.getItem(STORAGE_KEY) !== serialized) {
         localStorage.setItem(STORAGE_KEY, serialized);
         // A restricted webview accepts the write and drops it, so confirm before telling others to re-read.
@@ -330,12 +339,17 @@ export default function CalendarScreen() {
     } catch {
       localOk = false;
     }
-    void mirrorCalendarEvents(next).then((mirrored) => {
+    let mirrored = true;
+    if (serialized !== lastMirrorRef.current) {
+      mirrored = await mirrorCalendarEvents(next);
+      if (mirrored) lastMirrorRef.current = serialized;
+    }
+    if (mirrored && !localOk) {
       // The timesheet also reads the mirror, so it needs a signal that bypasses this screen's own
       // storage listener — re-reading blocked storage here would restore a dropped write.
-      if (mirrored && !localOk) window.dispatchEvent(new CustomEvent('tg-calendar-vault-sync'));
-    });
-    return localOk;
+      window.dispatchEvent(new CustomEvent('tg-calendar-vault-sync'));
+    }
+    return localOk ? 'saved' : mirrored ? 'backup' : 'lost';
   }, []);
 
   /**
@@ -367,15 +381,10 @@ export default function CalendarScreen() {
     };
   }, []);
 
+  // Background persistence stays silent — only an explicit action reports how the save landed.
   useEffect(() => {
     if (!mirrorChecked) return;
-    if (persistEvents(events)) {
-      storageBroken.current = false;
-      return;
-    }
-    if (storageBroken.current) return;
-    storageBroken.current = true;
-    toast('This device blocks calendar storage — keeping a backup copy instead', 'error');
+    void persistEvents(events);
   }, [events, persistEvents, mirrorChecked]);
 
   useEffect(() => {
@@ -397,7 +406,7 @@ export default function CalendarScreen() {
   /**
    * Syncs milestones, issues, and releases from GitHub by Username & ERP
    */
-  const handleSyncGithubAndErp = useCallback(async (customCfg?: SyncConfig) => {
+  const handleSyncGithubAndErp = useCallback(async (customCfg?: SyncConfig, quiet = false) => {
     let cfg = customCfg || syncConfig;
     try {
       const stored = localStorage.getItem(SYNC_CONFIG_KEY);
@@ -644,9 +653,9 @@ export default function CalendarScreen() {
       });
 
       setSyncConfig((prev) => ({ ...prev, lastSyncedAt: Date.now() }));
-      toast(`Synced ${newSyncedEvents.length} items for @${username || 'GitHub'}`, 'success');
+      if (!quiet) toast(`Synced ${newSyncedEvents.length} items for @${username || 'GitHub'}`, 'success');
     } catch {
-      toast('Failed to sync GitHub / ERP calendar', 'error');
+      if (!quiet) toast('Failed to sync GitHub / ERP calendar', 'error');
     } finally {
       setIsSyncing(false);
     }
@@ -654,8 +663,9 @@ export default function CalendarScreen() {
 
   useEffect(() => {
     const lastSync = syncConfig.lastSyncedAt || 0;
+    // Opening the screen must not interrupt with a toast; only the Sync button reports.
     if (Date.now() - lastSync > 15 * 60 * 1000) {
-      handleSyncGithubAndErp();
+      handleSyncGithubAndErp(undefined, true);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -681,8 +691,7 @@ export default function CalendarScreen() {
         return updated;
       });
       setEvents(next);
-      if (persistEvents(next)) toast('Event updated', 'success');
-      else toast('Updated — calendar storage is blocked, backup copy used', 'error');
+      void persistEvents(next).then((outcome) => reportSave(outcome, 'Event updated'));
     } else {
       const newEvent: CalendarEvent = {
         id: `evt-${Date.now()}`,
@@ -695,8 +704,7 @@ export default function CalendarScreen() {
       };
       const next = [...events, newEvent];
       setEvents(next);
-      if (persistEvents(next)) toast('Event added to calendar', 'success');
-      else toast('Added — calendar storage is blocked, backup copy used', 'error');
+      void persistEvents(next).then((outcome) => reportSave(outcome, 'Event added to calendar'));
     }
     setNewTitle('');
     setNewEndDate(formBaseKey);
@@ -706,8 +714,7 @@ export default function CalendarScreen() {
   const handleDeleteEvent = (id: string) => {
     const next = events.filter((e) => e.id !== id);
     setEvents(next);
-    if (persistEvents(next)) toast('Event removed');
-    else toast('Removed — calendar storage is blocked, backup copy used', 'error');
+    void persistEvents(next).then((outcome) => reportSave(outcome, 'Event removed'));
   };
 
   const handleToggleComplete = (id: string) => {

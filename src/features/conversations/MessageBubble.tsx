@@ -878,21 +878,27 @@ function MediaUploadOverlay({
   return null;
 }
 
+// A captioned bubble is only as wide as its media, so a small or tall source must still leave
+// room for the caption text to read as a column instead of a stack of two-word lines.
+const CAPTION_MIN_W = 240;
+const CAPTION_MAX_H = 520;
+
 function getBoundedMediaBox(
   width?: number,
   height?: number,
   maxW = 300,
-  maxH = 420
+  maxH = 420,
+  minW = 56
 ): { width: number; aspectRatio: string } | null {
   if (!width || !height || width <= 0 || height <= 0) return null;
   const ratio = width / height;
-  let w = Math.min(width, maxW);
+  let w = Math.max(minW, Math.min(width, maxW));
   let h = w / ratio;
   if (h > maxH) {
     h = maxH;
     w = h * ratio;
   }
-  w = Math.max(56, Math.round(w));
+  w = Math.max(minW, Math.round(w));
   return { width: w, aspectRatio: `${width} / ${height}` };
 }
 
@@ -1006,7 +1012,13 @@ function MediaContent({
       ? 'rounded-[18px] rounded-br-[5px]'
       : 'rounded-[18px] rounded-bl-[5px]';
     const dims = naturalDims ?? (media.width && media.height ? { w: media.width, h: media.height } : null);
-    const box = getBoundedMediaBox(dims?.w, dims?.h) ?? { width: 240, aspectRatio: '4 / 3' };
+    const box = getBoundedMediaBox(
+      dims?.w,
+      dims?.h,
+      300,
+      hasCaption ? CAPTION_MAX_H : 420,
+      hasCaption ? CAPTION_MIN_W : 56
+    ) ?? { width: 240, aspectRatio: '4 / 3' };
     const boxStyle: CSSProperties = { width: box.width, maxWidth: '100%', aspectRatio: box.aspectRatio };
     const previewUrl = blobUrl ?? thumbUrl;
 
@@ -1191,7 +1203,13 @@ function MediaContent({
       ? 'rounded-[18px] rounded-br-[5px]'
       : 'rounded-[18px] rounded-bl-[5px]';
     const dims = naturalDims ?? (media.width && media.height ? { w: media.width, h: media.height } : null);
-    const box = getBoundedMediaBox(dims?.w, dims?.h) ?? { width: 260, aspectRatio: '16 / 9' };
+    const box = getBoundedMediaBox(
+      dims?.w,
+      dims?.h,
+      300,
+      hasCaption ? CAPTION_MAX_H : 420,
+      hasCaption ? CAPTION_MIN_W : 56
+    ) ?? { width: 260, aspectRatio: '16 / 9' };
     return (
       <button
         type="button"

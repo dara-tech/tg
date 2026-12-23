@@ -4,36 +4,24 @@ import { useRouter } from 'next/navigation';
 import {
   ChevronLeft,
   ChevronRight,
+  ChevronDown,
   Plus,
+  Check,
+  Circle,
   Calendar as CalendarIcon,
-  Clock,
   Trash2,
-  CheckCircle2,
-  Bell,
-  Briefcase,
-  User,
-  AlertCircle,
   RefreshCw,
   ExternalLink,
-  GitBranch,
-  Layers,
-  LayoutGrid,
-  ListOrdered,
   Landmark,
-  Sparkles,
-  TrendingUp,
-  TrendingDown,
-  Activity,
+  AlertTriangle,
+  Briefcase,
 } from 'lucide-react';
 import { BottomSheet } from '@/components/ui/BottomSheet';
 import type { BankTransaction } from '@/features/erp/BankTransactionsModal';
-
-const BankTransactionsModal = lazy(() =>
-  import('@/features/erp/BankTransactionsModal').then((m) => ({ default: m.BankTransactionsModal }))
-);
-import { Avatar } from '@/components/ui/Avatar';
 import { toast } from '@/components/ui/Toast';
 import { useHabitSavingStore, getDailySavingTarget } from '@/store/habitSaving.store';
+import { useTimesheetStore } from '@/store/timesheet.store';
+import { dayInfo } from '@/features/timesheet/timesheetData';
 import clsx from 'clsx';
 import {
   format,
@@ -44,10 +32,13 @@ import {
   startOfWeek,
   endOfWeek,
   isSameMonth,
-  isSameDay,
   addDays,
   isToday,
 } from 'date-fns';
+
+const BankTransactionsModal = lazy(() =>
+  import('@/features/erp/BankTransactionsModal').then((m) => ({ default: m.BankTransactionsModal }))
+);
 
 export interface CalendarEvent {
   id: string;
@@ -79,6 +70,7 @@ export interface SyncConfig {
 
 const STORAGE_KEY = 'tg_calendar_events_v3';
 const SYNC_CONFIG_KEY = 'tg_calendar_sync_config_v2';
+const TS_FOCUS_KEY = 'tg_timesheet_focus_day';
 
 const DEFAULT_SYNC_CONFIG: SyncConfig = {
   githubUsername: 'dara-tech',
@@ -91,82 +83,83 @@ const DEFAULT_SYNC_CONFIG: SyncConfig = {
   syncReleases: true,
 };
 
-function GithubIcon({ className = 'w-4 h-4' }: { className?: string }) {
-  return (
-    <svg className={className} fill="currentColor" viewBox="0 0 24 24">
-      <path
-        fillRule="evenodd"
-        clipRule="evenodd"
-        d="M12 2C6.477 2 2 6.484 2 12.017c0 4.425 2.865 8.18 6.839 9.504.5.092.682-.217.682-.483 0-.237-.008-.868-.013-1.703-2.782.605-3.369-1.343-3.369-1.343-.454-1.158-1.11-1.466-1.11-1.466-.908-.62.069-.608.069-.608 1.003.07 1.53 1.032 1.53 1.032.892 1.53 2.341 1.088 2.91.832.092-.647.35-1.088.636-1.338-2.22-.253-4.555-1.113-4.555-4.951 0-1.093.39-1.988 1.029-2.688-.103-.253-.446-1.272.098-2.65 0 0 .84-.27 2.75 1.026A9.564 9.564 0 0112 6.844c.85.004 1.705.115 2.504.337 1.909-1.296 2.747-1.027 2.747-1.027.546 1.379.202 2.398.1 2.651.64.7 1.028 1.595 1.028 2.688 0 3.848-2.339 4.695-4.566 4.943.359.309.678.92.678 1.855 0 1.338-.012 2.419-.012 2.747 0 .268.18.58.688.482A10.019 10.019 0 0022 12.017C22 6.484 17.522 2 12 2z"
-      />
-    </svg>
-  );
+interface CategoryStyle {
+  label: string;
+  dot: string;
+  pill: string;
 }
 
-const CATEGORY_META = {
-  personal: { label: 'Personal', color: 'bg-emerald-500/15 text-emerald-500 border-emerald-500/30', icon: User },
-  work:     { label: 'Work',     color: 'bg-sky-500/15 text-sky-500 border-sky-500/30',         icon: Briefcase },
-  reminder: { label: 'Reminder', color: 'bg-amber-500/15 text-amber-500 border-amber-500/30',     icon: Bell },
-  urgent:   { label: 'Urgent',   color: 'bg-rose-500/15 text-rose-500 border-rose-500/30',       icon: AlertCircle },
-  github:   { label: 'GitHub',   color: 'bg-purple-500/15 text-purple-400 border-purple-500/30', icon: GitBranch },
-  erp:      { label: 'ERP Sync', color: 'bg-indigo-500/15 text-indigo-400 border-indigo-500/30', icon: Layers },
+const CATEGORY_STYLE: Record<CalendarEvent['category'], CategoryStyle> = {
+  work: { label: 'Work', dot: 'bg-sky-400', pill: 'bg-sky-400/15 text-sky-300' },
+  personal: { label: 'Personal', dot: 'bg-emerald-400', pill: 'bg-emerald-400/15 text-emerald-300' },
+  reminder: { label: 'Reminder', dot: 'bg-amber-400', pill: 'bg-amber-400/15 text-amber-300' },
+  urgent: { label: 'Urgent', dot: 'bg-rose-400', pill: 'bg-rose-400/15 text-rose-300' },
+  github: { label: 'GitHub', dot: 'bg-violet-400', pill: 'bg-violet-400/15 text-violet-300' },
+  erp: { label: 'ERP', dot: 'bg-indigo-400', pill: 'bg-indigo-400/15 text-indigo-300' },
 };
 
-// Pastel / Vibrant aesthetics matching Image 2 reference design
-const CARD_THEMES = [
-  {
-    bg: 'bg-[#F2C27D] dark:bg-[#5C3F16] text-[#2E1B04] dark:text-[#FBE5C3]',
-    pill: 'bg-black/15 dark:bg-white/15 text-[#2E1B04] dark:text-[#FBE5C3]',
-    sub: 'text-[#2E1B04]/75 dark:text-[#FBE5C3]/80',
-    btn: 'hover:bg-black/10 dark:hover:bg-white/10 text-[#2E1B04] dark:text-[#FBE5C3]',
-    chip: 'bg-[#402607] text-[#FBE5C3]',
-  },
-  {
-    bg: 'bg-[#B4C4C2] dark:bg-[#1C3633] text-[#0E201E] dark:text-[#D8E6E4]',
-    pill: 'bg-black/15 dark:bg-white/15 text-[#0E201E] dark:text-[#D8E6E4]',
-    sub: 'text-[#0E201E]/75 dark:text-[#D8E6E4]/80',
-    btn: 'hover:bg-black/10 dark:hover:bg-white/10 text-[#0E201E] dark:text-[#D8E6E4]',
-    chip: 'bg-[#152B29] text-[#D8E6E4]',
-  },
-  {
-    bg: 'bg-[#C6C0D9] dark:bg-[#322852] text-[#1E1738] dark:text-[#E2DCF5]',
-    pill: 'bg-black/15 dark:bg-white/15 text-[#1E1738] dark:text-[#E2DCF5]',
-    sub: 'text-[#1E1738]/75 dark:text-[#E2DCF5]/80',
-    btn: 'hover:bg-black/10 dark:hover:bg-white/10 text-[#1E1738] dark:text-[#E2DCF5]',
-    chip: 'bg-[#291F44] text-[#E2DCF5]',
-  },
-  {
-    bg: 'bg-[#E4A9A8] dark:bg-[#521E1D] text-[#2F1111] dark:text-[#F9D4D3]',
-    pill: 'bg-black/15 dark:bg-white/15 text-[#2F1111] dark:text-[#F9D4D3]',
-    sub: 'text-[#2F1111]/75 dark:text-[#F9D4D3]/80',
-    btn: 'hover:bg-black/10 dark:hover:bg-white/10 text-[#2F1111] dark:text-[#F9D4D3]',
-    chip: 'bg-[#411515] text-[#F9D4D3]',
-  },
-  {
-    bg: 'bg-[#A3CECD] dark:bg-[#153B39] text-[#0A2322] dark:text-[#CFF0EF]',
-    pill: 'bg-black/15 dark:bg-white/15 text-[#0A2322] dark:text-[#CFF0EF]',
-    sub: 'text-[#0A2322]/75 dark:text-[#CFF0EF]/80',
-    btn: 'hover:bg-black/10 dark:hover:bg-white/10 text-[#0A2322] dark:text-[#CFF0EF]',
-    chip: 'bg-[#133230] text-[#CFF0EF]',
-  },
-  {
-    bg: 'bg-[#D7D8A9] dark:bg-[#3D3E1A] text-[#232408] dark:text-[#F2F3D2]',
-    pill: 'bg-black/15 dark:bg-white/15 text-[#232408] dark:text-[#F2F3D2]',
-    sub: 'text-[#232408]/75 dark:text-[#F2F3D2]/80',
-    btn: 'hover:bg-black/10 dark:hover:bg-white/10 text-[#232408] dark:text-[#F2F3D2]',
-    chip: 'bg-[#2F300F] text-[#F2F3D2]',
-  },
+const CATEGORY_ORDER: Array<CalendarEvent['category']> = ['work', 'personal', 'reminder', 'urgent', 'github', 'erp'];
+type CalendarFilter = 'all' | CalendarEvent['category'];
+const FILTER_OPTIONS: Array<{ id: CalendarFilter; label: string }> = [
+  { id: 'all', label: 'All' },
+  ...CATEGORY_ORDER.map((c) => ({ id: c, label: CATEGORY_STYLE[c].label })),
 ];
+const WD_SINGLE = ['S', 'M', 'T', 'W', 'T', 'F', 'S'];
+const WD_MON_FIRST = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
+
+function categoryStyle(c: string): CategoryStyle {
+  return (CATEGORY_STYLE as Record<string, CategoryStyle>)[c] ?? CATEGORY_STYLE.work;
+}
+
+function isoDate(d: Date): string {
+  return format(d, 'yyyy-MM-dd');
+}
+
+function minutesOf(time: string): number {
+  const [h, m] = (time || '').split(':').map(Number);
+  return (Number.isFinite(h) ? h : 0) * 60 + (Number.isFinite(m) ? m : 0);
+}
+
+function endTimeOf(time: string, addMinutes = 60): string {
+  const total = ((minutesOf(time) + addMinutes) % 1440 + 1440) % 1440;
+  return `${String(Math.floor(total / 60)).padStart(2, '0')}:${String(total % 60).padStart(2, '0')}`;
+}
+
+function gitSourceLabel(meta: CalendarEvent['sourceMeta']): string {
+  if (!meta) return '';
+  const typeLabel = meta.type && meta.type !== 'erp' ? meta.type.toUpperCase() : '';
+  return [meta.repo, meta.number ? `${typeLabel} #${meta.number}`.trim() : ''].filter(Boolean).join(' · ');
+}
+
+interface WorkTimesheetStatus {
+  kind: 'ok' | 'warn';
+  label: string;
+  note?: string;
+}
+
+function workTimesheetStatus(evt: CalendarEvent): WorkTimesheetStatus | null {
+  if (evt.category !== 'work') return null;
+  const info = dayInfo(evt.date);
+  if (info.weekend || info.holiday) {
+    return {
+      kind: 'warn',
+      label: 'Needs justification',
+      note: info.weekend
+        ? 'Weekend work — add a justification in Timesheet'
+        : 'Holiday work — add a justification in Timesheet',
+    };
+  }
+  return { kind: 'ok', label: 'Prefills timesheet' };
+}
 
 export default function CalendarScreen() {
   const router = useRouter();
   const habits = useHabitSavingStore((s) => s.habits);
   const toggleHabitDate = useHabitSavingStore((s) => s.toggleHabitDate);
   const savingGoals = useHabitSavingStore((s) => s.savingGoals);
-  const [activeView, setActiveView] = useState<'today' | 'calendar'>('today');
-  const [calendarMode, setCalendarMode] = useState<'timeline' | 'grid'>('timeline');
-  const [taskFilter, setTaskFilter] = useState<'all' | 'github' | 'erp' | 'reminders'>('all');
 
+  const [view, setView] = useState<'week' | 'month'>('week');
+  const [filter, setFilter] = useState<CalendarFilter>('all');
   const [currentMonth, setCurrentMonth] = useState<Date>(() => new Date());
   const [selectedDate, setSelectedDate] = useState<Date>(() => new Date());
   const [currentTime, setCurrentTime] = useState<Date>(() => new Date());
@@ -294,128 +287,6 @@ export default function CalendarScreen() {
       window.removeEventListener('storage', reloadFromStorage);
     };
   }, []);
-
-  const selectedKey = format(selectedDate, 'yyyy-MM-dd');
-  const todayKey = format(new Date(), 'yyyy-MM-dd');
-
-  // Month grid calculations
-  const monthStart = startOfMonth(currentMonth);
-  const monthEnd = endOfMonth(monthStart);
-  const startDate = startOfWeek(monthStart, { weekStartsOn: 1 });
-  const endDate = endOfWeek(monthEnd, { weekStartsOn: 1 });
-
-  const calendarDays = useMemo(() => {
-    const days: Date[] = [];
-    let day = startDate;
-    while (day <= endDate) {
-      days.push(day);
-      day = addDays(day, 1);
-    }
-    return days;
-  }, [startDate, endDate]);
-
-  const eventDatesMap = useMemo(() => {
-    const map = new Map<string, Array<CalendarEvent['category']>>();
-    events.forEach((e) => {
-      const list = map.get(e.date) || [];
-      if (!list.includes(e.category)) list.push(e.category);
-      map.set(e.date, list);
-    });
-    bankTxs.forEach((t: any) => {
-      if (!t.date) return;
-      const list = map.get(t.date) || [];
-      if (!list.includes('erp')) list.push('erp');
-      map.set(t.date, list);
-    });
-    return map;
-  }, [events, bankTxs]);
-
-  // Executive Insights for Selected Date
-  const dayInsights = useMemo(() => {
-    const dayKey = selectedKey;
-    const dayEvts = events.filter((e) => e.date === dayKey);
-    const total = dayEvts.length;
-    const completed = dayEvts.filter((e) => e.completed).length;
-    const githubEvts = dayEvts.filter((e) => e.category === 'github');
-    const erpEvts = dayEvts.filter((e) => e.category === 'erp');
-    const reminderEvts = dayEvts.filter((e) => e.category === 'reminder' || e.category === 'urgent');
-
-    const matchingBankTxs = bankTxs.filter((t: any) => t.date === dayKey);
-    let incomeUSD = 0;
-    let expenseUSD = 0;
-    matchingBankTxs.forEach((t: any) => {
-      const rawLower = (t.description || '').toLowerCase();
-      const isPaid = rawLower.includes('paid to') || rawLower.includes('payment to') || rawLower.includes('transfer to');
-      const isReceived = rawLower.includes('received from') || rawLower.includes('deposit from');
-      const isCredit = isPaid ? false : isReceived ? true : t.type === 'credit';
-      if (isCredit) incomeUSD += t.amount;
-      else expenseUSD += t.amount;
-    });
-
-    return {
-      total,
-      completed,
-      rate: total > 0 ? Math.round((completed / total) * 100) : 0,
-      githubCount: githubEvts.length,
-      erpCount: erpEvts.length + matchingBankTxs.length,
-      reminderCount: reminderEvts.length,
-      incomeUSD,
-      expenseUSD,
-      netUSD: incomeUSD - expenseUSD,
-      hasBankData: matchingBankTxs.length > 0,
-    };
-  }, [selectedKey, events, bankTxs]);
-
-  // Monthly Overview Insights
-  const monthInsights = useMemo(() => {
-    const monthPrefix = format(currentMonth, 'yyyy-MM');
-    const monthEvts = events.filter((e) => e.date.startsWith(monthPrefix));
-    const monthBank = bankTxs.filter((t: any) => t.date && t.date.startsWith(monthPrefix));
-    const activeDates = new Set([...monthEvts.map((e) => e.date), ...monthBank.map((t: any) => t.date)]);
-    return {
-      totalActivities: monthEvts.length + monthBank.length,
-      activeDays: activeDates.size,
-      githubCount: monthEvts.filter((e) => e.category === 'github').length,
-    };
-  }, [currentMonth, events, bankTxs]);
-
-  // Events for Today: ONLY items that are actually for TODAY
-  const todayEvents = useMemo(() => {
-    return events
-      .filter((e) => {
-        if (e.date !== todayKey) return false;
-        if (taskFilter === 'github') return e.category === 'github';
-        if (taskFilter === 'erp') return e.category === 'erp';
-        if (taskFilter === 'reminders') return e.category === 'reminder' || e.category === 'urgent';
-        return true;
-      })
-      .sort((a, b) => a.time.localeCompare(b.time));
-  }, [events, todayKey, taskFilter]);
-
-  // Selected date events
-  const selectedEvents = useMemo(() => {
-    return events.filter((e) => e.date === selectedKey).sort((a, b) => a.time.localeCompare(b.time));
-  }, [events, selectedKey]);
-
-  // Month days for multi-day card timeline view
-  const monthTimelineDays = useMemo(() => {
-    const list: Date[] = [];
-    let day = monthStart;
-    while (day <= monthEnd) {
-      list.push(day);
-      day = addDays(day, 1);
-    }
-    return list;
-  }, [monthStart, monthEnd]);
-
-  const handlePrevMonth = () => setCurrentMonth((prev) => subMonths(prev, 1));
-  const handleNextMonth = () => setCurrentMonth((prev) => addMonths(prev, 1));
-  const handleToday = () => {
-    const today = new Date();
-    setCurrentMonth(today);
-    setSelectedDate(today);
-    setActiveView('today');
-  };
 
   /**
    * Syncs milestones, issues, and releases from GitHub by Username & ERP
@@ -686,7 +557,7 @@ export default function CalendarScreen() {
   const handleAddEvent = (e: React.FormEvent) => {
     e.preventDefault();
     if (!newTitle.trim()) {
-      toast('Please enter an event title', 'error');
+      toast('Add a title first', 'error');
       return;
     }
     const newEvent: CalendarEvent = {
@@ -731,780 +602,758 @@ export default function CalendarScreen() {
     toast(`Synced ${tx.bank} transaction to Calendar`, 'success');
   };
 
-  // Dual clock strings
-  const localTimeStr = format(currentTime, 'h:mm a');
-  const utcTimeStr = currentTime.toLocaleTimeString('en-US', {
-    timeZone: 'UTC',
-    hour: 'numeric',
-    minute: '2-digit',
-    hour12: true,
-  });
+  // Derived view state
+  const selectedKey = isoDate(selectedDate);
+  const todayKey = isoDate(currentTime);
+  const isSelectedToday = selectedKey === todayKey;
+  const nowMinutes = currentTime.getHours() * 60 + currentTime.getMinutes();
+  const nowLabel = format(currentTime, 'HH:mm');
+  const monthLabel = format(view === 'month' ? currentMonth : selectedDate, 'MMMM yyyy');
 
-  // Calculate an end time roughly 30-45 mins after start time
-  const calculateEndTime = (start: string) => {
-    const [h, m] = start.split(':').map(Number);
-    if (isNaN(h) || isNaN(m)) return '17:00';
-    const total = h * 60 + m + 30;
-    const endH = Math.floor(total / 60) % 24;
-    const endM = total % 60;
-    const period = endH >= 12 ? 'PM' : 'AM';
-    const displayH = endH % 12 || 12;
-    return `${displayH}:${endM.toString().padStart(2, '0')} ${period}`;
+  const weekDates = useMemo(() => {
+    const start = startOfWeek(selectedDate, { weekStartsOn: 1 });
+    return Array.from({ length: 7 }, (_, i) => addDays(start, i));
+  }, [selectedDate]);
+
+  const calendarDays = useMemo(() => {
+    const start = startOfWeek(startOfMonth(currentMonth), { weekStartsOn: 1 });
+    const end = endOfWeek(endOfMonth(currentMonth), { weekStartsOn: 1 });
+    const days: Date[] = [];
+    let day = start;
+    while (day <= end) {
+      days.push(day);
+      day = addDays(day, 1);
+    }
+    return days;
+  }, [currentMonth]);
+
+  const eventDatesMap = useMemo(() => {
+    const map = new Map<string, Array<CalendarEvent['category']>>();
+    events.forEach((e) => {
+      const list = map.get(e.date) || [];
+      if (!list.includes(e.category)) list.push(e.category);
+      map.set(e.date, list);
+    });
+    bankTxs.forEach((t: any) => {
+      if (!t.date) return;
+      const list = map.get(t.date) || [];
+      if (!list.includes('erp')) list.push('erp');
+      map.set(t.date, list);
+    });
+    return map;
+  }, [events, bankTxs]);
+
+  const dayEvents = useMemo(
+    () => events.filter((e) => e.date === selectedKey).sort((a, b) => minutesOf(a.time) - minutesOf(b.time)),
+    [events, selectedKey]
+  );
+  const visibleEvents = useMemo(
+    () => (filter === 'all' ? dayEvents : dayEvents.filter((e) => e.category === filter)),
+    [dayEvents, filter]
+  );
+  const doneCount = dayEvents.filter((e) => e.completed).length;
+
+  type TimelineItem = { kind: 'event'; evt: CalendarEvent } | { kind: 'now' };
+  const timelineItems = useMemo(() => {
+    const items: TimelineItem[] = [];
+    let nowPlaced = false;
+    for (const evt of visibleEvents) {
+      if (isSelectedToday && !nowPlaced && minutesOf(evt.time) > nowMinutes) {
+        items.push({ kind: 'now' });
+        nowPlaced = true;
+      }
+      items.push({ kind: 'event', evt });
+    }
+    if (isSelectedToday && !nowPlaced && items.length > 0) items.push({ kind: 'now' });
+    return items;
+  }, [visibleEvents, isSelectedToday, nowMinutes]);
+
+  const nextSlot = useMemo(() => {
+    if (visibleEvents.length === 0) return '09:00';
+    const next = endTimeOf(visibleEvents[visibleEvents.length - 1].time);
+    return minutesOf(next) >= 22 * 60 ? '09:00' : next;
+  }, [visibleEvents]);
+
+  const savedOnDay = useMemo(
+    () =>
+      savingGoals
+        .flatMap((g) => g.deposits)
+        .filter((d) => d.date === selectedKey)
+        .reduce((sum, d) => sum + d.amount, 0),
+    [savingGoals, selectedKey]
+  );
+  const dailyTarget = useMemo(
+    () => savingGoals.reduce((sum, g) => sum + getDailySavingTarget(g), 0),
+    [savingGoals]
+  );
+  const showCare = habits.length > 0 || savingGoals.length > 0;
+
+  const dotsFor = (iso: string) => (eventDatesMap.get(iso) || []).slice(0, 4);
+  const atToday = isToday(selectedDate) && (view === 'week' || isSameMonth(currentMonth, new Date()));
+
+  const stepNav = (dir: 1 | -1) => {
+    if (view === 'week') {
+      setSelectedDate((d) => addDays(d, dir * 7));
+      return;
+    }
+    const next = dir > 0 ? addMonths(currentMonth, 1) : subMonths(currentMonth, 1);
+    setCurrentMonth(next);
+    if (!isSameMonth(selectedDate, next)) {
+      const day = Math.min(selectedDate.getDate(), endOfMonth(next).getDate());
+      setSelectedDate(new Date(next.getFullYear(), next.getMonth(), day));
+    }
   };
 
-  const formatDisplayTime = (timeStr: string) => {
-    const [h, m] = timeStr.split(':').map(Number);
-    if (isNaN(h) || isNaN(m)) return timeStr;
-    const period = h >= 12 ? 'PM' : 'AM';
-    const displayH = h % 12 || 12;
-    return `${displayH}:${m.toString().padStart(2, '0')} ${period}`;
+  const toggleView = () => {
+    if (view === 'week') {
+      setCurrentMonth(startOfMonth(selectedDate));
+      setView('month');
+    } else {
+      setView('week');
+    }
+  };
+
+  const handleToday = () => {
+    const now = new Date();
+    setCurrentTime(now);
+    setSelectedDate(now);
+    setCurrentMonth(now);
+  };
+
+  const selectDay = (day: Date) => {
+    setSelectedDate(day);
+    if (view === 'month' && !isSameMonth(day, currentMonth)) setCurrentMonth(startOfMonth(day));
+  };
+
+  const openAddSheet = (time = '09:00') => {
+    setNewTitle('');
+    setNewTime(time);
+    setNewCategory('work');
+    setAddSheetOpen(true);
+  };
+
+  const openErpBank = () => {
+    if (typeof window !== 'undefined') sessionStorage.setItem('tg_nav_origin', 'calendar');
+    router.push('/erp');
+  };
+
+  const handleOpenTimesheetDay = (evt: CalendarEvent) => {
+    if (typeof window !== 'undefined') {
+      try {
+        sessionStorage.setItem(TS_FOCUS_KEY, evt.date);
+      } catch {}
+    }
+    useTimesheetStore.getState().setMonth(evt.date.slice(0, 7));
+    router.push('/timesheet');
   };
 
   return (
-    <div className="flex flex-col h-full bg-tg-bg overflow-hidden select-none">
-      {/* Top Header / View Toggle (Image 2 style) */}
-      <div className="flex items-center justify-between px-4 pt-3 pb-2 safe-top shrink-0">
-        {/* Segmented Pill: [ Today ] [ Calendar ] */}
-        <div className="flex items-center bg-tg-bg-secondary p-1 rounded-full border border-tg-border/30 ">
+    <div className="flex h-full flex-col overflow-hidden bg-tg-bg select-none">
+      <div className="mx-auto flex h-full w-full max-w-2xl flex-col overflow-hidden">
+        {/* Header */}
+        <header className="safe-top grid shrink-0 grid-cols-[1fr_auto_1fr] items-center px-3.5 pb-1.5 pt-1">
+          <div className="flex items-center gap-1.5">
+            <button
+              type="button"
+              disabled={isSyncing}
+              onClick={() => handleSyncGithubAndErp()}
+              title="Sync GitHub & ERP"
+              aria-label="Sync GitHub and ERP"
+              className={clsx(
+                'grid h-8 w-8 place-items-center rounded-full bg-tg-bg-secondary text-[#9DB8AA] ring-1 ring-inset ring-tg-border/90 transition-transform active:scale-95',
+                isSyncing && 'pointer-events-none opacity-60'
+              )}
+            >
+              <RefreshCw className={clsx('h-[15px] w-[15px]', isSyncing && 'animate-spin text-emerald-300')} />
+            </button>
+          </div>
+
+          <div className="whitespace-nowrap text-center text-[17.5px] font-extrabold tracking-[-0.015em] text-tg-text">
+            Calendar
+          </div>
+
+          <div className="flex items-center justify-end gap-1.5">
+            <button
+              type="button"
+              onClick={openErpBank}
+              title="ERP Bank & Transactions Ledger"
+              aria-label="Open ERP Bank"
+              className="grid h-8 w-8 place-items-center rounded-full bg-tg-bg-secondary text-[#9DB8AA] ring-1 ring-inset ring-tg-border/90 transition-transform active:scale-95"
+            >
+              <Landmark className="h-[15px] w-[15px]" />
+            </button>
+            <button
+              type="button"
+              onClick={() => openAddSheet('09:00')}
+              title="Add event"
+              aria-label="Add event"
+              className="grid h-8 w-8 place-items-center rounded-full bg-[linear-gradient(180deg,#129C71,#0B7E59)] text-white transition-transform active:scale-95"
+            >
+              <Plus className="h-4 w-4" strokeWidth={2.4} />
+            </button>
+          </div>
+        </header>
+
+        {/* Navigation */}
+        <div className="flex shrink-0 items-center gap-1.5 px-3.5 pb-1.5">
           <button
-            onClick={() => setActiveView('today')}
+            type="button"
+            onClick={() => stepNav(-1)}
+            aria-label={view === 'week' ? 'Previous week' : 'Previous month'}
+            title={view === 'week' ? 'Previous week' : 'Previous month'}
+            className="grid h-[30px] w-[30px] shrink-0 place-items-center rounded-full bg-tg-bg-secondary text-[#8FB7A6] ring-1 ring-inset ring-tg-border/90 transition-transform active:scale-95"
+          >
+            <ChevronLeft className="h-4 w-4" strokeWidth={2.2} />
+          </button>
+
+          <button
+            type="button"
+            onClick={toggleView}
+            aria-label="Switch between week strip and month grid"
+            aria-expanded={view === 'month'}
+            className="flex h-8 min-w-0 flex-1 items-center justify-center gap-1 rounded-[10px] text-[15.5px] font-extrabold tracking-[-0.015em] text-tg-text"
+          >
+            <span className="truncate">{monthLabel}</span>
+            <ChevronDown
+              className={clsx('h-3 w-3 shrink-0 text-tg-text-hint transition-transform duration-200', view === 'month' && 'rotate-180')}
+              strokeWidth={2.4}
+            />
+          </button>
+
+          <button
+            type="button"
+            onClick={() => stepNav(1)}
+            aria-label={view === 'week' ? 'Next week' : 'Next month'}
+            title={view === 'week' ? 'Next week' : 'Next month'}
+            className="grid h-[30px] w-[30px] shrink-0 place-items-center rounded-full bg-tg-bg-secondary text-[#8FB7A6] ring-1 ring-inset ring-tg-border/90 transition-transform active:scale-95"
+          >
+            <ChevronRight className="h-4 w-4" strokeWidth={2.2} />
+          </button>
+
+          <button
+            type="button"
+            onClick={handleToday}
+            disabled={atToday}
             className={clsx(
-              'px-4 py-1.5 rounded-full text-xs font-bold transition-all',
-              activeView === 'today'
-                ? 'bg-tg-text text-tg-bg  scale-[1.02]'
-                : 'text-tg-text-secondary hover:text-tg-text'
+              'h-7 shrink-0 rounded-full px-2.5 text-[11px] font-bold transition-transform',
+              atToday
+                ? 'cursor-default bg-transparent text-tg-text-hint'
+                : 'bg-emerald-500/20 text-emerald-200 ring-1 ring-inset ring-emerald-400/25 active:scale-95'
             )}
           >
             Today
           </button>
-          <button
-            onClick={() => setActiveView('calendar')}
-            className={clsx(
-              'px-4 py-1.5 rounded-full text-xs font-bold transition-all',
-              activeView === 'calendar'
-                ? 'bg-tg-text text-tg-bg  scale-[1.02]'
-                : 'text-tg-text-secondary hover:text-tg-text'
-            )}
-          >
-            Calendar
-          </button>
         </div>
 
-        {/* Action Buttons: ERP Bank + Refresh Sync + Add (+) */}
-        <div className="flex items-center gap-2">
-          <button
-            onClick={() => {
-              if (typeof window !== 'undefined') sessionStorage.setItem('tg_nav_origin', 'calendar');
-              router.push('/erp');
-            }}
-            className="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-emerald-500/10 text-emerald-500 border border-emerald-500/30 text-xs font-bold hover:bg-emerald-500/20 active:scale-95 transition-all "
-            title="ERP Bank & Transactions Ledger"
-          >
-            <Landmark className="w-3.5 h-3.5" />
-            <span className="hidden sm:inline">ERP Bank</span>
-          </button>
-
-          <button
-            disabled={isSyncing}
-            onClick={() => handleSyncGithubAndErp()}
-            className={clsx(
-              'w-9 h-9 rounded-full bg-tg-bg-secondary border border-tg-border/30 flex items-center justify-center text-tg-text active:scale-95 transition-all  hover:border-tg-border/60',
-              isSyncing && 'opacity-60 pointer-events-none'
-            )}
-            title="Sync GitHub & ERP"
-          >
-            <RefreshCw className={clsx('w-3.5 h-3.5', isSyncing && 'animate-spin text-tg-blue')} />
-          </button>
-
-          <button
-            onClick={() => setAddSheetOpen(true)}
-            className="w-9 h-9 rounded-full bg-tg-bg-secondary border border-tg-border/30 flex items-center justify-center text-tg-text active:scale-95 transition-all  hover:border-tg-border/60"
-            aria-label="Add event"
-          >
-            <Plus className="w-4 h-4" />
-          </button>
-        </div>
-      </div>
-
-      {/* Main Content Area */}
-      <div className="flex-1 overflow-y-auto scrollbar-hide px-3 pb-6 space-y-4">
-        {/* ========================================================================= */}
-        {/* SCREEN 1: TODAY VIEW                                                     */}
-        {/* ========================================================================= */}
-        {activeView === 'today' && (
-          <div className="space-y-4 pt-1">
-            {/* Date Hero + Dual World Clocks (Screenshot Left) */}
-            <div className="flex items-start justify-between px-2 pt-1 pb-1">
-              <div>
-                <div className="flex items-center gap-2 mb-1">
-                  <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider bg-[#2481cc]/20 text-[#2481cc] border border-[#2481cc]/30 ">
-                    <span className="w-1.5 h-1.5 rounded-full bg-[#2481cc] animate-pulse" />
-                    Today
+        {/* Week strip */}
+        {view === 'week' ? (
+          <div className="grid shrink-0 grid-cols-7 gap-[3px] px-[13px] pb-2">
+            {weekDates.map((day) => {
+              const iso = isoDate(day);
+              const dow = day.getDay();
+              const isSel = iso === selectedKey;
+              const isTod = iso === todayKey;
+              const isWknd = dow === 0 || dow === 6;
+              return (
+                <button
+                  key={iso}
+                  type="button"
+                  onClick={() => selectDay(day)}
+                  aria-label={format(day, 'EEEE, d MMMM')}
+                  aria-pressed={isSel}
+                  className={clsx(
+                    'flex flex-col items-center gap-0.5 rounded-2xl pb-1.5 pt-1.5 transition-colors',
+                    isSel
+                      ? 'bg-[linear-gradient(180deg,rgba(18,156,113,0.28),rgba(18,156,113,0.12))] ring-1 ring-inset ring-emerald-400/30'
+                      : 'hover:bg-tg-bg-secondary/45'
+                  )}
+                >
+                  <span
+                    className={clsx(
+                      'text-[9px] font-extrabold uppercase leading-tight tracking-[0.08em]',
+                      isSel ? 'text-emerald-200' : isTod ? 'text-emerald-400' : isWknd ? 'text-[#B08F4E]' : 'text-tg-text-hint'
+                    )}
+                  >
+                    {WD_SINGLE[dow]}
                   </span>
-                </div>
-                <p className="text-tg-text-secondary text-sm font-bold tracking-wide">
-                  {format(new Date(), 'EEEE')}
-                </p>
-                <h1 className="text-[46px] sm:text-[54px] font-black tracking-tighter text-tg-text leading-none mt-1">
-                  {format(new Date(), 'dd.MM')}
-                </h1>
-                <p className="text-[30px] sm:text-[38px] font-black tracking-tight text-tg-text-secondary/70 leading-none mt-0.5 uppercase">
-                  {format(new Date(), 'MMM')}
-                </p>
+                  <span
+                    className={clsx(
+                      'grid h-[30px] w-[30px] place-items-center rounded-full text-[15.5px] font-extrabold tabular-nums tracking-[-0.01em]',
+                      isSel
+                        ? 'bg-[linear-gradient(180deg,#129C71,#0B7E59)] text-white'
+                        : isTod
+                          ? 'text-emerald-100 ring-[1.5px] ring-inset ring-emerald-400/55'
+                          : 'text-tg-text'
+                    )}
+                  >
+                    {day.getDate()}
+                  </span>
+                  <span className="flex h-1 items-center justify-center gap-[2.5px]">
+                    {dotsFor(iso).map((c) => (
+                      <span key={c} className={clsx('h-1 w-1 rounded-full', categoryStyle(c).dot)} />
+                    ))}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+        ) : (
+          /* Month grid */
+          <div className="shrink-0 px-[13px] pb-2">
+            <div className="rounded-[20px] bg-tg-bg-secondary/60 px-2 pb-2.5 pt-2 ring-1 ring-inset ring-tg-border/85">
+              <div className="mb-px grid grid-cols-7 text-center">
+                {WD_MON_FIRST.map((w, i) => (
+                  <span key={i} className="py-[3px] text-[9.5px] font-extrabold tracking-[0.06em] text-tg-text-hint">
+                    {w}
+                  </span>
+                ))}
               </div>
-
-              {/* World Clocks */}
-              <div className="space-y-2.5 pt-1 text-right">
-                <div>
-                  <p className="text-[17px] font-extrabold text-tg-text tracking-tight font-mono">{localTimeStr}</p>
-                  <p className="text-[11px] font-semibold text-tg-text-secondary">Local Time</p>
-                </div>
-                <div>
-                  <p className="text-[15px] font-bold text-tg-text/80 tracking-tight font-mono">{utcTimeStr}</p>
-                  <p className="text-[11px] font-semibold text-tg-text-secondary">UTC / GitHub</p>
-                </div>
+              <div className="grid grid-cols-7">
+                {calendarDays.map((day) => {
+                  const iso = isoDate(day);
+                  const inMonth = isSameMonth(day, currentMonth);
+                  const isSel = iso === selectedKey;
+                  const isTod = iso === todayKey;
+                  return (
+                    <button
+                      key={iso}
+                      type="button"
+                      onClick={() => selectDay(day)}
+                      aria-label={format(day, 'EEEE, d MMMM')}
+                      aria-pressed={isSel}
+                      className="flex flex-col items-center gap-px rounded-xl pb-1 pt-[3px]"
+                    >
+                      <span
+                        className={clsx(
+                          'grid h-[29px] w-[29px] place-items-center rounded-full text-[12.5px] font-bold tabular-nums',
+                          isSel
+                            ? 'bg-[linear-gradient(180deg,#129C71,#0B7E59)] text-white'
+                            : isTod
+                              ? 'text-emerald-100 ring-[1.5px] ring-inset ring-emerald-400/55'
+                              : inMonth
+                                ? 'text-tg-text'
+                                : 'text-[#3A5246]'
+                        )}
+                      >
+                        {day.getDate()}
+                      </span>
+                      <span className={clsx('flex h-1 items-center justify-center gap-[2.5px]', !inMonth && 'opacity-35')}>
+                        {dotsFor(iso).map((c) => (
+                          <span key={c} className={clsx('h-1 w-1 rounded-full', categoryStyle(c).dot)} />
+                        ))}
+                      </span>
+                    </button>
+                  );
+                })}
               </div>
             </div>
+          </div>
+        )}
 
-            {/* Filter Bar: [ Todays tasks ] [ Reminders ] */}
-            <div className="flex items-center justify-between px-2 pt-2 border-t border-tg-border/15">
+        {/* Filter chips */}
+        <div className="flex shrink-0 gap-1.5 overflow-x-auto scrollbar-hide px-3.5 pb-2">
+          {FILTER_OPTIONS.map((f) => {
+            const on = filter === f.id;
+            return (
               <button
-                onClick={() => setTaskFilter('all')}
+                key={f.id}
+                type="button"
+                onClick={() => setFilter(f.id)}
+                aria-pressed={on}
                 className={clsx(
-                  'text-[17px] font-bold tracking-tight transition-colors',
-                  taskFilter === 'all' ? 'text-tg-text' : 'text-tg-text-secondary hover:text-tg-text'
+                  'inline-flex h-[27px] shrink-0 items-center gap-[5px] whitespace-nowrap rounded-full px-2.5 text-[11px] font-semibold transition-transform active:scale-[0.97]',
+                  on
+                    ? 'bg-emerald-500/25 text-[#EAF7F1] ring-1 ring-inset ring-emerald-400/30'
+                    : 'bg-tg-bg-secondary/85 text-[#B9D2C5] ring-1 ring-inset ring-tg-border/90'
                 )}
               >
-                Todays tasks
-                <span className="ml-1.5 text-xs px-2 py-0.5 rounded-full bg-tg-bg-secondary text-tg-text-secondary border border-tg-border/20">
-                  {todayEvents.length}
-                </span>
+                {f.id !== 'all' && <span className={clsx('h-1.5 w-1.5 rounded-full', categoryStyle(f.id).dot)} />}
+                {f.label}
               </button>
+            );
+          })}
+        </div>
 
-              <div className="flex items-center gap-1.5">
-                <button
-                  onClick={() => setTaskFilter('github')}
-                  className={clsx(
-                    'px-3 py-1 rounded-full text-xs font-bold border transition-all active:scale-95',
-                    taskFilter === 'github'
-                      ? 'bg-purple-600 text-white border-purple-600 '
-                      : 'bg-tg-bg-secondary text-tg-text-secondary border-tg-border/30 hover:text-tg-text'
-                  )}
-                >
-                  GitHub
-                </button>
-                <button
-                  onClick={() => setTaskFilter('reminders')}
-                  className={clsx(
-                    'px-3 py-1 rounded-full text-xs font-bold border transition-all active:scale-95',
-                    taskFilter === 'reminders'
-                      ? 'bg-tg-text text-tg-bg border-tg-text '
-                      : 'bg-tg-bg-secondary text-tg-text-secondary border-tg-border/30 hover:text-tg-text'
-                  )}
-                >
-                  Reminders
-                </button>
-              </div>
+        {/* Agenda */}
+        <div className="min-h-0 flex-1 overflow-y-auto scrollbar-hide px-3.5 pb-6">
+          <div className="flex items-baseline justify-between gap-2 px-[3px] pb-2 pt-[3px]">
+            <div className="text-[15.5px] font-extrabold leading-tight tracking-[-0.015em] text-tg-text">
+              {isSelectedToday ? (
+                <>
+                  <span>Today</span>
+                  <span className="ml-1.5 text-[11.5px] font-semibold text-tg-text-secondary">
+                    {format(selectedDate, 'EEEE, d MMMM')}
+                  </span>
+                </>
+              ) : (
+                format(selectedDate, 'EEEE, d MMMM')
+              )}
             </div>
-
-            {/* Tasks Cards Stack */}
-            {todayEvents.length === 0 ? (
-              <div className="bg-tg-bg-secondary/60 rounded-3xl border border-tg-border/20 p-8 text-center space-y-3">
-                <CalendarIcon className="w-10 h-10 text-tg-text-hint/40 mx-auto stroke-[1.5]" />
-                <p className="text-tg-text font-bold text-base">No tasks for today</p>
-                <p className="text-tg-text-hint text-xs max-w-xs mx-auto">
-                  Syncing from GitHub @{syncConfig.githubUsername || 'dara-tech'} or tap + to create a custom reminder.
-                </p>
-                <div className="flex justify-center gap-2 pt-1">
-                  <button
-                    onClick={() => setAddSheetOpen(true)}
-                    className="px-4 py-2 rounded-full bg-tg-text text-tg-bg text-xs font-bold active:scale-95 transition-transform"
-                  >
-                    + Add Task
-                  </button>
-                  <button
-                    onClick={() => handleSyncGithubAndErp()}
-                    className="px-4 py-2 rounded-full bg-tg-bg-secondary text-tg-text border border-tg-border/30 text-xs font-bold active:scale-95 transition-transform flex items-center gap-1.5"
-                  >
-                    <RefreshCw className="w-3 h-3" />
-                    <span>Sync Now</span>
-                  </button>
-                </div>
+            {dayEvents.length > 0 && (
+              <div className="shrink-0 text-[10.5px] font-semibold text-[#7C9789]">
+                {filter === 'all' ? `${doneCount} of ${dayEvents.length} done` : `${visibleEvents.length} of ${dayEvents.length} shown`}
               </div>
-            ) : (
-              <div className="space-y-3">
-                {todayEvents.map((evt, idx) => {
-                  const theme = CARD_THEMES[idx % CARD_THEMES.length];
-                  const meta = CATEGORY_META[evt.category] || CATEGORY_META.work;
-                  const isGh = evt.category === 'github';
-                  const startTime = formatDisplayTime(evt.time);
-                  const endTime = calculateEndTime(evt.time);
+            )}
+          </div>
+
+          {visibleEvents.length === 0 ? (
+            <div className="mb-1 rounded-2xl bg-tg-bg-secondary/45 px-3.5 pb-3.5 pt-[18px] text-center ring-1 ring-inset ring-tg-border/75">
+              <div className="mx-auto mb-2 grid h-[34px] w-[34px] place-items-center rounded-xl bg-tg-surface/70 text-tg-text-hint">
+                <CalendarIcon className="h-4 w-4" />
+              </div>
+              <p className="mb-2.5 text-[11.5px] font-medium text-tg-text-secondary">
+                {filter === 'all'
+                  ? `No events on ${format(selectedDate, 'EEE d MMM')}`
+                  : `No ${categoryStyle(filter).label} events this day`}
+              </p>
+              <button
+                type="button"
+                onClick={() => openAddSheet('09:00')}
+                className="inline-flex h-9 items-center justify-center gap-1.5 rounded-[13px] bg-tg-bg-secondary/45 px-4 text-[11.5px] font-semibold text-tg-text-secondary ring-1 ring-inset ring-tg-border/75 transition-transform active:scale-[0.985]"
+              >
+                <Plus className="h-3.5 w-3.5 text-emerald-300" strokeWidth={2.4} />
+                Add event
+              </button>
+            </div>
+          ) : (
+            <>
+              <div>
+                {timelineItems.map((item, idx) => {
+                  const isFirst = idx === 0;
+                  const isLast = idx === timelineItems.length - 1;
+                  const railLine = (
+                    <span
+                      className={clsx(
+                        'absolute left-1/2 w-[1.5px] -translate-x-1/2 bg-tg-border',
+                        isFirst ? 'top-4' : 'top-0',
+                        isLast ? 'h-4' : '-bottom-2'
+                      )}
+                    />
+                  );
+
+                  if (item.kind === 'now') {
+                    return (
+                      <div key="now" className="grid grid-cols-[40px_18px_1fr] pb-2">
+                        <div className="pr-0.5 pt-3.5 text-right text-[8.5px] font-extrabold uppercase leading-tight tracking-[0.07em] text-rose-300">
+                          Now
+                        </div>
+                        <div className="relative flex justify-center">
+                          {railLine}
+                          <span className="relative mt-4 h-[9px] w-[9px] shrink-0 rounded-full bg-rose-400 ring-[3px] ring-tg-bg" />
+                        </div>
+                        <div className="flex items-center gap-1.5 pt-1.5">
+                          <span className="text-[8.5px] font-extrabold uppercase tracking-[0.05em] text-rose-300">{nowLabel}</span>
+                          <i className="h-[1.5px] flex-1 rounded-full bg-gradient-to-r from-rose-400/75 to-rose-400/10" />
+                        </div>
+                      </div>
+                    );
+                  }
+
+                  const evt = item.evt;
+                  const style = categoryStyle(evt.category);
+                  const ts = workTimesheetStatus(evt);
+                  const isLocal = evt.source === 'local' || !evt.source;
+                  const gitLabel = evt.source === 'github' ? gitSourceLabel(evt.sourceMeta) : '';
 
                   return (
-                    <div
-                      key={evt.id}
-                      className={clsx(
-                        'rounded-[24px] p-5  transition-all relative overflow-hidden',
-                        theme.bg,
-                        evt.completed && 'opacity-60 saturate-50'
-                      )}
-                    >
-                      {/* Top Row: Title + Right Badge/Avatar */}
-                      <div className="flex items-start justify-between gap-3">
-                        <div className="flex-1 min-w-0">
-                          <h3 className={clsx('text-[19px] font-extrabold tracking-tight leading-snug line-clamp-2', evt.completed && 'line-through')}>
+                    <div key={evt.id} className="grid grid-cols-[40px_18px_1fr] pb-2">
+                      <div className="pr-0.5 pt-3 text-right leading-tight">
+                        <div className="text-[10.5px] font-bold tabular-nums text-tg-text-secondary">{evt.time}</div>
+                        <div className="text-[9px] font-semibold tabular-nums text-tg-text-hint">{endTimeOf(evt.time)}</div>
+                      </div>
+                      <div className="relative flex justify-center">
+                        {railLine}
+                        <span
+                          className={clsx(
+                            'relative mt-4 h-[9px] w-[9px] shrink-0 rounded-full ring-[3px] ring-tg-bg',
+                            style.dot,
+                            evt.completed && 'opacity-45'
+                          )}
+                        />
+                      </div>
+                      <div
+                        className={clsx(
+                          'flex min-w-0 items-start gap-2 rounded-2xl bg-tg-bg-secondary/60 pb-2.5 pl-2.5 pr-2 pt-[9px] ring-1 ring-inset ring-tg-border/85 transition-colors hover:bg-tg-bg-secondary/80',
+                          evt.completed && 'opacity-55'
+                        )}
+                      >
+                        <button
+                          type="button"
+                          onClick={() => handleToggleComplete(evt.id)}
+                          aria-label={evt.completed ? 'Mark not done' : 'Mark done'}
+                          title={evt.completed ? 'Mark not done' : 'Mark done'}
+                          className={clsx(
+                            'mt-px grid h-5 w-5 shrink-0 place-items-center rounded-full ring-[1.5px] ring-inset transition-colors active:scale-90',
+                            evt.completed
+                              ? 'bg-emerald-500/30 text-emerald-200 ring-emerald-400/60'
+                              : 'text-transparent ring-[#3B5A4C] hover:text-tg-text-hint'
+                          )}
+                        >
+                          <Check className="h-3 w-3" strokeWidth={3} />
+                        </button>
+
+                        <div className="min-w-0 flex-1">
+                          <div className="mb-1 flex flex-wrap items-center gap-1">
+                            <span
+                              className={clsx(
+                                'inline-flex h-[17px] items-center whitespace-nowrap rounded-full px-1.5 text-[8.5px] font-extrabold uppercase tracking-[0.05em]',
+                                style.pill
+                              )}
+                            >
+                              {style.label}
+                            </span>
+                            {ts && (
+                              <button
+                                type="button"
+                                onClick={() => handleOpenTimesheetDay(evt)}
+                                title="Open this day in Timesheet"
+                                className={clsx(
+                                  'inline-flex h-[17px] items-center gap-[3px] whitespace-nowrap rounded-full px-1.5 text-[8.5px] font-bold transition-transform active:scale-95',
+                                  ts.kind === 'warn'
+                                    ? 'bg-amber-500/15 text-amber-300 ring-1 ring-inset ring-amber-500/30'
+                                    : 'bg-sky-400/15 text-sky-300 ring-1 ring-inset ring-sky-400/25'
+                                )}
+                              >
+                                {ts.kind === 'warn' ? (
+                                  <AlertTriangle className="h-[9px] w-[9px]" strokeWidth={2.4} />
+                                ) : (
+                                  <Check className="h-[9px] w-[9px]" strokeWidth={3} />
+                                )}
+                                {ts.label}
+                              </button>
+                            )}
+                          </div>
+
+                          <div
+                            className={clsx(
+                              'break-words text-[13px] font-bold leading-[1.35] tracking-[-0.008em] text-tg-text',
+                              evt.completed && 'line-through'
+                            )}
+                          >
                             {evt.title}
-                          </h3>
-                          {evt.sourceUrl && (
+                          </div>
+
+                          {evt.source === 'github' && evt.sourceUrl && (
                             <a
                               href={evt.sourceUrl}
                               target="_blank"
                               rel="noreferrer"
-                              className={clsx('inline-flex items-center gap-1 text-[11px] font-bold hover:underline mt-1', theme.sub)}
+                              className="mt-1 inline-flex max-w-full items-center gap-1 text-[10.5px] font-semibold text-violet-300/80 transition-colors hover:text-violet-200"
                             >
-                              <span>{evt.sourceMeta?.repo || 'View on GitHub'}</span>
-                              <ExternalLink className="w-3 h-3" />
+                              <span className="truncate">{gitLabel || 'Open on GitHub'}</span>
+                              <ExternalLink className="h-2.5 w-2.5 shrink-0" />
                             </a>
                           )}
-                        </div>
-
-                        {/* Right Avatar / Icon */}
-                        <div className="shrink-0 flex items-center gap-1.5">
-                          {isGh ? (
-                            <div className="w-9 h-9 rounded-full bg-black/10 dark:bg-white/10 flex items-center justify-center">
-                              <GithubIcon className="w-5 h-5" />
-                            </div>
-                          ) : (
-                            <Avatar letters={evt.title.slice(0, 2).toUpperCase()} size="sm" />
+                          {evt.source === 'github' && !evt.sourceUrl && gitLabel && (
+                            <div className="mt-1 truncate text-[10.5px] font-semibold text-violet-300/80">{gitLabel}</div>
+                          )}
+                          {evt.category === 'erp' && (
+                            <div className="mt-1 text-[10.5px] font-semibold text-indigo-300/75">Synced from ERP Bank</div>
+                          )}
+                          {ts?.kind === 'warn' && ts.note && (
+                            <div className="mt-1 text-[10px] font-semibold leading-snug text-[#F6CE82]">{ts.note}</div>
                           )}
                         </div>
-                      </div>
 
-                      {/* Bottom Row: Time - Pill - Date - Actions */}
-                      <div className="flex items-end justify-between pt-5 border-t border-black/10 dark:border-white/10 mt-4">
-                        <div className="flex items-center gap-3">
-                          <div>
-                            <p className="text-sm font-black tracking-tight">{startTime}</p>
-                            <p className={clsx('text-[10px] font-bold uppercase tracking-wider', theme.sub)}>Time</p>
-                          </div>
-
-                          <div className={clsx('px-3 py-1 rounded-full text-[11px] font-extrabold ', theme.pill)}>
-                            {isGh ? 'GitHub' : meta.label}
-                          </div>
-
-                          <div>
-                            <p className="text-sm font-black tracking-tight">
-                              {format(new Date(evt.date), 'dd MMM')}
-                            </p>
-                            <p className={clsx('text-[10px] font-bold uppercase tracking-wider', theme.sub)}>Date</p>
-                          </div>
-                        </div>
-
-                        {/* Actions: Toggle Complete & Delete */}
-                        <div className="flex items-center gap-1">
+                        {isLocal && (
                           <button
-                            onClick={() => handleToggleComplete(evt.id)}
-                            className={clsx('w-8 h-8 rounded-full flex items-center justify-center transition-all', theme.btn)}
-                            title={evt.completed ? 'Mark incomplete' : 'Mark completed'}
+                            type="button"
+                            onClick={() => handleDeleteEvent(evt.id)}
+                            aria-label="Delete event"
+                            title="Delete event"
+                            className="-mr-0.5 -mt-0.5 grid h-6 w-6 shrink-0 place-items-center rounded-lg text-[#44604F] transition-colors hover:bg-rose-400/10 hover:text-rose-300 active:scale-90"
                           >
-                            <CheckCircle2
-                              className={clsx(
-                                'w-5 h-5 transition-transform',
-                                evt.completed ? 'fill-current stroke-current scale-110' : 'opacity-70'
-                              )}
-                            />
+                            <Trash2 className="h-3.5 w-3.5" strokeWidth={2} />
                           </button>
-
-                          {(evt.source === 'local' || !evt.source) && (
-                            <button
-                              onClick={() => handleDeleteEvent(evt.id)}
-                              className={clsx('w-8 h-8 rounded-full flex items-center justify-center transition-all', theme.btn)}
-                              title="Delete event"
-                            >
-                              <Trash2 className="w-4 h-4 opacity-70 hover:opacity-100" />
-                            </button>
-                          )}
-                        </div>
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
-            )}
-          </div>
-        )}
-
-        {/* ========================================================================= */}
-        {/* SCREEN 2: CALENDAR VIEW (Image 2 Right side style)                       */}
-        {/* ========================================================================= */}
-        {activeView === 'calendar' && (
-          <div className="space-y-4 pt-1">
-            {/* Month Timeline Navigation: OCT < NOV 2026 > DEC */}
-            <div className="flex items-center justify-between px-3 pt-1">
-              <div className="flex items-center gap-2">
-                <span className="text-xs font-bold text-tg-text-hint tracking-wider uppercase">
-                  {format(subMonths(currentMonth, 1), 'MMM')}
-                </span>
-
-                <div className="flex items-center gap-1">
-                  <button
-                    onClick={handlePrevMonth}
-                    className="w-7 h-7 rounded-full hover:bg-tg-bg-secondary flex items-center justify-center text-tg-text active:scale-90 transition-transform"
-                    aria-label="Previous Month"
-                  >
-                    <ChevronLeft className="w-4 h-4" />
-                  </button>
-
-                  <span className="text-base font-black tracking-tight text-tg-text uppercase px-1">
-                    {format(currentMonth, 'MMM yyyy')}
-                  </span>
-
-                  <button
-                    onClick={handleNextMonth}
-                    className="w-7 h-7 rounded-full hover:bg-tg-bg-secondary flex items-center justify-center text-tg-text active:scale-90 transition-transform"
-                    aria-label="Next Month"
-                  >
-                    <ChevronRight className="w-4 h-4" />
-                  </button>
-                </div>
-
-                <span className="text-xs font-bold text-tg-text-hint tracking-wider uppercase">
-                  {format(addMonths(currentMonth, 1), 'MMM')}
-                </span>
-              </div>
-
-              {/* View Switcher: Stacked Timeline vs Grid */}
-              <div className="flex items-center bg-tg-bg-secondary p-0.5 rounded-xl border border-tg-border/25">
-                <button
-                  onClick={() => setCalendarMode('timeline')}
-                  className={clsx(
-                    'p-1.5 rounded-lg transition-colors',
-                    calendarMode === 'timeline' ? 'bg-tg-text text-tg-bg' : 'text-tg-text-hint hover:text-tg-text'
-                  )}
-                  title="Timeline Cards"
-                >
-                  <ListOrdered className="w-3.5 h-3.5" />
-                </button>
-                <button
-                  onClick={() => setCalendarMode('grid')}
-                  className={clsx(
-                    'p-1.5 rounded-lg transition-colors',
-                    calendarMode === 'grid' ? 'bg-tg-text text-tg-bg' : 'text-tg-text-hint hover:text-tg-text'
-                  )}
-                  title="Monthly Grid"
-                >
-                  <LayoutGrid className="w-3.5 h-3.5" />
-                </button>
-              </div>
-            </div>
-
-            {/* TIMELINE MODE: Stacked Day Timeline Cards (Image 2 Right Screen) */}
-            {calendarMode === 'timeline' && (
-              <div className="space-y-3">
-                {monthTimelineDays.map((day, idx) => {
-                  const dayKey = format(day, 'yyyy-MM-dd');
-                  const dayEvents = events.filter((e) => e.date === dayKey);
-                  const isSelected = isSameDay(day, selectedDate);
-                  const isTodayDay = isToday(day);
-                  const theme = CARD_THEMES[idx % CARD_THEMES.length];
-
-                  // Hourly event buckets
-                  const morningEvent = dayEvents.find((e) => parseInt(e.time) < 12);
-                  const afternoonEvent = dayEvents.find((e) => parseInt(e.time) >= 12 && parseInt(e.time) < 16);
-                  const eveningEvent = dayEvents.find((e) => parseInt(e.time) >= 16);
-
-                  return (
-                    <div
-                      key={dayKey}
-                      onClick={() => setSelectedDate(day)}
-                      className={clsx(
-                        'rounded-[24px] p-4  transition-all flex items-stretch gap-4 cursor-pointer',
-                        theme.bg,
-                        isSelected && 'ring-2 ring-tg-blue scale-[1.01]'
-                      )}
-                    >
-                      {/* Left Column: Big Date */}
-                      <div className="w-20 shrink-0 flex flex-col justify-between border-r border-black/10 dark:border-white/10 pr-3">
-                        <div>
-                          <p className={clsx('text-[11px] font-extrabold uppercase tracking-wider', theme.sub)}>
-                            {format(day, 'EEEE')}
-                          </p>
-                          <h2 className="text-[34px] font-black tracking-tighter leading-none mt-1">
-                            {format(day, 'd')}
-                          </h2>
-                          <p className="text-xs font-black tracking-tight uppercase mt-0.5">
-                            {format(day, 'MMM')}
-                          </p>
-                        </div>
-
-                        {isTodayDay && (
-                          <span className="inline-block mt-2 text-[9px] font-black uppercase px-2 py-0.5 rounded-full bg-[#2481cc] text-white  tracking-wider">
-                            Today
-                          </span>
                         )}
                       </div>
-
-                      {/* Right Column: Time Slots & Event Chips */}
-                      <div className="flex-1 min-w-0 grid grid-cols-3 gap-1 items-center">
-                        {/* Slot 1: Morning / 9 AM */}
-                        <div className="h-full flex flex-col justify-between py-1 border-r border-black/5 dark:border-white/5 pr-1">
-                          <span className={clsx('text-[10px] font-extrabold tracking-wider', theme.sub)}>9 am</span>
-                          {morningEvent ? (
-                            <div className={clsx('px-2 py-1.5 rounded-xl text-[10px] font-extrabold  truncate', theme.chip)}>
-                              {morningEvent.title.replace(/^\[.*?\]\s*/, '')}
-                            </div>
-                          ) : (
-                            <button
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                setSelectedDate(day);
-                                setNewTime('09:00');
-                                setAddSheetOpen(true);
-                              }}
-                              className={clsx('w-6 h-6 rounded-full flex items-center justify-center opacity-40 hover:opacity-100 transition-opacity', theme.btn)}
-                            >
-                              <Plus className="w-3.5 h-3.5" />
-                            </button>
-                          )}
-                        </div>
-
-                        {/* Slot 2: Afternoon / 12 PM - 3 PM */}
-                        <div className="h-full flex flex-col justify-between py-1 border-r border-black/5 dark:border-white/5 pr-1">
-                          <span className={clsx('text-[10px] font-extrabold tracking-wider', theme.sub)}>2 pm</span>
-                          {afternoonEvent ? (
-                            <div className={clsx('px-2 py-1.5 rounded-xl text-[10px] font-extrabold  truncate', theme.chip)}>
-                              {afternoonEvent.title.replace(/^\[.*?\]\s*/, '')}
-                            </div>
-                          ) : (
-                            <button
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                setSelectedDate(day);
-                                setNewTime('14:00');
-                                setAddSheetOpen(true);
-                              }}
-                              className={clsx('w-6 h-6 rounded-full flex items-center justify-center opacity-40 hover:opacity-100 transition-opacity', theme.btn)}
-                            >
-                              <Plus className="w-3.5 h-3.5" />
-                            </button>
-                          )}
-                        </div>
-
-                        {/* Slot 3: Evening / 5 PM */}
-                        <div className="h-full flex flex-col justify-between py-1 pl-1">
-                          <span className={clsx('text-[10px] font-extrabold tracking-wider', theme.sub)}>5 pm</span>
-                          {eveningEvent ? (
-                            <div className={clsx('px-2 py-1.5 rounded-xl text-[10px] font-extrabold  truncate', theme.chip)}>
-                              {eveningEvent.title.replace(/^\[.*?\]\s*/, '')}
-                            </div>
-                          ) : (
-                            <button
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                setSelectedDate(day);
-                                setNewTime('17:00');
-                                setAddSheetOpen(true);
-                              }}
-                              className={clsx('w-6 h-6 rounded-full flex items-center justify-center opacity-40 hover:opacity-100 transition-opacity', theme.btn)}
-                            >
-                              <Plus className="w-3.5 h-3.5" />
-                            </button>
-                          )}
-                        </div>
-                      </div>
                     </div>
                   );
                 })}
               </div>
-            )}
 
-            {/* GRID MODE: Classic Month Grid */}
-            {calendarMode === 'grid' && (
-              <div className="space-y-4">
-                <div className="bg-tg-bg-secondary rounded-3xl border border-tg-border/25  p-4">
-                  <div className="grid grid-cols-7 text-center mb-2">
-                    {['M', 'T', 'W', 'T', 'F', 'S', 'S'].map((wd, i) => (
-                      <span key={i} className="text-[11px] font-bold text-tg-text-hint py-1">
-                        {wd}
-                      </span>
-                    ))}
-                  </div>
+              <button
+                type="button"
+                onClick={() => openAddSheet(nextSlot)}
+                className="mt-0.5 flex h-9 w-full items-center justify-center gap-1.5 rounded-[13px] bg-tg-bg-secondary/45 text-[11.5px] font-semibold text-tg-text-secondary ring-1 ring-inset ring-tg-border/75 transition-transform active:scale-[0.985]"
+              >
+                <Plus className="h-3.5 w-3.5 text-emerald-300" strokeWidth={2.4} />
+                Add event
+              </button>
+            </>
+          )}
 
-                  <div className="grid grid-cols-7 gap-y-1 text-center">
-                    {calendarDays.map((d, i) => {
-                      const dateStr = format(d, 'yyyy-MM-dd');
-                      const isCurrMonth = isSameMonth(d, currentMonth);
-                      const isSel = isSameDay(d, selectedDate);
-                      const isTod = isToday(d);
-                      const dayCategories = eventDatesMap.get(dateStr);
-                      const hasEvents = Boolean(dayCategories && dayCategories.length > 0);
+          {showCare && (
+            <div className="mt-1.5 rounded-[18px] bg-tg-bg-secondary/60 px-3 pb-2.5 pt-[11px] ring-1 ring-inset ring-tg-border/85">
+              <div className="flex items-center justify-between">
+                <span className="text-[9.5px] font-extrabold uppercase tracking-[0.12em] text-tg-text-hint">
+                  Habits &amp; saving
+                </span>
+                <button
+                  type="button"
+                  onClick={() => router.push('/habits')}
+                  className="text-[11px] font-semibold text-emerald-300 active:scale-95"
+                >
+                  Open Plan
+                </button>
+              </div>
 
-                      return (
-                        <button
-                          key={i}
-                          onClick={() => setSelectedDate(d)}
-                          className="flex flex-col items-center justify-center py-0.5 h-10 active:scale-95 transition-transform"
-                        >
-                          <div
-                            className={clsx(
-                              'w-7 h-7 rounded-full flex items-center justify-center text-xs font-bold transition-all',
-                              isSel
-                                ? 'bg-[#2481cc] text-white '
-                                : isTod
-                                ? 'bg-[#2481cc]/20 text-[#2481cc] font-black'
-                                : isCurrMonth
-                                ? 'text-tg-text hover:bg-tg-surface'
-                                : 'text-tg-text-hint/30'
-                            )}
-                          >
-                            {format(d, 'd')}
-                          </div>
-                          <div className="h-1.5 flex items-center justify-center gap-0.5 mt-0.5">
-                            {hasEvents && !isSel ? (
-                              <>
-                                {dayCategories?.includes('github') && (
-                                  <span className="w-1 h-1 rounded-full bg-purple-400" />
-                                )}
-                                {dayCategories?.includes('erp') && (
-                                  <span className="w-1 h-1 rounded-full bg-emerald-400" />
-                                )}
-                                {dayCategories?.some((c) => c !== 'github' && c !== 'erp') && (
-                                  <span className="w-1 h-1 rounded-full bg-[#2481cc]" />
-                                )}
-                              </>
-                            ) : (
-                              <span className="w-1 h-1" />
-                            )}
-                          </div>
-                        </button>
-                      );
-                    })}
-                  </div>
-                </div>
-
-                {/* Selected Day Habits & Saving Connector */}
-                {(habits.length > 0 || savingGoals.length > 0) && (
-                  <div className="bg-tg-bg-secondary/80 rounded-2xl border border-tg-border/25 p-3 space-y-2">
-                    <div className="flex items-center justify-between">
-                      <span className="text-xs font-bold text-tg-text">Habits &amp; Saving</span>
+              {habits.length > 0 && (
+                <div className="mt-2 flex flex-wrap gap-1.5">
+                  {habits.map((h) => {
+                    const done = h.completedDates.includes(selectedKey);
+                    return (
                       <button
+                        key={h.id}
                         type="button"
-                        onClick={() => router.push('/habits')}
-                        className="text-[11px] font-semibold text-tg-blue hover:underline"
+                        onClick={() => toggleHabitDate(h.id, selectedKey)}
+                        aria-pressed={done}
+                        className={clsx(
+                          'inline-flex h-[27px] items-center gap-1 whitespace-nowrap rounded-full px-2.5 text-[11px] font-semibold transition-transform active:scale-[0.97]',
+                          done
+                            ? 'bg-emerald-500/20 text-emerald-100 ring-1 ring-inset ring-emerald-400/30'
+                            : 'bg-tg-bg-secondary/85 text-[#B9D2C5] ring-1 ring-inset ring-tg-border/90'
+                        )}
                       >
-                        Open Plan
+                        {done ? (
+                          <Check className="h-2.5 w-2.5 text-emerald-200" strokeWidth={3} />
+                        ) : (
+                          <Circle className="h-2.5 w-2.5 text-tg-text-hint" strokeWidth={2.4} />
+                        )}
+                        <span className="max-w-[140px] truncate">{h.title}</span>
                       </button>
-                    </div>
-                    {habits.length > 0 && (
-                      <div className="flex flex-wrap gap-1.5">
-                        {habits.map((h) => {
-                          const done = h.completedDates.includes(selectedKey);
-                          return (
-                            <button
-                              key={h.id}
-                              type="button"
-                              onClick={() => toggleHabitDate(h.id, selectedKey)}
-                              className={clsx(
-                                'px-2.5 py-1 rounded-full text-[11px] font-medium border transition-all flex items-center gap-1',
-                                done
-                                  ? 'bg-tg-blue/15 border-tg-blue/40 text-tg-blue font-semibold'
-                                  : 'bg-tg-surface/70 border-tg-border/30 text-tg-text-secondary hover:text-tg-text'
-                              )}
-                            >
-                              <span>{done ? '✓' : '○'}</span>
-                              <span className="truncate max-w-[140px]">{h.title}</span>
-                            </button>
-                          );
-                        })}
-                      </div>
-                    )}
-                    {savingGoals.length > 0 && (
-                      <div className="flex items-center justify-between text-[11px] text-tg-text-hint pt-1 border-t border-tg-border/20">
-                        <span>
-                          Saved on {format(selectedDate, 'MMM d')}:{' '}
-                          <strong className="text-emerald-500 font-mono">
-                            $
-                            {savingGoals
-                              .flatMap((g) => g.deposits)
-                              .filter((d) => d.date === selectedKey)
-                              .reduce((sum, d) => sum + d.amount, 0)
-                              .toLocaleString()}
-                          </strong>
-                        </span>
-                        <span>
-                          Daily target:{' '}
-                          <strong className="text-tg-text font-mono">
-                            $
-                            {savingGoals
-                              .reduce((sum, g) => sum + getDailySavingTarget(g), 0)
-                              .toFixed(0)}
-                            /day
-                          </strong>
-                        </span>
-                      </div>
-                    )}
-                  </div>
-                )}
-
-                {/* Selected Day Agenda in Grid Mode */}
-                <div className="space-y-2.5">
-                  <div className="flex items-center justify-between px-2 pt-1">
-                    <h3 className="text-tg-text font-bold text-sm">
-                      {isToday(selectedDate) ? 'Today' : format(selectedDate, 'EEEE, MMMM d')}
-                    </h3>
-                    <span className="text-xs font-medium text-tg-text-hint">
-                      {selectedEvents.length} {selectedEvents.length === 1 ? 'task' : 'tasks'}
-                    </span>
-                  </div>
-
-                  {selectedEvents.length === 0 ? (
-                    <div className="bg-tg-bg-secondary/40 rounded-2xl border border-tg-border/20 p-6 text-center text-tg-text-hint text-xs">
-                      No events on {format(selectedDate, 'MMMM d')}. Tap + to add.
-                    </div>
-                  ) : (
-                    <div className="space-y-2">
-                      {selectedEvents.map((evt) => (
-                        <div
-                          key={evt.id}
-                          className="bg-tg-bg-secondary rounded-2xl border border-tg-border/25 p-3.5 flex items-center justify-between gap-3  hover:border-tg-border/50 transition-all"
-                        >
-                          <div className="flex items-center gap-3 flex-1 min-w-0">
-                            <button
-                              onClick={() => handleToggleComplete(evt.id)}
-                              className="shrink-0 active:scale-90 transition-transform"
-                            >
-                              <CheckCircle2
-                                className={clsx(
-                                  'w-5 h-5 transition-colors',
-                                  evt.completed ? 'text-emerald-500 fill-emerald-500/20' : 'text-tg-border hover:text-tg-text'
-                                )}
-                              />
-                            </button>
-                            <div className="min-w-0 flex-1">
-                              <p className={clsx('text-xs font-bold text-tg-text truncate', evt.completed && 'line-through text-tg-text-hint')}>
-                                {evt.title}
-                              </p>
-                              <p className="text-[11px] font-mono text-tg-text-hint mt-0.5">{evt.time}</p>
-                            </div>
-                          </div>
-                          <div className="flex items-center gap-1 shrink-0">
-                            {evt.sourceUrl && (
-                              <a
-                                href={evt.sourceUrl}
-                                target="_blank"
-                                rel="noreferrer"
-                                className="text-tg-text-hint hover:text-tg-blue p-1.5 rounded-lg hover:bg-white/5 transition-colors"
-                                title="Open Source"
-                              >
-                                <ExternalLink className="w-3.5 h-3.5" />
-                              </a>
-                            )}
-                            {(evt.source === 'local' || !evt.source) && (
-                              <button
-                                onClick={() => handleDeleteEvent(evt.id)}
-                                className="text-tg-text-hint hover:text-rose-500 p-1.5 rounded-lg hover:bg-white/5 transition-colors"
-                                title="Delete Event"
-                              >
-                                <Trash2 className="w-3.5 h-3.5" />
-                              </button>
-                            )}
-                          </div>
-                        </div>
-                      ))}
-                    </div>
-                  )}
+                    );
+                  })}
                 </div>
-              </div>
-            )}
-          </div>
-        )}
-      </div>
+              )}
 
-      {/* Add Event Bottom Sheet */}
-      <BottomSheet open={addSheetOpen} onClose={() => setAddSheetOpen(false)} title="New Calendar Event">
-        <form onSubmit={handleAddEvent} className="p-4 space-y-4">
-          <div>
-            <label className="text-xs font-semibold text-tg-text-hint block mb-1.5">
-              Event Title
-            </label>
-            <input
-              type="text"
-              autoFocus
-              value={newTitle}
-              onChange={(e) => setNewTitle(e.target.value)}
-              placeholder="e.g. ERP Release, Database Backup…"
-              className="w-full bg-tg-bg-secondary rounded-xl px-3.5 py-2.5 text-sm text-tg-text placeholder:text-tg-text-hint border border-tg-border/30 focus:outline-none focus:border-tg-blue transition-colors"
-            />
-          </div>
-
-          <div className="grid grid-cols-2 gap-3">
-            <div>
-              <label className="text-xs font-semibold text-tg-text-hint block mb-1.5">
-                Date
-              </label>
-              <div className="bg-tg-bg-secondary rounded-xl px-3.5 py-2.5 text-sm text-tg-text border border-tg-border/30">
-                {format(selectedDate, 'MMM d, yyyy')}
-              </div>
+              {savingGoals.length > 0 && (
+                <div
+                  className={clsx(
+                    'flex justify-between gap-2 text-[10px] text-tg-text-secondary',
+                    habits.length > 0 ? 'mt-2 border-t border-tg-border/75 pt-2' : 'mt-2'
+                  )}
+                >
+                  <span>
+                    Saved on {format(selectedDate, 'EEE d MMM')}:{' '}
+                    <b className="font-bold tabular-nums text-emerald-300">${savedOnDay.toLocaleString()}</b>
+                  </span>
+                  <span>
+                    Daily target{' '}
+                    <b className="font-bold tabular-nums text-emerald-300">
+                      ${Number.isInteger(dailyTarget) ? dailyTarget.toLocaleString() : dailyTarget.toFixed(2)}/day
+                    </b>
+                  </span>
+                </div>
+              )}
             </div>
+          )}
+        </div>
+
+        {/* Add event sheet */}
+        <BottomSheet open={addSheetOpen} onClose={() => setAddSheetOpen(false)} title="New event">
+          <form onSubmit={handleAddEvent} className="px-4 pb-5 pt-3.5 sm:px-5">
             <div>
-              <label className="text-xs font-semibold text-tg-text-hint block mb-1.5">
-                Time
+              <label
+                htmlFor="calendar-event-title"
+                className="mb-1.5 block text-[9.5px] font-bold uppercase tracking-[0.13em] text-tg-text-hint"
+              >
+                Title
               </label>
               <input
-                type="time"
-                value={newTime}
-                onChange={(e) => setNewTime(e.target.value)}
-                className="w-full bg-tg-bg-secondary rounded-xl px-3 py-2 text-sm text-tg-text border border-tg-border/30 focus:outline-none focus:border-tg-blue"
+                id="calendar-event-title"
+                type="text"
+                autoFocus
+                value={newTitle}
+                onChange={(e) => setNewTitle(e.target.value)}
+                placeholder="e.g. PMU meeting, report review…"
+                className="h-[42px] w-full rounded-xl bg-tg-surface px-3 text-[13.5px] font-semibold text-tg-text outline-none ring-1 ring-inset ring-tg-border/90 transition-shadow placeholder:font-medium placeholder:text-[#527563] focus:ring-emerald-400/50"
               />
             </div>
-          </div>
 
-          <div>
-            <label className="text-xs font-semibold text-tg-text-hint block mb-1.5">
-              Category
-            </label>
-            <div className="grid grid-cols-3 gap-2">
-              {(['work', 'personal', 'reminder', 'urgent', 'erp', 'github'] as const).map((cat) => {
-                const meta = CATEGORY_META[cat];
-                const active = newCategory === cat;
-                return (
-                  <button
-                    key={cat}
-                    type="button"
-                    onClick={() => setNewCategory(cat)}
-                    className={clsx(
-                      'py-2 px-1 text-center rounded-xl text-xs font-semibold border transition-all',
-                      active
-                        ? 'bg-tg-blue text-white border-tg-blue '
-                        : 'bg-tg-bg-secondary text-tg-text border-tg-border/30'
-                    )}
-                  >
-                    {meta.label}
-                  </button>
-                );
-              })}
+            <div className="mt-[11px] grid grid-cols-2 gap-2.5">
+              <div>
+                <div className="mb-1.5 text-[9.5px] font-bold uppercase tracking-[0.13em] text-tg-text-hint">Date</div>
+                <div className="flex h-[42px] items-center gap-1.5 rounded-xl bg-tg-surface px-2.5 text-[12.5px] font-bold text-[#D6E8DE] ring-1 ring-inset ring-tg-border/90">
+                  <CalendarIcon className="h-[13px] w-[13px] shrink-0 text-emerald-300" />
+                  {format(selectedDate, 'EEE d MMM')}
+                </div>
+              </div>
+              <div>
+                <label
+                  htmlFor="calendar-event-time"
+                  className="mb-1.5 block text-[9.5px] font-bold uppercase tracking-[0.13em] text-tg-text-hint"
+                >
+                  Time
+                </label>
+                <input
+                  id="calendar-event-time"
+                  type="time"
+                  value={newTime}
+                  onChange={(e) => setNewTime(e.target.value)}
+                  className="h-[42px] w-full rounded-xl bg-tg-surface px-3 text-[13.5px] font-semibold tabular-nums text-tg-text outline-none ring-1 ring-inset ring-tg-border/90 focus:ring-emerald-400/50"
+                />
+              </div>
             </div>
-          </div>
 
-          <button
-            type="submit"
-            className="w-full py-3 rounded-xl bg-tg-blue text-white font-semibold text-sm active:scale-98 transition-transform  mt-2"
-          >
-            Create Event
-          </button>
-        </form>
-      </BottomSheet>
+            <div className="mt-3">
+              <div className="mb-1.5 text-[9.5px] font-bold uppercase tracking-[0.13em] text-tg-text-hint">Category</div>
+              <div className="grid grid-cols-3 gap-[7px]">
+                {CATEGORY_ORDER.map((cat) => {
+                  const style = CATEGORY_STYLE[cat];
+                  const active = newCategory === cat;
+                  return (
+                    <button
+                      key={cat}
+                      type="button"
+                      onClick={() => setNewCategory(cat)}
+                      aria-pressed={active}
+                      className={clsx(
+                        'flex h-[38px] items-center justify-center gap-1.5 rounded-xl text-[11.5px] font-bold transition-colors',
+                        active
+                          ? 'bg-emerald-500/20 text-tg-text ring-1 ring-inset ring-emerald-400/40'
+                          : 'bg-tg-bg-secondary/60 text-tg-text-secondary ring-1 ring-inset ring-tg-border/85'
+                      )}
+                    >
+                      <span className={clsx('h-[7px] w-[7px] shrink-0 rounded-full', style.dot)} />
+                      {style.label}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
 
-      {/* ERP Bank Transactions Modal */}
-      {bankModalOpen && (
-        <Suspense fallback={null}>
-          <BankTransactionsModal
-            open={bankModalOpen}
-            onClose={() => setBankModalOpen(false)}
-            onSyncToCalendar={handleSyncBankToCalendar}
-          />
-        </Suspense>
-      )}
+            {newCategory === 'work' && (
+              <div className="mt-[11px] flex items-start gap-2 rounded-[14px] bg-sky-400/[0.08] px-2.5 py-2.5 text-[10.5px] leading-[1.45] text-[#A9D8EC] ring-1 ring-inset ring-sky-400/[0.18]">
+                <Briefcase className="mt-px h-3.5 w-3.5 shrink-0 text-sky-300" />
+                <span>
+                  <b className="font-bold text-[#D7EEF9]">Work</b> events prefill your timesheet for this day. Weekend
+                  or holiday work asks for a justification.
+                </span>
+              </div>
+            )}
+
+            <button
+              type="submit"
+              className="mt-3.5 flex h-[46px] w-full items-center justify-center gap-1.5 rounded-2xl bg-[linear-gradient(180deg,#129C71,#0B7E59)] text-sm font-bold text-white transition-transform active:scale-[0.985]"
+            >
+              <Plus className="h-3.5 w-3.5" strokeWidth={2.6} />
+              Add event
+            </button>
+          </form>
+        </BottomSheet>
+
+        {/* ERP Bank Transactions Modal */}
+        {bankModalOpen && (
+          <Suspense fallback={null}>
+            <BankTransactionsModal
+              open={bankModalOpen}
+              onClose={() => setBankModalOpen(false)}
+              onSyncToCalendar={handleSyncBankToCalendar}
+            />
+          </Suspense>
+        )}
+      </div>
     </div>
   );
 }

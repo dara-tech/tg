@@ -53,6 +53,20 @@ function pickDay(monthKey: string, entries: Record<string, TimesheetEntry>): str
   return st.flagged[0] ?? `${monthKey}-01`;
 }
 
+const FOCUS_DAY_KEY = 'tg_timesheet_focus_day';
+
+/** Consumes a one-shot day focus handoff from the Calendar screen (e.g. tapping a Work event chip). */
+function takePendingFocusDay(monthKey: string): string | null {
+  if (typeof window === 'undefined') return null;
+  try {
+    const raw = window.sessionStorage.getItem(FOCUS_DAY_KEY) || '';
+    window.sessionStorage.removeItem(FOCUS_DAY_KEY);
+    return /^\d{4}-\d{2}-\d{2}$/.test(raw) && raw.startsWith(`${monthKey}-`) ? raw : null;
+  } catch {
+    return null;
+  }
+}
+
 const chipClass = (on: boolean) =>
   `rounded-full border px-2.5 py-1 text-[11.5px] font-medium transition-all active:scale-95 ${
     on
@@ -82,7 +96,7 @@ export default function TimesheetScreen() {
   }, []);
   const entries = useMemo(() => mergeCalendarWork(storeEntries, calendarWork), [storeEntries, calendarWork]);
 
-  const [selected, setSelected] = useState<string>(() => pickDay(month, entries));
+  const [selected, setSelected] = useState<string>(() => takePendingFocusDay(month) ?? pickDay(month, entries));
   const [draft, setDraft] = useState<TimesheetEntry>(() => entryOf(entries, selected));
   const [sheet, setSheet] = useState<'editor' | 'export' | null>(null);
   const [format, setFormat] = useState<'xlsx' | 'pdf'>('xlsx');

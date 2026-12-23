@@ -330,7 +330,11 @@ export default function CalendarScreen() {
     } catch {
       localOk = false;
     }
-    void mirrorCalendarEvents(next);
+    void mirrorCalendarEvents(next).then((mirrored) => {
+      // The timesheet also reads the mirror, so it needs a signal that bypasses this screen's own
+      // storage listener — re-reading blocked storage here would restore a dropped write.
+      if (mirrored && !localOk) window.dispatchEvent(new CustomEvent('tg-calendar-vault-sync'));
+    });
     return localOk;
   }, []);
 

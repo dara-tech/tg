@@ -1,4 +1,5 @@
 import { entryOf, type TimesheetEntry } from './timesheetData';
+import { readMirroredEvents } from '../calendar/calendarVault';
 
 const CALENDAR_EVENTS_KEY = 'tg_calendar_events_v3';
 
@@ -26,32 +27,49 @@ function daySpan(startIso: string, endIso: string): string[] {
 
 export type CalendarWorkMap = Record<string, string[]>;
 
+function groupWorkEvents(parsed: unknown): CalendarWorkMap {
+  if (!Array.isArray(parsed)) return {};
+  const grouped: Record<string, Array<{ time: string; title: string }>> = {};
+  for (const item of parsed as CalendarEventLike[]) {
+    if (!item || item.category !== 'work') continue;
+    const iso = typeof item.date === 'string' ? item.date.trim() : '';
+    const title = typeof item.title === 'string' ? item.title.replace(/\s+/g, ' ').trim() : '';
+    if (!ISO_DAY.test(iso) || !title) continue;
+    const rawEnd = typeof item.endDate === 'string' ? item.endDate.trim() : '';
+    const endIso = ISO_DAY.test(rawEnd) && rawEnd > iso ? rawEnd : iso;
+    const time = typeof item.time === 'string' ? item.time : '';
+    for (const dayIso of daySpan(iso, endIso)) (grouped[dayIso] ||= []).push({ time, title });
+  }
+  const out: CalendarWorkMap = {};
+  for (const [iso, items] of Object.entries(grouped)) {
+    items.sort((a, b) => a.time.localeCompare(b.time) || a.title.localeCompare(b.title));
+    out[iso] = items.map((i) => i.title);
+  }
+  return out;
+}
+
 export function readCalendarWorkEvents(): CalendarWorkMap {
   if (typeof window === 'undefined') return {};
   try {
     const raw = window.localStorage.getItem(CALENDAR_EVENTS_KEY);
-    if (!raw) return {};
-    const parsed: unknown = JSON.parse(raw);
-    if (!Array.isArray(parsed)) return {};
-    const grouped: Record<string, Array<{ time: string; title: string }>> = {};
-    for (const item of parsed as CalendarEventLike[]) {
-      if (!item || item.category !== 'work') continue;
-      const iso = typeof item.date === 'string' ? item.date.trim() : '';
-      const title = typeof item.title === 'string' ? item.title.replace(/\s+/g, ' ').trim() : '';
-      if (!ISO_DAY.test(iso) || !title) continue;
-      const rawEnd = typeof item.endDate === 'string' ? item.endDate.trim() : '';
-      const endIso = ISO_DAY.test(rawEnd) && rawEnd > iso ? rawEnd : iso;
-      const time = typeof item.time === 'string' ? item.time : '';
-      for (const dayIso of daySpan(iso, endIso)) (grouped[dayIso] ||= []).push({ time, title });
-    }
-    const out: CalendarWorkMap = {};
-    for (const [iso, items] of Object.entries(grouped)) {
-      items.sort((a, b) => a.time.localeCompare(b.time) || a.title.localeCompare(b.title));
-      out[iso] = items.map((i) => i.title);
-    }
-    return out;
+    return raw ? groupWorkEvents(JSON.parse(raw)) : {};
   } catch {
     return {};
+  }
+}
+
+/**
+ * A restricted iOS webview can accept a localStorage write and then discard it, which leaves the
+ * calendar populated but this reader empty — so fall back to the calendar's durable mirror.
+ */
+export async function readCalendarWorkEventsWithVault(): Promise<CalendarWorkMap> {
+  const local = readCalendarWorkEvents();
+  if (Object.keys(local).length > 0) return local;
+  try {
+    const mirrored = await readMirroredEvents();
+    return mirrored ? groupWorkEvents(mirrored) : local;
+  } catch {
+    return local;
   }
 }
 

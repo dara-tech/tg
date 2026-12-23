@@ -13,6 +13,7 @@ import {
   FileText,
   Loader2,
   MapPin,
+  RefreshCw,
   X,
 } from 'lucide-react';
 import { toast } from '@/components/ui/Toast';
@@ -41,6 +42,7 @@ import {
   fillsFromCalendar,
   mergeCalendarWork,
   readCalendarWorkEvents,
+  readCalendarWorkEventsWithVault,
   toggleActivityTitle,
   type CalendarWorkMap,
 } from './timesheetCalendar';
@@ -93,13 +95,23 @@ export default function TimesheetScreen() {
   const saveEntry = useTimesheetStore((s) => s.saveEntry);
 
   const [calendarWork, setCalendarWork] = useState<CalendarWorkMap>(() => readCalendarWorkEvents());
+  const [syncing, setSyncing] = useState(false);
   useEffect(() => {
-    const reload = () => setCalendarWork(readCalendarWorkEvents());
+    let active = true;
+    const reload = () => {
+      void readCalendarWorkEventsWithVault().then((map) => {
+        if (active) setCalendarWork(map);
+      });
+    };
+    reload();
     window.addEventListener('storage', reload);
     window.addEventListener('tg-calendar-sync', reload);
+    window.addEventListener('tg-calendar-vault-sync', reload);
     return () => {
+      active = false;
       window.removeEventListener('storage', reload);
       window.removeEventListener('tg-calendar-sync', reload);
+      window.removeEventListener('tg-calendar-vault-sync', reload);
     };
   }, []);
   const entries = useMemo(() => mergeCalendarWork(storeEntries, calendarWork), [storeEntries, calendarWork]);
@@ -244,6 +256,26 @@ export default function TimesheetScreen() {
     }
     setDraft((prev) => ({ ...prev, loc: found.loc, pd: found.pd, act: found.act }));
     markDirty();
+  };
+
+  const handleSync = async () => {
+    if (syncing) return;
+    setSyncing(true);
+    try {
+      const map = await readCalendarWorkEventsWithVault();
+      setCalendarWork(map);
+      const days = Object.keys(map);
+      const inMonth = days.filter((iso) => iso.startsWith(month)).length;
+      if (inMonth > 0) {
+        toast(`Synced ${inMonth} work ${inMonth === 1 ? 'day' : 'days'} from the calendar`, 'success');
+      } else if (days.length > 0) {
+        toast(`Calendar has ${days.length} work ${days.length === 1 ? 'day' : 'days'}, none in ${monthName}`, 'info');
+      } else {
+        toast('No work events in the calendar yet', 'info');
+      }
+    } finally {
+      setSyncing(false);
+    }
   };
 
   const handleOpenExport = () => {
@@ -864,7 +896,7 @@ export default function TimesheetScreen() {
   return (
     <div className="relative flex h-full min-h-0 flex-1 flex-col overflow-hidden bg-tg-bg text-tg-text">
       {/* Header */}
-      <div className="grid shrink-0 grid-cols-3 items-center border-b border-tg-border/15 bg-tg-bg/95 px-4 pb-2.5 pt-3 backdrop-blur-xl safe-top">
+      <div className="grid shrink-0 grid-cols-[auto_1fr_auto] items-center gap-2 border-b border-tg-border/15 bg-tg-bg/95 px-4 pb-2.5 pt-3 backdrop-blur-xl safe-top">
         <div className="flex items-center">
           <button
             type="button"
@@ -875,18 +907,29 @@ export default function TimesheetScreen() {
             <ChevronLeft className="h-5 w-5" />
           </button>
         </div>
-        <h1 className="flex items-center justify-center gap-1.5 truncate text-center text-[17px] font-bold">
+        <h1 className="flex min-w-0 items-center justify-center gap-1.5 truncate text-center text-[17px] font-bold">
           <img src={ICON_SRC} alt="" className="h-[22px] w-[22px] shrink-0 rounded-[7px] object-cover" />
           Timesheet
         </h1>
-        <div className="flex items-center justify-end">
+        <div className="flex items-center justify-end gap-2">
+          <button
+            type="button"
+            onClick={handleSync}
+            disabled={syncing}
+            aria-label="Sync activities from the calendar"
+            className="inline-flex h-9 shrink-0 items-center gap-1 rounded-full border border-tg-border/40 bg-tg-surface px-2.5 text-[12px] font-semibold text-tg-text transition-transform active:scale-95 disabled:opacity-60"
+          >
+            <RefreshCw className={`h-[14px] w-[14px] ${syncing ? 'animate-spin' : ''}`} />
+            <span className="hidden min-[360px]:inline">Sync</span>
+          </button>
           <button
             type="button"
             onClick={handleOpenExport}
-            className="inline-flex h-9 items-center gap-1.5 rounded-full border border-emerald-500/45 bg-emerald-500/10 px-3 text-[12.5px] font-semibold text-tg-text transition-transform active:scale-95"
+            aria-label={`Export ${monthName} ${year}`}
+            className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full border border-emerald-500/45 bg-emerald-500/10 px-3 text-[12.5px] font-semibold text-tg-text transition-transform active:scale-95"
           >
             <Download className="h-[15px] w-[15px]" />
-            Export
+            <span className="hidden min-[360px]:inline">Export</span>
           </button>
         </div>
       </div>

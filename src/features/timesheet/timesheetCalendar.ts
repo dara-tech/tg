@@ -74,3 +74,22 @@ export function mergeCalendarWork(
   }
   return merged;
 }
+
+function actParts(act: string): string[] {
+  return act
+    .split(';')
+    .map((s) => s.trim())
+    .filter(Boolean);
+}
+
+export function activityHasTitle(act: string, title: string): boolean {
+  return actParts(act).includes(title);
+}
+
+export function toggleActivityTitle(act: string, title: string): string {
+  const parts = actParts(act);
+  const idx = parts.indexOf(title);
+  if (idx >= 0) parts.splice(idx, 1);
+  else parts.push(title);
+  return parts.join('; ');
+}

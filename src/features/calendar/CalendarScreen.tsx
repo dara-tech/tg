@@ -313,7 +313,10 @@ export default function CalendarScreen() {
 
   useEffect(() => {
     try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(events));
+      const serialized = JSON.stringify(events);
+      if (localStorage.getItem(STORAGE_KEY) === serialized) return;
+      localStorage.setItem(STORAGE_KEY, serialized);
+      window.dispatchEvent(new CustomEvent('tg-calendar-sync'));
     } catch {}
   }, [events]);
 

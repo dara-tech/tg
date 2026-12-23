@@ -37,9 +37,11 @@ import {
 import { assetUrl, exportTimesheetXlsx } from './timesheetExport';
 import { exportTimesheetPdf } from './timesheetPdf';
 import {
+  activityHasTitle,
   hasSavedEntry,
   mergeCalendarWork,
   readCalendarWorkEvents,
+  toggleActivityTitle,
   type CalendarWorkMap,
 } from './timesheetCalendar';
 
@@ -117,6 +119,17 @@ export default function TimesheetScreen() {
   const flashTimer = useRef<number | null>(null);
   const listScrollRef = useRef<HTMLDivElement>(null);
   const editorBodyRef = useRef<HTMLDivElement>(null);
+  const dirtyRef = useRef(false);
+
+  useEffect(() => {
+    if (dirtyRef.current || hasSavedEntry(storeEntries, selected)) return;
+    const next = entryOf(entries, selected);
+    setDraft((prev) =>
+      prev.loc === next.loc && prev.pd === next.pd && prev.act === next.act && prev.just === next.just
+        ? prev
+        : next
+    );
+  }, [entries, selected, storeEntries]);
 
   useEffect(
     () => () => {
@@ -153,6 +166,7 @@ export default function TimesheetScreen() {
   };
 
   const markDirty = () => {
+    dirtyRef.current = true;
     clearSavedTimer();
     setSaved(false);
     setExported(false);
@@ -166,6 +180,7 @@ export default function TimesheetScreen() {
   const selectDay = (iso: string, openEditor: boolean) => {
     clearSavedTimer();
     clearPendingFocusDay();
+    dirtyRef.current = false;
     setSaved(false);
     setSelected(iso);
     setDraft(entryOf(entries, iso));
@@ -184,6 +199,7 @@ export default function TimesheetScreen() {
     const nextKey = `${year}-${pad2(next)}`;
     clearSavedTimer();
     clearPendingFocusDay();
+    dirtyRef.current = false;
     setSaved(false);
     setMonth(nextKey);
     const first = pickDay(nextKey, entries);
@@ -196,6 +212,7 @@ export default function TimesheetScreen() {
   const handleSave = () => {
     const clean = cleanEntry(draft);
     saveEntry(selected, clean, calendarTitles.length > 0);
+    dirtyRef.current = false;
     setDraft(clean);
     setExported(false);
     setSaved(true);
@@ -245,6 +262,7 @@ export default function TimesheetScreen() {
     const first = stats.flagged[0];
     if (!first) return;
     clearSavedTimer();
+    dirtyRef.current = false;
     setSaved(false);
     setSelected(first);
     setDraft(entryOf(entries, first));
@@ -440,6 +458,28 @@ export default function TimesheetScreen() {
               <div className="mt-2 inline-flex items-center gap-1.5 rounded-full border border-sky-500/30 bg-sky-500/10 px-2.5 py-1 text-[11px] font-medium leading-none text-sky-500">
                 <CalendarDays className="h-3 w-3 shrink-0" />
                 Prefilled from {calendarTitles.length} calendar Work event{calendarTitles.length === 1 ? '' : 's'}
+              </div>
+            ) : null}
+            {calendarTitles.length > 0 ? (
+              <div className="mt-2.5">
+                <div className="mb-1.5 flex items-center gap-1.5 text-[11px] font-semibold text-sky-500">
+                  <CalendarDays className="h-3 w-3 shrink-0" />
+                  From schedule
+                  <span className="font-medium text-tg-text-hint">· tap to add or remove</span>
+                </div>
+                <div className="flex flex-wrap gap-1.5">
+                  {calendarTitles.map((title) => (
+                    <button
+                      key={title}
+                      type="button"
+                      aria-pressed={activityHasTitle(draft.act, title)}
+                      onClick={() => updateDraft({ act: toggleActivityTitle(draft.act, title) })}
+                      className={chipClass(activityHasTitle(draft.act, title))}
+                    >
+                      {title}
+                    </button>
+                  ))}
+                </div>
               </div>
             ) : null}
             {holiday && !(draft.act || '').trim() ? (

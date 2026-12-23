@@ -909,14 +909,13 @@ nav a, nav a * {
   border-bottom: 1px solid var(--tg-border) !important;
 }
 
-/* Bottom tab dock: heavier frost, ink hairline, soft lift */
+/* Bottom tab bar: heavier frost, soft ink hairline from the nav style */
 [data-theme='liquid'] nav,
 [data-theme='liquid'] nav.border-t,
 [data-theme='liquid'] nav[class*="border-t"] {
   background: rgba(11, 17, 30, 0.68) !important;
   backdrop-filter: blur(30px) saturate(170%) !important;
   -webkit-backdrop-filter: blur(30px) saturate(170%) !important;
-  border-color: var(--tg-border) !important;
 }
 
 /* Cards & grouped surfaces: flat translucent ink, no per-row blur */

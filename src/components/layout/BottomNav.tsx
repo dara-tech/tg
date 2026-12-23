@@ -69,10 +69,8 @@ function renderTabIcon(
 export function BottomNav() {
   const pathname = usePathname();
   const router   = useRouter();
-  const theme        = useUIStore((s) => s.theme);
   const rawNavStyle = useUIStore((s) => s.navStyle);
-  // Aurora Glass theme always uses the floating frosted dock
-  const navStyle    = theme === 'liquid' ? 'dock' : NAV_STYLES[rawNavStyle] ? rawNavStyle : 'minimal';
+  const navStyle    = NAV_STYLES[rawNavStyle] ? rawNavStyle : 'minimal';
   const isAuthorized = useAuthStore((s) => s.isAuthorized);
   const totalUnread = useDialogsStore((s) =>
     s.dialogs.reduce((acc, d) => acc + (!d.isMuted && d.unreadCount > 0 ? d.unreadCount : 0), 0)

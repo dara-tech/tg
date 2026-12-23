@@ -850,7 +850,7 @@ export default function SettingsScreen() {
 
   const safeTheme = BG_THEMES[ui.theme] ? ui.theme : 'black';
   const safeAccent = ACCENT_COLORS[ui.accent] ? ui.accent : 'purple';
-  const safeNavStyle = safeTheme === 'liquid' ? 'dock' : NAV_STYLES[ui.navStyle] ? ui.navStyle : 'minimal';
+  const safeNavStyle = NAV_STYLES[ui.navStyle] ? ui.navStyle : 'minimal';
   const safeBubbleStyle = BUBBLE_STYLES[ui.bubbleStyle] ? ui.bubbleStyle : 'modern';
 
   const enabledAppCount = TOOLS_APPS.length - disabledApps.length;
@@ -1129,8 +1129,7 @@ export default function SettingsScreen() {
             <div>
               <p className="text-tg-text text-sm font-semibold">Navigation Bar Style</p>
               <p className="text-tg-text-hint text-xs">
-                {NAV_STYLES[safeNavStyle].name} ·{' '}
-                {safeTheme === 'liquid' ? 'Aurora Glass always uses the Glass Dock' : NAV_STYLES[safeNavStyle].desc}
+                {NAV_STYLES[safeNavStyle].name} · {NAV_STYLES[safeNavStyle].desc}
               </p>
             </div>
             <div className="grid grid-cols-5 gap-2">

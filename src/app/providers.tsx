@@ -37,7 +37,7 @@ export function Providers({ children }: { children: React.ReactNode }) {
       safeTheme === 'manga' ? '#FFFFFF' :
       safeTheme === 'bento' ? '#09090B' :
       safeTheme === 'cyber' ? '#0A0B0D' :
-      safeTheme === 'liquid' ? '#06080B' :
+      safeTheme === 'liquid' ? '#060911' :
       safeTheme === 'emerald' ? '#07120E' :
       safeTheme === 'dark' ? '#0F172A' :
       '#000000';
@@ -83,13 +83,13 @@ export function Providers({ children }: { children: React.ReactNode }) {
       root.style.setProperty('--tg-bubble', '#0369A1');
       root.style.setProperty('--tg-bubble-rgb', '3 105 161');
     } else if (safeTheme === 'liquid') {
-      // Liquid Glass: native iOS system tint, translucent bubble handled in CSS
-      root.style.setProperty('--tg-blue', '#0A84FF');
-      root.style.setProperty('--tg-blue-rgb', '10 132 255');
-      root.style.setProperty('--tg-blue-dark', '#0071E3');
-      root.style.setProperty('--tg-blue-dark-rgb', '0 113 227');
-      root.style.setProperty('--tg-bubble', '#0A84FF');
-      root.style.setProperty('--tg-bubble-rgb', '10 132 255');
+      // Aurora Glass: teal control accent with indigo outgoing bubbles, glass handled in CSS
+      root.style.setProperty('--tg-blue', '#0D9488');
+      root.style.setProperty('--tg-blue-rgb', '13 148 136');
+      root.style.setProperty('--tg-blue-dark', '#0B7A70');
+      root.style.setProperty('--tg-blue-dark-rgb', '11 122 112');
+      root.style.setProperty('--tg-bubble', '#4F46E5');
+      root.style.setProperty('--tg-bubble-rgb', '79 70 229');
     } else if (safeTheme === 'emerald') {
       // Emerald Night: single emerald accent regardless of selected accent color
       root.style.setProperty('--tg-blue', '#0E9168');

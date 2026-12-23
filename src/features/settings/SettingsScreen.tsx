@@ -1130,7 +1130,7 @@ export default function SettingsScreen() {
               <p className="text-tg-text text-sm font-semibold">Navigation Bar Style</p>
               <p className="text-tg-text-hint text-xs">
                 {NAV_STYLES[safeNavStyle].name} ·{' '}
-                {safeTheme === 'liquid' ? 'Liquid Glass always uses the Glass Dock' : NAV_STYLES[safeNavStyle].desc}
+                {safeTheme === 'liquid' ? 'Aurora Glass always uses the Glass Dock' : NAV_STYLES[safeNavStyle].desc}
               </p>
             </div>
             <div className="grid grid-cols-5 gap-2">

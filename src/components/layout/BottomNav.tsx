@@ -71,7 +71,7 @@ export function BottomNav() {
   const router   = useRouter();
   const theme        = useUIStore((s) => s.theme);
   const rawNavStyle = useUIStore((s) => s.navStyle);
-  // Liquid Glass theme always uses the floating frosted dock
+  // Aurora Glass theme always uses the floating frosted dock
   const navStyle    = theme === 'liquid' ? 'dock' : NAV_STYLES[rawNavStyle] ? rawNavStyle : 'minimal';
   const isAuthorized = useAuthStore((s) => s.isAuthorized);
   const totalUnread = useDialogsStore((s) =>

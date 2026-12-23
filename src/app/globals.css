@@ -849,7 +849,7 @@ nav a, nav a * {
 }
 
 /* =========================================
-   LIQUID GLASS THEME (FROSTED GRAPHITE CHROME)
+   AURORA GLASS THEME (FROSTED INK CHROME)
    =========================================
    Chrome surfaces (header, tab dock, composer, date chip, search)
    get a translucent frosted treatment; content surfaces stay flat
@@ -858,87 +858,94 @@ nav a, nav a * {
 [data-theme='liquid'] {
   color-scheme: dark;
 
-  --tg-bg: #06080B;
-  --tg-bg-rgb: 6 8 11;
-  --tg-bg-secondary: #0E1116;
-  --tg-bg-secondary-rgb: 14 17 22;
-  --tg-bg-tertiary: #090C10;
-  --tg-bg-tertiary-rgb: 9 12 16;
+  --tg-bg: #060911;
+  --tg-bg-rgb: 6 9 17;
+  --tg-bg-secondary: #0B1220;
+  --tg-bg-secondary-rgb: 11 18 32;
+  --tg-bg-tertiary: #080D16;
+  --tg-bg-tertiary-rgb: 8 13 22;
 
-  --tg-surface: #161B22;
-  --tg-surface-rgb: 22 27 34;
+  --tg-surface: #141D2E;
+  --tg-surface-rgb: 20 29 46;
 
-  --tg-text: #F5F7FA;
-  --tg-text-rgb: 245 247 250;
-  --tg-text-secondary: #9BA4B0;
-  --tg-text-secondary-rgb: 155 164 176;
-  --tg-text-hint: #5F6B7A;
-  --tg-text-hint-rgb: 95 107 122;
+  --tg-text: #EEF2FF;
+  --tg-text-rgb: 238 242 255;
+  --tg-text-secondary: #9AA7BD;
+  --tg-text-secondary-rgb: 154 167 189;
+  --tg-text-hint: #5C6B82;
+  --tg-text-hint-rgb: 92 107 130;
 
-  --tg-border: #232A35;
-  --tg-border-rgb: 35 42 53;
-  --tg-bubble: var(--tg-blue);
-  --tg-bubble-rgb: var(--tg-blue-rgb);
+  --tg-border: #1C2940;
+  --tg-border-rgb: 28 41 64;
+
+  --tg-blue: #0D9488;
+  --tg-blue-rgb: 13 148 136;
+  --tg-blue-dark: #0B7A70;
+  --tg-blue-dark-rgb: 11 122 112;
+
+  --tg-bubble: #4F46E5;
+  --tg-bubble-rgb: 79 70 229;
 }
 
-/* Ambience: deep graphite with one faint cool light so the frost reads as glass */
+/* Ambience: deep ink with teal and indigo aurora light so the frost reads as glass */
 [data-theme='liquid'] body,
 [data-theme='liquid'] #app,
 [data-theme='liquid'] main,
 [data-theme='liquid'] .bg-tg-bg {
-  background-color: #06080B !important;
+  background-color: #060911 !important;
   background-image:
-    radial-gradient(120% 55% at 50% -12%, rgba(64, 96, 140, 0.14) 0%, rgba(64, 96, 140, 0) 62%),
-    linear-gradient(180deg, #0A0D12 0%, #06080B 260px);
+    radial-gradient(120% 55% at 20% -12%, rgba(45, 212, 191, 0.12) 0%, rgba(45, 212, 191, 0) 62%),
+    radial-gradient(110% 50% at 85% -8%, rgba(99, 102, 241, 0.15) 0%, rgba(99, 102, 241, 0) 62%),
+    linear-gradient(180deg, #080C15 0%, #060911 260px);
 }
 
-/* Top chrome: frosted graphite with a specular top edge */
+/* Top chrome: frosted ink with a specular top edge */
 [data-theme='liquid'] header,
 [data-theme='liquid'] .safe-top,
 [data-theme='liquid'] [class*="safe-top"] {
-  background: rgba(10, 13, 18, 0.58) !important;
+  background: rgba(6, 9, 17, 0.60) !important;
   backdrop-filter: blur(28px) saturate(160%) !important;
   -webkit-backdrop-filter: blur(28px) saturate(160%) !important;
   border-bottom: 1px solid var(--tg-border) !important;
 }
 
-/* Bottom tab dock: heavier frost, graphite hairline, soft lift */
+/* Bottom tab dock: heavier frost, ink hairline, soft lift */
 [data-theme='liquid'] nav,
 [data-theme='liquid'] nav.border-t,
 [data-theme='liquid'] nav[class*="border-t"] {
-  background: rgba(14, 17, 22, 0.66) !important;
+  background: rgba(11, 17, 30, 0.68) !important;
   backdrop-filter: blur(30px) saturate(170%) !important;
   -webkit-backdrop-filter: blur(30px) saturate(170%) !important;
   border-color: var(--tg-border) !important;
 }
 
-/* Cards & grouped surfaces: flat translucent graphite, no per-row blur */
+/* Cards & grouped surfaces: flat translucent ink, no per-row blur */
 [data-theme='liquid'] .rounded-2xl.border,
 [data-theme='liquid'] .rounded-2xl.bg-tg-bg-secondary {
   border: 1px solid var(--tg-border) !important;
-  background-color: rgba(20, 24, 31, 0.72) !important;
+  background-color: rgba(14, 21, 36, 0.72) !important;
 }
 
-/* Interior dividers stay graphite hairlines */
+/* Interior dividers stay ink hairlines */
 [data-theme='liquid'] .border-tg-border,
 [data-theme='liquid'] .border-tg-border\/20,
 [data-theme='liquid'] .border-tg-border\/35,
 [data-theme='liquid'] .border-tg-border\/40 {
-  border-color: rgba(35, 42, 53, 0.7) !important;
+  border-color: rgba(28, 41, 64, 0.7) !important;
 }
 
-/* Incoming bubble: clear glass on graphite */
+/* Incoming bubble: clear glass on ink */
 [data-theme='liquid'] [data-align='start'] [data-slot='bubble-surface'] {
   background-color: rgba(255, 255, 255, 0.07) !important;
   color: var(--tg-text) !important;
   border: 1px solid var(--tg-border) !important;
 }
 
-/* Outgoing bubble: tinted glass using the system accent */
+/* Outgoing bubble: indigo glass with a teal aurora rim */
 [data-theme='liquid'] [data-align='end'] [data-slot='bubble-surface'] {
   background-color: rgb(var(--tg-bubble-rgb) / 0.82) !important;
   color: #FFFFFF !important;
-  border: 1px solid rgb(var(--tg-blue-rgb) / 0.35) !important;
+  border: 1px solid rgb(var(--tg-blue-rgb) / 0.40) !important;
 }
 
 /* Bubble tails match their glass surfaces */
@@ -946,7 +953,7 @@ nav a, nav a * {
   fill: rgb(var(--tg-bubble-rgb) / 0.82) !important;
 }
 [data-theme='liquid'] [data-align='start'] [data-slot='bubble-tail'] path {
-  fill: rgb(24 27 31) !important;
+  fill: rgb(23 26 35) !important;
 }
 
 /* Reply quote line inside bubbles */
@@ -959,7 +966,7 @@ nav a, nav a * {
 
 /* Reaction pills */
 [data-theme='liquid'] [data-slot='bubble-reactions'] button {
-  background-color: rgba(22, 27, 34, 0.8) !important;
+  background-color: rgba(14, 21, 36, 0.8) !important;
   border: 1px solid var(--tg-border) !important;
   color: var(--tg-text-secondary) !important;
 }
@@ -972,7 +979,7 @@ nav a, nav a * {
 
 /* Date divider chip */
 [data-theme='liquid'] .bg-tg-bg-secondary\/90 {
-  background-color: rgba(14, 17, 22, 0.62) !important;
+  background-color: rgba(8, 13, 23, 0.64) !important;
   backdrop-filter: blur(18px) saturate(150%) !important;
   -webkit-backdrop-filter: blur(18px) saturate(150%) !important;
   border: 1px solid var(--tg-border) !important;
@@ -982,7 +989,7 @@ nav a, nav a * {
 
 /* Composer pill */
 [data-theme='liquid'] form .rounded-\[22px\] {
-  background-color: rgba(22, 27, 34, 0.7) !important;
+  background-color: rgba(14, 21, 36, 0.72) !important;
   backdrop-filter: blur(24px) saturate(150%) !important;
   -webkit-backdrop-filter: blur(24px) saturate(150%) !important;
   border: 1px solid var(--tg-border) !important;
@@ -991,30 +998,30 @@ nav a, nav a * {
 /* Search pills */
 [data-theme='liquid'] .h-9.rounded-full.bg-tg-surface,
 [data-theme='liquid'] .h-9.rounded-full.bg-tg-surface.border {
-  background-color: rgba(22, 27, 34, 0.7) !important;
+  background-color: rgba(14, 21, 36, 0.72) !important;
   backdrop-filter: blur(20px) saturate(150%) !important;
   -webkit-backdrop-filter: blur(20px) saturate(150%) !important;
   border: 1px solid var(--tg-border) !important;
 }
 
 [data-theme='liquid'] ::selection {
-  background: rgba(10, 132, 255, 0.28);
-  color: #F5F7FA;
+  background: rgba(45, 212, 191, 0.28);
+  color: #EEF2FF;
 }
 
-/* Respect iOS Reduce Transparency: drop the frost, keep solid graphite */
+/* Respect iOS Reduce Transparency: drop the frost, keep solid ink */
 @media (prefers-reduced-transparency: reduce) {
   [data-theme='liquid'] header,
   [data-theme='liquid'] .safe-top,
   [data-theme='liquid'] [class*="safe-top"] {
-    background: #0E1116 !important;
+    background: #0B1220 !important;
     backdrop-filter: none !important;
     -webkit-backdrop-filter: none !important;
   }
   [data-theme='liquid'] nav,
   [data-theme='liquid'] nav.border-t,
   [data-theme='liquid'] nav[class*="border-t"] {
-    background: #0E1116 !important;
+    background: #0B1220 !important;
     backdrop-filter: none !important;
     -webkit-backdrop-filter: none !important;
   }
@@ -1023,7 +1030,7 @@ nav a, nav a * {
   [data-theme='liquid'] .h-9.rounded-full.bg-tg-surface {
     backdrop-filter: none !important;
     -webkit-backdrop-filter: none !important;
-    background-color: #161B22 !important;
+    background-color: #141D2E !important;
   }
 }
 
@@ -1682,9 +1689,9 @@ textarea,
 [data-theme='liquid'] .dialog-row-hl-img {
   --img-scrim: linear-gradient(
     90deg,
-    rgba(8, 12, 20, 0.88) 0%,
-    rgba(8, 12, 20, 0.62) 52%,
-    rgba(8, 12, 20, 0.26) 100%
+    rgba(6, 9, 17, 0.88) 0%,
+    rgba(6, 9, 17, 0.62) 52%,
+    rgba(6, 9, 17, 0.26) 100%
   );
 }
 [data-theme='cyber'] .dialog-row-hl-img {

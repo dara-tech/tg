@@ -1791,6 +1791,15 @@ export function MessageBubble({
     (isAlbum || (message.media && ['photo', 'video', 'geo'].includes(message.media.kind)))
   );
   const hasCaption = Boolean((message.media || isAlbum) && message.text);
+  const captionMeta = (
+    <>
+      {message.edited && (
+        <span className={clsx('text-[10px]', message.out ? 'text-white/70' : 'text-tg-text-hint')}>edited</span>
+      )}
+      <span suppressHydrationWarning className={clsx('text-[10px]', message.out ? 'text-white/75' : 'text-tg-text-hint')}>{time}</span>
+      {message.out && <StatusTick status={message.status ?? 'sent'} />}
+    </>
+  );
 
   return (
     <div
@@ -1935,21 +1944,22 @@ export function MessageBubble({
                   // photo never leaves a strip of empty bubble beside it; min-w-full restores it.
                   hasEdgeCaption && 'w-0 min-w-full',
                   hasEdgeCaption
-                    ? 'px-3.5 pt-2.5 pb-2 flex flex-wrap items-end gap-x-2 gap-y-1'
+                    ? 'px-3.5 pt-2.5 pb-2'
                     : hasCaption
                     ? 'pt-2 flex flex-wrap items-end gap-x-2 gap-y-0.5'
                     : 'flex flex-wrap items-end gap-x-2 gap-y-0.5'
                 )}>
-                  <div className="min-w-0 flex-1">
+                  <div className={clsx('min-w-0', hasEdgeCaption ? '[&>p]:inline' : 'flex-1')}>
                     <RichText text={message.text} entities={message.entities} isOut={message.out} />
-                  </div>
-                  <div className="flex items-center gap-1 ml-auto shrink-0 pb-[1px]">
-                    {message.edited && (
-                      <span className={clsx('text-[10px]', message.out ? 'text-white/70' : 'text-tg-text-hint')}>edited</span>
+                    {hasEdgeCaption && (
+                      // Floated after the text, the meta only takes room from the last line;
+                      // a side column would narrow every caption line and leave a dead strip.
+                      <span className="float-right ml-2 mt-[5px] flex items-center gap-1 pb-[1px]">{captionMeta}</span>
                     )}
-                    <span suppressHydrationWarning className={clsx('text-[10px]', message.out ? 'text-white/75' : 'text-tg-text-hint')}>{time}</span>
-                    {message.out && <StatusTick status={message.status ?? 'sent'} />}
                   </div>
+                  {!hasEdgeCaption && (
+                    <div className="flex items-center gap-1 ml-auto shrink-0 pb-[1px]">{captionMeta}</div>
+                  )}
                 </div>
               )}
 

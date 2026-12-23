@@ -1822,11 +1822,13 @@ export function MessageBubble({
             variant={isEdgeMedia ? 'ghost' : message.out ? 'default' : 'secondary'}
             hasTail={hasTail}
             className={clsx(
-              isEdgeMedia && '',
               hasCaption || hasReactions
                 ? isChannel
                   ? 'w-full max-w-full'
-                  : 'w-fit min-w-[180px] sm:min-w-[220px] max-w-full'
+                  : hasEdgeCaption && !isAlbum
+                    // A min-width would park empty bubble beside a narrow portrait photo.
+                    ? 'w-fit max-w-full'
+                    : 'w-fit min-w-[180px] sm:min-w-[220px] max-w-full'
                 : 'w-fit max-w-full'
             )}
             onContextMenu={openMenu}
@@ -1841,7 +1843,7 @@ export function MessageBubble({
                 <p
                   className={clsx(
                     'text-xs font-semibold truncate mb-0.5 py-0.5 leading-normal',
-                    hasEdgeCaption && 'px-3 pt-2',
+                    hasEdgeCaption && 'px-3 pt-2 w-0 min-w-full',
                     'text-tg-blue'
                   )}
                 >
@@ -1862,6 +1864,7 @@ export function MessageBubble({
                   className={clsx(
                     'flex items-center gap-1 text-[11.5px] leading-tight text-left mb-1 max-w-full',
                     hasEdgeCaption && (hasSenderName ? 'px-3 pb-0.5' : 'px-3 pt-2 pb-0.5'),
+                    hasEdgeCaption && 'w-0 min-w-full',
                     message.out ? 'text-white/90' : 'text-tg-blue',
                     message.forwardedFrom.chatId ? 'hover:underline cursor-pointer' : 'cursor-default'
                   )}
@@ -1874,9 +1877,9 @@ export function MessageBubble({
               )}
 
               {message.replyTo && (
-                <div className={clsx('border-l-2 pl-2 mb-1 opacity-85', hasEdgeCaption && 'mx-3 mt-2', message.out ? 'border-white/70' : 'border-tg-blue')}>
+                <div className={clsx('border-l-2 pl-2 mb-1 opacity-85', hasEdgeCaption && 'mx-3 mt-2 w-0 min-w-full', message.out ? 'border-white/70' : 'border-tg-blue')}>
                   <p className={clsx('text-xs font-medium', message.out ? 'text-white/90' : 'text-tg-blue')}>Reply</p>
-                  <p className={clsx('text-xs truncate max-w-[200px]', message.out ? 'text-white/75' : 'text-tg-text-secondary')}>
+                  <p className={clsx('text-xs truncate max-w-[200px] min-w-0', message.out ? 'text-white/75' : 'text-tg-text-secondary')}>
                     {replyPreviewText || `Message #${message.replyTo}`}
                   </p>
                 </div>
@@ -1910,6 +1913,9 @@ export function MessageBubble({
 
               {message.text && (
                 <div className={clsx(
+                  // w-0 keeps the caption out of the bubble's shrink-to-fit width, so a portrait
+                  // photo never leaves a strip of empty bubble beside it; min-w-full restores it.
+                  hasEdgeCaption && 'w-0 min-w-full',
                   hasEdgeCaption
                     ? 'px-3.5 pt-2.5 pb-2 flex flex-wrap items-end gap-x-2 gap-y-1'
                     : hasCaption

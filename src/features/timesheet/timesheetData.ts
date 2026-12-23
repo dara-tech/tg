@@ -3,6 +3,8 @@ export interface TimesheetEntry {
   pd: '' | 'Y';
   act: string;
   just: string;
+  /** Set when the user clears a calendar-prefilled day on purpose, so the schedule stops refilling it. */
+  calOff?: boolean;
 }
 
 export interface DayInfo {

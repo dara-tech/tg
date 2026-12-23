@@ -55,8 +55,19 @@ export function readCalendarWorkEvents(): CalendarWorkMap {
   }
 }
 
-export function hasSavedEntry(saved: Record<string, TimesheetEntry>, iso: string): boolean {
-  return Object.prototype.hasOwnProperty.call(saved, iso);
+/**
+ * A saved day only keeps the calendar out when it carries its own activity text, or when the
+ * user deliberately cleared a prefilled day. Location or per-diem alone must not hide the schedule.
+ */
+export function fillsFromCalendar(
+  saved: Record<string, TimesheetEntry>,
+  iso: string,
+  titles?: string[]
+): boolean {
+  const e = saved[iso];
+  if (e?.calOff) return false;
+  if (e && (e.act || '').trim()) return false;
+  return Boolean(titles && titles.length > 0);
 }
 
 export function mergeCalendarWork(
@@ -67,9 +78,8 @@ export function mergeCalendarWork(
   if (dates.length === 0) return saved;
   const merged: Record<string, TimesheetEntry> = { ...saved };
   for (const iso of dates) {
-    if (hasSavedEntry(saved, iso)) continue;
     const titles = work[iso];
-    if (!titles || titles.length === 0) continue;
+    if (!fillsFromCalendar(saved, iso, titles)) continue;
     merged[iso] = { ...entryOf(saved, iso), act: titles.join('; ') };
   }
   return merged;

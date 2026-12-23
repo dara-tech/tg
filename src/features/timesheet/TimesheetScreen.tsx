@@ -38,7 +38,7 @@ import { assetUrl, exportTimesheetXlsx } from './timesheetExport';
 import { exportTimesheetPdf } from './timesheetPdf';
 import {
   activityHasTitle,
-  hasSavedEntry,
+  fillsFromCalendar,
   mergeCalendarWork,
   readCalendarWorkEvents,
   toggleActivityTitle,
@@ -122,14 +122,14 @@ export default function TimesheetScreen() {
   const dirtyRef = useRef(false);
 
   useEffect(() => {
-    if (dirtyRef.current || hasSavedEntry(storeEntries, selected)) return;
+    if (dirtyRef.current || !fillsFromCalendar(storeEntries, selected, calendarWork[selected])) return;
     const next = entryOf(entries, selected);
     setDraft((prev) =>
       prev.loc === next.loc && prev.pd === next.pd && prev.act === next.act && prev.just === next.just
         ? prev
         : next
     );
-  }, [entries, selected, storeEntries]);
+  }, [entries, selected, storeEntries, calendarWork]);
 
   useEffect(
     () => () => {
@@ -156,7 +156,7 @@ export default function TimesheetScreen() {
   const claimed = hasContent(draft);
   const justFilled = Boolean((draft.just || '').trim());
   const calendarTitles = calendarWork[selected] || [];
-  const fromCalendar = calendarTitles.length > 0 && !hasSavedEntry(storeEntries, selected);
+  const fromCalendar = fillsFromCalendar(storeEntries, selected, calendarTitles);
 
   const clearSavedTimer = () => {
     if (savedTimer.current != null) {
@@ -211,7 +211,8 @@ export default function TimesheetScreen() {
 
   const handleSave = () => {
     const clean = cleanEntry(draft);
-    saveEntry(selected, clean, calendarTitles.length > 0);
+    const clearedSchedule = !clean.act && calendarTitles.length > 0;
+    saveEntry(selected, clearedSchedule ? { ...clean, calOff: true } : clean, calendarTitles.length > 0);
     dirtyRef.current = false;
     setDraft(clean);
     setExported(false);
@@ -998,7 +999,7 @@ export default function TimesheetScreen() {
                   const e = entryOf(entries, day.iso);
                   const has = hasContent(e);
                   const flag = (day.weekend || Boolean(day.holiday)) && has && !(e.just || '').trim();
-                  const fromCal = !hasSavedEntry(storeEntries, day.iso) && (calendarWork[day.iso]?.length ?? 0) > 0;
+                  const fromCal = fillsFromCalendar(storeEntries, day.iso, calendarWork[day.iso]);
                   const isSel = day.iso === selected;
                   const rowCls = isSel
                     ? 'border-emerald-500/55 bg-emerald-500/[0.08]'

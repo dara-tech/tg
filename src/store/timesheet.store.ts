@@ -25,8 +25,9 @@ export const useTimesheetStore = create<TimesheetState>()(
       saveEntry: (iso, entry, keepEmpty) =>
         set((s) => {
           const clean = cleanEntry(entry);
+          if (entry.calOff && !clean.act) clean.calOff = true;
           const next = { ...s.entries };
-          if (!clean.loc && !clean.pd && !clean.act && !clean.just && !keepEmpty) {
+          if (!clean.loc && !clean.pd && !clean.act && !clean.just && !clean.calOff && !keepEmpty) {
             delete next[iso];
           } else {
             next[iso] = clean;

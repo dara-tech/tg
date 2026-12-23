@@ -55,16 +55,22 @@ function pickDay(monthKey: string, entries: Record<string, TimesheetEntry>): str
 
 const FOCUS_DAY_KEY = 'tg_timesheet_focus_day';
 
-/** Consumes a one-shot day focus handoff from the Calendar screen (e.g. tapping a Work event chip). */
-function takePendingFocusDay(monthKey: string): string | null {
+/** Reads a day focus handoff from the Calendar screen without consuming it (safe across re-renders). */
+function peekPendingFocusDay(monthKey: string): string | null {
   if (typeof window === 'undefined') return null;
   try {
     const raw = window.sessionStorage.getItem(FOCUS_DAY_KEY) || '';
-    window.sessionStorage.removeItem(FOCUS_DAY_KEY);
     return /^\d{4}-\d{2}-\d{2}$/.test(raw) && raw.startsWith(`${monthKey}-`) ? raw : null;
   } catch {
     return null;
   }
+}
+
+function clearPendingFocusDay(): void {
+  if (typeof window === 'undefined') return;
+  try {
+    window.sessionStorage.removeItem(FOCUS_DAY_KEY);
+  } catch {}
 }
 
 const chipClass = (on: boolean) =>
@@ -96,7 +102,7 @@ export default function TimesheetScreen() {
   }, []);
   const entries = useMemo(() => mergeCalendarWork(storeEntries, calendarWork), [storeEntries, calendarWork]);
 
-  const [selected, setSelected] = useState<string>(() => takePendingFocusDay(month) ?? pickDay(month, entries));
+  const [selected, setSelected] = useState<string>(() => peekPendingFocusDay(month) ?? pickDay(month, entries));
   const [draft, setDraft] = useState<TimesheetEntry>(() => entryOf(entries, selected));
   const [sheet, setSheet] = useState<'editor' | 'export' | null>(null);
   const [format, setFormat] = useState<'xlsx' | 'pdf'>('xlsx');
@@ -120,6 +126,11 @@ export default function TimesheetScreen() {
     },
     []
   );
+
+  useEffect(() => {
+    const t = window.setTimeout(clearPendingFocusDay, 1200);
+    return () => window.clearTimeout(t);
+  }, []);
 
   const stats = useMemo(() => monthStats(month, entries), [month, entries]);
   const { y: year, m: monthNum } = parseMonth(month);
@@ -154,6 +165,7 @@ export default function TimesheetScreen() {
 
   const selectDay = (iso: string, openEditor: boolean) => {
     clearSavedTimer();
+    clearPendingFocusDay();
     setSaved(false);
     setSelected(iso);
     setDraft(entryOf(entries, iso));
@@ -171,6 +183,7 @@ export default function TimesheetScreen() {
     if (next < 1 || next > 12) return;
     const nextKey = `${year}-${pad2(next)}`;
     clearSavedTimer();
+    clearPendingFocusDay();
     setSaved(false);
     setMonth(nextKey);
     const first = pickDay(nextKey, entries);

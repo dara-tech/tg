@@ -44,6 +44,7 @@ export interface CalendarEvent {
   id: string;
   title: string;
   date: string; // YYYY-MM-DD
+  endDate?: string; // YYYY-MM-DD inclusive; omitted for single-day events
   time: string; // HH:mm
   category: 'personal' | 'work' | 'reminder' | 'urgent' | 'github' | 'erp';
   completed?: boolean;
@@ -125,6 +126,48 @@ function endTimeOf(time: string, addMinutes = 60): string {
   return `${String(Math.floor(total / 60)).padStart(2, '0')}:${String(total % 60).padStart(2, '0')}`;
 }
 
+const ISO_RE = /^(\d{4})-(\d{2})-(\d{2})$/;
+
+function parseIsoDate(iso: string): Date | null {
+  const m = ISO_RE.exec(iso || '');
+  if (!m) return null;
+  return new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]));
+}
+
+/** Inclusive end date of an event, normalised to the start date when absent or invalid. */
+function eventEndOf(evt: Pick<CalendarEvent, 'date' | 'endDate'>): string {
+  return evt.endDate && ISO_RE.test(evt.endDate) && evt.endDate > evt.date ? evt.endDate : evt.date;
+}
+
+function occursOn(evt: CalendarEvent, iso: string): boolean {
+  return ISO_RE.test(evt.date) && iso >= evt.date && iso <= eventEndOf(evt);
+}
+
+function spanDates(startIso: string, endIso: string): string[] {
+  const start = parseIsoDate(startIso);
+  const last = parseIsoDate(endIso);
+  if (!start || !last) return [startIso];
+  const out: string[] = [];
+  let day = start;
+  for (let i = 0; i < 370 && day <= last; i++) {
+    out.push(isoDate(day));
+    day = addDays(day, 1);
+  }
+  return out;
+}
+
+function spanLabel(evt: CalendarEvent): string | null {
+  const end = eventEndOf(evt);
+  if (end === evt.date) return null;
+  const a = parseIsoDate(evt.date);
+  const b = parseIsoDate(end);
+  if (!a || !b) return null;
+  const sameMonth = a.getMonth() === b.getMonth() && a.getFullYear() === b.getFullYear();
+  return sameMonth
+    ? `${format(a, 'EEE d')} – ${format(b, 'EEE d MMM')}`
+    : `${format(a, 'EEE d MMM')} – ${format(b, 'EEE d MMM')}`;
+}
+
 function gitSourceLabel(meta: CalendarEvent['sourceMeta']): string {
   if (!meta) return '';
   const typeLabel = meta.type && meta.type !== 'erp' ? meta.type.toUpperCase() : '';
@@ -137,9 +180,9 @@ interface WorkTimesheetStatus {
   note?: string;
 }
 
-function workTimesheetStatus(evt: CalendarEvent): WorkTimesheetStatus | null {
+function workTimesheetStatus(evt: CalendarEvent, dayIso: string): WorkTimesheetStatus | null {
   if (evt.category !== 'work') return null;
-  const info = dayInfo(evt.date);
+  const info = dayInfo(dayIso);
   if (info.weekend || info.holiday) {
     return {
       kind: 'warn',
@@ -238,6 +281,7 @@ export default function CalendarScreen() {
   // New Event Form State
   const [newTitle, setNewTitle] = useState('');
   const [newTime, setNewTime] = useState('09:00');
+  const [newEndDate, setNewEndDate] = useState('');
   const [newCategory, setNewCategory] = useState<CalendarEvent['category']>('work');
 
   // Clock ticker for dual timezones
@@ -556,20 +600,28 @@ export default function CalendarScreen() {
 
   const handleAddEvent = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!newTitle.trim()) {
+    const title = newTitle.trim();
+    if (!title) {
       toast('Add a title first', 'error');
+      return;
+    }
+    const endDate = ISO_RE.test(newEndDate) ? newEndDate : selectedKey;
+    if (endDate < selectedKey) {
+      toast("End date can't be before the date", 'error');
       return;
     }
     const newEvent: CalendarEvent = {
       id: `evt-${Date.now()}`,
-      title: newTitle.trim(),
+      title,
       date: selectedKey,
+      ...(endDate > selectedKey ? { endDate } : {}),
       time: newTime || '09:00',
       category: newCategory,
       source: 'local',
     };
     setEvents((prev) => [...prev, newEvent]);
     setNewTitle('');
+    setNewEndDate(selectedKey);
     setAddSheetOpen(false);
     toast('Event added to calendar', 'success');
   };
@@ -630,9 +682,11 @@ export default function CalendarScreen() {
   const eventDatesMap = useMemo(() => {
     const map = new Map<string, Array<CalendarEvent['category']>>();
     events.forEach((e) => {
-      const list = map.get(e.date) || [];
-      if (!list.includes(e.category)) list.push(e.category);
-      map.set(e.date, list);
+      for (const iso of spanDates(e.date, eventEndOf(e))) {
+        const list = map.get(iso) || [];
+        if (!list.includes(e.category)) list.push(e.category);
+        map.set(iso, list);
+      }
     });
     bankTxs.forEach((t: any) => {
       if (!t.date) return;
@@ -644,7 +698,7 @@ export default function CalendarScreen() {
   }, [events, bankTxs]);
 
   const dayEvents = useMemo(
-    () => events.filter((e) => e.date === selectedKey).sort((a, b) => minutesOf(a.time) - minutesOf(b.time)),
+    () => events.filter((e) => occursOn(e, selectedKey)).sort((a, b) => minutesOf(a.time) - minutesOf(b.time)),
     [events, selectedKey]
   );
   const visibleEvents = useMemo(
@@ -728,6 +782,7 @@ export default function CalendarScreen() {
   const openAddSheet = (time = '09:00') => {
     setNewTitle('');
     setNewTime(time);
+    setNewEndDate(selectedKey);
     setNewCategory('work');
     setAddSheetOpen(true);
   };
@@ -737,13 +792,13 @@ export default function CalendarScreen() {
     router.push('/erp');
   };
 
-  const handleOpenTimesheetDay = (evt: CalendarEvent) => {
+  const handleOpenTimesheetDay = (iso: string) => {
     if (typeof window !== 'undefined') {
       try {
-        sessionStorage.setItem(TS_FOCUS_KEY, evt.date);
+        sessionStorage.setItem(TS_FOCUS_KEY, iso);
       } catch {}
     }
-    useTimesheetStore.getState().setMonth(evt.date.slice(0, 7));
+    useTimesheetStore.getState().setMonth(iso.slice(0, 7));
     router.push('/timesheet');
   };
 
@@ -1051,7 +1106,8 @@ export default function CalendarScreen() {
 
                   const evt = item.evt;
                   const style = categoryStyle(evt.category);
-                  const ts = workTimesheetStatus(evt);
+                  const ts = workTimesheetStatus(evt, selectedKey);
+                  const spanText = spanLabel(evt);
                   const isLocal = evt.source === 'local' || !evt.source;
                   const gitLabel = evt.source === 'github' ? gitSourceLabel(evt.sourceMeta) : '';
 
@@ -1105,7 +1161,7 @@ export default function CalendarScreen() {
                             {ts && (
                               <button
                                 type="button"
-                                onClick={() => handleOpenTimesheetDay(evt)}
+                                onClick={() => handleOpenTimesheetDay(selectedKey)}
                                 title="Open this day in Timesheet"
                                 className={clsx(
                                   'inline-flex h-[17px] items-center gap-[3px] whitespace-nowrap rounded-full px-1.5 text-[8.5px] font-bold transition-transform active:scale-95',
@@ -1132,6 +1188,13 @@ export default function CalendarScreen() {
                           >
                             {evt.title}
                           </div>
+
+                          {spanText && (
+                            <div className="mt-1 inline-flex items-center gap-1 text-[10.5px] font-semibold text-[#7C9789]">
+                              <CalendarIcon className="h-2.5 w-2.5 shrink-0" />
+                              {spanText}
+                            </div>
+                          )}
 
                           {evt.source === 'github' && evt.sourceUrl && (
                             <a
@@ -1252,7 +1315,7 @@ export default function CalendarScreen() {
 
         {/* Add event sheet */}
         <BottomSheet open={addSheetOpen} onClose={() => setAddSheetOpen(false)} title="New event">
-          <form onSubmit={handleAddEvent} className="px-4 pb-5 pt-3.5 sm:px-5">
+          <form onSubmit={handleAddEvent} noValidate className="px-4 pb-5 pt-3.5 sm:px-5">
             <div>
               <label
                 htmlFor="calendar-event-title"
@@ -1272,28 +1335,45 @@ export default function CalendarScreen() {
             </div>
 
             <div className="mt-[11px] grid grid-cols-2 gap-2.5">
-              <div>
+              <div className="min-w-0">
                 <div className="mb-1.5 text-[9.5px] font-bold uppercase tracking-[0.13em] text-tg-text-hint">Date</div>
-                <div className="flex h-[42px] items-center gap-1.5 rounded-xl bg-tg-surface px-2.5 text-[12.5px] font-bold text-[#D6E8DE] ring-1 ring-inset ring-tg-border/90">
+                <div className="flex h-[42px] min-w-0 items-center gap-1.5 rounded-xl bg-tg-surface px-2.5 text-[12.5px] font-bold text-[#D6E8DE] ring-1 ring-inset ring-tg-border/90">
                   <CalendarIcon className="h-[13px] w-[13px] shrink-0 text-emerald-300" />
-                  {format(selectedDate, 'EEE d MMM')}
+                  <span className="truncate">{format(selectedDate, 'EEE d MMM')}</span>
                 </div>
               </div>
-              <div>
+              <div className="min-w-0">
                 <label
-                  htmlFor="calendar-event-time"
+                  htmlFor="calendar-event-end-date"
                   className="mb-1.5 block text-[9.5px] font-bold uppercase tracking-[0.13em] text-tg-text-hint"
                 >
-                  Time
+                  End date
                 </label>
                 <input
-                  id="calendar-event-time"
-                  type="time"
-                  value={newTime}
-                  onChange={(e) => setNewTime(e.target.value)}
-                  className="h-[42px] w-full rounded-xl bg-tg-surface px-3 text-[13.5px] font-semibold tabular-nums text-tg-text outline-none ring-1 ring-inset ring-tg-border/90 focus:ring-emerald-400/50"
+                  id="calendar-event-end-date"
+                  type="date"
+                  min={selectedKey}
+                  value={newEndDate}
+                  onChange={(e) => setNewEndDate(e.target.value)}
+                  className="block h-[42px] w-full min-w-0 max-w-full rounded-xl bg-tg-surface px-2.5 text-[12.5px] font-bold tabular-nums text-[#D6E8DE] outline-none ring-1 ring-inset ring-tg-border/90 focus:ring-emerald-400/50"
                 />
               </div>
+            </div>
+
+            <div className="mt-[11px]">
+              <label
+                htmlFor="calendar-event-time"
+                className="mb-1.5 block text-[9.5px] font-bold uppercase tracking-[0.13em] text-tg-text-hint"
+              >
+                Time
+              </label>
+              <input
+                id="calendar-event-time"
+                type="time"
+                value={newTime}
+                onChange={(e) => setNewTime(e.target.value)}
+                className="block h-[42px] w-full min-w-0 max-w-full rounded-xl bg-tg-surface px-3 text-[13.5px] font-semibold tabular-nums text-tg-text outline-none ring-1 ring-inset ring-tg-border/90 focus:ring-emerald-400/50"
+              />
             </div>
 
             <div className="mt-3">
@@ -1327,8 +1407,8 @@ export default function CalendarScreen() {
               <div className="mt-[11px] flex items-start gap-2 rounded-[14px] bg-sky-400/[0.08] px-2.5 py-2.5 text-[10.5px] leading-[1.45] text-[#A9D8EC] ring-1 ring-inset ring-sky-400/[0.18]">
                 <Briefcase className="mt-px h-3.5 w-3.5 shrink-0 text-sky-300" />
                 <span>
-                  <b className="font-bold text-[#D7EEF9]">Work</b> events prefill your timesheet for this day. Weekend
-                  or holiday work asks for a justification.
+                  <b className="font-bold text-[#D7EEF9]">Work</b> events prefill your timesheet on every day they
+                  span. Weekend or holiday work asks for a justification.
                 </span>
               </div>
             )}

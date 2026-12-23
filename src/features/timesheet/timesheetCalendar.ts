@@ -5,8 +5,23 @@ const CALENDAR_EVENTS_KEY = 'tg_calendar_events_v3';
 interface CalendarEventLike {
   title?: unknown;
   date?: unknown;
+  endDate?: unknown;
   time?: unknown;
   category?: unknown;
+}
+
+const ISO_DAY = /^\d{4}-\d{2}-\d{2}$/;
+
+/** Every ISO day from start through end (inclusive), capped to a year for safety. */
+function daySpan(startIso: string, endIso: string): string[] {
+  const start = Date.parse(`${startIso}T00:00:00Z`);
+  const end = Date.parse(`${endIso}T00:00:00Z`);
+  if (!Number.isFinite(start) || !Number.isFinite(end) || end <= start) return [startIso];
+  const out: string[] = [];
+  for (let t = start, i = 0; t <= end && i < 370; t += 86_400_000, i++) {
+    out.push(new Date(t).toISOString().slice(0, 10));
+  }
+  return out;
 }
 
 export type CalendarWorkMap = Record<string, string[]>;
@@ -23,9 +38,11 @@ export function readCalendarWorkEvents(): CalendarWorkMap {
       if (!item || item.category !== 'work') continue;
       const iso = typeof item.date === 'string' ? item.date.trim() : '';
       const title = typeof item.title === 'string' ? item.title.replace(/\s+/g, ' ').trim() : '';
-      if (!/^\d{4}-\d{2}-\d{2}$/.test(iso) || !title) continue;
+      if (!ISO_DAY.test(iso) || !title) continue;
+      const rawEnd = typeof item.endDate === 'string' ? item.endDate.trim() : '';
+      const endIso = ISO_DAY.test(rawEnd) && rawEnd > iso ? rawEnd : iso;
       const time = typeof item.time === 'string' ? item.time : '';
-      (grouped[iso] ||= []).push({ time, title });
+      for (const dayIso of daySpan(iso, endIso)) (grouped[dayIso] ||= []).push({ time, title });
     }
     const out: CalendarWorkMap = {};
     for (const [iso, items] of Object.entries(grouped)) {

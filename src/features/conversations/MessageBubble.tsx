@@ -526,59 +526,74 @@ function AlbumTile({
   onOpenMedia?: (src: string, type: 'image' | 'video') => void;
   onDimensions?: (w: number, h: number) => void;
 }) {
-  const [blobUrl, setBlobUrl] = useState<string | null>(() => media.localUrl ?? getMediaUrlSync(media, false));
+  // Grid tiles only need the small variant — the original is fetched on tap, so a 9-photo album
+  // does not queue nine full-resolution downloads before anything paints.
+  const [fullUrl, setFullUrl] = useState<string | null>(() => media.localUrl ?? getMediaUrlSync(media, false));
+  const [thumbUrl, setThumbUrl] = useState<string | null>(() => getMediaUrlSync(media, true));
   const [loading, setLoading] = useState(false);
+  const [failed, setFailed] = useState(false);
+  const previewUrl = fullUrl ?? thumbUrl;
 
   useEffect(() => {
     if (media.localUrl) {
-      setBlobUrl(media.localUrl);
+      setFullUrl(media.localUrl);
       return;
     }
-    if (media.kind === 'photo') {
-      let cancelled = false;
-      setLoading(true);
-      downloadMediaUrl(media)
-        .then((u) => {
-          if (!cancelled) setBlobUrl(u);
-        })
-        .finally(() => {
-          if (!cancelled) setLoading(false);
-        });
-      return () => {
-        cancelled = true;
-      };
-    }
+    if (media.kind !== 'photo' && media.kind !== 'video') return;
+    // Without a real thumbnail variant, a "thumb" request for a video pulls the whole file.
+    if (media.kind === 'video' && !media.thumbSize) return;
+    let cancelled = false;
+    setLoading(true);
+    setFailed(false);
+    downloadMediaUrl(media, true)
+      .then(async (u) => {
+        if (cancelled) return;
+        if (u) {
+          setThumbUrl(u);
+          return;
+        }
+        const full = await downloadMediaUrl(media);
+        if (cancelled) return;
+        if (full) setFullUrl(full);
+        else setFailed(true);
+      })
+      .catch(() => {
+        if (!cancelled) setFailed(true);
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
   }, [media]);
 
   const handleClick = async () => {
-    if (media.kind === 'video') {
-      if (blobUrl) {
-        onOpenMedia?.(blobUrl, 'video');
-        return;
-      }
-      setLoading(true);
-      const url = await downloadMediaUrl(media);
-      setLoading(false);
-      if (url) {
-        setBlobUrl(url);
-        onOpenMedia?.(url, 'video');
-      } else {
-        toast('Could not download video', 'error');
-      }
-      return;
-    }
-    if (blobUrl) {
-      onOpenMedia?.(blobUrl, 'image');
+    const type = media.kind === 'video' ? 'video' : 'image';
+    if (fullUrl) {
+      onOpenMedia?.(fullUrl, type);
       return;
     }
     setLoading(true);
     const url = await downloadMediaUrl(media);
     setLoading(false);
     if (url) {
-      setBlobUrl(url);
-      onOpenMedia?.(url, 'image');
-    } else {
-      toast('Could not download photo', 'error');
+      setFullUrl(url);
+      onOpenMedia?.(url, type);
+      return;
+    }
+    if (type === 'image' && thumbUrl) {
+      onOpenMedia?.(thumbUrl, 'image');
+      return;
+    }
+    setFailed(true);
+    toast(type === 'video' ? 'Could not download video' : 'Could not download photo', 'error');
+  };
+
+  const reportDimensions = (e: React.SyntheticEvent<HTMLImageElement>) => {
+    const img = e.currentTarget;
+    if (img.naturalWidth && img.naturalHeight) {
+      onDimensions?.(img.naturalWidth, img.naturalHeight);
     }
   };
 
@@ -588,28 +603,30 @@ function AlbumTile({
       onClick={handleClick}
       className="relative w-full h-full overflow-hidden bg-tg-surface focus:outline-none group block"
     >
-      {media.kind === 'photo' && blobUrl ? (
-        <img
-          src={blobUrl}
-          alt="Album photo"
-          onLoad={(e) => {
-            const img = e.currentTarget;
-            if (img.naturalWidth && img.naturalHeight) {
-              onDimensions?.(img.naturalWidth, img.naturalHeight);
-            }
-          }}
-          className="w-full h-full object-cover transition-transform group-active:scale-[0.98]"
-        />
-      ) : (
-        <div className="w-full h-full flex items-center justify-center bg-tg-surface text-tg-text-hint">
-          {media.kind === 'video' ? (
-            <div className="w-10 h-10 rounded-full bg-black/55 backdrop-blur-sm flex items-center justify-center text-white">
-              {loading ? <Loader2 className="w-4 h-4 animate-spin" /> : <Play className="w-4 h-4 fill-current ml-0.5" />}
-            </div>
-          ) : (
-            <ImageIcon className="w-6 h-6 opacity-50" />
+      {previewUrl ? (
+        <>
+          <img
+            src={previewUrl}
+            alt={media.kind === 'video' ? 'Album video' : 'Album photo'}
+            draggable={false}
+            onLoad={reportDimensions}
+            className="w-full h-full object-cover transition-transform group-active:scale-[0.98]"
+          />
+          {media.kind === 'video' && (
+            <span className="absolute inset-0 flex items-center justify-center pointer-events-none">
+              <span className="w-10 h-10 rounded-full bg-black/55 backdrop-blur-sm flex items-center justify-center text-white">
+                {loading ? <Loader2 className="w-4 h-4 animate-spin" /> : <Play className="w-4 h-4 fill-current ml-0.5" />}
+              </span>
+            </span>
           )}
-        </div>
+        </>
+      ) : failed ? (
+        <span className="w-full h-full flex flex-col items-center justify-center gap-1 bg-tg-surface text-tg-text-hint">
+          <ImageIcon className="w-5 h-5 opacity-60" />
+          <span className="text-[9px] font-medium">Tap to retry</span>
+        </span>
+      ) : (
+        <span className="absolute inset-0 shimmer-effect" />
       )}
     </button>
   );
@@ -679,13 +696,18 @@ function AlbumGrid({
     <div
       className={clsx(
         'relative flex flex-col gap-[2px] overflow-hidden bg-tg-bg-secondary',
+        // A bare w-full carries no intrinsic width, so a fit-content bubble holding only
+        // reactions would collapse the grid to the width of the reaction pill.
+        hasCaption
+          ? 'w-full min-w-[220px] sm:min-w-[280px]'
+          : 'w-[320px] sm:w-[380px] md:w-[420px] max-w-full',
         hasCaption || hasBottomContent
           ? hasHeader
-            ? 'w-full rounded-none'
-            : 'w-full rounded-t-[18px]'
+            ? 'rounded-none'
+            : 'rounded-t-[18px]'
           : hasHeader
-          ? 'w-[320px] sm:w-[380px] md:w-[420px] max-w-full rounded-b-[18px]'
-          : 'w-[320px] sm:w-[380px] md:w-[420px] max-w-full rounded-[18px]'
+          ? 'rounded-b-[18px]'
+          : 'rounded-[18px]'
       )}
     >
       {rows.map((row, rIdx) => {
@@ -914,7 +936,7 @@ function MediaContent({
   onRetry?: () => void;
 }) {
   const [blobUrl, setBlobUrl] = useState<string | null>(() => media.localUrl ?? getMediaUrlSync(media, false));
-  const [thumbUrl, setThumbUrl] = useState<string | null>(() => media.thumbUrl ?? getMediaUrlSync(media, true));
+  const [thumbUrl, setThumbUrl] = useState<string | null>(() => getMediaUrlSync(media, true));
   const [loading, setLoading] = useState(false);
   const [bookImporting, setBookImporting] = useState(false);
   const [naturalDims, setNaturalDims] = useState<{ w: number; h: number } | null>(null);
@@ -934,6 +956,11 @@ function MediaContent({
           media.mimeType?.startsWith('video/') ||
           media.mimeType === 'application/x-tgsticker'))
     ) {
+      if (media.kind === 'photo' && !thumbUrl) {
+        downloadMediaUrl(media, true).then((url) => {
+          if (active && url) setThumbUrl(url);
+        });
+      }
       setLoading(true);
       downloadMediaUrl(media)
         .then((url) => {
@@ -981,6 +1008,7 @@ function MediaContent({
     const dims = naturalDims ?? (media.width && media.height ? { w: media.width, h: media.height } : null);
     const box = getBoundedMediaBox(dims?.w, dims?.h) ?? { width: 240, aspectRatio: '4 / 3' };
     const boxStyle: CSSProperties = { width: box.width, maxWidth: '100%', aspectRatio: box.aspectRatio };
+    const previewUrl = blobUrl ?? thumbUrl;
 
     return (
       <button
@@ -996,13 +1024,13 @@ function MediaContent({
         style={boxStyle}
         className={clsx(
           'relative block overflow-hidden bg-tg-surface/50 focus:outline-none transition-transform active:scale-[0.99] text-left shrink-0',
-          isOut && hasBottom && 'ml-auto',
+          hasBottom && (isOut ? 'ml-auto' : 'mx-auto'),
           radiusClass
         )}
       >
-        {blobUrl ? (
+        {previewUrl ? (
           <img
-            src={blobUrl}
+            src={previewUrl}
             alt="Photo"
             draggable={false}
             onLoad={(e) => {
@@ -1035,6 +1063,11 @@ function MediaContent({
               </span>
             </div>
           </div>
+        )}
+        {loading && thumbUrl && !blobUrl && (
+          <span className="absolute top-2 right-2 w-6 h-6 rounded-full bg-black/45 backdrop-blur-md flex items-center justify-center pointer-events-none">
+            <Loader2 className="w-3.5 h-3.5 animate-spin text-white/90" />
+          </span>
         )}
         <MediaUploadOverlay media={media} status={status} onRetry={onRetry} />
         {!hasCaption && !busy && <MediaTimePill time={time} status={status} isOut={isOut} />}
@@ -1173,7 +1206,7 @@ function MediaContent({
         style={{ width: box.width, maxWidth: '100%', aspectRatio: box.aspectRatio }}
         className={clsx(
           'relative block overflow-hidden bg-black/40 text-left focus:outline-none transition-transform active:scale-[0.99] shrink-0 group/video',
-          isOut && hasBottom && 'ml-auto',
+          hasBottom && (isOut ? 'ml-auto' : 'mx-auto'),
           radiusClass
         )}
       >

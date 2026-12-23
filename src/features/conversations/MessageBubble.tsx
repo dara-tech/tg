@@ -1485,6 +1485,10 @@ function MediaContent({
           count++;
         }
       }
+      if (entries.some(([k]) => k === 'tg_bank_transactions_v1')) {
+        // Restored bank data has to outrank the bank vault mirror on the next load.
+        try { localStorage.setItem('tg_bank_data_at', String(Date.now())); } catch {}
+      }
       toast(`Restored ${count} backup items! Reloading...`, 'success');
       setTimeout(() => window.location.reload(), 800);
     } catch {
@@ -1498,21 +1502,36 @@ function MediaContent({
       /statement|account|bank|acleda|aba|bakong/i.test(media.fileName)
   );
 
+  const isQuotaError = (err: unknown): boolean => {
+    if (!err || typeof err !== 'object') return false;
+    const e = err as { name?: string; code?: number };
+    return e.name === 'QuotaExceededError' || e.name === 'NS_ERROR_DOM_QUOTA_REACHED' || e.code === 22 || e.code === 1014;
+  };
+
   const importStatementToBank = async (url: string, fileName: string) => {
     try {
       const resp = await fetch(url);
       const buffer = await resp.arrayBuffer();
-      const { parseBankStatementExcel } = await import('@/features/erp/BankTransactionsModal');
+      const [{ parseBankStatementExcel }, { loadBankState, saveBankData }] = await Promise.all([
+        import('@/features/erp/BankTransactionsModal'),
+        import('@/features/erp/bankVault'),
+      ]);
       const parsed = parseBankStatementExcel(buffer, fileName);
       if (parsed.transactions.length > 0) {
-        const existingRaw = localStorage.getItem('tg_bank_transactions_v1');
-        const existing = existingRaw ? (JSON.parse(existingRaw) as any[]) : [];
+        const current = await loadBankState();
+        const existing = current?.transactions ?? [];
         const existingIds = new Set(existing.map((t) => t.id));
         const newTxs = parsed.transactions.filter((t) => !existingIds.has(t.id));
         const merged = [...newTxs, ...existing].sort((a, b) => (b.date || '').localeCompare(a.date || ''));
-        localStorage.setItem('tg_bank_transactions_v1', JSON.stringify(merged));
-        localStorage.setItem('tg_bank_statement_meta_v1', JSON.stringify(parsed.metadata));
-        localStorage.setItem('tg_bank_pending_import_v1', JSON.stringify(parsed));
+        const saved = await saveBankData(merged, parsed.metadata);
+        if (!saved.local && !saved.durable) {
+          throw new Error('device storage is full');
+        }
+        // Preview hand-off for the ERP import sheet; skipping it when localStorage is full is fine
+        // because the transactions themselves are already in the vault.
+        try {
+          localStorage.setItem('tg_bank_pending_import_v1', JSON.stringify(parsed));
+        } catch {}
         window.dispatchEvent(new CustomEvent('tg-bank-transactions-updated'));
         toast(`Imported ${newTxs.length} new (${parsed.transactions.length} total) transactions to Bank`, 'success');
       } else {
@@ -1521,7 +1540,12 @@ function MediaContent({
       }
     } catch (err) {
       console.warn('[bank-import] Statement import failed', err);
-      const detail = err instanceof Error && err.message ? `: ${err.message}` : '';
+      const message = isQuotaError(err)
+        ? 'device storage is full'
+        : err instanceof Error && err.message
+          ? err.message
+          : '';
+      const detail = message ? `: ${message}` : '';
       toast(`Failed to import statement to Bank${detail}`, 'error');
     }
   };

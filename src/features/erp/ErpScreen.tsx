@@ -36,6 +36,7 @@ import {
   type StatementMetadata,
   type ParsedStatementResult,
 } from './BankTransactionsModal';
+import { clearBankVault, loadBankState, saveBankData } from './bankVault';
 
 const STORAGE_KEY = 'tg_bank_transactions_v1';
 const SYNC_CONFIG_KEY = 'tg_calendar_sync_config_v2';
@@ -206,14 +207,36 @@ export default function ErpScreen() {
     } catch {}
   }, []);
 
+  const [hydrated, setHydrated] = useState(false);
+
+  useEffect(() => {
+    let cancelled = false;
+    void loadBankState()
+      .then((state) => {
+        if (cancelled || !state) return;
+        if (state.source === 'vault') {
+          setTransactions(state.transactions);
+          setStatementMeta(state.meta ?? null);
+        }
+      })
+      .catch(() => {})
+      .finally(() => {
+        if (!cancelled) setHydrated(true);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
   useEffect(() => {
     const onBankUpdated = () => {
-      try {
-        const saved = localStorage.getItem(STORAGE_KEY);
-        if (saved) setTransactions(JSON.parse(saved));
-        const meta = localStorage.getItem(STATEMENT_META_KEY);
-        if (meta) setStatementMeta(JSON.parse(meta));
-      } catch {}
+      void loadBankState()
+        .then((state) => {
+          if (!state) return;
+          setTransactions(state.transactions);
+          if (state.meta) setStatementMeta(state.meta);
+        })
+        .catch(() => {});
     };
     window.addEventListener('tg-bank-transactions-updated', onBankUpdated);
     return () => window.removeEventListener('tg-bank-transactions-updated', onBankUpdated);
@@ -232,12 +255,11 @@ export default function ErpScreen() {
 
   const fileInputRef = useRef<HTMLInputElement>(null);
 
-  // Persist transactions to localStorage
+  // Persist transactions to the bank vault; localStorage stays a best-effort cache
   useEffect(() => {
-    try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(transactions));
-    } catch {}
-  }, [transactions]);
+    if (!hydrated) return;
+    void saveBankData(transactions, statementMeta);
+  }, [hydrated, transactions, statementMeta]);
 
   // Totals
   const totals = useMemo(() => {
@@ -666,6 +688,7 @@ function parseAnyDateMs(d?: string): number {
       localStorage.removeItem(STORAGE_KEY);
       localStorage.removeItem(STATEMENT_META_KEY);
     } catch {}
+    void clearBankVault();
     setCleanConfirmOpen(false);
     toast('បានសម្អាតទិន្នន័យទាំងអស់', 'success');
   };

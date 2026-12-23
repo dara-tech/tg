@@ -27,6 +27,7 @@ import { toast } from '@/components/ui/Toast';
 import clsx from 'clsx';
 import { format } from 'date-fns';
 import * as XLSX from 'xlsx';
+import { loadBankState, saveBankData } from './bankVault';
 
 export interface BankTransaction {
   id: string;
@@ -1338,11 +1339,28 @@ export function BankTransactionsModal({
     return { inflowUSD, outflowUSD, inflowKHR, outflowKHR };
   }, [previewItems]);
 
+  const [hydrated, setHydrated] = useState(false);
+
   useEffect(() => {
-    try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(transactions));
-    } catch {}
-  }, [transactions]);
+    let cancelled = false;
+    void loadBankState()
+      .then((state) => {
+        if (cancelled || !state) return;
+        if (state.source === 'vault') setTransactions(state.transactions);
+      })
+      .catch(() => {})
+      .finally(() => {
+        if (!cancelled) setHydrated(true);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!hydrated) return;
+    void saveBankData(transactions);
+  }, [hydrated, transactions]);
 
   // Totals
   const totals = useMemo(() => {

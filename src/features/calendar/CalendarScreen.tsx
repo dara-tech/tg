@@ -18,6 +18,7 @@ import {
   Briefcase,
 } from 'lucide-react';
 import type { BankTransaction } from '@/features/erp/BankTransactionsModal';
+import { loadBankState } from '@/features/erp/bankVault';
 import { toast } from '@/components/ui/Toast';
 import { useHabitSavingStore, getDailySavingTarget } from '@/store/habitSaving.store';
 import { useTimesheetStore } from '@/store/timesheet.store';
@@ -285,7 +286,13 @@ export default function CalendarScreen() {
         const stored = localStorage.getItem('tg_bank_transactions_v1');
         if (stored) setBankTxs(JSON.parse(stored));
       } catch {}
+      void loadBankState()
+        .then((state) => {
+          if (state) setBankTxs(state.transactions);
+        })
+        .catch(() => {});
     };
+    loadBankTxs();
     window.addEventListener('focus', loadBankTxs);
     return () => window.removeEventListener('focus', loadBankTxs);
   }, []);

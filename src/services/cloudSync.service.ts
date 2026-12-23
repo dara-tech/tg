@@ -70,6 +70,7 @@ export async function pullFromCloud(): Promise<{ restored: boolean; updatedAt?: 
     }
 
     let restored = false;
+    let restoredBank = false;
     for (const [k, v] of Object.entries(parsed.data)) {
       if (typeof v !== 'string') continue;
       if (isLocalOnly(k)) continue;
@@ -77,10 +78,17 @@ export async function pullFromCloud(): Promise<{ restored: boolean; updatedAt?: 
         if (localStorage.getItem(k) !== v) {
           localStorage.setItem(k, v);
           restored = true;
+          if (k === 'tg_bank_transactions_v1') restoredBank = true;
         }
       } catch {
         // quota or unavailable storage — skip this key and keep the rest restoring
       }
+    }
+    if (restoredBank) {
+      // Restored bank data has to outrank the bank vault mirror on the next load.
+      try {
+        localStorage.setItem('tg_bank_data_at', String(Date.now()));
+      } catch {}
     }
     try {
       localStorage.setItem(LAST_SYNC_KEY, String(parsed.updatedAt));

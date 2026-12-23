@@ -899,14 +899,14 @@ nav a, nav a * {
     linear-gradient(180deg, #080C15 0%, #060911 260px);
 }
 
-/* Top chrome: frosted ink with a specular top edge */
+/* Top chrome: frosted ink, no separator line */
 [data-theme='liquid'] header,
 [data-theme='liquid'] .safe-top,
 [data-theme='liquid'] [class*="safe-top"] {
   background: rgba(6, 9, 17, 0.60) !important;
   backdrop-filter: blur(28px) saturate(160%) !important;
   -webkit-backdrop-filter: blur(28px) saturate(160%) !important;
-  border-bottom: 1px solid var(--tg-border) !important;
+  border-bottom: none !important;
 }
 
 /* Bottom tab bar: heavier frost, soft ink hairline from the nav style */

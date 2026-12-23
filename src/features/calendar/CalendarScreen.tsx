@@ -311,14 +311,30 @@ export default function CalendarScreen() {
     return () => window.removeEventListener('focus', reloadConfig);
   }, []);
 
-  useEffect(() => {
+  const storageBroken = useRef(false);
+
+  /** Returns false when the device refuses the write (private mode, restricted storage). */
+  const persistEvents = useCallback((next: CalendarEvent[]) => {
     try {
-      const serialized = JSON.stringify(events);
-      if (localStorage.getItem(STORAGE_KEY) === serialized) return;
+      const serialized = JSON.stringify(next);
+      if (localStorage.getItem(STORAGE_KEY) === serialized) return true;
       localStorage.setItem(STORAGE_KEY, serialized);
       window.dispatchEvent(new CustomEvent('tg-calendar-sync'));
-    } catch {}
-  }, [events]);
+      return true;
+    } catch {
+      return false;
+    }
+  }, []);
+
+  useEffect(() => {
+    if (persistEvents(events)) {
+      storageBroken.current = false;
+      return;
+    }
+    if (storageBroken.current) return;
+    storageBroken.current = true;
+    toast('This device is blocking calendar storage — events disappear once the app closes', 'error');
+  }, [events, persistEvents]);
 
   useEffect(() => {
     const reloadFromStorage = () => {
@@ -615,16 +631,16 @@ export default function CalendarScreen() {
       return;
     }
     if (editingEvent) {
-      setEvents((prev) =>
-        prev.map((ev) => {
-          if (ev.id !== editingEvent.id) return ev;
-          const updated: CalendarEvent = { ...ev, title, time: newTime || '09:00', category: newCategory };
-          if (endDate > ev.date) updated.endDate = endDate;
-          else delete updated.endDate;
-          return updated;
-        })
-      );
-      toast('Event updated', 'success');
+      const next = events.map((ev) => {
+        if (ev.id !== editingEvent.id) return ev;
+        const updated: CalendarEvent = { ...ev, title, time: newTime || '09:00', category: newCategory };
+        if (endDate > ev.date) updated.endDate = endDate;
+        else delete updated.endDate;
+        return updated;
+      });
+      setEvents(next);
+      if (persistEvents(next)) toast('Event updated', 'success');
+      else toast('Changed in this session only — the device refused to save', 'error');
     } else {
       const newEvent: CalendarEvent = {
         id: `evt-${Date.now()}`,
@@ -635,8 +651,10 @@ export default function CalendarScreen() {
         category: newCategory,
         source: 'local',
       };
-      setEvents((prev) => [...prev, newEvent]);
-      toast('Event added to calendar', 'success');
+      const next = [...events, newEvent];
+      setEvents(next);
+      if (persistEvents(next)) toast('Event added to calendar', 'success');
+      else toast('Added in this session only — the device refused to save', 'error');
     }
     setNewTitle('');
     setNewEndDate(formBaseKey);
@@ -644,8 +662,10 @@ export default function CalendarScreen() {
   };
 
   const handleDeleteEvent = (id: string) => {
-    setEvents((prev) => prev.filter((e) => e.id !== id));
-    toast('Event removed');
+    const next = events.filter((e) => e.id !== id);
+    setEvents(next);
+    if (persistEvents(next)) toast('Event removed');
+    else toast('Removed in this session only — the device refused to save', 'error');
   };
 
   const handleToggleComplete = (id: string) => {

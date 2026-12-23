@@ -16,7 +16,6 @@ import {
   AlertTriangle,
   Briefcase,
 } from 'lucide-react';
-import { BottomSheet } from '@/components/ui/BottomSheet';
 import type { BankTransaction } from '@/features/erp/BankTransactionsModal';
 import { toast } from '@/components/ui/Toast';
 import { useHabitSavingStore, getDailySavingTarget } from '@/store/habitSaving.store';
@@ -253,7 +252,7 @@ export default function CalendarScreen() {
   });
 
   const [isSyncing, setIsSyncing] = useState(false);
-  const [addSheetOpen, setAddSheetOpen] = useState(false);
+  const [addOpen, setAddOpen] = useState(false);
   const [bankModalOpen, setBankModalOpen] = useState(false);
 
   // Bank ERP transactions for financial cashflow insights
@@ -622,7 +621,7 @@ export default function CalendarScreen() {
     setEvents((prev) => [...prev, newEvent]);
     setNewTitle('');
     setNewEndDate(selectedKey);
-    setAddSheetOpen(false);
+    setAddOpen(false);
     toast('Event added to calendar', 'success');
   };
 
@@ -779,13 +778,22 @@ export default function CalendarScreen() {
     if (view === 'month' && !isSameMonth(day, currentMonth)) setCurrentMonth(startOfMonth(day));
   };
 
-  const openAddSheet = (time = '09:00') => {
+  const openAddScreen = (time = '09:00') => {
     setNewTitle('');
     setNewTime(time);
     setNewEndDate(selectedKey);
     setNewCategory('work');
-    setAddSheetOpen(true);
+    setAddOpen(true);
   };
+
+  useEffect(() => {
+    if (!addOpen) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setAddOpen(false);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [addOpen]);
 
   const openErpBank = () => {
     if (typeof window !== 'undefined') sessionStorage.setItem('tg_nav_origin', 'calendar');
@@ -801,6 +809,146 @@ export default function CalendarScreen() {
     useTimesheetStore.getState().setMonth(iso.slice(0, 7));
     router.push('/timesheet');
   };
+
+  if (addOpen) {
+    return (
+      <div className="flex h-full flex-col overflow-hidden bg-tg-bg select-none">
+        <div className="mx-auto flex h-full w-full max-w-2xl flex-col overflow-hidden">
+          {/* Header */}
+          <header className="safe-top grid shrink-0 grid-cols-[1fr_auto_1fr] items-center px-3.5 pb-1.5 pt-1">
+            <div className="flex items-center gap-1.5">
+              <button
+                type="button"
+                onClick={() => setAddOpen(false)}
+                aria-label="Back to calendar"
+                title="Back to calendar"
+                className="grid h-8 w-8 place-items-center rounded-full bg-tg-bg-secondary text-[#9DB8AA] ring-1 ring-inset ring-tg-border/90 transition-transform active:scale-95"
+              >
+                <ChevronLeft className="h-[18px] w-[18px]" strokeWidth={2.2} />
+              </button>
+            </div>
+            <div className="whitespace-nowrap text-center text-[17.5px] font-extrabold tracking-[-0.015em] text-tg-text">
+              New event
+            </div>
+            <div />
+          </header>
+
+          <form onSubmit={handleAddEvent} noValidate className="flex min-h-0 flex-1 flex-col">
+            <div className="min-h-0 flex-1 overflow-y-auto scrollbar-hide px-3.5 pb-8 pt-2">
+              <div>
+                <label
+                  htmlFor="calendar-event-title"
+                  className="mb-1.5 block px-0.5 text-[9.5px] font-bold uppercase tracking-[0.13em] text-tg-text-hint"
+                >
+                  Title
+                </label>
+                <input
+                  id="calendar-event-title"
+                  type="text"
+                  autoFocus
+                  value={newTitle}
+                  onChange={(e) => setNewTitle(e.target.value)}
+                  placeholder="e.g. PMU meeting, report review…"
+                  className="h-11 w-full rounded-[14px] bg-tg-surface px-3.5 text-[14px] font-semibold text-tg-text outline-none ring-1 ring-inset ring-tg-border/90 transition-shadow placeholder:font-medium placeholder:text-[#527563] focus:ring-emerald-400/50"
+                />
+              </div>
+
+              <div className="mt-3 grid grid-cols-2 gap-2.5">
+                <div className="min-w-0">
+                  <div className="mb-1.5 block px-0.5 text-[9.5px] font-bold uppercase tracking-[0.13em] text-tg-text-hint">
+                    Date
+                  </div>
+                  <div className="flex h-11 min-w-0 items-center gap-1.5 rounded-[14px] bg-tg-surface px-3 text-[13px] font-bold text-[#D6E8DE] ring-1 ring-inset ring-tg-border/90">
+                    <CalendarIcon className="h-[14px] w-[14px] shrink-0 text-emerald-300" />
+                    <span className="truncate">{format(selectedDate, 'EEE d MMM')}</span>
+                  </div>
+                </div>
+                <div className="min-w-0">
+                  <label
+                    htmlFor="calendar-event-end-date"
+                    className="mb-1.5 block px-0.5 text-[9.5px] font-bold uppercase tracking-[0.13em] text-tg-text-hint"
+                  >
+                    End date
+                  </label>
+                  <input
+                    id="calendar-event-end-date"
+                    type="date"
+                    min={selectedKey}
+                    value={newEndDate}
+                    onChange={(e) => setNewEndDate(e.target.value)}
+                    className="block h-11 w-full min-w-0 max-w-full rounded-[14px] bg-tg-surface px-3 text-[13px] font-bold tabular-nums text-[#D6E8DE] outline-none ring-1 ring-inset ring-tg-border/90 focus:ring-emerald-400/50 [&::-webkit-date-and-time-value]:text-left"
+                  />
+                </div>
+              </div>
+
+              <div className="mt-3">
+                <label
+                  htmlFor="calendar-event-time"
+                  className="mb-1.5 block px-0.5 text-[9.5px] font-bold uppercase tracking-[0.13em] text-tg-text-hint"
+                >
+                  Time
+                </label>
+                <input
+                  id="calendar-event-time"
+                  type="time"
+                  value={newTime}
+                  onChange={(e) => setNewTime(e.target.value)}
+                  className="block h-11 w-full min-w-0 max-w-full rounded-[14px] bg-tg-surface px-3.5 text-[14px] font-semibold tabular-nums text-tg-text outline-none ring-1 ring-inset ring-tg-border/90 focus:ring-emerald-400/50 [&::-webkit-date-and-time-value]:text-left"
+                />
+              </div>
+
+              <div className="mt-4">
+                <div className="mb-1.5 px-0.5 text-[9.5px] font-bold uppercase tracking-[0.13em] text-tg-text-hint">
+                  Category
+                </div>
+                <div className="grid grid-cols-3 gap-2">
+                  {CATEGORY_ORDER.map((cat) => {
+                    const style = CATEGORY_STYLE[cat];
+                    const active = newCategory === cat;
+                    return (
+                      <button
+                        key={cat}
+                        type="button"
+                        onClick={() => setNewCategory(cat)}
+                        aria-pressed={active}
+                        className={clsx(
+                          'flex h-11 items-center justify-center gap-1.5 rounded-[14px] text-[12px] font-bold transition-colors',
+                          active
+                            ? 'bg-emerald-500/20 text-tg-text ring-1 ring-inset ring-emerald-400/40'
+                            : 'bg-tg-bg-secondary/60 text-tg-text-secondary ring-1 ring-inset ring-tg-border/85'
+                        )}
+                      >
+                        <span className={clsx('h-[7px] w-[7px] shrink-0 rounded-full', style.dot)} />
+                        {style.label}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {newCategory === 'work' && (
+                <div className="mt-3 flex items-start gap-2 rounded-[14px] bg-sky-400/[0.08] px-3 py-2.5 text-[11px] leading-[1.45] text-[#A9D8EC] ring-1 ring-inset ring-sky-400/[0.18]">
+                  <Briefcase className="mt-px h-3.5 w-3.5 shrink-0 text-sky-300" />
+                  <span>
+                    <b className="font-bold text-[#D7EEF9]">Work</b> events prefill your timesheet on every day they
+                    span. Weekend or holiday work asks for a justification.
+                  </span>
+                </div>
+              )}
+
+              <button
+                type="submit"
+                className="mt-4 flex h-12 w-full items-center justify-center gap-1.5 rounded-2xl bg-[linear-gradient(180deg,#129C71,#0B7E59)] text-[14.5px] font-bold text-white transition-transform active:scale-[0.985]"
+              >
+                <Plus className="h-4 w-4" strokeWidth={2.6} />
+                Add event
+              </button>
+            </div>
+          </form>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="flex h-full flex-col overflow-hidden bg-tg-bg select-none">
@@ -839,7 +987,7 @@ export default function CalendarScreen() {
             </button>
             <button
               type="button"
-              onClick={() => openAddSheet('09:00')}
+              onClick={() => openAddScreen('09:00')}
               title="Add event"
               aria-label="Add event"
               className="grid h-8 w-8 place-items-center rounded-full bg-[linear-gradient(180deg,#129C71,#0B7E59)] text-white transition-transform active:scale-95"
@@ -1063,7 +1211,7 @@ export default function CalendarScreen() {
               </p>
               <button
                 type="button"
-                onClick={() => openAddSheet('09:00')}
+                onClick={() => openAddScreen('09:00')}
                 className="inline-flex h-9 items-center justify-center gap-1.5 rounded-[13px] bg-tg-bg-secondary/45 px-4 text-[11.5px] font-semibold text-tg-text-secondary ring-1 ring-inset ring-tg-border/75 transition-transform active:scale-[0.985]"
               >
                 <Plus className="h-3.5 w-3.5 text-emerald-300" strokeWidth={2.4} />
@@ -1237,7 +1385,7 @@ export default function CalendarScreen() {
 
               <button
                 type="button"
-                onClick={() => openAddSheet(nextSlot)}
+                onClick={() => openAddScreen(nextSlot)}
                 className="mt-0.5 flex h-9 w-full items-center justify-center gap-1.5 rounded-[13px] bg-tg-bg-secondary/45 text-[11.5px] font-semibold text-tg-text-secondary ring-1 ring-inset ring-tg-border/75 transition-transform active:scale-[0.985]"
               >
                 <Plus className="h-3.5 w-3.5 text-emerald-300" strokeWidth={2.4} />
@@ -1312,116 +1460,6 @@ export default function CalendarScreen() {
             </div>
           )}
         </div>
-
-        {/* Add event sheet */}
-        <BottomSheet open={addSheetOpen} onClose={() => setAddSheetOpen(false)} title="New event">
-          <form onSubmit={handleAddEvent} noValidate className="px-4 pb-5 pt-3.5 sm:px-5">
-            <div>
-              <label
-                htmlFor="calendar-event-title"
-                className="mb-1.5 block text-[9.5px] font-bold uppercase tracking-[0.13em] text-tg-text-hint"
-              >
-                Title
-              </label>
-              <input
-                id="calendar-event-title"
-                type="text"
-                autoFocus
-                value={newTitle}
-                onChange={(e) => setNewTitle(e.target.value)}
-                placeholder="e.g. PMU meeting, report review…"
-                className="h-[42px] w-full rounded-xl bg-tg-surface px-3 text-[13.5px] font-semibold text-tg-text outline-none ring-1 ring-inset ring-tg-border/90 transition-shadow placeholder:font-medium placeholder:text-[#527563] focus:ring-emerald-400/50"
-              />
-            </div>
-
-            <div className="mt-[11px] grid grid-cols-2 gap-2.5">
-              <div className="min-w-0">
-                <div className="mb-1.5 text-[9.5px] font-bold uppercase tracking-[0.13em] text-tg-text-hint">Date</div>
-                <div className="flex h-[42px] min-w-0 items-center gap-1.5 rounded-xl bg-tg-surface px-2.5 text-[12.5px] font-bold text-[#D6E8DE] ring-1 ring-inset ring-tg-border/90">
-                  <CalendarIcon className="h-[13px] w-[13px] shrink-0 text-emerald-300" />
-                  <span className="truncate">{format(selectedDate, 'EEE d MMM')}</span>
-                </div>
-              </div>
-              <div className="min-w-0">
-                <label
-                  htmlFor="calendar-event-end-date"
-                  className="mb-1.5 block text-[9.5px] font-bold uppercase tracking-[0.13em] text-tg-text-hint"
-                >
-                  End date
-                </label>
-                <input
-                  id="calendar-event-end-date"
-                  type="date"
-                  min={selectedKey}
-                  value={newEndDate}
-                  onChange={(e) => setNewEndDate(e.target.value)}
-                  className="block h-[42px] w-full min-w-0 max-w-full rounded-xl bg-tg-surface px-2.5 text-[12.5px] font-bold tabular-nums text-[#D6E8DE] outline-none ring-1 ring-inset ring-tg-border/90 focus:ring-emerald-400/50"
-                />
-              </div>
-            </div>
-
-            <div className="mt-[11px]">
-              <label
-                htmlFor="calendar-event-time"
-                className="mb-1.5 block text-[9.5px] font-bold uppercase tracking-[0.13em] text-tg-text-hint"
-              >
-                Time
-              </label>
-              <input
-                id="calendar-event-time"
-                type="time"
-                value={newTime}
-                onChange={(e) => setNewTime(e.target.value)}
-                className="block h-[42px] w-full min-w-0 max-w-full rounded-xl bg-tg-surface px-3 text-[13.5px] font-semibold tabular-nums text-tg-text outline-none ring-1 ring-inset ring-tg-border/90 focus:ring-emerald-400/50"
-              />
-            </div>
-
-            <div className="mt-3">
-              <div className="mb-1.5 text-[9.5px] font-bold uppercase tracking-[0.13em] text-tg-text-hint">Category</div>
-              <div className="grid grid-cols-3 gap-[7px]">
-                {CATEGORY_ORDER.map((cat) => {
-                  const style = CATEGORY_STYLE[cat];
-                  const active = newCategory === cat;
-                  return (
-                    <button
-                      key={cat}
-                      type="button"
-                      onClick={() => setNewCategory(cat)}
-                      aria-pressed={active}
-                      className={clsx(
-                        'flex h-[38px] items-center justify-center gap-1.5 rounded-xl text-[11.5px] font-bold transition-colors',
-                        active
-                          ? 'bg-emerald-500/20 text-tg-text ring-1 ring-inset ring-emerald-400/40'
-                          : 'bg-tg-bg-secondary/60 text-tg-text-secondary ring-1 ring-inset ring-tg-border/85'
-                      )}
-                    >
-                      <span className={clsx('h-[7px] w-[7px] shrink-0 rounded-full', style.dot)} />
-                      {style.label}
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-
-            {newCategory === 'work' && (
-              <div className="mt-[11px] flex items-start gap-2 rounded-[14px] bg-sky-400/[0.08] px-2.5 py-2.5 text-[10.5px] leading-[1.45] text-[#A9D8EC] ring-1 ring-inset ring-sky-400/[0.18]">
-                <Briefcase className="mt-px h-3.5 w-3.5 shrink-0 text-sky-300" />
-                <span>
-                  <b className="font-bold text-[#D7EEF9]">Work</b> events prefill your timesheet on every day they
-                  span. Weekend or holiday work asks for a justification.
-                </span>
-              </div>
-            )}
-
-            <button
-              type="submit"
-              className="mt-3.5 flex h-[46px] w-full items-center justify-center gap-1.5 rounded-2xl bg-[linear-gradient(180deg,#129C71,#0B7E59)] text-sm font-bold text-white transition-transform active:scale-[0.985]"
-            >
-              <Plus className="h-3.5 w-3.5" strokeWidth={2.6} />
-              Add event
-            </button>
-          </form>
-        </BottomSheet>
 
         {/* ERP Bank Transactions Modal */}
         {bankModalOpen && (

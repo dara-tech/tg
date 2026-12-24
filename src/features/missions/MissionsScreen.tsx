@@ -78,6 +78,137 @@ interface MissionChannel {
 
 const MISSIONS_KEY = 'tg_missions_v1';
 const MISSION_CHANNEL_KEY = 'tg_mission_channel_v1';
+const GEMINI_MODEL = 'gemini-2.5-flash';
+
+interface GeminiKeyEntry {
+  id: string;
+  key: string;
+}
+
+function resolveGeminiKeys(): GeminiKeyEntry[] {
+  const s = useUIStore.getState();
+  const enabled = (s.geminiKeys || [])
+    .filter((k) => k.enabled && k.key?.trim())
+    .map((k) => ({ id: k.id, key: k.key.trim() }));
+  const active = enabled.find((k) => k.id === s.activeGeminiKeyId);
+  const ordered = active ? [active, ...enabled.filter((k) => k.id !== active.id)] : enabled;
+  const addUnique = (key?: string) => {
+    const clean = key?.trim();
+    if (clean && !ordered.some((k) => k.key === clean)) ordered.push({ id: '', key: clean });
+  };
+  addUnique(s.aiApiKey);
+  addUnique(typeof import.meta !== 'undefined' ? (import.meta as any).env?.VITE_GEMINI_API_KEY : '');
+  return ordered;
+}
+
+async function callGeminiGenerate(body: Record<string, unknown>): Promise<any> {
+  const keys = resolveGeminiKeys();
+  if (keys.length === 0) throw new Error('Gemini API Key missing. Configure it in Settings.');
+  let lastStatus = 0;
+  for (const { id, key } of keys) {
+    const res = await fetch(
+      `https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_MODEL}:generateContent?key=${encodeURIComponent(key)}`,
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(body),
+      }
+    );
+    if (res.ok) {
+      if (id) {
+        const store = useUIStore.getState();
+        if (store.activeGeminiKeyId !== id) store.setActiveGeminiKey(id);
+      }
+      return res.json();
+    }
+    lastStatus = res.status;
+    const errText = await res.text().catch(() => '');
+    console.error('Gemini request failed', res.status, errText.slice(0, 300));
+    if (res.status !== 429 && res.status !== 500 && res.status !== 503) break;
+  }
+  throw new Error(`Gemini API error (${lastStatus})`);
+}
+
+// Gemini thinking models may return `thought` parts before/alongside the answer,
+// so the answer text must be collected from every non-thought text part.
+function extractGeminiText(data: any): string {
+  const candidate = data?.candidates?.[0];
+  const parts = candidate?.content?.parts;
+  if (Array.isArray(parts)) {
+    const answer = parts
+      .filter((p: any) => p && p.thought !== true && typeof p.text === 'string')
+      .map((p: any) => p.text)
+      .join('')
+      .trim();
+    if (answer) return answer;
+  }
+  if (data?.promptFeedback?.blockReason) {
+    throw new Error(`AI blocked (${data.promptFeedback.blockReason})`);
+  }
+  if (candidate?.finishReason && candidate.finishReason !== 'STOP') {
+    throw new Error(`AI stopped (${candidate.finishReason})`);
+  }
+  throw new Error('Empty AI response');
+}
+
+function stripFence(raw: string): string {
+  const fence = raw.trim().match(/```(?:json)?\s*([\s\S]*?)```/i);
+  return fence ? fence[1].trim() : raw.trim();
+}
+
+function parseJsonObject(raw: string): Record<string, unknown> {
+  let text = stripFence(raw);
+  const start = text.indexOf('{');
+  const end = text.lastIndexOf('}');
+  if (start !== -1 && end > start) text = text.slice(start, end + 1);
+  return JSON.parse(text) as Record<string, unknown>;
+}
+
+function parseChecklistResponse(raw: string): string[] {
+  let text = stripFence(raw);
+  const start = text.indexOf('[');
+  const end = text.lastIndexOf(']');
+  if (start !== -1 && end > start) text = text.slice(start, end + 1);
+
+  let parsed: unknown = null;
+  try {
+    parsed = JSON.parse(text);
+  } catch {
+    parsed = null;
+  }
+
+  let list: unknown[] = [];
+  if (Array.isArray(parsed)) {
+    list = parsed;
+  } else if (parsed && typeof parsed === 'object') {
+    const obj = parsed as Record<string, unknown>;
+    const nested =
+      Object.values(obj).find(Array.isArray) ?? obj.items ?? obj.checklist ?? obj.tasks ?? obj.data;
+    if (Array.isArray(nested)) list = nested;
+  } else {
+    // Model ignored JSON mode and replied with plain lines
+    list = text.split(/\r?\n/);
+  }
+
+  return list
+    .map((item) => {
+      if (typeof item === 'string') return item;
+      if (item && typeof item === 'object') {
+        const obj = item as Record<string, unknown>;
+        return String(obj.text ?? obj.title ?? obj.item ?? obj.task ?? '');
+      }
+      return String(item ?? '');
+    })
+    .map((t) => t.replace(/^\s*(?:[-*•]|\d+[.)])\s*/, '').replace(/^["']|["']$/g, '').trim())
+    .filter((t) => t.length > 0)
+    .slice(0, 12);
+}
+
+function toastAiError(fallback: string, err: unknown) {
+  console.error(fallback, err);
+  const detail = err instanceof Error ? err.message : '';
+  toast(detail && detail.length <= 60 ? detail : fallback, 'error');
+}
 
 export default function MissionsScreen() {
   const navigate = useNavigate();
@@ -146,18 +277,8 @@ export default function MissionsScreen() {
   const [activeSection, setActiveSection] = useState<'checklist' | 'people' | 'activities'>('checklist');
   const [aiLoading, setAiLoading] = useState(false);
 
-  const getGeminiKey = () =>
-    useUIStore.getState().geminiKeys?.find((k) => k.enabled && k.key)?.key ||
-    (typeof import.meta !== 'undefined' ? (import.meta as any).env?.VITE_GEMINI_API_KEY : '') ||
-    '';
-
   const handleAiChecklist = async () => {
     if (!activeMission) return;
-    const apiKey = getGeminiKey();
-    if (!apiKey) {
-      toast('Gemini API Key missing. Configure it in Settings.', 'error');
-      return;
-    }
     setAiLoading(true);
     try {
       const prompt = `Generate a concise 6-item practical field mission checklist in Cambodian Khmer (ភាសាខ្មែរ) for:
@@ -166,36 +287,29 @@ Location: ${activeMission.location}
 Notes: ${activeMission.notes || 'none'}
 Return ONLY a JSON array of strings, e.g. ["Item 1", "Item 2"].`;
 
-      const res = await fetch(
-        `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(apiKey)}`,
-        {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            contents: [{ role: 'user', parts: [{ text: prompt }] }],
-            generationConfig: { responseMimeType: 'application/json', temperature: 0.3 },
-          }),
-        }
+      const data = await callGeminiGenerate({
+        contents: [{ role: 'user', parts: [{ text: prompt }] }],
+        generationConfig: {
+          responseMimeType: 'application/json',
+          temperature: 0.3,
+          thinkingConfig: { thinkingBudget: 0 },
+        },
+      });
+      const items = parseChecklistResponse(extractGeminiText(data));
+      if (items.length === 0) throw new Error('AI returned no checklist items');
+      const newTasks: MissionTask[] = items.map((txt, i) => ({
+        id: `t_${Date.now()}_${i}`,
+        text: txt,
+        done: false,
+      }));
+      setMissions((prev) =>
+        prev.map((m) =>
+          m.id === activeMission.id ? { ...m, tasks: [...m.tasks, ...newTasks] } : m
+        )
       );
-      if (!res.ok) throw new Error('Gemini error');
-      const data = await res.json();
-      const raw = data?.candidates?.[0]?.content?.parts?.[0]?.text || '[]';
-      const items = JSON.parse(raw) as string[];
-      if (Array.isArray(items) && items.length > 0) {
-        const newTasks: MissionTask[] = items.map((txt, i) => ({
-          id: `t_${Date.now()}_${i}`,
-          text: String(txt),
-          done: false,
-        }));
-        setMissions((prev) =>
-          prev.map((m) =>
-            m.id === activeMission.id ? { ...m, tasks: [...m.tasks, ...newTasks] } : m
-          )
-        );
-        toast(`Added ${newTasks.length} AI checklist items!`, 'success');
-      }
-    } catch {
-      toast('AI checklist generation failed', 'error');
+      toast(`Added ${newTasks.length} AI checklist items!`, 'success');
+    } catch (err) {
+      toastAiError('AI checklist generation failed', err);
     } finally {
       setAiLoading(false);
     }
@@ -203,11 +317,6 @@ Return ONLY a JSON array of strings, e.g. ["Item 1", "Item 2"].`;
 
   const handleAiReport = async () => {
     if (!activeMission) return;
-    const apiKey = getGeminiKey();
-    if (!apiKey) {
-      toast('Gemini API Key missing. Configure it in Settings.', 'error');
-      return;
-    }
     setAiLoading(true);
     try {
       const checklistSummary = activeMission.tasks
@@ -231,30 +340,19 @@ ${activitiesSummary}
 What Achieved: ${activeMission.achieved || 'N/A'}
 Problem / Issue: ${activeMission.issues || 'N/A'}`;
 
-      const res = await fetch(
-        `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(apiKey)}`,
-        {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            contents: [{ role: 'user', parts: [{ text: prompt }] }],
-            generationConfig: { temperature: 0.4 },
-          }),
-        }
-      );
-      if (!res.ok) throw new Error('Gemini error');
-      const data = await res.json();
-      const report = data?.candidates?.[0]?.content?.parts?.[0]?.text;
-      if (report) {
-        await mtprotoCall('messages.sendMessage', {
-          peer: { _: 'inputPeerSelf' },
-          message: report,
-          random_id: Math.floor(Math.random() * 1e15),
-        });
-        toast('AI Khmer report sent to Saved Messages!', 'success');
-      }
-    } catch {
-      toast('AI report failed', 'error');
+      const data = await callGeminiGenerate({
+        contents: [{ role: 'user', parts: [{ text: prompt }] }],
+        generationConfig: { temperature: 0.4 },
+      });
+      const report = extractGeminiText(data);
+      await mtprotoCall('messages.sendMessage', {
+        peer: { _: 'inputPeerSelf' },
+        message: report,
+        random_id: Math.floor(Math.random() * 1e15),
+      });
+      toast('AI Khmer report sent to Saved Messages!', 'success');
+    } catch (err) {
+      toastAiError('AI report failed', err);
     } finally {
       setAiLoading(false);
     }
@@ -354,11 +452,6 @@ Problem / Issue: ${activeMission.issues || 'N/A'}`;
 
   const handleAiPolish = async () => {
     if (!activeMission) return;
-    const apiKey = getGeminiKey();
-    if (!apiKey) {
-      toast('Gemini API Key missing. Configure it in Settings.', 'error');
-      return;
-    }
     setAiLoading(true);
     try {
       const prompt = `Polish these rough mission notes into concise, formal Cambodian Khmer (ភាសាខ្មែរ) and return ONLY JSON:
@@ -371,21 +464,15 @@ Activities: ${(activeMission.activities || []).join('; ') || 'none'}
 Rough Achieved: ${activeMission.achieved || 'none'}
 Rough Issues: ${activeMission.issues || 'none'}`;
 
-      const res = await fetch(
-        `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(apiKey)}`,
-        {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            contents: [{ role: 'user', parts: [{ text: prompt }] }],
-            generationConfig: { responseMimeType: 'application/json', temperature: 0.3 },
-          }),
-        }
-      );
-      if (!res.ok) throw new Error('Gemini error');
-      const data = await res.json();
-      const raw = data?.candidates?.[0]?.content?.parts?.[0]?.text || '{}';
-      const parsed = JSON.parse(raw) as { achieved?: string; issues?: string };
+      const data = await callGeminiGenerate({
+        contents: [{ role: 'user', parts: [{ text: prompt }] }],
+        generationConfig: {
+          responseMimeType: 'application/json',
+          temperature: 0.3,
+          thinkingConfig: { thinkingBudget: 0 },
+        },
+      });
+      const parsed = parseJsonObject(extractGeminiText(data)) as { achieved?: string; issues?: string };
       setMissions((prev) =>
         prev.map((m) =>
           m.id === activeMission.id
@@ -398,8 +485,8 @@ Rough Issues: ${activeMission.issues || 'none'}`;
         )
       );
       toast('Polished Achieved & Issues in Khmer!', 'success');
-    } catch {
-      toast('AI Polish failed', 'error');
+    } catch (err) {
+      toastAiError('AI Polish failed', err);
     } finally {
       setAiLoading(false);
     }

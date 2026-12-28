@@ -3,20 +3,21 @@ import { ChannelsService } from '@/services/channels.service';
 import { call as mtprotoCall } from '@/core/telegram/mtproto.client';
 
 const forumPreviewCache = new Map<string, string[]>();
-import { useState, useEffect, useRef, useCallback, useMemo, memo, type CSSProperties } from 'react';
+import { useState, useEffect, useRef, useCallback, useMemo, memo, type ComponentType, type CSSProperties, type PointerEvent as ReactPointerEvent } from 'react';
 import { useRouter } from 'next/navigation';
 import { useInView } from '@/hooks/useInView';
 import clsx from 'clsx';
 import {
+  ArrowUpRight,
   BarChart2,
   Bell,
   BellOff,
   Check,
+  CheckCheck,
   ChevronDown,
   ChevronUp,
   FileText,
   Film,
-  FolderPlus,
   Image as ImageIcon,
   Link2,
   Loader2,
@@ -54,6 +55,7 @@ import { createRealChannel, createRealGroup, clearRealHistory, downloadMediaUrl,
 import { format, isToday, differenceInCalendarDays } from 'date-fns';
 
 type Tab = 'all' | 'personal' | 'groups' | 'channels' | 'unread';
+type RowAction = 'read' | 'pin' | 'mute' | 'delete';
 
 const VOICE_WAVE_BARS: Array<{ h: number; o: number }> = [
   { h: 4, o: 1 },
@@ -591,6 +593,26 @@ export default function ChatListScreen() {
     return () => { cancelled = true; };
   }, [previewDialog]);
 
+  const holdPreviewBubbles = useMemo(() => {
+    const recent = previewMessages
+      .filter((m) => !m.isService)
+      .slice(-2)
+      .map((m) => ({
+        id: `m${m.id}`,
+        out: m.out,
+        text: m.text || getMediaPreviewLabel(m.media) || 'Message',
+      }));
+    if (recent.length > 0) return recent;
+    if (!previewDialog) return [];
+    return [
+      {
+        id: 'fallback',
+        out: Boolean(previewDialog.lastMessageOut),
+        text: previewDialog.lastMessage || 'No messages',
+      },
+    ];
+  }, [previewMessages, previewDialog]);
+
   useEffect(() => {
     try {
       const cached = localStorage.getItem('tg-my-profile');
@@ -897,6 +919,7 @@ export default function ChatListScreen() {
         onOpen={openDialogFromRow}
         onPrefetch={prefetchFromRow}
         onLongPress={longPressFromRow}
+        onAction={handleRowAction}
         highlightColor={chatHighlights[dialog.id]}
         highlightBlur={chatHighlightBlur[dialog.id]}
       />
@@ -935,6 +958,85 @@ export default function ChatListScreen() {
       if (!editMode) openPreview(dialog);
     },
     [editMode, openPreview]
+  );
+
+  const handleRowAction = useCallback(
+    async (dialog: RealDialogItem, action: RowAction) => {
+      const live = useDialogsStore.getState().dialogs.find((d) => d.id === dialog.id) ?? dialog;
+
+      if (action === 'read') {
+        const beforeUnread = live.unreadCount;
+        const markRead = beforeUnread > 0;
+        updateUnread(live.id, markRead ? 0 : 1);
+        if (isMTProtoConfigured()) {
+          try {
+            if (markRead) {
+              await markHistoryRead(live.id, live.topMessageId || 0, live.accessHash || '0');
+            } else {
+              await markDialogUnread(live.id, true, live.accessHash || '0');
+            }
+          } catch {
+            updateUnread(live.id, beforeUnread);
+            toast('Could not update read state', 'error');
+            return;
+          }
+        }
+        toast(markRead ? 'Marked as read' : 'Marked as unread');
+        return;
+      }
+
+      if (action === 'pin') {
+        const nextPinned = !live.isPinned;
+        useDialogsStore.getState().updateDialogMeta(live.id, { isPinned: nextPinned });
+        if (isMTProtoConfigured()) {
+          try {
+            await toggleDialogPin(live.id, nextPinned, live.accessHash || '0');
+          } catch {
+            useDialogsStore.getState().updateDialogMeta(live.id, { isPinned: !nextPinned });
+            toast('Could not update pin', 'error');
+            return;
+          }
+        }
+        toast(nextPinned ? 'Pinned to top' : 'Unpinned');
+        return;
+      }
+
+      if (action === 'mute') {
+        const nextMuted = !live.isMuted;
+        useDialogsStore.getState().updateDialogMeta(live.id, { isMuted: nextMuted });
+        if (isMTProtoConfigured()) {
+          await toggleMuteRealChat(String(live.peerId || live.id), nextMuted, live.accessHash).catch(() => {});
+        }
+        toast(nextMuted ? 'Chat muted' : 'Notifications on');
+        return;
+      }
+
+      // delete — optimistic removal with an Undo toast that puts the dialog back
+      const before = useDialogsStore.getState().dialogs;
+      const idx = before.findIndex((d) => d.id === live.id);
+      if (idx === -1) return;
+      const removed = before[idx];
+      const restore = () => {
+        const current = useDialogsStore.getState().dialogs;
+        if (current.some((d) => d.id === removed.id)) return;
+        const next = [...current];
+        next.splice(Math.min(idx, next.length), 0, removed);
+        setDialogs(next);
+      };
+      setDialogs(before.filter((d) => d.id !== live.id));
+      toast('Chat deleted', 'info', {
+        actionLabel: 'Undo',
+        durationMs: 3600,
+        onAction: restore,
+      });
+      if (isMTProtoConfigured()) {
+        clearRealHistory(live.id, live.accessHash || '0', true).catch(() => {
+          restore();
+          toast('Could not delete chat', 'error');
+        });
+      }
+    },
+    [setDialogs, updateUnread]
   );
 
   return (
@@ -1124,6 +1226,7 @@ export default function ChatListScreen() {
       {/* ── Dialog list ── */}
       <div
         onScroll={(e) => {
+          closeActiveSwipeRow();
           if (storiesExpanded && !searchQuery.trim() && e.currentTarget.scrollTop > 12) {
             setStoriesExpanded(false);
           }
@@ -1263,7 +1366,7 @@ export default function ChatListScreen() {
         }}
       />
 
-      {/* Chat Preview + Context Menu Modal */}
+      {/* Hold context sheet — floating glass panel anchored low for one-hand reach */}
       {previewDialog && (
         <div
           onClick={() => {
@@ -1271,222 +1374,122 @@ export default function ChatListScreen() {
             if (Date.now() - previewOpenedAtRef.current < 350) return;
             setPreviewDialog(null);
           }}
-          className="fixed inset-0 z-50 bg-black/60 backdrop-blur-md flex items-center justify-center p-4 animate-fade-in"
+          className="fixed inset-0 z-50 bg-black/55 backdrop-blur-[10px] flex items-end justify-center px-2.5 animate-fade-in"
         >
           <div
             onClick={(e) => e.stopPropagation()}
-            className="w-full max-w-[400px] max-h-[90vh] flex flex-col gap-2.5 animate-in fade-in zoom-in-95"
+            style={{ marginBottom: 'calc(env(safe-area-inset-bottom, 0px) + 10px)' }}
+            className="w-full max-w-[420px] max-h-[86vh] overflow-y-auto scrollbar-hide rounded-[30px] p-2.5 pt-2 pb-3.5 bg-tg-bg-secondary/95 backdrop-blur-2xl border border-tg-border/50 shadow-[0_26px_60px_rgba(0,0,0,0.62)] animate-in fade-in slide-in-from-bottom-4 duration-300"
           >
-            {/* Chat Preview Card */}
-            <div className="w-full bg-tg-bg rounded-3xl border border-tg-border/40  overflow-hidden flex flex-col">
-              <button
+            <div className="w-9 h-1 rounded-full bg-tg-text-hint/35 mx-auto mb-2.5" />
+
+            <div className="flex items-center gap-3 mb-3">
+              <Avatar
+                chatId={previewDialog.id}
+                src={previewDialog.avatarUrl}
+                letters={previewDialog.avatarLetters}
+                color={previewDialog.avatarColor}
+                online={previewDialog.isOnline}
+                size="md"
+                peerType={previewDialog.peerType}
+                peerId={previewDialog.peerId}
+                accessHash={previewDialog.accessHash}
+                hasPhoto={previewDialog.hasPhoto}
+                photoId={previewDialog.photoId}
+                dcId={previewDialog.dcId}
+              />
+              <div className="flex-1 min-w-0">
+                <p className="text-tg-text text-[15.5px] font-bold truncate">{previewDialog.title}</p>
+                <p className="text-tg-text-secondary text-[11.5px] mt-0.5 truncate capitalize">
+                  {previewDialog.isOnline ? 'online' : previewDialog.peerType}
+                </p>
+              </div>
+              <span className="text-[11px] text-tg-text-hint self-start pt-0.5 shrink-0">
+                {formatDialogTime(previewDialog.lastMessageDate)}
+              </span>
+            </div>
+
+            <div
+              ref={previewScrollRef}
+              className="flex flex-col gap-1.5 rounded-[18px] bg-tg-surface/70 border border-tg-border/60 px-3 pt-2.5 pb-3.5 mb-3 max-h-[128px] overflow-y-auto scrollbar-hide"
+            >
+              {previewLoading && previewMessages.length === 0 && (
+                <div className="flex justify-center py-1">
+                  <Spinner className="w-3.5 h-3.5" />
+                </div>
+              )}
+              {holdPreviewBubbles.map((b) => (
+                <div
+                  key={b.id}
+                  style={b.out ? { background: 'var(--tg-bubble, var(--tg-blue))' } : undefined}
+                  className={clsx(
+                    'max-w-[90%] rounded-[14px] px-2.5 py-[7px] text-[12.5px] leading-[1.45] break-words [overflow-wrap:anywhere] whitespace-pre-wrap',
+                    b.out
+                      ? 'self-end text-white rounded-br-[5px]'
+                      : 'self-start bg-tg-bg-secondary border border-tg-border/80 text-tg-text rounded-bl-[5px]'
+                  )}
+                >
+                  {b.text}
+                </div>
+              ))}
+            </div>
+
+            <div className="grid grid-cols-5 gap-1.5 mb-3">
+              <HoldActionTile
+                label="Open"
+                icon={ArrowUpRight}
+                variant="primary"
                 onClick={() => {
                   const target = previewDialog.id;
                   setPreviewDialog(null);
                   router.push(`/chat/${target}`);
                 }}
-                className="w-full px-4 py-3 border-b border-tg-border/35 bg-tg-bg-secondary/90 flex items-center gap-3 text-left active:bg-tg-surface transition-colors"
-              >
-                <Avatar
-                  chatId={previewDialog.id}
-                  src={previewDialog.avatarUrl}
-                  letters={previewDialog.avatarLetters}
-                  color={previewDialog.avatarColor}
-                  online={previewDialog.isOnline}
-                  size="sm"
-                  peerType={previewDialog.peerType}
-                  peerId={previewDialog.peerId}
-                  accessHash={previewDialog.accessHash}
-                  hasPhoto={previewDialog.hasPhoto}
-                  photoId={previewDialog.photoId}
-                  dcId={previewDialog.dcId}
-                />
-                <div className="flex-1 min-w-0">
-                  <p className="text-tg-text text-sm font-bold truncate">{previewDialog.title}</p>
-                  <p className="text-tg-blue text-xs font-medium capitalize">
-                    {previewDialog.isOnline ? 'online' : previewDialog.peerType}
-                  </p>
-                </div>
-                <span className="text-xs text-tg-blue font-semibold px-2.5 py-1 rounded-full bg-tg-blue/10">
-                  Open
-                </span>
-              </button>
-
-              <div
-                ref={previewScrollRef}
-                className="p-3.5 bg-tg-bg-tertiary h-[300px] sm:h-[360px] overflow-y-auto space-y-2"
-              >
-                {previewLoading && previewMessages.length === 0 ? (
-                  <div className="h-full flex flex-col justify-end gap-2">
-                    <div className="flex justify-center py-4">
-                      <Spinner />
-                    </div>
-                    {previewDialog.lastMessage && (
-                      <div className="flex justify-start">
-                        <div className="bg-tg-bg-secondary border border-tg-border rounded-2xl rounded-bl-[4px] px-3.5 py-2.5 max-w-[85%]">
-                          <p className="text-tg-text text-sm leading-relaxed">{previewDialog.lastMessage}</p>
-                          <div className="flex items-center justify-end gap-1 mt-1 text-[10px] text-tg-text-hint">
-                            <span>{formatDialogTime(previewDialog.lastMessageDate)}</span>
-                          </div>
-                        </div>
-                      </div>
-                    )}
-                  </div>
-                ) : previewMessages.length === 0 ? (
-                  <div className="h-full flex flex-col justify-end">
-                    <div className="bg-tg-bg-secondary border border-tg-border rounded-2xl rounded-bl-[4px] px-3.5 py-2.5 max-w-[85%]">
-                      <p className="text-tg-text text-sm leading-relaxed">{previewDialog.lastMessage || 'No messages'}</p>
-                      <div className="flex items-center justify-end gap-1 mt-1 text-[10px] text-tg-text-hint">
-                        <span>{formatDialogTime(previewDialog.lastMessageDate)}</span>
-                        {previewDialog.lastMessageOut && (
-                          <TelegramTicks variant={previewDialog.lastMessageRead ? 'double' : 'single'} className="w-3.5 h-2.5 text-tg-blue shrink-0" />
-                        )}
-                      </div>
-                    </div>
-                  </div>
-                ) : (
-                  previewMessages.map((m) => {
-                    if (m.isService) {
-                      return (
-                        <div key={m.id} className="flex justify-center my-1">
-                          <span className="px-3 py-1 rounded-full bg-tg-bg-secondary/90 border border-tg-border text-tg-text-secondary text-[11px]">
-                            {m.text}
-                          </span>
-                        </div>
-                      );
-                    }
-                    const time = formatDialogTime(m.date);
-                    const hasHeader = Boolean(m.forwardedFrom);
-                    const isEdgePhoto = Boolean(m.media && !m.text && !hasHeader && (m.media.kind === 'photo' || m.media.kind === 'sticker'));
-                    const hasCaption = Boolean(m.media && m.text);
-                    const hasPhotoHeader = Boolean((hasCaption || hasHeader) && (m.media?.kind === 'photo' || m.media?.kind === 'video'));
-                    return (
-                      <div key={m.id} className={`flex ${m.out ? 'justify-end' : 'justify-start'}`}>
-                        <div
-                          style={m.out ? { background: 'var(--tg-bubble, var(--tg-blue))' } : undefined}
-                          className={`rounded-2xl max-w-[85%] overflow-hidden ${
-                            isEdgePhoto
-                              ? 'p-0 bg-transparent'
-                              : m.out
-                              ? `text-white rounded-br-[4px] ${hasPhotoHeader ? 'p-0' : 'px-3.5 py-2'}`
-                              : `bg-tg-bg-secondary border border-tg-border text-tg-text rounded-bl-[4px] ${hasPhotoHeader ? 'p-0' : 'px-3.5 py-2'}`
-                          }`}
-                        >
-                          {m.forwardedFrom && (
-                            <p className={`text-[11px] font-medium mb-0.5 truncate ${hasPhotoHeader ? 'px-3 pt-2 pb-1' : ''} ${m.out ? 'text-white/85' : 'text-tg-blue'}`}>
-                              Forwarded from <span className="font-semibold">{m.forwardedFrom.name}</span>
-                            </p>
-                          )}
-                          {m.media && (
-                            <PreviewMedia
-                              media={m.media}
-                              hasCaption={hasCaption}
-                              hasHeader={hasHeader}
-                              time={time}
-                              isOut={m.out}
-                              status={m.status}
-                            />
-                          )}
-                          {m.text && (
-                            <div className={hasPhotoHeader ? 'px-3 py-1.5' : ''}>
-                              <p className="text-sm leading-relaxed break-words [overflow-wrap:anywhere] whitespace-pre-wrap">{m.text}</p>
-                            </div>
-                          )}
-                          {!isEdgePhoto && (
-                            <div
-                              className={`flex items-center justify-end gap-1 mt-0.5 text-[10px] ${
-                                hasPhotoHeader ? 'px-3 pb-1.5' : ''
-                              } ${m.out ? 'text-white/75' : 'text-tg-text-hint'}`}
-                            >
-                              <span>{time}</span>
-                              {m.out && (
-                                <TelegramTicks
-                                  variant={m.status === 'read' ? 'double' : 'single'}
-                                  className="w-3.5 h-2.5 text-sky-200 shrink-0"
-                                />
-                              )}
-                            </div>
-                          )}
-                        </div>
-                      </div>
-                    );
-                  })
-                )}
-              </div>
+              />
+              <HoldActionTile
+                label={previewDialog.unreadCount > 0 ? 'Mark read' : 'Unread'}
+                icon={CheckCheck}
+                variant={previewDialog.unreadCount > 0 ? 'on' : 'default'}
+                onClick={() => {
+                  const d = previewDialog;
+                  setPreviewDialog(null);
+                  void handleRowAction(d, 'read');
+                }}
+              />
+              <HoldActionTile
+                label={previewDialog.isPinned ? 'Unpin' : 'Pin'}
+                icon={Pin}
+                variant={previewDialog.isPinned ? 'on' : 'default'}
+                onClick={() => {
+                  const d = previewDialog;
+                  setPreviewDialog(null);
+                  void handleRowAction(d, 'pin');
+                }}
+              />
+              <HoldActionTile
+                label={previewDialog.isMuted ? 'Unmute' : 'Mute'}
+                icon={previewDialog.isMuted ? Bell : BellOff}
+                variant={previewDialog.isMuted ? 'on' : 'default'}
+                onClick={() => {
+                  const d = previewDialog;
+                  setPreviewDialog(null);
+                  void handleRowAction(d, 'mute');
+                }}
+              />
+              <HoldActionTile
+                label="Delete"
+                icon={Trash2}
+                variant="danger"
+                onClick={() => {
+                  const d = previewDialog;
+                  setPreviewDialog(null);
+                  void handleRowAction(d, 'delete');
+                }}
+              />
             </div>
 
-            {/* Context Actions Card */}
-            <div className="w-full bg-tg-bg-secondary border border-tg-border/40 rounded-2xl overflow-hidden  divide-y divide-tg-border/35">
-              <button
-                onClick={async () => {
-                  const d = previewDialog;
-                  const markRead = d.unreadCount > 0;
-                  setPreviewDialog(null);
-                  updateUnread(d.id, markRead ? 0 : 1);
-                  if (isMTProtoConfigured()) {
-                    try {
-                      if (markRead) {
-                        await markHistoryRead(d.id, d.topMessageId || 0, d.accessHash || '0');
-                      } else {
-                        await markDialogUnread(d.id, true, d.accessHash || '0');
-                      }
-                    } catch {
-                      toast('Could not update read state', 'error');
-                    }
-                  }
-                }}
-                className="w-full flex items-center gap-3 px-4 py-3 text-sm text-tg-text hover:bg-tg-surface active:bg-tg-surface transition-colors text-left"
-              >
-                <MessageCircle className="w-4 h-4 text-tg-blue" />
-                <span>{previewDialog.unreadCount > 0 ? 'Mark as Read' : 'Mark as Unread'}</span>
-              </button>
-              <button
-                onClick={async () => {
-                  const d = previewDialog;
-                  const nextPinned = !d.isPinned;
-                  setPreviewDialog(null);
-                  useDialogsStore.getState().updateDialogMeta(d.id, { isPinned: nextPinned });
-                  if (isMTProtoConfigured()) {
-                    try {
-                      await toggleDialogPin(d.id, nextPinned, d.accessHash || '0');
-                    } catch {
-                      useDialogsStore.getState().updateDialogMeta(d.id, { isPinned: !nextPinned });
-                      toast('Could not update pin', 'error');
-                    }
-                  }
-                }}
-                className="w-full flex items-center gap-3 px-4 py-3 text-sm text-tg-text hover:bg-tg-surface active:bg-tg-surface transition-colors text-left"
-              >
-                <Pin className="w-4 h-4 text-tg-blue" />
-                <span>{previewDialog.isPinned ? 'Unpin' : 'Pin to Top'}</span>
-              </button>
-              <button
-                onClick={async () => {
-                  const nextMuted = !previewDialog.isMuted;
-                  useDialogsStore.getState().updateDialogMeta(previewDialog.id, { isMuted: nextMuted });
-                  if (isMTProtoConfigured()) {
-                    await toggleMuteRealChat(String(previewDialog.peerId || previewDialog.id), nextMuted, previewDialog.accessHash).catch(() => {});
-                  }
-                  toast(nextMuted ? 'Chat muted' : 'Notifications unmuted', 'info');
-                  setPreviewDialog(null);
-                }}
-                className="w-full flex items-center gap-3 px-4 py-3 text-sm text-tg-text hover:bg-tg-surface active:bg-tg-surface transition-colors text-left"
-              >
-                {previewDialog.isMuted ? <Bell className="w-4 h-4 text-tg-blue" /> : <BellOff className="w-4 h-4 text-tg-text-secondary" />}
-                <span>{previewDialog.isMuted ? 'Unmute' : 'Mute'}</span>
-              </button>
-              <button
-                onClick={() => {
-                  toast('Add to Folder coming soon', 'info');
-                  setPreviewDialog(null);
-                }}
-                className="w-full flex items-center gap-3 px-4 py-3 text-sm text-tg-text hover:bg-tg-surface active:bg-tg-surface transition-colors text-left"
-              >
-                <FolderPlus className="w-4 h-4 text-tg-blue" />
-                <span>Add to Folder</span>
-              </button>
-              <div className="px-4 py-3 flex items-center justify-between gap-2">
-                <span className="text-sm text-tg-text">Highlight</span>
+            <div className="px-1 mb-3">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-[11px] font-semibold text-tg-text-secondary">Highlight</span>
                 <div className="flex items-center gap-1.5 flex-wrap justify-end">
                   <button
                     type="button"
@@ -1494,7 +1497,7 @@ export default function ChatListScreen() {
                       setDialogHighlight(previewDialog.id, 'theme');
                       setPreviewDialog(null);
                     }}
-                    className={`w-6 h-6 rounded-full bg-gradient-to-br from-[#0A84FF] to-[#6366F1] text-white text-[9px] font-extrabold flex items-center justify-center border-2 transition-transform active:scale-90 ${
+                    className={`w-5 h-5 rounded-full bg-gradient-to-br from-[#0A84FF] to-[#6366F1] text-white text-[8px] font-extrabold flex items-center justify-center border-2 transition-transform active:scale-90 ${
                       chatHighlights[previewDialog.id] === 'theme' ? 'border-tg-text scale-110' : 'border-transparent'
                     }`}
                     title="Theme accent"
@@ -1508,7 +1511,7 @@ export default function ChatListScreen() {
                       setDialogHighlight(previewDialog.id, 'gray');
                       setPreviewDialog(null);
                     }}
-                    className={`w-6 h-6 rounded-full border-2 transition-transform active:scale-90 ${
+                    className={`w-5 h-5 rounded-full border-2 transition-transform active:scale-90 ${
                       chatHighlights[previewDialog.id] === 'gray' ? 'border-tg-text scale-110' : 'border-transparent'
                     }`}
                     style={{ backgroundColor: 'var(--hl-neutral, #8E8E93)' }}
@@ -1523,7 +1526,7 @@ export default function ChatListScreen() {
                         setDialogHighlight(previewDialog.id, col);
                         setPreviewDialog(null);
                       }}
-                      className={`w-6 h-6 rounded-full border-2 transition-transform active:scale-90 ${
+                      className={`w-5 h-5 rounded-full border-2 transition-transform active:scale-90 ${
                         chatHighlights[previewDialog.id] === col ? 'border-tg-text scale-110' : 'border-transparent'
                       }`}
                       style={{ backgroundColor: col }}
@@ -1531,7 +1534,7 @@ export default function ChatListScreen() {
                     />
                   ))}
                   <label
-                    className="w-6 h-6 rounded-full border border-tg-border/40 cursor-pointer overflow-hidden flex items-center justify-center bg-gradient-to-tr from-rose-500 via-amber-400 to-sky-500 active:scale-90 transition-transform"
+                    className="w-5 h-5 rounded-full border border-tg-border/40 cursor-pointer overflow-hidden flex items-center justify-center bg-gradient-to-tr from-rose-500 via-amber-400 to-sky-500 active:scale-90 transition-transform"
                     title="Custom color"
                     aria-label="Custom color"
                   >
@@ -1549,11 +1552,11 @@ export default function ChatListScreen() {
                     />
                   </label>
                   <label
-                    className="w-6 h-6 rounded-full bg-tg-surface border border-tg-border/30 cursor-pointer flex items-center justify-center active:scale-90 transition-transform"
+                    className="w-5 h-5 rounded-full bg-tg-surface border border-tg-border/30 cursor-pointer flex items-center justify-center active:scale-90 transition-transform"
                     title="Custom image"
                     aria-label="Custom image"
                   >
-                    <ImageIcon className="w-3.5 h-3.5 text-tg-text-secondary" />
+                    <ImageIcon className="w-3 h-3 text-tg-text-secondary" />
                     <input
                       type="file"
                       accept="image/*"
@@ -1578,7 +1581,7 @@ export default function ChatListScreen() {
                         setDialogHighlight(previewDialog.id, null);
                         setPreviewDialog(null);
                       }}
-                      className="w-6 h-6 rounded-full bg-tg-surface text-tg-text-secondary text-[10px] font-bold flex items-center justify-center"
+                      className="w-5 h-5 rounded-full bg-tg-surface text-tg-text-secondary text-[10px] font-bold flex items-center justify-center"
                       aria-label="Clear highlight"
                     >
                       ✕
@@ -1588,8 +1591,8 @@ export default function ChatListScreen() {
               </div>
               {(chatHighlights[previewDialog.id]?.startsWith('data:image') ||
                 chatHighlights[previewDialog.id]?.startsWith('http')) && (
-                <div className="px-4 pb-3 -mt-1 flex items-center gap-3">
-                  <span className="text-xs text-tg-text-secondary shrink-0">Blur</span>
+                <div className="mt-2 flex items-center gap-3">
+                  <span className="text-[11px] text-tg-text-secondary shrink-0">Blur</span>
                   <input
                     type="range"
                     min={0}
@@ -1605,27 +1608,15 @@ export default function ChatListScreen() {
                   </span>
                 </div>
               )}
-              <button
-                onClick={async () => {
-                  const d = previewDialog;
-                  if (isMTProtoConfigured()) {
-                    try {
-                      await clearRealHistory(d.id, d.accessHash || '0', true);
-                    } catch {
-                      toast('Could not delete chat', 'error');
-                      return;
-                    }
-                  }
-                  setDialogs(useDialogsStore.getState().dialogs.filter((x) => x.id !== d.id));
-                  setPreviewDialog(null);
-                  toast('Chat removed from list', 'info');
-                }}
-                className="w-full flex items-center gap-3 px-4 py-3 text-sm text-rose-500 hover:bg-rose-500/10 active:bg-rose-500/10 transition-colors text-left"
-              >
-                <Trash2 className="w-4 h-4" />
-                <span>Delete</span>
-              </button>
             </div>
+
+            <button
+              type="button"
+              onClick={() => setPreviewDialog(null)}
+              className="w-full h-10 rounded-2xl bg-tg-surface/70 text-tg-text-secondary text-[13px] font-semibold active:bg-tg-surface transition-colors"
+            >
+              Cancel
+            </button>
           </div>
         </div>
       )}
@@ -1797,6 +1788,66 @@ function renderDialogLastMessage(text: string | null | undefined, unreadCount: n
   );
 }
 
+const SWIPE_OPEN_W = 152; // two 76px actions
+const SWIPE_SNAP = 34; // drag distance that sticks the tray open
+const SWIPE_ARM_EXTRA = 28; // pull past the tray to arm the full-swipe action
+const SWIPE_HOLD_MS = 450;
+
+// Only one dialog row may sit open at a time; the active row registers its closer here.
+let activeSwipeCloser: (() => void) | null = null;
+function closeActiveSwipeRow(except?: () => void) {
+  if (!activeSwipeCloser || activeSwipeCloser === except) return;
+  const closer = activeSwipeCloser;
+  activeSwipeCloser = null;
+  closer();
+}
+
+function HoldActionTile({
+  label,
+  icon: Icon,
+  variant = 'default',
+  onClick,
+}: {
+  label: string;
+  icon: ComponentType<{ className?: string }>;
+  variant?: 'default' | 'primary' | 'on' | 'danger';
+  onClick: () => void;
+}) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      className="flex flex-col items-center gap-1.5 min-w-0 active:scale-95 transition-transform"
+    >
+      <span
+        className={clsx(
+          'w-[50px] h-[50px] rounded-full flex items-center justify-center border transition-colors',
+          variant === 'primary' && 'bg-tg-blue border-transparent text-white shadow-lg',
+          variant === 'on' && 'bg-tg-blue/15 border-tg-blue/40 text-tg-blue',
+          variant === 'danger' && 'bg-rose-500/15 border-rose-500/30 text-rose-400',
+          variant === 'default' && 'bg-tg-surface/70 border-tg-border/60 text-tg-text-secondary'
+        )}
+      >
+        <Icon className="w-5 h-5" />
+      </span>
+      <span
+        className={clsx(
+          'text-[10.5px] whitespace-nowrap',
+          variant === 'primary'
+            ? 'font-bold text-tg-text'
+            : variant === 'on'
+            ? 'font-semibold text-tg-blue'
+            : variant === 'danger'
+            ? 'font-semibold text-rose-400'
+            : 'font-semibold text-tg-text-secondary'
+        )}
+      >
+        {label}
+      </span>
+    </button>
+  );
+}
+
 const DialogRow = memo(function DialogRow({
   dialog,
   isSaved = false,
@@ -1805,6 +1856,7 @@ const DialogRow = memo(function DialogRow({
   onOpen,
   onPrefetch,
   onLongPress,
+  onAction,
   highlightColor,
   highlightBlur = 10,
 }: {
@@ -1815,6 +1867,7 @@ const DialogRow = memo(function DialogRow({
   onOpen: (dialog: RealDialogItem) => void;
   onPrefetch?: (dialog: RealDialogItem) => void;
   onLongPress: (dialog: RealDialogItem) => void;
+  onAction: (dialog: RealDialogItem, action: RowAction) => void;
   highlightColor?: string;
   highlightBlur?: number;
 }) {
@@ -1852,6 +1905,33 @@ const DialogRow = memo(function DialogRow({
     if (timerRef.current) clearTimeout(timerRef.current);
     if (prefetchTimerRef.current) clearTimeout(prefetchTimerRef.current);
   };
+  const [offset, setOffset] = useState(0);
+  const offsetRef = useRef(0);
+  const [dragging, setDragging] = useState(false);
+  const [armSide, setArmSide] = useState<0 | 1 | -1>(0);
+  const dragRef = useRef<{
+    pointerId: number;
+    startX: number;
+    startY: number;
+    base: number;
+    axis: 'x' | 'y' | null;
+  } | null>(null);
+  const suppressClickRef = useRef(false);
+  const closeSwipe = useCallback(() => {
+    dragRef.current = null;
+    offsetRef.current = 0;
+    setDragging(false);
+    setOffset(0);
+    setArmSide(0);
+    if (activeSwipeCloser === closeSwipe) activeSwipeCloser = null;
+  }, []);
+  useEffect(() => {
+    return () => {
+      if (timerRef.current) clearTimeout(timerRef.current);
+      if (prefetchTimerRef.current) clearTimeout(prefetchTimerRef.current);
+      if (activeSwipeCloser === closeSwipe) activeSwipeCloser = null;
+    };
+  }, [closeSwipe]);
   const displayTitle = isSaved ? 'Saved Messages' : dialog.title;
   const lastMsgStr = typeof dialog.lastMessage === 'string' ? dialog.lastMessage : '';
   const docMedia = dialog.lastMessageMedia?.kind === 'document' ? dialog.lastMessageMedia : null;
@@ -1875,36 +1955,231 @@ const DialogRow = memo(function DialogRow({
     ? ({ '--hl-img-blur': `${highlightBlur}px` } as CSSProperties)
     : undefined;
 
+  const handlePointerDown = (e: ReactPointerEvent<HTMLDivElement>) => {
+    if (editMode) return;
+    if (e.pointerType === 'mouse' && e.button !== 0) return;
+    suppressClickRef.current = false;
+    clearRowTimers();
+    closeActiveSwipeRow(closeSwipe);
+    dragRef.current = {
+      pointerId: e.pointerId,
+      startX: e.clientX,
+      startY: e.clientY,
+      base: offsetRef.current,
+      axis: null,
+    };
+    // Defer prefetch so scrolling gestures don't trigger route chunks + history RPCs.
+    prefetchTimerRef.current = setTimeout(() => onPrefetch?.(dialog), 250);
+    timerRef.current = setTimeout(() => {
+      if (!dragRef.current || dragRef.current.axis) return;
+      closeSwipe();
+      suppressClickRef.current = true;
+      setTimeout(() => {
+        suppressClickRef.current = false;
+      }, 260);
+      onLongPress(dialog);
+    }, SWIPE_HOLD_MS);
+  };
+
+  const handlePointerMove = (e: ReactPointerEvent<HTMLDivElement>) => {
+    const drag = dragRef.current;
+    if (!drag || drag.pointerId !== e.pointerId) return;
+    const dx = e.clientX - drag.startX;
+    const dy = e.clientY - drag.startY;
+    if (!drag.axis) {
+      if (Math.abs(dx) > 6 && Math.abs(dx) > Math.abs(dy) * 1.15) {
+        drag.axis = 'x';
+        clearRowTimers();
+        closeActiveSwipeRow(closeSwipe);
+        activeSwipeCloser = closeSwipe;
+        setDragging(true);
+        try {
+          e.currentTarget.setPointerCapture(e.pointerId);
+        } catch {}
+      } else if (Math.abs(dy) > 6 && Math.abs(dy) > Math.abs(dx)) {
+        dragRef.current = null;
+        clearRowTimers();
+        return;
+      } else {
+        return;
+      }
+    }
+    if (drag.axis !== 'x') return;
+    const raw = drag.base + dx;
+    let x: number;
+    if (raw > SWIPE_OPEN_W) x = SWIPE_OPEN_W + Math.min(12, (raw - SWIPE_OPEN_W) * 0.22);
+    else if (raw < -SWIPE_OPEN_W) x = -SWIPE_OPEN_W - Math.min(12, (-raw - SWIPE_OPEN_W) * 0.22);
+    else x = raw;
+    offsetRef.current = x;
+    setOffset(x);
+    setArmSide(
+      raw >= SWIPE_OPEN_W + SWIPE_ARM_EXTRA ? 1 : raw <= -(SWIPE_OPEN_W + SWIPE_ARM_EXTRA) ? -1 : 0
+    );
+  };
+
+  const finishDrag = (e: ReactPointerEvent<HTMLDivElement>) => {
+    const drag = dragRef.current;
+    if (!drag || drag.pointerId !== e.pointerId) return;
+    dragRef.current = null;
+    clearRowTimers();
+    if (drag.axis !== 'x') return;
+    const raw = drag.base + (e.clientX - drag.startX);
+    const x = offsetRef.current;
+    setDragging(false);
+    setArmSide(0);
+    suppressClickRef.current = true;
+    setTimeout(() => {
+      suppressClickRef.current = false;
+    }, 260);
+    if (raw > 0 && raw >= SWIPE_OPEN_W + SWIPE_ARM_EXTRA) {
+      closeSwipe();
+      onAction(dialog, 'read');
+    } else if (raw < 0 && raw <= -(SWIPE_OPEN_W + SWIPE_ARM_EXTRA)) {
+      closeSwipe();
+      onAction(dialog, 'delete');
+    } else if (x >= SWIPE_SNAP) {
+      offsetRef.current = SWIPE_OPEN_W;
+      setOffset(SWIPE_OPEN_W);
+    } else if (x <= -SWIPE_SNAP) {
+      offsetRef.current = -SWIPE_OPEN_W;
+      setOffset(-SWIPE_OPEN_W);
+    } else {
+      closeSwipe();
+    }
+  };
+
+  const handleClick = () => {
+    if (suppressClickRef.current) {
+      suppressClickRef.current = false;
+      return;
+    }
+    if (offsetRef.current !== 0) {
+      closeSwipe();
+      return;
+    }
+    onOpen(dialog);
+  };
+
+  const handleActionClick = (action: RowAction) => {
+    closeSwipe();
+    onAction(dialog, action);
+  };
+
   return (
     <div
       ref={rowRef}
-      role="button"
-      tabIndex={0}
       data-dialog-row="true"
-      style={highlightStyle}
-      onClick={() => onOpen(dialog)}
-      onKeyDown={(e) => {
-        if (e.key === 'Enter' || e.key === ' ') {
-          e.preventDefault();
-          onOpen(dialog);
-        }
-      }}
-      onMouseEnter={() => onPrefetch?.(dialog)}
-      onContextMenu={(e) => { e.preventDefault(); onLongPress(dialog); }}
-      onTouchStart={() => {
-        clearRowTimers();
-        // Defer prefetch so scrolling gestures don't trigger route chunks + history RPCs.
-        prefetchTimerRef.current = setTimeout(() => onPrefetch?.(dialog), 250);
-        timerRef.current = setTimeout(() => onLongPress(dialog), 450);
-      }}
-      onTouchEnd={clearRowTimers}
-      onTouchMove={clearRowTimers}
-      className={clsx(
-        'dialog-row w-full flex items-start gap-3 px-4 py-2 active:bg-tg-surface/60 transition-colors relative overflow-hidden text-left cursor-pointer select-none',
-        isColorHighlight && 'dialog-row-hl',
-        isImageHighlight && 'dialog-row-hl-img'
-      )}
+      data-no-swipe="true"
+      style={{ ...highlightStyle, touchAction: 'pan-y' }}
+      className="dialog-row relative overflow-hidden select-none"
     >
+      {/* Leading tray — revealed by swiping right */}
+      <div
+        aria-hidden={offset <= 0}
+        className={clsx(
+          'absolute inset-y-0 left-0 z-0 flex items-stretch',
+          offset > 0 ? 'pointer-events-auto' : 'pointer-events-none'
+        )}
+      >
+        <button
+          type="button"
+          tabIndex={offset > 0 ? 0 : -1}
+          onClick={() => handleActionClick('read')}
+          aria-label={dialog.unreadCount > 0 ? 'Mark as read' : 'Mark as unread'}
+          className={clsx(
+            'w-[76px] flex flex-col items-center justify-center gap-1 text-white transition-[filter,box-shadow]',
+            armSide === 1 && 'brightness-125 shadow-[inset_0_0_0_2px_rgba(255,255,255,0.35)]'
+          )}
+          style={{ backgroundColor: '#0D9488' }}
+        >
+          {dialog.unreadCount > 0 ? (
+            <CheckCheck className="w-[19px] h-[19px]" />
+          ) : (
+            <MessageCircle className="w-[19px] h-[19px]" />
+          )}
+          <span className="text-[10.5px] font-bold leading-none">{dialog.unreadCount > 0 ? 'Read' : 'Unread'}</span>
+        </button>
+        <button
+          type="button"
+          tabIndex={offset > 0 ? 0 : -1}
+          onClick={() => handleActionClick('pin')}
+          aria-label={dialog.isPinned ? 'Unpin chat' : 'Pin chat to top'}
+          className="w-[76px] flex flex-col items-center justify-center gap-1 text-white active:brightness-110 transition-[filter]"
+          style={{ backgroundColor: '#4F46E5' }}
+        >
+          <Pin className="w-[19px] h-[19px]" />
+          <span className="text-[10.5px] font-bold leading-none">{dialog.isPinned ? 'Unpin' : 'Pin'}</span>
+        </button>
+      </div>
+
+      {/* Trailing tray — revealed by swiping left */}
+      <div
+        aria-hidden={offset >= 0}
+        className={clsx(
+          'absolute inset-y-0 right-0 z-0 flex items-stretch',
+          offset < 0 ? 'pointer-events-auto' : 'pointer-events-none'
+        )}
+      >
+        <button
+          type="button"
+          tabIndex={offset < 0 ? 0 : -1}
+          onClick={() => handleActionClick('mute')}
+          aria-label={dialog.isMuted ? 'Unmute notifications' : 'Mute notifications'}
+          className="w-[76px] flex flex-col items-center justify-center gap-1 text-white active:brightness-110 transition-[filter]"
+          style={{ backgroundColor: '#B45309' }}
+        >
+          {dialog.isMuted ? <Bell className="w-[19px] h-[19px]" /> : <BellOff className="w-[19px] h-[19px]" />}
+          <span className="text-[10.5px] font-bold leading-none">{dialog.isMuted ? 'Unmute' : 'Mute'}</span>
+        </button>
+        <button
+          type="button"
+          tabIndex={offset < 0 ? 0 : -1}
+          onClick={() => handleActionClick('delete')}
+          aria-label="Delete chat"
+          className={clsx(
+            'w-[76px] flex flex-col items-center justify-center gap-1 text-white transition-[filter,box-shadow]',
+            armSide === -1 && 'brightness-125 shadow-[inset_0_0_0_2px_rgba(255,255,255,0.35)]'
+          )}
+          style={{ backgroundColor: '#E11D48' }}
+        >
+          <Trash2 className="w-[19px] h-[19px]" />
+          <span className="text-[10.5px] font-bold leading-none">Delete</span>
+        </button>
+      </div>
+
+      {/* Front — slides over the trays */}
+      <div
+        role="button"
+        tabIndex={0}
+        onClick={handleClick}
+        onKeyDown={(e) => {
+          if (e.key === 'Enter' || e.key === ' ') {
+            e.preventDefault();
+            onOpen(dialog);
+          }
+        }}
+        onMouseEnter={() => onPrefetch?.(dialog)}
+        onContextMenu={(e) => {
+          e.preventDefault();
+          if (editMode) return;
+          closeActiveSwipeRow();
+          onLongPress(dialog);
+        }}
+        onPointerDown={handlePointerDown}
+        onPointerMove={handlePointerMove}
+        onPointerUp={finishDrag}
+        onPointerCancel={finishDrag}
+        className={clsx(
+          'relative z-[2] w-full flex items-start gap-3 px-4 py-2 bg-tg-bg active:bg-tg-surface text-left cursor-pointer select-none',
+          isColorHighlight && 'dialog-row-hl',
+          isImageHighlight && 'dialog-row-hl-img'
+        )}
+        style={{
+          transform: `translateX(${offset}px)`,
+          transition: dragging ? 'none' : 'transform 280ms cubic-bezier(0.22, 0.9, 0.28, 1)',
+          willChange: dragging || offset !== 0 ? 'transform' : undefined,
+        }}
+      >
       {isColorHighlight && <span aria-hidden className="dialog-row-hl-wash" />}
       {isImageHighlight && (
         <>
@@ -2046,6 +2321,7 @@ const DialogRow = memo(function DialogRow({
             )}
           </div>
         </div>
+      </div>
       </div>
     </div>
   );

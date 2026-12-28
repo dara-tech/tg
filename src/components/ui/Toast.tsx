@@ -7,14 +7,23 @@ export interface ToastItem {
   id: number;
   message: string;
   type: 'info' | 'success' | 'error';
+  actionLabel?: string;
+  onAction?: () => void;
+  durationMs?: number;
+}
+
+export interface ToastOptions {
+  actionLabel?: string;
+  onAction?: () => void;
+  durationMs?: number;
 }
 
 let toastId = 0;
 const listeners = new Set<(t: ToastItem) => void>();
 
-export function toast(message: string, type: ToastItem['type'] = 'info') {
+export function toast(message: string, type: ToastItem['type'] = 'info', options?: ToastOptions) {
   const sanitized = message.replace(/\s*🚀\s*/g, ' ').trim();
-  const t: ToastItem = { id: ++toastId, message: sanitized, type };
+  const t: ToastItem = { id: ++toastId, message: sanitized, type, ...options };
   listeners.forEach((cb) => cb(t));
 }
 
@@ -27,7 +36,7 @@ export function ToastContainer() {
       setToasts([t]);
       setTimeout(() => {
         setToasts((prev) => prev.filter((x) => x.id !== t.id));
-      }, 2200);
+      }, t.durationMs ?? 2200);
     };
     listeners.add(cb);
     return () => {
@@ -78,6 +87,19 @@ export function ToastContainer() {
           <span className="text-[12px] font-medium tracking-tight text-tg-text truncate max-w-[280px]">
             {t.message}
           </span>
+          {t.actionLabel && t.onAction && (
+            <button
+              type="button"
+              onClick={(e) => {
+                e.stopPropagation();
+                dismissToast(t.id);
+                t.onAction?.();
+              }}
+              className="shrink-0 text-[12px] font-bold text-tg-blue active:opacity-60 transition-opacity"
+            >
+              {t.actionLabel}
+            </button>
+          )}
         </div>
       ))}
     </div>

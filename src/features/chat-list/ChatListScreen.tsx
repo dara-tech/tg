@@ -1473,11 +1473,15 @@ export default function ChatListScreen() {
             if (Date.now() - previewOpenedAtRef.current < 350) return;
             closePreview();
           }}
-          className="fixed inset-0 z-50 bg-black/55 backdrop-blur-[10px] flex items-end justify-center px-2.5 animate-fade-in"
+          style={{ paddingBottom: 'var(--keyboard-height, 0px)' }}
+          className="fixed inset-0 z-50 bg-black/55 backdrop-blur-[10px] flex items-end justify-center px-2.5 animate-fade-in transition-[padding-bottom] duration-250 ease-out"
         >
           <div
             onClick={(e) => e.stopPropagation()}
-            style={{ marginBottom: 'calc(env(safe-area-inset-bottom, 0px) + 10px)' }}
+            style={{
+              marginBottom: 'calc(env(safe-area-inset-bottom, 0px) + 10px)',
+              maxHeight: 'min(86vh, calc(var(--app-height, 100dvh) - 20px))',
+            }}
             className="w-full max-w-[420px] max-h-[86vh] overflow-y-auto scrollbar-hide rounded-[30px] p-2.5 pt-2 pb-3.5 bg-tg-bg-secondary/95 backdrop-blur-2xl border border-tg-border/50 shadow-[0_26px_60px_rgba(0,0,0,0.62)] animate-in fade-in slide-in-from-bottom-4 duration-300"
           >
             <div className="w-9 h-1 rounded-full bg-tg-text-hint/35 mx-auto mb-2.5" />
@@ -1984,6 +1988,20 @@ function MeetingPickerPanel({
   const days = useMemo(() => meetingDayOptions(), []);
   const editing = Boolean(existing);
   const patch = (p: Partial<MeetingDraft>) => setDraft((d) => ({ ...d, ...p }));
+
+  // The sheet shrinks when the keyboard opens, so pull the focused field back into view.
+  useEffect(() => {
+    const revealFocused = () => {
+      window.setTimeout(() => {
+        const el = document.activeElement as HTMLElement | null;
+        if (el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA')) {
+          el.scrollIntoView({ block: 'nearest' });
+        }
+      }, 120);
+    };
+    window.addEventListener('appKeyboardShow', revealFocused);
+    return () => window.removeEventListener('appKeyboardShow', revealFocused);
+  }, []);
 
   return (
     <div className="animate-in fade-in slide-in-from-bottom-2 duration-200">

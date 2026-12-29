@@ -10,6 +10,7 @@ import {
   ChevronRight,
   Copy,
   Download,
+  Eye,
   FileText,
   Loader2,
   MapPin,
@@ -37,6 +38,7 @@ import {
 } from './timesheetData';
 import { assetUrl, exportTimesheetXlsx } from './timesheetExport';
 import { exportTimesheetPdf } from './timesheetPdf';
+import { TimesheetPreview } from './TimesheetPreview';
 import {
   activityHasTitle,
   fillsFromCalendar,
@@ -122,6 +124,7 @@ export default function TimesheetScreen() {
   const [format, setFormat] = useState<'xlsx' | 'pdf'>('xlsx');
   const [exported, setExported] = useState(false);
   const [exporting, setExporting] = useState(false);
+  const [previewOpen, setPreviewOpen] = useState(false);
   const [saved, setSaved] = useState(false);
   const [copyMsg, setCopyMsg] = useState(false);
   const [flashExport, setFlashExport] = useState(false);
@@ -664,7 +667,12 @@ export default function TimesheetScreen() {
 
         <div className="min-h-0 flex-1 overflow-y-auto scrollbar-hide px-4 pb-5 pt-1">
           {/* Template preview */}
-          <div className="flex items-center gap-3 rounded-2xl border border-tg-border/30 bg-tg-surface p-3">
+          <button
+            type="button"
+            onClick={() => setPreviewOpen(true)}
+            aria-label={`Preview ${monthName} ${year} timesheet`}
+            className="flex w-full items-center gap-3 rounded-2xl border border-tg-border/30 bg-tg-surface p-3 text-left transition-transform active:scale-[0.99]"
+          >
             <div className="h-[78px] w-[62px] shrink-0 overflow-hidden rounded-lg border border-tg-border/30 bg-white p-1.5">
               <img src={assetUrl('timesheet/logo.jpg')} alt="" className="h-[22px] w-auto object-contain" />
               <div className="mt-1 h-[3px] w-[70%] rounded-full bg-slate-300" />
@@ -683,7 +691,13 @@ export default function TimesheetScreen() {
               </div>
             </div>
             <div className="min-w-0 flex-1">
-              <div className="text-[12.5px] font-semibold leading-snug">Timesheet Template for 2026.xlsx</div>
+              <div className="flex items-start justify-between gap-2">
+                <div className="text-[12.5px] font-semibold leading-snug">Timesheet Template for 2026.xlsx</div>
+                <span className="inline-flex shrink-0 items-center gap-1 rounded-full border border-tg-border/40 bg-tg-bg px-2 py-0.5 text-[10px] font-bold text-tg-text-secondary">
+                  <Eye className="h-3 w-3" />
+                  Preview
+                </span>
+              </div>
               <div className="mt-0.5 text-[11px] leading-snug text-tg-text-secondary">
                 Official NCHADS workbook · {monthName} {year} · {mkNo}
               </div>
@@ -699,7 +713,7 @@ export default function TimesheetScreen() {
                 ))}
               </div>
             </div>
-          </div>
+          </button>
 
           {/* Format */}
           <div className="mb-1.5 mt-4 text-[10.5px] font-bold uppercase tracking-[0.09em] text-tg-text-hint">
@@ -857,33 +871,43 @@ export default function TimesheetScreen() {
         </div>
 
         <div className="shrink-0 border-t border-tg-border/20 bg-tg-bg px-4 pb-4 pt-2.5 safe-bottom">
-          <button
-            type="button"
-            onClick={handleExport}
-            disabled={exporting}
-            className={`flex h-11 w-full items-center justify-center gap-1.5 rounded-2xl text-sm font-semibold text-white transition-all active:scale-[0.985] disabled:opacity-70 ${
-              exported
-                ? 'bg-gradient-to-b from-[#2BD3A0] to-[#0E9168]'
-                : 'bg-gradient-to-b from-[#129C71] to-[#0B7E59]'
-            }`}
-          >
-            {exporting ? (
-              <>
-                <Loader2 className="h-4 w-4 animate-spin" />
-                Preparing…
-              </>
-            ) : exported ? (
-              <>
-                <Check className="h-4 w-4" />
-                Exported · .{format}
-              </>
-            ) : (
-              <>
-                <Download className="h-4 w-4" />
-                Export {monthName} {year}
-              </>
-            )}
-          </button>
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => setPreviewOpen(true)}
+              className="inline-flex h-11 shrink-0 items-center justify-center gap-1.5 rounded-2xl border border-tg-border/45 bg-tg-surface px-4 text-sm font-semibold text-tg-text transition-all active:scale-[0.985]"
+            >
+              <Eye className="h-4 w-4" />
+              Preview
+            </button>
+            <button
+              type="button"
+              onClick={handleExport}
+              disabled={exporting}
+              className={`flex h-11 min-w-0 flex-1 items-center justify-center gap-1.5 rounded-2xl text-sm font-semibold text-white transition-all active:scale-[0.985] disabled:opacity-70 ${
+                exported
+                  ? 'bg-gradient-to-b from-[#2BD3A0] to-[#0E9168]'
+                  : 'bg-gradient-to-b from-[#129C71] to-[#0B7E59]'
+              }`}
+            >
+              {exporting ? (
+                <>
+                  <Loader2 className="h-4 w-4 animate-spin" />
+                  Preparing…
+                </>
+              ) : exported ? (
+                <>
+                  <Check className="h-4 w-4" />
+                  Exported · .{format}
+                </>
+              ) : (
+                <>
+                  <Download className="h-4 w-4" />
+                  Export {monthName} {year}
+                </>
+              )}
+            </button>
+          </div>
         </div>
       </>
     );
@@ -1172,6 +1196,21 @@ export default function TimesheetScreen() {
             {sheet === 'editor' ? renderEditor('sheet') : renderExport('sheet')}
           </div>
         </div>
+      ) : null}
+
+      {/* Export preview */}
+      {previewOpen ? (
+        <TimesheetPreview
+          month={month}
+          entries={entries}
+          format={format}
+          exporting={exporting}
+          onClose={() => setPreviewOpen(false)}
+          onExport={() => {
+            setPreviewOpen(false);
+            void handleExport();
+          }}
+        />
       ) : null}
     </div>
   );

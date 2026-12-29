@@ -3,7 +3,7 @@ import { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import clsx from 'clsx';
-import { CircleUserRound, MessagesSquare, Calendar, LayoutGrid, Bot } from 'lucide-react';
+import { CircleUserRound, MessagesSquare, Calendar, CalendarClock, LayoutGrid, Bot } from 'lucide-react';
 import { useDialogsStore } from '@/store/dialogs.store';
 import { useAuthStore } from '@/store/auth.store';
 import { NAV_STYLES, useUIStore } from '@/store/ui.store';
@@ -13,6 +13,7 @@ const TABS = [
   { href: '/tools',    label: 'Tools',    Icon: LayoutGrid      },
   { href: '/ai',       label: 'AI Apps',  Icon: Bot, customIconSrc: '/icons/ai-brain.png' },
   { href: '/calendar', label: 'Calendar', Icon: Calendar        },
+  { href: '/meetings', label: 'Meetings', Icon: CalendarClock   },
   { href: '/settings', label: 'Profile',  Icon: CircleUserRound },
 ];
 
@@ -145,6 +146,8 @@ export function BottomNav() {
       );
     if (href === '/calendar')
       return pathname.startsWith('/calendar');
+    if (href === '/meetings')
+      return pathname.startsWith('/meetings');
     if (href === '/settings')
       return pathname.startsWith('/settings') || pathname.startsWith('/profile');
     return pathname.startsWith(href);

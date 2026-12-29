@@ -181,6 +181,17 @@ export function readChatMeetings(): Record<string, ChatMeeting> {
   return out;
 }
 
+export function meetingStartDate(m: Pick<ChatMeeting, 'date' | 'time'>): Date | null {
+  return toDate(m.date, m.time);
+}
+
+/** All chat meetings sorted by start time (soonest first). */
+export function listChatMeetings(): ChatMeeting[] {
+  return Object.values(readChatMeetings()).sort(
+    (a, b) => (meetingStartDate(a)?.getTime() ?? 0) - (meetingStartDate(b)?.getTime() ?? 0)
+  );
+}
+
 /** Mirrors CalendarScreen's persist contract so the Calendar tab and the chat list stay in sync. */
 async function persistMeetingEvents(next: CalendarEvent[]): Promise<MeetingSaveOutcome> {
   const serialized = JSON.stringify(next);

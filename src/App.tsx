@@ -35,6 +35,7 @@ import {
   ToolsScreen,
   AiScreen,
   CalendarScreen,
+  MeetingsScreen,
   PlannerScreen,
   AutoChatScreen,
   SettingsScreen,
@@ -373,6 +374,7 @@ export default function App() {
                 <Route path="/contacts" element={<Navigate to="/tools" replace />} />
                 <Route path="/ai" element={<AiScreen />} />
                 <Route path="/calendar" element={<CalendarScreen />} />
+                <Route path="/meetings" element={<MeetingsScreen />} />
                 <Route path="/planner" element={<PlannerScreen />} />
                 <Route path="/autochat" element={<AutoChatScreen />} />
                 <Route path="/calls" element={<Navigate to="/calendar" replace />} />

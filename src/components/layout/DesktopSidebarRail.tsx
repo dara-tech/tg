@@ -1,7 +1,7 @@
 'use client';
 
 import { useLocation, useNavigate } from 'react-router-dom';
-import { MessagesSquare, LayoutGrid, Calendar, CircleUserRound } from 'lucide-react';
+import { MessagesSquare, LayoutGrid, Calendar, CalendarClock, CircleUserRound } from 'lucide-react';
 import { useUIStore } from '@/store/ui.store';
 
 const NAV_ITEMS = [
@@ -9,6 +9,7 @@ const NAV_ITEMS = [
   { path: '/tools', label: 'Tools', Icon: LayoutGrid },
   { path: '/ai', label: 'AI Apps', customIconSrc: '/icons/ai-brain.png' },
   { path: '/calendar', label: 'Calendar', Icon: Calendar },
+  { path: '/meetings', label: 'Meetings', Icon: CalendarClock },
   { path: '/settings', label: 'Profile', Icon: CircleUserRound },
 ];
 

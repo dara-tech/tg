@@ -3,6 +3,7 @@ import { lazy } from 'react';
 export const ToolsScreen = lazy(() => import('@/features/tools/ToolsScreen'));
 export const AiScreen = lazy(() => import('@/features/ai/AiScreen'));
 export const CalendarScreen = lazy(() => import('@/features/calendar/CalendarScreen'));
+export const MeetingsScreen = lazy(() => import('@/features/meetings/MeetingsScreen'));
 export const SettingsScreen = lazy(() => import('@/features/settings/SettingsScreen'));
 export const ConversationScreen = lazy(() => import('@/features/conversations/ConversationScreen'));
 export const NewGroupScreen = lazy(() => import('@/features/chat-list/NewGroupScreen'));
@@ -39,6 +40,7 @@ const PREFETCH_LOADERS: Array<() => Promise<unknown>> = [
   () => import('@/features/tools/ToolsScreen'),
   () => import('@/features/ai/AiScreen'),
   () => import('@/features/calendar/CalendarScreen'),
+  () => import('@/features/meetings/MeetingsScreen'),
   () => import('@/features/settings/SettingsScreen'),
   () => import('@/features/conversations/ConversationScreen'),
   () => import('@/features/photography/PhotographyScreen'),

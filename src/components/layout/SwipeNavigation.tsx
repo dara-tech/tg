@@ -3,7 +3,7 @@ import { useEffect, useRef } from 'react';
 import { usePathname, useRouter } from 'next/navigation';
 import { Haptics, ImpactStyle } from '@capacitor/haptics';
 
-const MAIN_TABS = ['/dialogs', '/tools', '/ai', '/calendar', '/meetings', '/settings'] as const;
+const MAIN_TABS = ['/dialogs', '/tools', '/calendar', '/meetings', '/settings'] as const;
 
 export function SwipeNavigation() {
   const pathname = usePathname();

@@ -372,7 +372,10 @@ export default function App() {
                 <Route path="/dialogs" element={<DesktopChatSplit mode="list" />} />
                 <Route path="/tools" element={<ToolsScreen />} />
                 <Route path="/contacts" element={<Navigate to="/tools" replace />} />
-                <Route path="/ai" element={<AiScreen />} />
+                <Route path="/ai" element={<Navigate to="/tools" replace />} />
+                <Route path="/ai/call" element={<AiScreen />} />
+                <Route path="/ai/translate" element={<AiScreen />} />
+                <Route path="/ai/vision" element={<AiScreen />} />
                 <Route path="/calendar" element={<CalendarScreen />} />
                 <Route path="/meetings" element={<MeetingsScreen />} />
                 <Route path="/planner" element={<PlannerScreen />} />

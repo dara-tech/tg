@@ -3,7 +3,7 @@ import { useState, useEffect, Suspense } from 'react';
 import { usePathname } from 'next/navigation';
 import { useAuthStore } from '@/store/auth.store';
 import { DesktopChatSplit } from './DesktopChatSplit';
-import { ToolsScreen, CalendarScreen, MeetingsScreen, SettingsScreen, AiScreen } from '@/app/lazyRoutes';
+import { ToolsScreen, CalendarScreen, MeetingsScreen, SettingsScreen } from '@/app/lazyRoutes';
 
 function TabFallback() {
   return (
@@ -13,7 +13,7 @@ function TabFallback() {
   );
 }
 
-const TAB_PATHS = ['/dialogs', '/tools', '/contacts', '/ai', '/calendar', '/meetings', '/settings'] as const;
+const TAB_PATHS = ['/dialogs', '/tools', '/contacts', '/calendar', '/meetings', '/settings'] as const;
 type TabPath = (typeof TAB_PATHS)[number];
 
 function matchTab(pathname: string, isAuthorized: boolean): TabPath | null {
@@ -32,7 +32,6 @@ export function KeepAliveTabs({ children }: { children: React.ReactNode }) {
     '/dialogs': isAuthorized,
     '/tools': activeTab === '/tools',
     '/contacts': activeTab === '/contacts',
-    '/ai': activeTab === '/ai',
     '/calendar': activeTab === '/calendar',
     '/meetings': activeTab === '/meetings',
     '/settings': activeTab === '/settings',
@@ -62,13 +61,6 @@ export function KeepAliveTabs({ children }: { children: React.ReactNode }) {
         <div className={activeTab === '/contacts' ? 'flex-1 min-h-0 flex flex-col h-full' : 'hidden'}>
           <Suspense fallback={<TabFallback />}>
             <ToolsScreen />
-          </Suspense>
-        </div>
-      )}
-      {mounted['/ai'] && (
-        <div className={activeTab === '/ai' ? 'flex-1 min-h-0 flex flex-col h-full' : 'hidden'}>
-          <Suspense fallback={<TabFallback />}>
-            <AiScreen />
           </Suspense>
         </div>
       )}

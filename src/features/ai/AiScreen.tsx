@@ -19,11 +19,23 @@ import { AI_PERSONAS } from '@/services/aiCall/personas';
 import { unlockAudioPlayback } from '@/services/aiCall/sharedAudio';
 import type { PersonaConfig } from '@/services/aiCall/types';
 import { toast } from '@/components/ui/Toast';
-import { useRouter } from 'next/navigation';
+import { usePathname, useRouter } from 'next/navigation';
 import { useDialogsStore } from '@/store/dialogs.store';
 import { getCachedMessages, setCachedMessages } from '@/core/storage/messages';
 
 type SubAppId = 'voice' | 'khmer' | 'vision';
+
+const SUB_APP_PATHS: Record<string, SubAppId> = {
+  '/ai/call': 'voice',
+  '/ai/translate': 'khmer',
+  '/ai/vision': 'vision',
+};
+
+const SUB_APP_ROUTES: Record<SubAppId, string> = {
+  voice: '/ai/call',
+  khmer: '/ai/translate',
+  vision: '/ai/vision',
+};
 
 interface CustomAiApp {
   id: string;
@@ -52,10 +64,16 @@ const VOICE_CATEGORIES = [
 
 export default function AiScreen() {
   const router = useRouter();
+  const pathname = usePathname();
   const { startAiCall, setAiPersona, aiPersona } = useUIStore();
 
-  // Active full-screen sub-app (entering an app in banking apps)
-  const [activeSubApp, setActiveSubApp] = useState<SubAppId | null>(null);
+  // Active full-screen sub-app is driven by the route so it can be launched from Tools
+  const activeSubApp = SUB_APP_PATHS[pathname] ?? null;
+
+  const handleExitSubApp = () => {
+    if (typeof window !== 'undefined' && window.history.length > 1) router.back();
+    else router.push('/tools');
+  };
 
   // Search inside launcher or sub-apps
   const [menuSearch, setMenuSearch] = useState('');
@@ -213,12 +231,12 @@ export default function AiScreen() {
 
   const handleLaunchApp = (app: CustomAiApp) => {
     if (app.openMode === 'route' && app.route) {
-      if (typeof window !== 'undefined') sessionStorage.setItem('tg_nav_origin', 'ai');
+      if (typeof window !== 'undefined') sessionStorage.setItem('tg_nav_origin', 'tools');
       router.push(app.route);
       return;
     }
     if (app.openMode === 'fullscreen' && app.subAppId) {
-      setActiveSubApp(app.subAppId);
+      router.push(SUB_APP_ROUTES[app.subAppId]);
     }
   };
 
@@ -298,7 +316,7 @@ export default function AiScreen() {
           <div className="relative flex items-center justify-between px-3 h-11">
             {/* Left: Back button - circular, icon-only, theme-colored */}
             <button
-              onClick={() => setActiveSubApp(null)}
+              onClick={handleExitSubApp}
               className="w-8 h-8 rounded-full bg-tg-bg-secondary hover:bg-tg-surface border border-tg-border/30 text-tg-text flex items-center justify-center active:scale-95 transition-all  z-10"
               title="Back"
               aria-label="Back"
@@ -451,7 +469,7 @@ export default function AiScreen() {
           <div className="relative flex items-center justify-between px-3 h-11">
             {/* Left: Back button - circular, icon-only, theme-colored */}
             <button
-              onClick={() => setActiveSubApp(null)}
+              onClick={handleExitSubApp}
               className="w-8 h-8 rounded-full bg-tg-bg-secondary hover:bg-tg-surface border border-tg-border/30 text-tg-text flex items-center justify-center active:scale-95 transition-all  z-10"
               title="Back"
               aria-label="Back"
@@ -560,7 +578,7 @@ export default function AiScreen() {
           <div className="relative flex items-center justify-between px-3 h-11">
             {/* Left: Back button - circular, icon-only, theme-colored */}
             <button
-              onClick={() => setActiveSubApp(null)}
+              onClick={handleExitSubApp}
               className="w-8 h-8 rounded-full bg-tg-bg-secondary hover:bg-tg-surface border border-tg-border/30 text-tg-text flex items-center justify-center active:scale-95 transition-all  z-10"
               title="Back"
               aria-label="Back"

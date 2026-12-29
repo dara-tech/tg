@@ -3,7 +3,7 @@ import { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import clsx from 'clsx';
-import { CircleUserRound, MessagesSquare, Calendar, CalendarClock, LayoutGrid, Bot } from 'lucide-react';
+import { CircleUserRound, MessagesSquare, Calendar, CalendarClock, LayoutGrid } from 'lucide-react';
 import { useDialogsStore } from '@/store/dialogs.store';
 import { useAuthStore } from '@/store/auth.store';
 import { NAV_STYLES, useUIStore } from '@/store/ui.store';
@@ -11,7 +11,6 @@ import { NAV_STYLES, useUIStore } from '@/store/ui.store';
 const TABS = [
   { href: '/dialogs',  label: 'Chats',    Icon: MessagesSquare  },
   { href: '/tools',    label: 'Tools',    Icon: LayoutGrid      },
-  { href: '/ai',       label: 'AI Apps',  Icon: Bot, customIconSrc: '/icons/ai-brain.png' },
   { href: '/calendar', label: 'Calendar', Icon: Calendar        },
   { href: '/meetings', label: 'Meetings', Icon: CalendarClock   },
   { href: '/settings', label: 'Profile',  Icon: CircleUserRound },
@@ -23,28 +22,6 @@ function renderTabIcon(
   activeClass = 'text-tg-blue',
   badgeCount = 0
 ) {
-  if (tab.customIconSrc) {
-    return (
-      <div className="relative inline-flex items-center justify-center">
-        <img
-          src={tab.customIconSrc}
-          alt={tab.label}
-          className={clsx(
-            'w-7 h-7 object-contain transition-transform',
-            active
-              ? 'scale-110  brightness-105'
-              : 'opacity-80 hover:opacity-100 hover:scale-105'
-          )}
-        />
-        {badgeCount > 0 && (
-          <span className="absolute -top-1.5 -right-2.5 min-w-[16px] h-4 px-1 rounded-full bg-rose-500 text-white text-[9px] font-bold leading-none tabular-nums inline-flex items-center justify-center">
-            {badgeCount > 99 ? '99+' : badgeCount}
-          </span>
-        )}
-      </div>
-    );
-  }
-
   const Icon = tab.Icon;
   return (
     <div className="relative inline-flex items-center justify-center">
@@ -137,10 +114,7 @@ export function BottomNav() {
         pathname.startsWith('/erp') ||
         pathname.startsWith('/bank') ||
         pathname.startsWith('/qr-scan') ||
-        pathname.startsWith('/search')
-      );
-    if (href === '/ai')
-      return (
+        pathname.startsWith('/search') ||
         pathname.startsWith('/ai') ||
         pathname.startsWith('/transcribe')
       );

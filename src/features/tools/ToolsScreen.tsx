@@ -113,6 +113,30 @@ export const TOOLS_APPS: ToolAppItem[] = [
     route: '/ask-ai',
   },
   {
+    id: 'ai-call',
+    name: 'AI Call',
+    khmerName: 'ការខល AI',
+    iconSrc: '/icons/ai-brain.png',
+    hoverColor: 'group-hover:text-rose-500',
+    route: '/ai/call',
+  },
+  {
+    id: 'ai-translate',
+    name: 'AI Translate',
+    khmerName: 'បកប្រែ & អក្ខរាវិរុទ្ធ',
+    iconSrc: '/avatars/grammarpolice.png',
+    hoverColor: 'group-hover:text-emerald-500',
+    route: '/ai/translate',
+  },
+  {
+    id: 'voice-transcribe',
+    name: 'Voice Transcribe',
+    khmerName: 'សំឡេង ➔ អត្ថបទ',
+    iconSrc: '/icons/voice-transcribe.png',
+    hoverColor: 'group-hover:text-blue-500',
+    route: '/transcribe',
+  },
+  {
     id: 'spending',
     name: 'Spending',
     khmerName: 'ចំណាយប្រចាំខែ',
@@ -264,7 +288,10 @@ export default function ToolsScreen() {
         (app.id === 'planner' && ('goal'.includes(q) || 'task'.includes(q) || 'plan'.includes(q) || 'schedule'.includes(q) || 'calendar'.includes(q))) ||
         (app.id === 'autochat' && ('message'.includes(q) || 'send'.includes(q) || 'schedule'.includes(q) || 'chat'.includes(q) || 'auto'.includes(q))) ||
         (app.id === 'fitness' && ('gym'.includes(q) || 'workout'.includes(q) || 'exercise'.includes(q) || 'home'.includes(q) || 'training'.includes(q))) ||
-        (app.id === 'timesheet' && ('timesheet'.includes(q) || 'attendance'.includes(q) || 'monthly'.includes(q) || 'nchads'.includes(q) || 'time'.includes(q) || 'sheet'.includes(q) || 'work'.includes(q) || 'excel'.includes(q) || 'pdf'.includes(q)))
+        (app.id === 'timesheet' && ('timesheet'.includes(q) || 'attendance'.includes(q) || 'monthly'.includes(q) || 'nchads'.includes(q) || 'time'.includes(q) || 'sheet'.includes(q) || 'work'.includes(q) || 'excel'.includes(q) || 'pdf'.includes(q))) ||
+        (app.id === 'ai-call' && ('voice'.includes(q) || 'companion'.includes(q) || 'speak'.includes(q) || 'bopha'.includes(q))) ||
+        (app.id === 'ai-translate' && ('khmer'.includes(q) || 'grammar'.includes(q) || 'language'.includes(q) || 'translate'.includes(q))) ||
+        (app.id === 'voice-transcribe' && ('voice'.includes(q) || 'audio'.includes(q) || 'record'.includes(q) || 'speech'.includes(q) || 'transcribe'.includes(q)))
     );
   }, [searchQuery, disabledApps]);
 

@@ -7,7 +7,6 @@ import { useUIStore } from '@/store/ui.store';
 const NAV_ITEMS = [
   { path: '/dialogs', label: 'Chats', Icon: MessagesSquare },
   { path: '/tools', label: 'Tools', Icon: LayoutGrid },
-  { path: '/ai', label: 'AI Apps', customIconSrc: '/icons/ai-brain.png' },
   { path: '/calendar', label: 'Calendar', Icon: Calendar },
   { path: '/meetings', label: 'Meetings', Icon: CalendarClock },
   { path: '/settings', label: 'Profile', Icon: CircleUserRound },
@@ -37,7 +36,9 @@ export function DesktopSidebarRail() {
         const active =
           location.pathname === item.path ||
           (item.path === '/dialogs' &&
-            (location.pathname === '/' || location.pathname.startsWith('/chat/')));
+            (location.pathname === '/' || location.pathname.startsWith('/chat/'))) ||
+          (item.path === '/tools' &&
+            (location.pathname.startsWith('/ai') || location.pathname.startsWith('/transcribe')));
 
         let itemClass =
           'text-tg-text-secondary hover:bg-tg-surface hover:text-tg-text rounded-2xl';
@@ -62,15 +63,7 @@ export function DesktopSidebarRail() {
             aria-label={item.label}
             className={`w-11 h-11 flex flex-col items-center justify-center gap-0.5 transition-all relative ${itemClass}`}
           >
-            {item.customIconSrc ? (
-              <img
-                src={item.customIconSrc}
-                alt={item.label}
-                className="w-5 h-5 rounded-md object-cover"
-              />
-            ) : (
-              item.Icon && <item.Icon className="w-5 h-5" />
-            )}
+            <item.Icon className="w-5 h-5" />
             {(navStyle === 'classic' || navStyle === 'card') && (
               <span className="text-[9px] font-medium leading-none">{item.label}</span>
             )}

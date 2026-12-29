@@ -12,9 +12,13 @@ import {
   BarChart2,
   Bell,
   BellOff,
+  CalendarDays,
+  CalendarPlus,
   Check,
   CheckCheck,
   ChevronDown,
+  ChevronLeft,
+  ChevronRight,
   ChevronUp,
   FileText,
   Film,
@@ -24,6 +28,7 @@ import {
   MapPin,
   MessageCircle,
   Mic,
+  Pencil,
   Pin,
   Play,
   RotateCw,
@@ -47,6 +52,24 @@ import { Spinner } from '@/components/ui/Spinner';
 import { toast }      from '@/components/ui/Toast';
 import { StoriesRow } from './StoriesRow';
 import { NewChatModal } from './NewChatModal';
+import {
+  MEETING_DURATIONS,
+  MEETING_REMINDS,
+  defaultMeetingDraft,
+  meetingDayOptions,
+  meetingDurationLabel,
+  meetingLongLabel,
+  meetingRemindLabel,
+  meetingShortLabel,
+  meetingSummary,
+  meetingTitle,
+  readChatMeetings,
+  removeChatMeeting,
+  saveChatMeeting,
+  syncMeetingReminders,
+  type ChatMeeting,
+  type MeetingDraft,
+} from './chatMeetings';
 import { useAuthStore } from '@/store/auth.store';
 import { useDialogsStore, type DialogMediaMeta } from '@/store/dialogs.store';
 import { getCachedMessages, setCachedMessages } from '@/core/storage/messages';
@@ -468,10 +491,19 @@ export default function ChatListScreen() {
   const [error, setError] = useState('');
   const [newChatOpen, setNewChatOpen] = useState(false);
   const [previewDialog, setPreviewDialog] = useState<RealDialogItem | null>(null);
+  const [sheetView, setSheetView] = useState<'hold' | 'meeting'>('hold');
+  const [chatMeetings, setChatMeetings] = useState<Record<string, ChatMeeting>>(() =>
+    typeof window === 'undefined' ? {} : readChatMeetings()
+  );
   const previewOpenedAtRef = useRef(0);
   const openPreview = useCallback((dialog: RealDialogItem) => {
     previewOpenedAtRef.current = Date.now();
+    setSheetView('hold');
     setPreviewDialog(dialog);
+  }, []);
+  const closePreview = useCallback(() => {
+    setPreviewDialog(null);
+    setSheetView('hold');
   }, []);
   const [chatHighlights, setChatHighlights] = useState<Record<string, string>>(() => {
     try {
@@ -560,6 +592,22 @@ export default function ChatListScreen() {
     prefetchedKeyRef.current = key;
     for (const d of top) router.prefetch(`/chat/${d.id}`);
   }, [dialogs, router]);
+
+  // Chat meetings live in the Calendar events store, so re-read whenever the Calendar tab writes.
+  useEffect(() => {
+    const reloadMeetings = () => setChatMeetings(readChatMeetings());
+    reloadMeetings();
+    window.addEventListener('tg-calendar-sync', reloadMeetings);
+    window.addEventListener('storage', reloadMeetings);
+    return () => {
+      window.removeEventListener('tg-calendar-sync', reloadMeetings);
+      window.removeEventListener('storage', reloadMeetings);
+    };
+  }, []);
+
+  useEffect(() => {
+    void syncMeetingReminders(readChatMeetings());
+  }, []);
 
   useEffect(() => {
     if (!previewDialog) {
@@ -922,6 +970,7 @@ export default function ChatListScreen() {
         onAction={handleRowAction}
         highlightColor={chatHighlights[dialog.id]}
         highlightBlur={chatHighlightBlur[dialog.id]}
+        meeting={chatMeetings[dialog.id]}
       />
       {showDivider && <div className="ml-20 border-b border-tg-border/60" />}
     </div>
@@ -1037,6 +1086,56 @@ export default function ChatListScreen() {
       }
     },
     [setDialogs, updateUnread]
+  );
+
+  const handleSaveMeeting = useCallback(
+    (dialog: RealDialogItem, draft: MeetingDraft) => {
+      const existing = chatMeetings[dialog.id];
+      const meeting: ChatMeeting = {
+        chatId: dialog.id,
+        chatTitle: dialog.title || 'Chat',
+        date: draft.date,
+        time: draft.time,
+        durationMin: draft.durationMin,
+        remindMin: draft.remindMin,
+        note: draft.note.trim(),
+      };
+      const before = chatMeetings;
+      setChatMeetings({ ...chatMeetings, [dialog.id]: meeting });
+      closePreview();
+      toast(`${existing ? 'Meeting updated' : 'Meeting set'} · ${meetingLongLabel(meeting)}`, 'success');
+      void saveChatMeeting(meeting).then((outcome) => {
+        if (outcome === 'lost') {
+          setChatMeetings(before);
+          toast('Could not save meeting', 'error');
+          return;
+        }
+        void syncMeetingReminders(readChatMeetings());
+      });
+    },
+    [chatMeetings, closePreview]
+  );
+
+  const handleRemoveMeeting = useCallback(
+    (dialog: RealDialogItem) => {
+      const prev = chatMeetings[dialog.id];
+      if (!prev) return;
+      setChatMeetings((cur) => {
+        const next = { ...cur };
+        delete next[dialog.id];
+        return next;
+      });
+      toast('Meeting removed', 'info', {
+        actionLabel: 'Undo',
+        durationMs: 3600,
+        onAction: () => {
+          setChatMeetings((cur) => ({ ...cur, [dialog.id]: prev }));
+          void saveChatMeeting(prev).then(() => void syncMeetingReminders(readChatMeetings()));
+        },
+      });
+      void removeChatMeeting(dialog.id).then(() => void syncMeetingReminders(readChatMeetings()));
+    },
+    [chatMeetings]
   );
 
   return (
@@ -1372,7 +1471,7 @@ export default function ChatListScreen() {
           onClick={() => {
             // Ignore the synthetic click produced when the long-press finger is released
             if (Date.now() - previewOpenedAtRef.current < 350) return;
-            setPreviewDialog(null);
+            closePreview();
           }}
           className="fixed inset-0 z-50 bg-black/55 backdrop-blur-[10px] flex items-end justify-center px-2.5 animate-fade-in"
         >
@@ -1383,6 +1482,17 @@ export default function ChatListScreen() {
           >
             <div className="w-9 h-1 rounded-full bg-tg-text-hint/35 mx-auto mb-2.5" />
 
+            {sheetView === 'meeting' ? (
+              <MeetingPickerPanel
+                key={`${previewDialog.id}-meeting`}
+                chatTitle={previewDialog.title || 'Chat'}
+                existing={chatMeetings[previewDialog.id] ?? null}
+                onBack={() => setSheetView('hold')}
+                onCancel={closePreview}
+                onSave={(draft) => handleSaveMeeting(previewDialog, draft)}
+              />
+            ) : (
+            <>
             <div className="flex items-center gap-3 mb-3">
               <Avatar
                 chatId={previewDialog.id}
@@ -1441,7 +1551,7 @@ export default function ChatListScreen() {
                 variant="primary"
                 onClick={() => {
                   const target = previewDialog.id;
-                  setPreviewDialog(null);
+                  closePreview();
                   router.push(`/chat/${target}`);
                 }}
               />
@@ -1451,7 +1561,7 @@ export default function ChatListScreen() {
                 variant={previewDialog.unreadCount > 0 ? 'on' : 'default'}
                 onClick={() => {
                   const d = previewDialog;
-                  setPreviewDialog(null);
+                  closePreview();
                   void handleRowAction(d, 'read');
                 }}
               />
@@ -1461,7 +1571,7 @@ export default function ChatListScreen() {
                 variant={previewDialog.isPinned ? 'on' : 'default'}
                 onClick={() => {
                   const d = previewDialog;
-                  setPreviewDialog(null);
+                  closePreview();
                   void handleRowAction(d, 'pin');
                 }}
               />
@@ -1471,7 +1581,7 @@ export default function ChatListScreen() {
                 variant={previewDialog.isMuted ? 'on' : 'default'}
                 onClick={() => {
                   const d = previewDialog;
-                  setPreviewDialog(null);
+                  closePreview();
                   void handleRowAction(d, 'mute');
                 }}
               />
@@ -1481,11 +1591,54 @@ export default function ChatListScreen() {
                 variant="danger"
                 onClick={() => {
                   const d = previewDialog;
-                  setPreviewDialog(null);
+                  closePreview();
                   void handleRowAction(d, 'delete');
                 }}
               />
             </div>
+
+            {chatMeetings[previewDialog.id] ? (
+              <div className="flex items-stretch rounded-[24px] bg-tg-blue/10 border border-tg-blue/30 overflow-hidden mb-2.5">
+                <button
+                  type="button"
+                  onClick={() => setSheetView('meeting')}
+                  aria-label="Reschedule meeting"
+                  className="flex-1 min-w-0 flex items-center gap-2.5 pl-3 pr-2.5 py-2.5 text-left active:opacity-80 transition-opacity"
+                >
+                  <span className="w-[30px] h-[30px] rounded-[10px] shrink-0 flex items-center justify-center bg-tg-blue text-white">
+                    <CalendarDays className="w-[15px] h-[15px]" />
+                  </span>
+                  <span className="flex-1 min-w-0 flex flex-col gap-0.5">
+                    <span className="text-[12.5px] font-bold text-tg-text truncate tabular-nums">
+                      {meetingTitle(chatMeetings[previewDialog.id])}
+                    </span>
+                    <span className="text-[10.5px] font-medium text-tg-text-secondary truncate">
+                      {chatMeetings[previewDialog.id].note ||
+                        `${meetingRemindLabel(chatMeetings[previewDialog.id].remindMin)} · ${meetingDurationLabel(chatMeetings[previewDialog.id].durationMin)}`}
+                    </span>
+                  </span>
+                  <Pencil className="w-3.5 h-3.5 text-tg-blue/70 shrink-0" />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handleRemoveMeeting(previewDialog)}
+                  aria-label="Remove meeting"
+                  className="w-10 shrink-0 flex items-center justify-center border-l border-tg-blue/20 text-tg-blue/70 active:bg-rose-500/15 active:text-rose-400 transition-colors"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+            ) : (
+              <button
+                type="button"
+                onClick={() => setSheetView('meeting')}
+                className="w-full h-11 rounded-full px-4 flex items-center gap-2.5 bg-tg-blue/10 border border-tg-blue/30 text-tg-blue text-[13px] font-bold active:scale-[0.985] transition-transform mb-2.5"
+              >
+                <CalendarPlus className="w-[17px] h-[17px] shrink-0" />
+                <span className="flex-1 text-left">Schedule meeting</span>
+                <ChevronRight className="w-[15px] h-[15px] opacity-60 shrink-0" />
+              </button>
+            )}
 
             <div className="px-1 mb-3">
               <div className="flex items-center justify-between gap-2">
@@ -1495,7 +1648,7 @@ export default function ChatListScreen() {
                     type="button"
                     onClick={() => {
                       setDialogHighlight(previewDialog.id, 'theme');
-                      setPreviewDialog(null);
+                      closePreview();
                     }}
                     className={`w-5 h-5 rounded-full bg-gradient-to-br from-[#0A84FF] to-[#6366F1] text-white text-[8px] font-extrabold flex items-center justify-center border-2 transition-transform active:scale-90 ${
                       chatHighlights[previewDialog.id] === 'theme' ? 'border-tg-text scale-110' : 'border-transparent'
@@ -1509,7 +1662,7 @@ export default function ChatListScreen() {
                     type="button"
                     onClick={() => {
                       setDialogHighlight(previewDialog.id, 'gray');
-                      setPreviewDialog(null);
+                      closePreview();
                     }}
                     className={`w-5 h-5 rounded-full border-2 transition-transform active:scale-90 ${
                       chatHighlights[previewDialog.id] === 'gray' ? 'border-tg-text scale-110' : 'border-transparent'
@@ -1524,7 +1677,7 @@ export default function ChatListScreen() {
                       type="button"
                       onClick={() => {
                         setDialogHighlight(previewDialog.id, col);
-                        setPreviewDialog(null);
+                        closePreview();
                       }}
                       className={`w-5 h-5 rounded-full border-2 transition-transform active:scale-90 ${
                         chatHighlights[previewDialog.id] === col ? 'border-tg-text scale-110' : 'border-transparent'
@@ -1579,7 +1732,7 @@ export default function ChatListScreen() {
                       type="button"
                       onClick={() => {
                         setDialogHighlight(previewDialog.id, null);
-                        setPreviewDialog(null);
+                        closePreview();
                       }}
                       className="w-5 h-5 rounded-full bg-tg-surface text-tg-text-secondary text-[10px] font-bold flex items-center justify-center"
                       aria-label="Clear highlight"
@@ -1612,11 +1765,13 @@ export default function ChatListScreen() {
 
             <button
               type="button"
-              onClick={() => setPreviewDialog(null)}
-              className="w-full h-10 rounded-2xl bg-tg-surface/70 text-tg-text-secondary text-[13px] font-semibold active:bg-tg-surface transition-colors"
+              onClick={closePreview}
+              className="w-full h-10 rounded-full bg-tg-surface/70 text-tg-text-secondary text-[13px] font-semibold active:bg-tg-surface transition-colors"
             >
               Cancel
             </button>
+            </>
+            )}
           </div>
         </div>
       )}
@@ -1802,6 +1957,179 @@ function closeActiveSwipeRow(except?: () => void) {
   closer();
 }
 
+function MeetingPickerPanel({
+  chatTitle,
+  existing,
+  onBack,
+  onCancel,
+  onSave,
+}: {
+  chatTitle: string;
+  existing: ChatMeeting | null;
+  onBack: () => void;
+  onCancel: () => void;
+  onSave: (draft: MeetingDraft) => void;
+}) {
+  const [draft, setDraft] = useState<MeetingDraft>(() =>
+    existing
+      ? {
+          date: existing.date,
+          time: existing.time,
+          durationMin: existing.durationMin,
+          remindMin: existing.remindMin,
+          note: existing.note,
+        }
+      : defaultMeetingDraft()
+  );
+  const days = useMemo(() => meetingDayOptions(), []);
+  const editing = Boolean(existing);
+  const patch = (p: Partial<MeetingDraft>) => setDraft((d) => ({ ...d, ...p }));
+
+  return (
+    <div className="animate-in fade-in slide-in-from-bottom-2 duration-200">
+      <div className="flex items-center gap-2.5 mb-3">
+        <button
+          type="button"
+          onClick={onBack}
+          aria-label="Back to chat actions"
+          className="w-8 h-8 rounded-full border border-tg-border bg-tg-surface/70 text-tg-text flex items-center justify-center shrink-0 active:scale-95 transition-transform"
+        >
+          <ChevronLeft className="w-4 h-4" />
+        </button>
+        <div className="flex-1 min-w-0">
+          <p className="text-tg-text text-[15px] font-bold leading-tight">
+            {editing ? 'Reschedule meeting' : 'Schedule meeting'}
+          </p>
+          <p className="text-tg-text-secondary text-[11px] font-medium mt-0.5 truncate">with {chatTitle}</p>
+        </div>
+      </div>
+
+      <span className="block text-[9.5px] font-bold uppercase tracking-[0.1em] text-tg-text-hint mb-1.5">Date</span>
+      <div className="flex gap-1.5 overflow-x-auto scrollbar-hide pb-0.5 mb-3">
+        {days.map((d) => {
+          const active = d.iso === draft.date;
+          return (
+            <button
+              key={d.iso}
+              type="button"
+              onClick={() => patch({ date: d.iso })}
+              aria-pressed={active}
+              className={clsx(
+                'shrink-0 w-[50px] h-[58px] rounded-[20px] border flex flex-col items-center justify-center gap-0.5 transition-all active:scale-95',
+                active
+                  ? 'bg-tg-blue border-transparent text-white shadow-lg'
+                  : 'bg-tg-surface/70 border-tg-border text-tg-text-secondary'
+              )}
+            >
+              <span className={clsx('text-[9.5px] font-bold uppercase tracking-wide', active ? 'text-white' : 'text-tg-text-hint')}>
+                {d.label}
+              </span>
+              <span className={clsx('text-[17px] font-bold tabular-nums leading-none', active ? 'text-white' : 'text-tg-text')}>
+                {d.dayNum}
+              </span>
+            </button>
+          );
+        })}
+      </div>
+
+      <div className="flex items-end gap-2.5 mb-2.5">
+        <div className="shrink-0">
+          <span className="block text-[9.5px] font-bold uppercase tracking-[0.1em] text-tg-text-hint mb-1.5">Time</span>
+          <input
+            type="time"
+            value={draft.time}
+            onChange={(e) => {
+              if (/^\d{2}:\d{2}$/.test(e.target.value)) patch({ time: e.target.value });
+            }}
+            aria-label="Meeting time"
+            className="h-[38px] w-[128px] rounded-full border border-tg-border bg-tg-surface/70 px-3 text-[13.5px] font-bold text-tg-text tabular-nums outline-none focus:border-tg-blue"
+          />
+        </div>
+        <div className="flex-1 min-w-0">
+          <span className="block text-[9.5px] font-bold uppercase tracking-[0.1em] text-tg-text-hint mb-1.5">Duration</span>
+          <div className="flex gap-0.5 h-[38px] p-[3px] rounded-full bg-tg-surface/70 border border-tg-border">
+            {MEETING_DURATIONS.map((v) => {
+              const active = draft.durationMin === v;
+              return (
+                <button
+                  key={v}
+                  type="button"
+                  onClick={() => patch({ durationMin: v })}
+                  aria-pressed={active}
+                  className={clsx(
+                    'flex-1 min-w-0 rounded-full text-[11px] font-bold whitespace-nowrap transition-all',
+                    active
+                      ? 'bg-tg-bg-secondary text-tg-text shadow-[inset_0_0_0_1px_var(--tg-blue)]'
+                      : 'text-tg-text-secondary'
+                  )}
+                >
+                  {v === 60 ? '1h' : `${v}m`}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      </div>
+
+      <div className="flex items-center gap-2 px-3.5 py-2.5 rounded-full bg-tg-blue/10 border border-tg-blue/25 text-tg-blue text-[12px] font-bold mb-2.5 tabular-nums">
+        <CalendarDays className="w-4 h-4 shrink-0" />
+        <span className="truncate">{meetingSummary(draft)}</span>
+      </div>
+
+      <input
+        type="text"
+        value={draft.note}
+        onChange={(e) => patch({ note: e.target.value })}
+        maxLength={80}
+        placeholder="Add a note (optional) — e.g. Review report"
+        aria-label="Meeting note"
+        className="w-full h-[38px] rounded-full border border-tg-border bg-tg-surface/70 px-3.5 text-[12.5px] font-medium text-tg-text placeholder:text-tg-text-hint outline-none focus:border-tg-blue mb-2.5"
+      />
+
+      <span className="block text-[9.5px] font-bold uppercase tracking-[0.1em] text-tg-text-hint mb-1.5">Reminder</span>
+      <div className="flex gap-0.5 h-[38px] p-[3px] rounded-full bg-tg-surface/70 border border-tg-border mb-3">
+        {MEETING_REMINDS.map((v) => {
+          const active = draft.remindMin === v;
+          return (
+            <button
+              key={v}
+              type="button"
+              onClick={() => patch({ remindMin: v })}
+              aria-pressed={active}
+              className={clsx(
+                'flex-1 min-w-0 rounded-full text-[11px] font-bold whitespace-nowrap transition-all',
+                active
+                  ? 'bg-tg-bg-secondary text-tg-text shadow-[inset_0_0_0_1px_var(--tg-blue)]'
+                  : 'text-tg-text-secondary'
+              )}
+            >
+              {v === 0 ? 'None' : v === 60 ? '1 h' : `${v} min`}
+            </button>
+          );
+        })}
+      </div>
+
+      <div className="flex gap-2">
+        <button
+          type="button"
+          onClick={onCancel}
+          className="flex-1 h-[42px] rounded-full bg-tg-surface/70 text-tg-text-secondary text-[13px] font-semibold active:bg-tg-surface transition-colors"
+        >
+          Cancel
+        </button>
+        <button
+          type="button"
+          onClick={() => onSave({ ...draft, note: draft.note.trim() })}
+          className="flex-[1.4] h-[42px] rounded-full bg-tg-blue text-white text-[13px] font-bold flex items-center justify-center gap-1.5 shadow-lg active:scale-[0.98] transition-transform"
+        >
+          <Check className="w-4 h-4" strokeWidth={2.4} />
+          {editing ? 'Update meeting' : 'Set meeting'}
+        </button>
+      </div>
+    </div>
+  );
+}
+
 function HoldActionTile({
   label,
   icon: Icon,
@@ -1859,6 +2187,7 @@ const DialogRow = memo(function DialogRow({
   onAction,
   highlightColor,
   highlightBlur = 10,
+  meeting = null,
 }: {
   dialog: RealDialogItem;
   isSaved?: boolean;
@@ -1870,6 +2199,7 @@ const DialogRow = memo(function DialogRow({
   onAction: (dialog: RealDialogItem, action: RowAction) => void;
   highlightColor?: string;
   highlightBlur?: number;
+  meeting?: ChatMeeting | null;
 }) {
   const { ref: rowRef, inView } = useInView<HTMLDivElement>('320px');
   const [isExpanded, setIsExpanded] = useState(false);
@@ -2295,6 +2625,12 @@ const DialogRow = memo(function DialogRow({
           </div>
 
           <div className="flex items-center gap-1.5 shrink-0 pb-0.5 ml-1">
+            {meeting && (
+              <span className="inline-flex items-center gap-1 h-[19px] px-1.5 rounded-full bg-tg-blue/15 border border-tg-blue/30 text-tg-blue text-[9.5px] font-bold whitespace-nowrap max-w-[118px] overflow-hidden">
+                <CalendarDays className="w-2.5 h-2.5 shrink-0" />
+                <span className="truncate tabular-nums">{meetingShortLabel(meeting)}</span>
+              </span>
+            )}
             {dialog.unreadCount > 0 ? (
               <Badge count={dialog.unreadCount} muted={dialog.isMuted} />
             ) : dialog.isPinned ? (

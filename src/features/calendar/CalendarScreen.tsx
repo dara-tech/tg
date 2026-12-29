@@ -55,8 +55,13 @@ export interface CalendarEvent {
   sourceMeta?: {
     repo?: string;
     number?: number;
-    type?: 'milestone' | 'issue' | 'pr' | 'release' | 'erp';
+    type?: 'milestone' | 'issue' | 'pr' | 'release' | 'erp' | 'chat';
   };
+  durationMin?: number;
+  remindMin?: number;
+  note?: string;
+  chatId?: string;
+  chatTitle?: string;
 }
 
 export interface SyncConfig {

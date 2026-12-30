@@ -117,6 +117,14 @@ const CATEGORY_STYLE: Record<CalendarEvent['category'], CategoryStyle> = {
 };
 
 const CATEGORY_ORDER: Array<CalendarEvent['category']> = ['work', 'personal', 'reminder', 'urgent', 'github', 'erp'];
+const CATEGORY_CHIP_BORDER: Record<CalendarEvent['category'], string> = {
+  work: 'border-l-sky-400',
+  personal: 'border-l-emerald-400',
+  reminder: 'border-l-amber-400',
+  urgent: 'border-l-rose-400',
+  github: 'border-l-violet-400',
+  erp: 'border-l-indigo-400',
+};
 type CalendarFilter = 'all' | CalendarEvent['category'];
 const FILTER_OPTIONS: Array<{ id: CalendarFilter; label: string }> = [
   { id: 'all', label: 'All' },
@@ -862,6 +870,34 @@ export default function CalendarScreen() {
 
   const dotsFor = (iso: string) => (eventDatesMap.get(iso) || []).slice(0, 4);
   const atToday = isToday(selectedDate) && (view === 'week' || isSameMonth(currentMonth, new Date()));
+  const desktopAtToday = isToday(selectedDate) && isSameMonth(currentMonth, new Date());
+
+  // Desktop month grid shows event chips inside each day cell.
+  const eventsByDay = useMemo(() => {
+    const map = new Map<string, CalendarEvent[]>();
+    events.forEach((e) => {
+      for (const iso of spanDates(e.date, eventEndOf(e))) {
+        const list = map.get(iso) || [];
+        list.push(e);
+        map.set(iso, list);
+      }
+    });
+    map.forEach((list) => list.sort((a, b) => minutesOf(a.time) - minutesOf(b.time)));
+    return map;
+  }, [events]);
+
+  const upcomingEvents = useMemo(
+    () =>
+      events
+        .filter((e) => eventEndOf(e) >= todayKey && !e.completed)
+        .sort((a, b) => (a.date + a.time).localeCompare(b.date + b.time))
+        .slice(0, 4),
+    [events, todayKey]
+  );
+
+  const lastSyncLabel = syncConfig.lastSyncedAt
+    ? format(new Date(syncConfig.lastSyncedAt), 'd MMM, HH:mm')
+    : '';
 
   const stepNav = (dir: 1 | -1) => {
     const next = dir > 0 ? addMonths(currentMonth, 1) : subMonths(currentMonth, 1);
@@ -1092,240 +1128,8 @@ export default function CalendarScreen() {
     );
   }
 
-  return (
-    <div className="flex h-full flex-col overflow-hidden bg-tg-bg select-none">
-      <div className="mx-auto flex h-full w-full max-w-2xl flex-col overflow-hidden">
-        {/* Header */}
-        <header className="safe-top grid shrink-0 grid-cols-[1fr_auto_1fr] items-center px-3.5 pb-1.5 pt-1">
-          <div className="flex items-center gap-1.5">
-            <button
-              type="button"
-              disabled={isSyncing}
-              onClick={() => handleSyncGithubAndErp()}
-              title="Sync GitHub & ERP"
-              aria-label="Sync GitHub and ERP"
-              className={clsx(
-                'grid h-8 w-8 place-items-center rounded-full bg-tg-bg-secondary text-[#9DB8AA] ring-1 ring-inset ring-tg-border/90 transition-transform active:scale-95',
-                isSyncing && 'pointer-events-none opacity-60'
-              )}
-            >
-              <RefreshCw className={clsx('h-[15px] w-[15px]', isSyncing && 'animate-spin text-emerald-300')} />
-            </button>
-          </div>
-
-          <button
-            type="button"
-            onClick={toggleView}
-            aria-label="Switch between week strip and month grid"
-            aria-expanded={view === 'month'}
-            className="flex min-w-0 items-center justify-center gap-1 whitespace-nowrap text-center text-[17.5px] font-extrabold tracking-[-0.015em] text-tg-text"
-          >
-            <span className="truncate">{monthLabel}</span>
-            <ChevronDown
-              className={clsx('h-3.5 w-3.5 shrink-0 text-tg-text opacity-70 transition-transform duration-200', view === 'month' && 'rotate-180')}
-              strokeWidth={2.4}
-            />
-          </button>
-
-          <div className="flex items-center justify-end gap-1.5">
-            <button
-              type="button"
-              onClick={openErpBank}
-              title="ERP Bank & Transactions Ledger"
-              aria-label="Open ERP Bank"
-              className="grid h-8 w-8 place-items-center rounded-full bg-tg-bg-secondary text-[#9DB8AA] ring-1 ring-inset ring-tg-border/90 transition-transform active:scale-95"
-            >
-              <Landmark className="h-[15px] w-[15px]" />
-            </button>
-            <button
-              type="button"
-              onClick={() => openAddScreen('09:00')}
-              title="Add event"
-              aria-label="Add event"
-              className="grid h-8 w-8 place-items-center rounded-full bg-[linear-gradient(180deg,#129C71,#0B7E59)] text-white transition-transform active:scale-95"
-            >
-              <Plus className="h-4 w-4" strokeWidth={2.4} />
-            </button>
-          </div>
-        </header>
-
-        {/* Navigation */}
-        <div className="flex shrink-0 items-center justify-between gap-1.5 px-3.5 pb-1.5">
-          <div className="flex items-center gap-1.5">
-            {view === 'month' && (
-              <>
-                <button
-                  type="button"
-                  onClick={() => stepNav(-1)}
-                  aria-label="Previous month"
-                  title="Previous month"
-                  className="grid h-[30px] w-[30px] shrink-0 place-items-center rounded-full bg-tg-bg-secondary text-[#8FB7A6] ring-1 ring-inset ring-tg-border/90 transition-transform active:scale-95"
-                >
-                  <ChevronLeft className="h-4 w-4" strokeWidth={2.2} />
-                </button>
-                <button
-                  type="button"
-                  onClick={() => stepNav(1)}
-                  aria-label="Next month"
-                  title="Next month"
-                  className="grid h-[30px] w-[30px] shrink-0 place-items-center rounded-full bg-tg-bg-secondary text-[#8FB7A6] ring-1 ring-inset ring-tg-border/90 transition-transform active:scale-95"
-                >
-                  <ChevronRight className="h-4 w-4" strokeWidth={2.2} />
-                </button>
-              </>
-            )}
-          </div>
-
-          <button
-            type="button"
-            onClick={handleToday}
-            disabled={atToday}
-            className={clsx(
-              'h-7 shrink-0 rounded-full px-2.5 text-[11px] font-bold transition-transform',
-              atToday
-                ? 'cursor-default bg-transparent text-tg-text-hint'
-                : 'bg-emerald-500/20 text-emerald-200 ring-1 ring-inset ring-emerald-400/25 active:scale-95'
-            )}
-          >
-            Today
-          </button>
-        </div>
-
-        {/* Day strip: horizontally scrollable */}
-        {view === 'week' ? (
-          <div
-            ref={stripRef}
-            className="relative flex shrink-0 gap-1.5 overflow-x-auto scrollbar-hide px-3.5 pb-2"
-          >
-            {stripDates.map((day) => {
-              const iso = isoDate(day);
-              const dow = day.getDay();
-              const isSel = iso === selectedKey;
-              const isTod = iso === todayKey;
-              const isWknd = dow === 0 || dow === 6;
-              return (
-                <button
-                  key={iso}
-                  data-day={iso}
-                  type="button"
-                  onClick={() => selectDay(day)}
-                  aria-label={format(day, 'EEEE, d MMMM')}
-                  aria-pressed={isSel}
-                  className={clsx(
-                    'flex w-[46px] shrink-0 flex-col items-center gap-0.5 rounded-2xl pb-1.5 pt-1.5 transition-colors',
-                    isSel
-                      ? 'bg-[linear-gradient(180deg,rgba(18,156,113,0.28),rgba(18,156,113,0.12))] ring-1 ring-inset ring-emerald-400/30'
-                      : 'hover:bg-tg-bg-secondary/45'
-                  )}
-                >
-                  <span
-                    className={clsx(
-                      'text-[9px] font-extrabold uppercase leading-tight tracking-[0.08em]',
-                      isSel ? 'text-emerald-200' : isTod ? 'text-emerald-400' : isWknd ? 'text-[#B08F4E]' : 'text-tg-text-hint'
-                    )}
-                  >
-                    {WD_SINGLE[dow]}
-                  </span>
-                  <span
-                    className={clsx(
-                      'grid h-[30px] w-[30px] place-items-center rounded-full text-[15.5px] font-extrabold tabular-nums tracking-[-0.01em]',
-                      isSel
-                        ? 'bg-[linear-gradient(180deg,#129C71,#0B7E59)] text-white'
-                        : isTod
-                          ? 'text-emerald-100 ring-[1.5px] ring-inset ring-emerald-400/55'
-                          : 'text-tg-text'
-                    )}
-                  >
-                    {day.getDate()}
-                  </span>
-                  <span className="flex h-1 items-center justify-center gap-[2.5px]">
-                    {dotsFor(iso).map((c) => (
-                      <span key={c} className={clsx('h-1 w-1 rounded-full', categoryStyle(c).dot)} />
-                    ))}
-                  </span>
-                </button>
-              );
-            })}
-          </div>
-        ) : (
-          /* Month grid */
-          <div className="shrink-0 px-[13px] pb-2">
-            <div className="rounded-[20px] bg-tg-bg-secondary/60 px-2 pb-2.5 pt-2 ring-1 ring-inset ring-tg-border/85">
-              <div className="mb-px grid grid-cols-7 text-center">
-                {WD_MON_FIRST.map((w, i) => (
-                  <span key={i} className="py-[3px] text-[9.5px] font-extrabold tracking-[0.06em] text-tg-text-hint">
-                    {w}
-                  </span>
-                ))}
-              </div>
-              <div className="grid grid-cols-7">
-                {calendarDays.map((day) => {
-                  const iso = isoDate(day);
-                  const inMonth = isSameMonth(day, currentMonth);
-                  const isSel = iso === selectedKey;
-                  const isTod = iso === todayKey;
-                  return (
-                    <button
-                      key={iso}
-                      type="button"
-                      onClick={() => selectDay(day)}
-                      aria-label={format(day, 'EEEE, d MMMM')}
-                      aria-pressed={isSel}
-                      className="flex flex-col items-center gap-px rounded-xl pb-1 pt-[3px]"
-                    >
-                      <span
-                        className={clsx(
-                          'grid h-[29px] w-[29px] place-items-center rounded-full text-[12.5px] font-bold tabular-nums',
-                          isSel
-                            ? 'bg-[linear-gradient(180deg,#129C71,#0B7E59)] text-white'
-                            : isTod
-                              ? 'text-emerald-100 ring-[1.5px] ring-inset ring-emerald-400/55'
-                              : inMonth
-                                ? 'text-tg-text'
-                                : 'text-[#3A5246]'
-                        )}
-                      >
-                        {day.getDate()}
-                      </span>
-                      <span className={clsx('flex h-1 items-center justify-center gap-[2.5px]', !inMonth && 'opacity-35')}>
-                        {dotsFor(iso).map((c) => (
-                          <span key={c} className={clsx('h-1 w-1 rounded-full', categoryStyle(c).dot)} />
-                        ))}
-                      </span>
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-          </div>
-        )}
-
-        {/* Filter chips */}
-        <div className="flex shrink-0 gap-1.5 overflow-x-auto scrollbar-hide px-3.5 pb-2">
-          {FILTER_OPTIONS.map((f) => {
-            const on = filter === f.id;
-            return (
-              <button
-                key={f.id}
-                type="button"
-                onClick={() => setFilter(f.id)}
-                aria-pressed={on}
-                className={clsx(
-                  'inline-flex h-[27px] shrink-0 items-center gap-[5px] whitespace-nowrap rounded-full px-2.5 text-[11px] font-semibold transition-transform active:scale-[0.97]',
-                  on
-                    ? 'bg-emerald-500/25 text-[#EAF7F1] ring-1 ring-inset ring-emerald-400/30'
-                    : 'bg-tg-bg-secondary/85 text-[#B9D2C5] ring-1 ring-inset ring-tg-border/90'
-                )}
-              >
-                {f.id !== 'all' && <span className={clsx('h-1.5 w-1.5 rounded-full', categoryStyle(f.id).dot)} />}
-                {f.label}
-              </button>
-            );
-          })}
-        </div>
-
-        {/* Agenda */}
-        <div className="min-h-0 flex-1 overflow-y-auto scrollbar-hide px-3.5 pb-6">
+  const agendaContent = (
+    <>
           <div className="flex items-baseline justify-between gap-2 px-[3px] pb-2 pt-[3px]">
             <div className="text-[15.5px] font-extrabold leading-tight tracking-[-0.015em] text-tg-text">
               {isSelectedToday ? (
@@ -1623,7 +1427,404 @@ export default function CalendarScreen() {
               )}
             </div>
           )}
+
+    </>
+  );
+
+  return (
+    <div className="flex h-full flex-col overflow-hidden bg-tg-bg select-none xl:flex-row">
+      <div className="mx-auto flex h-full w-full max-w-2xl min-w-0 flex-col overflow-hidden xl:mx-0 xl:max-w-none xl:flex-1">
+        {/* Header */}
+        <header className="safe-top grid shrink-0 grid-cols-[1fr_auto_1fr] items-center px-3.5 pb-1.5 pt-1 xl:hidden">
+          <div className="flex items-center gap-1.5">
+            <button
+              type="button"
+              disabled={isSyncing}
+              onClick={() => handleSyncGithubAndErp()}
+              title="Sync GitHub & ERP"
+              aria-label="Sync GitHub and ERP"
+              className={clsx(
+                'grid h-8 w-8 place-items-center rounded-full bg-tg-bg-secondary text-[#9DB8AA] ring-1 ring-inset ring-tg-border/90 transition-transform active:scale-95',
+                isSyncing && 'pointer-events-none opacity-60'
+              )}
+            >
+              <RefreshCw className={clsx('h-[15px] w-[15px]', isSyncing && 'animate-spin text-emerald-300')} />
+            </button>
+          </div>
+
+          <button
+            type="button"
+            onClick={toggleView}
+            aria-label="Switch between week strip and month grid"
+            aria-expanded={view === 'month'}
+            className="flex min-w-0 items-center justify-center gap-1 whitespace-nowrap text-center text-[17.5px] font-extrabold tracking-[-0.015em] text-tg-text"
+          >
+            <span className="truncate">{monthLabel}</span>
+            <ChevronDown
+              className={clsx('h-3.5 w-3.5 shrink-0 text-tg-text opacity-70 transition-transform duration-200', view === 'month' && 'rotate-180')}
+              strokeWidth={2.4}
+            />
+          </button>
+
+          <div className="flex items-center justify-end gap-1.5">
+            <button
+              type="button"
+              onClick={openErpBank}
+              title="ERP Bank & Transactions Ledger"
+              aria-label="Open ERP Bank"
+              className="grid h-8 w-8 place-items-center rounded-full bg-tg-bg-secondary text-[#9DB8AA] ring-1 ring-inset ring-tg-border/90 transition-transform active:scale-95"
+            >
+              <Landmark className="h-[15px] w-[15px]" />
+            </button>
+            <button
+              type="button"
+              onClick={() => openAddScreen('09:00')}
+              title="Add event"
+              aria-label="Add event"
+              className="grid h-8 w-8 place-items-center rounded-full bg-[linear-gradient(180deg,#129C71,#0B7E59)] text-white transition-transform active:scale-95"
+            >
+              <Plus className="h-4 w-4" strokeWidth={2.4} />
+            </button>
+          </div>
+        </header>
+
+        {/* Desktop header */}
+        <div className="hidden shrink-0 flex-col gap-3 px-7 pb-4 pt-5 xl:flex">
+          <div className="flex items-center justify-between gap-4">
+            <div className="flex min-w-0 items-baseline gap-3">
+              <h1 className="whitespace-nowrap text-[22px] font-extrabold tracking-[-0.02em] text-tg-text">Calendar</h1>
+              <p className="truncate text-[12.5px] text-tg-text-secondary">Events from chats, GitHub &amp; ERP in one view</p>
+            </div>
+            <button
+              type="button"
+              onClick={() => openAddScreen('09:00')}
+              className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-[11px] bg-[linear-gradient(180deg,#129C71,#0B7E59)] px-4 text-[13px] font-bold text-white transition-transform active:scale-95"
+            >
+              <Plus className="h-4 w-4" strokeWidth={2.4} />
+              Add event
+            </button>
+          </div>
+          <div className="flex items-center gap-2">
+            <div className="flex items-center gap-1.5">
+              <button
+                type="button"
+                onClick={() => stepNav(-1)}
+                aria-label="Previous month"
+                title="Previous month"
+                className="grid h-8 w-8 place-items-center rounded-[10px] bg-tg-bg-secondary text-tg-text-secondary ring-1 ring-inset ring-tg-border/60 transition-colors hover:bg-tg-surface hover:text-tg-text"
+              >
+                <ChevronLeft className="h-4 w-4" strokeWidth={2.2} />
+              </button>
+              <div className="min-w-[132px] text-center text-[14.5px] font-bold text-tg-text">
+                {format(currentMonth, 'MMMM yyyy')}
+              </div>
+              <button
+                type="button"
+                onClick={() => stepNav(1)}
+                aria-label="Next month"
+                title="Next month"
+                className="grid h-8 w-8 place-items-center rounded-[10px] bg-tg-bg-secondary text-tg-text-secondary ring-1 ring-inset ring-tg-border/60 transition-colors hover:bg-tg-surface hover:text-tg-text"
+              >
+                <ChevronRight className="h-4 w-4" strokeWidth={2.2} />
+              </button>
+              <button
+                type="button"
+                onClick={handleToday}
+                disabled={desktopAtToday}
+                className={clsx(
+                  'ml-1.5 h-8 shrink-0 rounded-[10px] px-3 text-[12.5px] font-semibold transition-colors',
+                  desktopAtToday
+                    ? 'cursor-default text-tg-text-hint'
+                    : 'bg-tg-blue/15 text-tg-text ring-1 ring-inset ring-tg-blue/30 hover:bg-tg-blue/20'
+                )}
+              >
+                Today
+              </button>
+            </div>
+            <span className="flex-1" />
+            <button
+              type="button"
+              disabled={isSyncing}
+              onClick={() => handleSyncGithubAndErp()}
+              title="Sync GitHub & ERP"
+              className={clsx(
+                'inline-flex h-8 items-center gap-1.5 rounded-[10px] bg-tg-bg-secondary px-3 text-[12.5px] font-semibold text-tg-text-secondary ring-1 ring-inset ring-tg-border/60 transition-colors hover:bg-tg-surface hover:text-tg-text',
+                isSyncing && 'pointer-events-none opacity-60'
+              )}
+            >
+              <RefreshCw className={clsx('h-[14px] w-[14px]', isSyncing && 'animate-spin')} />
+              {isSyncing ? 'Syncing…' : 'Sync'}
+            </button>
+            <button
+              type="button"
+              onClick={openErpBank}
+              title="ERP Bank & Transactions Ledger"
+              className="inline-flex h-8 items-center gap-1.5 rounded-[10px] bg-tg-bg-secondary px-3 text-[12.5px] font-semibold text-tg-text-secondary ring-1 ring-inset ring-tg-border/60 transition-colors hover:bg-tg-surface hover:text-tg-text"
+            >
+              <Landmark className="h-[14px] w-[14px]" />
+              ERP Bank
+            </button>
+          </div>
         </div>
+
+        {/* Navigation */}
+        <div className="flex shrink-0 items-center justify-between gap-1.5 px-3.5 pb-1.5 xl:hidden">
+          <div className="flex items-center gap-1.5">
+            {view === 'month' && (
+              <>
+                <button
+                  type="button"
+                  onClick={() => stepNav(-1)}
+                  aria-label="Previous month"
+                  title="Previous month"
+                  className="grid h-[30px] w-[30px] shrink-0 place-items-center rounded-full bg-tg-bg-secondary text-[#8FB7A6] ring-1 ring-inset ring-tg-border/90 transition-transform active:scale-95"
+                >
+                  <ChevronLeft className="h-4 w-4" strokeWidth={2.2} />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => stepNav(1)}
+                  aria-label="Next month"
+                  title="Next month"
+                  className="grid h-[30px] w-[30px] shrink-0 place-items-center rounded-full bg-tg-bg-secondary text-[#8FB7A6] ring-1 ring-inset ring-tg-border/90 transition-transform active:scale-95"
+                >
+                  <ChevronRight className="h-4 w-4" strokeWidth={2.2} />
+                </button>
+              </>
+            )}
+          </div>
+
+          <button
+            type="button"
+            onClick={handleToday}
+            disabled={atToday}
+            className={clsx(
+              'h-7 shrink-0 rounded-full px-2.5 text-[11px] font-bold transition-transform',
+              atToday
+                ? 'cursor-default bg-transparent text-tg-text-hint'
+                : 'bg-emerald-500/20 text-emerald-200 ring-1 ring-inset ring-emerald-400/25 active:scale-95'
+            )}
+          >
+            Today
+          </button>
+        </div>
+
+        {/* Day strip: horizontally scrollable */}
+        {view === 'week' && (
+          <div
+            ref={stripRef}
+            className="relative flex shrink-0 gap-1.5 overflow-x-auto scrollbar-hide px-3.5 pb-2 xl:hidden"
+          >
+            {stripDates.map((day) => {
+              const iso = isoDate(day);
+              const dow = day.getDay();
+              const isSel = iso === selectedKey;
+              const isTod = iso === todayKey;
+              const isWknd = dow === 0 || dow === 6;
+              return (
+                <button
+                  key={iso}
+                  data-day={iso}
+                  type="button"
+                  onClick={() => selectDay(day)}
+                  aria-label={format(day, 'EEEE, d MMMM')}
+                  aria-pressed={isSel}
+                  className={clsx(
+                    'flex w-[46px] shrink-0 flex-col items-center gap-0.5 rounded-2xl pb-1.5 pt-1.5 transition-colors',
+                    isSel
+                      ? 'bg-[linear-gradient(180deg,rgba(18,156,113,0.28),rgba(18,156,113,0.12))] ring-1 ring-inset ring-emerald-400/30'
+                      : 'hover:bg-tg-bg-secondary/45'
+                  )}
+                >
+                  <span
+                    className={clsx(
+                      'text-[9px] font-extrabold uppercase leading-tight tracking-[0.08em]',
+                      isSel ? 'text-emerald-200' : isTod ? 'text-emerald-400' : isWknd ? 'text-[#B08F4E]' : 'text-tg-text-hint'
+                    )}
+                  >
+                    {WD_SINGLE[dow]}
+                  </span>
+                  <span
+                    className={clsx(
+                      'grid h-[30px] w-[30px] place-items-center rounded-full text-[15.5px] font-extrabold tabular-nums tracking-[-0.01em]',
+                      isSel
+                        ? 'bg-[linear-gradient(180deg,#129C71,#0B7E59)] text-white'
+                        : isTod
+                          ? 'text-emerald-100 ring-[1.5px] ring-inset ring-emerald-400/55'
+                          : 'text-tg-text'
+                    )}
+                  >
+                    {day.getDate()}
+                  </span>
+                  <span className="flex h-1 items-center justify-center gap-[2.5px]">
+                    {dotsFor(iso).map((c) => (
+                      <span key={c} className={clsx('h-1 w-1 rounded-full', categoryStyle(c).dot)} />
+                    ))}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+        )}
+
+        {/* Month grid (mobile / tablet) */}
+        {view === 'month' && (
+          <div className="shrink-0 px-[13px] pb-2 xl:hidden">
+            <div className="rounded-[20px] bg-tg-bg-secondary/60 px-2 pb-2.5 pt-2 ring-1 ring-inset ring-tg-border/85">
+              <div className="mb-px grid grid-cols-7 text-center">
+                {WD_MON_FIRST.map((w, i) => (
+                  <span key={i} className="py-[3px] text-[9.5px] font-extrabold tracking-[0.06em] text-tg-text-hint">
+                    {w}
+                  </span>
+                ))}
+              </div>
+              <div className="grid grid-cols-7">
+                {calendarDays.map((day) => {
+                  const iso = isoDate(day);
+                  const inMonth = isSameMonth(day, currentMonth);
+                  const isSel = iso === selectedKey;
+                  const isTod = iso === todayKey;
+                  return (
+                    <button
+                      key={iso}
+                      type="button"
+                      onClick={() => selectDay(day)}
+                      aria-label={format(day, 'EEEE, d MMMM')}
+                      aria-pressed={isSel}
+                      className="flex flex-col items-center gap-px rounded-xl pb-1 pt-[3px]"
+                    >
+                      <span
+                        className={clsx(
+                          'grid h-[29px] w-[29px] place-items-center rounded-full text-[12.5px] font-bold tabular-nums',
+                          isSel
+                            ? 'bg-[linear-gradient(180deg,#129C71,#0B7E59)] text-white'
+                            : isTod
+                              ? 'text-emerald-100 ring-[1.5px] ring-inset ring-emerald-400/55'
+                              : inMonth
+                                ? 'text-tg-text'
+                                : 'text-[#3A5246]'
+                        )}
+                      >
+                        {day.getDate()}
+                      </span>
+                      <span className={clsx('flex h-1 items-center justify-center gap-[2.5px]', !inMonth && 'opacity-35')}>
+                        {dotsFor(iso).map((c) => (
+                          <span key={c} className={clsx('h-1 w-1 rounded-full', categoryStyle(c).dot)} />
+                        ))}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* Month grid (desktop): event chips inside each day cell */}
+        <div className="hidden xl:mx-7 xl:mb-5 xl:flex xl:min-h-0 xl:flex-1 xl:flex-col xl:rounded-[18px] xl:border xl:border-tg-border/30 xl:bg-tg-bg-secondary/40 xl:px-3.5 xl:pb-3 xl:pt-3">
+          <div className="mb-2 grid grid-cols-7 gap-1.5 px-0.5">
+            {WD_MON_FIRST.map((w, i) => (
+              <span key={i} className="pl-2 text-[10.5px] font-bold uppercase tracking-[0.07em] text-tg-text-hint">
+                {w}
+              </span>
+            ))}
+          </div>
+          <div
+            className="grid min-h-0 flex-1 grid-cols-7 gap-1.5"
+            style={{ gridTemplateRows: `repeat(${Math.max(5, calendarDays.length / 7)}, minmax(0, 1fr))` }}
+          >
+            {calendarDays.map((day) => {
+              const iso = isoDate(day);
+              const inMonth = isSameMonth(day, currentMonth);
+              const isSel = iso === selectedKey;
+              const isTod = iso === todayKey;
+              const dow = day.getDay();
+              const isWknd = dow === 0 || dow === 6;
+              const dayEvts = eventsByDay.get(iso) || [];
+              return (
+                <button
+                  key={iso}
+                  type="button"
+                  onClick={() => selectDay(day)}
+                  aria-label={format(day, 'EEEE, d MMMM')}
+                  aria-pressed={isSel}
+                  className={clsx(
+                    'flex min-h-0 min-w-0 flex-col gap-1 overflow-hidden rounded-[12px] border p-1.5 text-left transition-colors',
+                    isSel
+                      ? 'border-tg-blue/60 bg-tg-blue/[0.07]'
+                      : 'border-tg-border/40 bg-tg-surface/40 hover:border-tg-border/80',
+                    !inMonth && 'opacity-35'
+                  )}
+                >
+                  <span className="flex shrink-0 items-center justify-between gap-1 leading-none">
+                    <span
+                      className={clsx(
+                        'grid h-[21px] min-w-[21px] place-items-center rounded-full px-1 text-[12px] font-bold tabular-nums',
+                        isTod
+                          ? 'bg-tg-blue text-white'
+                          : isSel
+                            ? 'text-tg-blue'
+                            : isWknd
+                              ? 'text-[#F2C15E]'
+                              : 'text-tg-text'
+                      )}
+                    >
+                      {day.getDate()}
+                    </span>
+                    {dayEvts.length > 2 && (
+                      <span className="pr-0.5 text-[10px] font-semibold text-tg-text-hint">+{dayEvts.length - 2}</span>
+                    )}
+                  </span>
+                  {dayEvts.slice(0, 2).map((evt) => (
+                    <span
+                      key={evt.id}
+                      className={clsx(
+                        'flex min-w-0 shrink-0 items-center gap-1 overflow-hidden rounded-[5px] border-l-2 bg-tg-bg-secondary/85 px-1.5 py-[2px] text-[10px] font-semibold leading-[1.4] text-tg-text',
+                        CATEGORY_CHIP_BORDER[evt.category] ?? 'border-l-sky-400',
+                        evt.completed && 'opacity-55'
+                      )}
+                    >
+                      <span className="shrink-0 text-[9.5px] tabular-nums text-tg-text-secondary">{evt.time}</span>
+                      <span className={clsx('min-w-0 flex-1 truncate', evt.completed && 'line-through')}>
+                        {evt.title}
+                      </span>
+                    </span>
+                  ))}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+
+        {/* Filter chips */}
+        <div className="flex shrink-0 gap-1.5 overflow-x-auto scrollbar-hide px-3.5 pb-2 xl:hidden">
+          {FILTER_OPTIONS.map((f) => {
+            const on = filter === f.id;
+            return (
+              <button
+                key={f.id}
+                type="button"
+                onClick={() => setFilter(f.id)}
+                aria-pressed={on}
+                className={clsx(
+                  'inline-flex h-[27px] shrink-0 items-center gap-[5px] whitespace-nowrap rounded-full px-2.5 text-[11px] font-semibold transition-transform active:scale-[0.97]',
+                  on
+                    ? 'bg-emerald-500/25 text-[#EAF7F1] ring-1 ring-inset ring-emerald-400/30'
+                    : 'bg-tg-bg-secondary/85 text-[#B9D2C5] ring-1 ring-inset ring-tg-border/90'
+                )}
+              >
+                {f.id !== 'all' && <span className={clsx('h-1.5 w-1.5 rounded-full', categoryStyle(f.id).dot)} />}
+                {f.label}
+              </button>
+            );
+          })}
+        </div>
+
+        {/* Agenda (mobile / tablet) */}
+        <div className="min-h-0 flex-1 overflow-y-auto scrollbar-hide px-3.5 pb-6 xl:hidden">
+          {agendaContent}
+        </div>
+
 
         {/* ERP Bank Transactions Modal */}
         {bankModalOpen && (
@@ -1636,6 +1837,76 @@ export default function CalendarScreen() {
           </Suspense>
         )}
       </div>
+
+        {/* Desktop day panel */}
+        <aside className="hidden w-[340px] shrink-0 flex-col border-l border-tg-border/25 xl:flex">
+          <div className="min-h-0 flex-1 overflow-y-auto scrollbar-hide px-[18px] pb-5 pt-[22px]">
+            <div className="mb-4 flex flex-wrap gap-1.5">
+              {FILTER_OPTIONS.map((f) => {
+                const on = filter === f.id;
+                return (
+                  <button
+                    key={f.id}
+                    type="button"
+                    onClick={() => setFilter(f.id)}
+                    aria-pressed={on}
+                    className={clsx(
+                      "inline-flex h-[27px] shrink-0 items-center gap-[5px] whitespace-nowrap rounded-full px-2.5 text-[11px] font-semibold transition-colors",
+                      on
+                        ? "bg-tg-blue/20 text-tg-text ring-1 ring-inset ring-tg-blue/30"
+                        : "bg-tg-bg-secondary/85 text-tg-text-secondary ring-1 ring-inset ring-tg-border/60 hover:text-tg-text"
+                    )}
+                  >
+                    {f.id !== "all" && <span className={clsx("h-1.5 w-1.5 rounded-full", categoryStyle(f.id).dot)} />}
+                    {f.label}
+                  </button>
+                );
+              })}
+            </div>
+            {agendaContent}
+            {upcomingEvents.length > 0 && (
+              <div className="mt-5">
+                <div className="mb-2.5 text-[10.5px] font-bold uppercase tracking-[0.09em] text-tg-text-hint">Upcoming</div>
+                <div className="flex flex-col gap-1.5">
+                  {upcomingEvents.map((evt) => {
+                    const d = parseIsoDate(evt.date);
+                    if (!d) return null;
+                    return (
+                      <button
+                        key={evt.id}
+                        type="button"
+                        onClick={() => selectDay(d)}
+                        className="flex w-full items-center gap-2.5 rounded-[12px] border border-transparent px-2.5 py-2 text-left transition-colors hover:border-tg-border/60 hover:bg-tg-surface"
+                      >
+                        <span className="flex h-[42px] w-[42px] shrink-0 flex-col items-center justify-center rounded-[11px] border border-tg-border/50 bg-tg-surface leading-[1.05]">
+                          <span className="text-[9px] font-bold uppercase tracking-[0.06em] text-tg-text-hint">
+                            {format(d, "MMM")}
+                          </span>
+                          <span className="text-[14px] font-extrabold text-tg-text">{d.getDate()}</span>
+                        </span>
+                        <span className="min-w-0 flex-1">
+                          <span className="block truncate text-[12.5px] font-semibold text-tg-text">{evt.title}</span>
+                          <span className="mt-0.5 block text-[11px] text-tg-text-secondary">
+                            {evt.time} · {format(d, "EEE")}
+                          </span>
+                        </span>
+                        <span
+                          className={clsx("h-[26px] w-[3px] shrink-0 rounded-full", categoryStyle(evt.category).dot)}
+                        />
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
+            <div className="mt-5 flex gap-2.5 rounded-[13px] border border-dashed border-tg-blue/35 bg-tg-blue/[0.07] px-3.5 py-3 text-[12px] leading-[1.5] text-tg-text-secondary">
+              <RefreshCw className="mt-0.5 h-[15px] w-[15px] shrink-0 text-tg-blue" />
+              <span>
+                Synced with GitHub &amp; ERP{lastSyncLabel ? ` · last sync ${lastSyncLabel}` : ""}.
+              </span>
+            </div>
+          </div>
+        </aside>
     </div>
   );
 }

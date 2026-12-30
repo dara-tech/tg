@@ -23,12 +23,12 @@ export function DesktopSidebarRail() {
 
   const asideClass =
     navStyle === 'pill'
-      ? 'hidden md:flex flex-col items-center w-16 shrink-0 my-3 ml-2 rounded-[28px] border border-tg-border/25 bg-tg-bg-secondary  py-3 gap-2 z-30'
+      ? 'hidden md:flex xl:hidden flex-col items-center w-16 shrink-0 my-3 ml-2 rounded-[28px] border border-tg-border/25 bg-tg-bg-secondary  py-3 gap-2 z-30'
       : navStyle === 'card'
-      ? 'hidden md:flex flex-col items-center w-16 shrink-0 my-3 ml-2 rounded-2xl border border-tg-border/25 bg-tg-bg-secondary  py-3 gap-2 z-30'
+      ? 'hidden md:flex xl:hidden flex-col items-center w-16 shrink-0 my-3 ml-2 rounded-2xl border border-tg-border/25 bg-tg-bg-secondary  py-3 gap-2 z-30'
       : navStyle === 'classic'
-      ? 'hidden md:flex flex-col items-center w-16 shrink-0 border-r border-tg-border/25 bg-tg-bg-secondary py-4 gap-2 z-30'
-      : 'hidden md:flex flex-col items-center w-16 shrink-0 border-r border-tg-border/15 bg-tg-bg py-4 gap-2 z-30';
+      ? 'hidden md:flex xl:hidden flex-col items-center w-16 shrink-0 border-r border-tg-border/25 bg-tg-bg-secondary py-4 gap-2 z-30'
+      : 'hidden md:flex xl:hidden flex-col items-center w-16 shrink-0 border-r border-tg-border/15 bg-tg-bg py-4 gap-2 z-30';
 
   return (
     <aside className={asideClass}>

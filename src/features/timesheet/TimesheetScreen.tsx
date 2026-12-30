@@ -52,7 +52,7 @@ import {
 const ICON_SRC = '/icons/timesheet.svg';
 
 const isWideLayout = () =>
-  typeof window !== 'undefined' && window.matchMedia('(min-width: 1536px)').matches;
+  typeof window !== 'undefined' && window.matchMedia('(min-width: 1280px)').matches;
 
 function pickDay(monthKey: string, entries: Record<string, TimesheetEntry>): string {
   const st = monthStats(monthKey, entries);
@@ -919,8 +919,57 @@ export default function TimesheetScreen() {
 
   return (
     <div className="relative flex h-full min-h-0 flex-1 flex-col overflow-hidden bg-tg-bg text-tg-text">
-      {/* Header */}
-      <div className="grid shrink-0 grid-cols-[auto_1fr_auto] items-center gap-2 border-b border-tg-border/15 bg-tg-bg/95 px-4 pb-2.5 pt-3 backdrop-blur-xl safe-top">
+      {/* Desktop workspace header */}
+      <header className="hidden h-16 shrink-0 items-center gap-3 border-b border-tg-border/15 bg-tg-bg px-5 xl:flex">
+        <button
+          type="button"
+          onClick={() => navigate('/tools')}
+          aria-label="Back to Tools"
+          title="Back to Tools"
+          className="grid h-[34px] w-[34px] shrink-0 place-items-center rounded-[10px] border border-tg-border/45 bg-tg-surface text-tg-text-secondary transition-colors hover:border-tg-border hover:text-tg-text"
+        >
+          <ChevronLeft className="h-[17px] w-[17px]" />
+        </button>
+        <span className="grid h-9 w-9 shrink-0 place-items-center rounded-[11px] border border-tg-border/45 bg-tg-bg-secondary p-[5px]">
+          <img src={ICON_SRC} alt="" className="h-full w-full rounded-[8px] object-contain" />
+        </span>
+        <div className="min-w-0">
+          <div className="text-[15px] font-extrabold leading-tight tracking-[-0.01em]">Timesheet</div>
+          <div className="mt-px truncate text-[11.5px] text-tg-text-secondary">
+            Tools / Timesheet · តារាងម៉ោងប្រចាំខែ
+          </div>
+        </div>
+        <div className="ml-auto flex shrink-0 items-center gap-2">
+          <button
+            type="button"
+            onClick={handleSync}
+            disabled={syncing}
+            className="inline-flex h-9 items-center gap-1.5 rounded-[11px] border border-tg-border/45 bg-tg-surface px-3.5 text-[13px] font-semibold text-tg-text-secondary transition-colors hover:border-tg-border hover:text-tg-text disabled:opacity-60"
+          >
+            <RefreshCw className={`h-[15px] w-[15px] ${syncing ? 'animate-spin' : ''}`} />
+            Sync
+          </button>
+          <button
+            type="button"
+            onClick={() => setPreviewOpen(true)}
+            className="inline-flex h-9 items-center gap-1.5 rounded-[11px] border border-tg-border/45 bg-tg-surface px-3.5 text-[13px] font-semibold text-tg-text-secondary transition-colors hover:border-tg-border hover:text-tg-text"
+          >
+            <Eye className="h-[15px] w-[15px]" />
+            Preview
+          </button>
+          <button
+            type="button"
+            onClick={handleOpenExport}
+            className="inline-flex h-9 items-center gap-1.5 rounded-[11px] bg-gradient-to-b from-[#129C71] to-[#0B7E59] px-3.5 text-[13px] font-bold text-white transition-transform active:scale-95"
+          >
+            <Download className="h-[15px] w-[15px]" />
+            Export
+          </button>
+        </div>
+      </header>
+
+      {/* Header (mobile / tablet) */}
+      <div className="grid shrink-0 grid-cols-[auto_1fr_auto] items-center gap-2 border-b border-tg-border/15 bg-tg-bg/95 px-4 pb-2.5 pt-3 backdrop-blur-xl safe-top xl:hidden">
         <div className="flex items-center">
           <button
             type="button"
@@ -961,7 +1010,7 @@ export default function TimesheetScreen() {
       <div className="min-h-0 flex-1 overflow-hidden">
         <div className="mx-auto flex h-full min-h-0 w-full max-w-[1500px]">
           {/* Ledger */}
-          <section className="mx-auto flex h-full min-h-0 w-full max-w-lg flex-1 flex-col 2xl:mx-0 2xl:w-[360px] 2xl:max-w-none 2xl:flex-none 2xl:border-r 2xl:border-tg-border/15">
+          <section className="mx-auto flex h-full min-h-0 w-full max-w-lg flex-1 flex-col xl:mx-0 xl:w-[300px] xl:max-w-none xl:flex-none xl:border-r xl:border-tg-border/15">
             <div className="shrink-0 px-4 pt-3">
               {/* Month navigation */}
               <div className="grid grid-cols-[40px_1fr_40px] items-center gap-2">
@@ -1059,7 +1108,7 @@ export default function TimesheetScreen() {
 
             <div
               ref={listScrollRef}
-              className="mt-2 min-h-0 flex-1 overflow-y-auto scrollbar-hide px-4 pb-28 pt-0.5 2xl:pb-6"
+              className="mt-2 min-h-0 flex-1 overflow-y-auto scrollbar-hide px-4 pb-28 pt-0.5 xl:pb-6"
             >
               <div className="flex flex-col gap-1.5">
                 {stats.days.map((day) => {
@@ -1168,13 +1217,13 @@ export default function TimesheetScreen() {
           </section>
 
           {/* Editor column (large screens) */}
-          <section className="hidden min-h-0 min-w-0 flex-1 flex-col border-r border-tg-border/15 2xl:flex">
+          <section className="hidden min-h-0 min-w-0 flex-1 flex-col border-r border-tg-border/15 xl:flex">
             {renderEditor('desktop')}
           </section>
 
           {/* Export column (large screens) */}
           <section
-            className={`hidden min-h-0 w-[340px] shrink-0 flex-col transition-colors 2xl:flex ${
+            className={`hidden min-h-0 w-[330px] shrink-0 flex-col transition-colors xl:flex ${
               flashExport ? 'bg-emerald-500/[0.06]' : ''
             }`}
           >
@@ -1185,7 +1234,7 @@ export default function TimesheetScreen() {
 
       {/* Bottom sheets (mobile / tablet) */}
       {sheet ? (
-        <div className="absolute inset-0 z-50 2xl:hidden">
+        <div className="absolute inset-0 z-50 xl:hidden">
           <button
             type="button"
             aria-label="Close panel"

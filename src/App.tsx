@@ -20,6 +20,7 @@ import AuthScreen from './features/authentication/AuthScreen';
 import { ErrorBoundary } from './components/ui/ErrorBoundary';
 import { DesktopChatSplit } from './components/layout/DesktopChatSplit';
 import { DesktopSidebarRail } from './components/layout/DesktopSidebarRail';
+import { DesktopSidebar } from './components/layout/DesktopSidebar';
 import { useIsDesktop } from './hooks/useIsDesktop';
 import { pullFromCloud, pushToCloud } from './services/cloudSync.service';
 import { AutoChatRunner } from './features/autochat/AutoChatRunner';
@@ -357,9 +358,10 @@ export default function App() {
       >
         {/* Main application content */}
         <div className="flex-1 min-h-0 flex flex-row overflow-hidden">
+          <DesktopSidebar />
           <DesktopSidebarRail />
           {isDesktop && isAuthorized && location.pathname !== '/auth' && location.pathname !== '/qr-scan' && (
-            <div className="flex md:w-[400px] lg:w-[440px] shrink-0 border-r border-tg-border/15 flex-col min-h-0 overflow-hidden">
+            <div className="flex md:w-[400px] lg:w-[440px] xl:w-[340px] shrink-0 border-r border-tg-border/15 flex-col min-h-0 overflow-hidden">
               <ChatListScreen />
             </div>
           )}

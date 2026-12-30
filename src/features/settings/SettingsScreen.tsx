@@ -67,6 +67,7 @@ import { toast }       from '@/components/ui/Toast';
 import { useAuthStore } from '@/store/auth.store';
 import { ALL_KHMER_GOOGLE_FONTS_URL, ACCENT_COLORS, BG_THEMES, BUBBLE_COLOR_PRESETS, BUBBLE_STYLES, CHAT_WALLPAPERS, KHMER_FONTS, NAV_STYLES, useUIStore, type AccentId, type BgThemeId, type BubbleStyleId, type ChatWallpaperId, type KhmerFontId, type NavStyleId, type VoiceAlertPersona, type VoiceModelId } from '@/store/ui.store';
 import { fetchRealProfile, isMTProtoConfigured, updateRealProfile } from '@/services/telegram.real';
+import { useIsWide } from '@/hooks/useIsWide';
 import { call, resetMTProtoSession } from '@/core/telegram/mtproto.client';
 import { useDialogsStore } from '@/store/dialogs.store';
 import { logOut } from '@/services/auth.real';
@@ -399,6 +400,7 @@ export default function SettingsScreen() {
   const router = useRouter();
   const { reset, userId } = useAuthStore();
   const ui = useUIStore();
+  const isWide = useIsWide();
 
   const [name, setName] = useState('Account');
   const [themeExpanded, setThemeExpanded] = useState(false);
@@ -627,6 +629,25 @@ export default function SettingsScreen() {
   const [avatarColor, setAvatarColor] = useState('#2563EB');
   const [editOpen, setEditOpen] = useState(false);
   const [panel, setPanel] = useState<PanelId>(null);
+
+  // Desktop two-pane: keep a panel selected so the right pane is never empty at xl.
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const mql = window.matchMedia('(min-width: 1280px)');
+    const ensure = () => {
+      if (mql.matches) setPanel((cur) => cur ?? 'appearance');
+    };
+    ensure();
+    mql.addEventListener('change', ensure);
+    return () => mql.removeEventListener('change', ensure);
+  }, []);
+
+  useEffect(() => {
+    if (panel !== null) return;
+    if (typeof window !== 'undefined' && window.matchMedia('(min-width: 1280px)').matches) {
+      setPanel('appearance');
+    }
+  }, [panel]);
   const [showCustomPersonas, setShowCustomPersonas] = useState(false);
   const { customs: customPersonas } = usePersonaStore();
   const [savingProfile, setSavingProfile] = useState(false);
@@ -895,129 +916,15 @@ export default function SettingsScreen() {
     ? allSettings.filter((item) => `${item.label} ${item.desc}`.toLowerCase().includes(searchQuery))
     : [];
 
-  return (
-    <div className="flex flex-col h-full bg-tg-bg-tertiary">
-      {/* Header matching Screenshot 8 */}
-      <div className="flex items-center justify-between px-4 pt-3 pb-3 safe-top bg-tg-bg-tertiary">
-        <h1 className="text-tg-text text-[30px] font-bold tracking-tight">Profile</h1>
-        <div className="flex items-center gap-2">
-          <button
-            onClick={() => router.push('/qr-scan')}
-            className="w-9 h-9 rounded-full bg-tg-bg-secondary border border-tg-border/40 flex items-center justify-center text-tg-text-secondary active:scale-95"
-            aria-label="Scan QR"
-          >
-            <QrCode className="w-4 h-4" />
-          </button>
-          <button
-            onClick={() => setEditOpen(true)}
-            className="w-9 h-9 rounded-full bg-tg-bg-secondary border border-tg-border/40 flex items-center justify-center text-tg-text-secondary active:scale-95"
-            aria-label="Edit profile"
-          >
-            <Pencil className="w-4 h-4" />
-          </button>
-        </div>
-      </div>
-
-      <div className="flex-1 overflow-y-auto scrollbar-hide px-4 space-y-4 pb-4">
-        {/* Profile Hero Card */}
-        <div className="bg-tg-bg-secondary border border-tg-border/35  rounded-2xl p-4">
-          <button
-            onClick={() => setEditOpen(true)}
-            className="w-full flex items-center gap-3.5 text-left active:opacity-80 transition-opacity"
-          >
-            <Avatar
-              letters={name.slice(0, 2).toUpperCase()}
-              color={avatarColor}
-              size="lg"
-              peerType="user"
-              peerId={profileId || userId || undefined}
-              accessHash={profileAccessHash}
-              hasPhoto={hasPhoto}
-              photoId={photoId}
-            />
-            <div className="flex-1 min-w-0">
-              <p className="text-tg-text text-base font-bold truncate">{name}</p>
-              <p className="text-tg-text-secondary text-xs truncate">
-                {[username ? `@${username.replace(/^@/, '')}` : '', phone].filter(Boolean).join(' · ') || 'Tap to edit profile'}
-              </p>
-              {bio && <p className="text-tg-text-hint text-xs truncate mt-0.5">{bio}</p>}
-            </div>
-            <span className="text-tg-blue text-xs font-semibold shrink-0">Edit</span>
-          </button>
-
-          <div className="mt-3.5 pt-3 border-t border-tg-border/25 grid grid-cols-3">
-            <button type="button" onClick={() => setPanel('streak')} className="flex flex-col items-center gap-0.5 active:opacity-70 transition-opacity">
-              <span className="text-[17px] font-bold text-tg-text tabular-nums leading-tight">{retentionDays}d</span>
-              <span className="text-[11px] text-tg-text-hint">streak</span>
-            </button>
-            <button type="button" onClick={() => setPanel('apps')} className="flex flex-col items-center gap-0.5 border-x border-tg-border/25 active:opacity-70 transition-opacity">
-              <span className="text-[17px] font-bold text-tg-text tabular-nums leading-tight">{enabledAppCount}</span>
-              <span className="text-[11px] text-tg-text-hint">apps</span>
-            </button>
-            <button type="button" onClick={() => setPanel('api-hub')} className="flex flex-col items-center gap-0.5 active:opacity-70 transition-opacity">
-              <span className="text-[17px] font-bold text-tg-text tabular-nums leading-tight">{ui.geminiKeys.length}</span>
-              <span className="text-[11px] text-tg-text-hint">keys</span>
-            </button>
-          </div>
-        </div>
-
-        {/* Search settings */}
-        <div className="flex items-center gap-2.5 rounded-2xl border border-tg-border/25 bg-tg-bg-secondary px-3.5 py-2.5 focus-within:border-tg-blue/50 transition-colors">
-          <Search className="w-4 h-4 text-tg-text-hint shrink-0" />
-          <input
-            value={settingsQuery}
-            onChange={(e) => setSettingsQuery(e.target.value)}
-            placeholder="Search settings"
-            className="flex-1 min-w-0 bg-transparent text-sm text-tg-text placeholder:text-tg-text-hint/70 focus:outline-none"
-          />
-          {settingsQuery && (
-            <button type="button" onClick={() => setSettingsQuery('')} aria-label="Clear search" className="text-tg-text-hint active:opacity-70">
-              <X className="w-4 h-4" />
-            </button>
-          )}
-        </div>
-
-        {!searchQuery && (
-          <div className="grid grid-cols-2 gap-2.5">
-            {quickSettings.map((item) => (
-              <button
-                key={item.id}
-                type="button"
-                onClick={item.onClick}
-                className={`relative flex flex-col items-start gap-2 rounded-2xl border p-3 text-left transition-colors active:scale-[0.99] ${
-                  item.active
-                    ? 'border-tg-blue/60 bg-tg-blue/[0.07]'
-                    : 'border-tg-border/25 bg-tg-bg-secondary'
-                }`}
-              >
-                <span className={`w-8 h-8 rounded-xl flex items-center justify-center shrink-0 ${item.bg}`}>
-                  <item.Icon className="w-4 h-4 text-white" />
-                </span>
-                <span className="min-w-0 w-full pr-4">
-                  <span className={`block text-[13px] font-semibold truncate ${item.active ? 'text-tg-blue' : 'text-tg-text'}`}>
-                    {item.label}
-                  </span>
-                  <span className="block text-[11px] text-tg-text-hint truncate mt-0.5">{item.desc}</span>
-                </span>
-                <ChevronRight
-                  className={`absolute top-3.5 right-2.5 w-3.5 h-3.5 ${
-                    item.active ? 'text-tg-blue/70' : 'text-tg-text-hint/50'
-                  }`}
-                />
-              </button>
-            ))}
-          </div>
-        )}
-
-        {/* Inline Accent Color + Background Themes Card (Collapsed by default) */}
+  const appearanceCard = (
         <div
           ref={themeCardRef}
-          className={`${themeExpanded && !searchQuery ? '' : 'hidden'} bg-tg-bg-secondary border border-tg-border/20  rounded-2xl p-4 space-y-4`}
+          className={`${(themeExpanded || isWide) && (!searchQuery || isWide) ? '' : 'hidden'} bg-tg-bg-secondary border border-tg-border/20  rounded-2xl p-4 space-y-4`}
         >
           <button
             type="button"
             onClick={() => setThemeExpanded((v) => !v)}
-            className="w-full flex items-center justify-between text-left focus:outline-none"
+            className="w-full flex items-center justify-between text-left focus:outline-none xl:hidden"
           >
             <div className="flex items-center gap-3">
               <div className="w-8 h-8 rounded-full bg-tg-blue/20 text-tg-blue flex items-center justify-center">
@@ -1036,14 +943,20 @@ export default function SettingsScreen() {
               </span>
               <ChevronRight
                 className={`w-4 h-4 text-tg-text-hint transition-transform duration-200 ${
-                  themeExpanded ? 'rotate-90' : ''
+                  (themeExpanded || isWide) ? 'rotate-90' : ''
                 }`}
               />
             </div>
           </button>
 
-          {themeExpanded && (
+          {(themeExpanded || isWide) && (
             <>
+          <div className="hidden xl:block">
+            <p className="text-tg-text text-sm font-semibold">Accent Color</p>
+            <p className="text-tg-text-hint text-xs">
+              {ACCENT_COLORS[safeAccent].name} · {BG_THEMES[safeTheme].name}
+            </p>
+          </div>
 
           <div className="grid grid-cols-6 gap-2">
             {(Object.keys(ACCENT_COLORS) as AccentId[]).map((id) => {
@@ -1272,6 +1185,222 @@ export default function SettingsScreen() {
             </>
           )}
         </div>
+  );
+
+  return (
+    <div className="flex flex-col h-full bg-tg-bg-tertiary xl:flex-row xl:bg-tg-bg">
+      <div className="contents xl:flex xl:h-full xl:w-[320px] xl:shrink-0 xl:flex-col xl:overflow-hidden xl:border-r xl:border-tg-border/25 xl:bg-tg-bg-secondary/40">
+      {/* Header matching Screenshot 8 */}
+      <div className="flex items-center justify-between px-4 pt-3 pb-3 safe-top bg-tg-bg-tertiary xl:hidden">
+        <h1 className="text-tg-text text-[30px] font-bold tracking-tight">Profile</h1>
+        <div className="flex items-center gap-2">
+          <button
+            onClick={() => router.push('/qr-scan')}
+            className="w-9 h-9 rounded-full bg-tg-bg-secondary border border-tg-border/40 flex items-center justify-center text-tg-text-secondary active:scale-95"
+            aria-label="Scan QR"
+          >
+            <QrCode className="w-4 h-4" />
+          </button>
+          <button
+            onClick={() => setEditOpen(true)}
+            className="w-9 h-9 rounded-full bg-tg-bg-secondary border border-tg-border/40 flex items-center justify-center text-tg-text-secondary active:scale-95"
+            aria-label="Edit profile"
+          >
+            <Pencil className="w-4 h-4" />
+          </button>
+        </div>
+      </div>
+
+      {/* Desktop settings list */}
+      <div className="hidden xl:flex xl:h-full xl:min-h-0 xl:flex-col">
+        <div className="shrink-0 px-4 pb-3 pt-5">
+          <h1 className="text-[22px] font-extrabold tracking-[-0.02em] text-tg-text">Settings</h1>
+          <p className="mt-0.5 text-[12px] font-medium text-tg-text-secondary">Profile, appearance &amp; preferences</p>
+        </div>
+        <div className="shrink-0 px-3 pb-3">
+          <button
+            type="button"
+            onClick={() => setEditOpen(true)}
+            className="flex w-full items-center gap-3 rounded-[14px] border border-tg-border/30 bg-tg-surface px-3 py-2.5 text-left transition-colors hover:border-tg-border/60"
+          >
+            <Avatar
+              letters={name.slice(0, 2).toUpperCase()}
+              color={avatarColor}
+              size="md"
+              peerType="user"
+              peerId={profileId || userId || undefined}
+              accessHash={profileAccessHash}
+              hasPhoto={hasPhoto}
+              photoId={photoId}
+            />
+            <span className="min-w-0 flex-1">
+              <span className="block truncate text-[14px] font-bold text-tg-text">{name}</span>
+              <span className="mt-0.5 block truncate text-[11.5px] text-tg-text-secondary">
+                {[username ? `@${username.replace(/^@/, '')}` : '', phone].filter(Boolean).join(' · ') || 'Edit profile'}
+              </span>
+            </span>
+            <Pencil className="h-3.5 w-3.5 shrink-0 text-tg-text-hint" />
+          </button>
+        </div>
+        <div className="shrink-0 px-3 pb-3">
+          <div className="flex items-center gap-2 rounded-[12px] border border-tg-border/30 bg-tg-bg-secondary px-3 py-2 transition-colors focus-within:border-tg-blue/50">
+            <Search className="h-3.5 w-3.5 shrink-0 text-tg-text-hint" />
+            <input
+              value={settingsQuery}
+              onChange={(e) => setSettingsQuery(e.target.value)}
+              placeholder="Search settings"
+              className="min-w-0 flex-1 bg-transparent text-[12.5px] text-tg-text placeholder:text-tg-text-hint/70 focus:outline-none"
+            />
+            {settingsQuery && (
+              <button
+                type="button"
+                onClick={() => setSettingsQuery('')}
+                aria-label="Clear search"
+                className="text-tg-text-hint transition-colors hover:text-tg-text"
+              >
+                <X className="h-3.5 w-3.5" />
+              </button>
+            )}
+          </div>
+        </div>
+        <div className="min-h-0 flex-1 overflow-y-auto scrollbar-hide px-2.5 pb-2">
+          <div className="space-y-0.5">
+            {(searchQuery ? searchResults : allSettings).map((item) => {
+              const isAppearance = item.id === 'appearance';
+              const active = isAppearance ? panel === 'appearance' : panel === item.id;
+              const onClick = isAppearance ? () => setPanel('appearance') : item.onClick;
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  onClick={onClick}
+                  className={`flex w-full items-center gap-2.5 rounded-[12px] px-2.5 py-2 text-left transition-colors ${
+                    active ? 'bg-tg-surface text-tg-text' : 'text-tg-text-secondary hover:bg-tg-surface/60'
+                  }`}
+                >
+                  <span className={`grid h-8 w-8 shrink-0 place-items-center rounded-[10px] ${item.bg}`}>
+                    <item.Icon className="h-4 w-4 text-white" />
+                  </span>
+                  <span className="min-w-0 flex-1">
+                    <span className={`block truncate text-[13px] font-semibold ${active ? 'text-tg-text' : ''}`}>
+                      {item.label}
+                    </span>
+                    {item.desc && (
+                      <span className="mt-px block truncate text-[11px] text-tg-text-hint">{item.desc}</span>
+                    )}
+                  </span>
+                  {active && <ChevronRight className="h-3.5 w-3.5 shrink-0 text-tg-blue" />}
+                </button>
+              );
+            })}
+            {searchQuery && searchResults.length === 0 && (
+              <p className="px-3 py-6 text-center text-[12.5px] text-tg-text-hint">No settings found</p>
+            )}
+          </div>
+        </div>
+        <div className="shrink-0 px-3 pb-3 pt-1">
+          <button
+            type="button"
+            onClick={handleLogout}
+            className="w-full rounded-[12px] py-2.5 text-center text-[12.5px] font-semibold text-red-500/90 transition-colors hover:bg-red-500/10"
+          >
+            Log out
+          </button>
+        </div>
+      </div>
+
+      <div className="flex-1 overflow-y-auto scrollbar-hide px-4 space-y-4 pb-4 xl:hidden">
+        {/* Profile Hero Card */}
+        <div className="bg-tg-bg-secondary border border-tg-border/35  rounded-2xl p-4">
+          <button
+            onClick={() => setEditOpen(true)}
+            className="w-full flex items-center gap-3.5 text-left active:opacity-80 transition-opacity"
+          >
+            <Avatar
+              letters={name.slice(0, 2).toUpperCase()}
+              color={avatarColor}
+              size="lg"
+              peerType="user"
+              peerId={profileId || userId || undefined}
+              accessHash={profileAccessHash}
+              hasPhoto={hasPhoto}
+              photoId={photoId}
+            />
+            <div className="flex-1 min-w-0">
+              <p className="text-tg-text text-base font-bold truncate">{name}</p>
+              <p className="text-tg-text-secondary text-xs truncate">
+                {[username ? `@${username.replace(/^@/, '')}` : '', phone].filter(Boolean).join(' · ') || 'Tap to edit profile'}
+              </p>
+              {bio && <p className="text-tg-text-hint text-xs truncate mt-0.5">{bio}</p>}
+            </div>
+            <span className="text-tg-blue text-xs font-semibold shrink-0">Edit</span>
+          </button>
+
+          <div className="mt-3.5 pt-3 border-t border-tg-border/25 grid grid-cols-3">
+            <button type="button" onClick={() => setPanel('streak')} className="flex flex-col items-center gap-0.5 active:opacity-70 transition-opacity">
+              <span className="text-[17px] font-bold text-tg-text tabular-nums leading-tight">{retentionDays}d</span>
+              <span className="text-[11px] text-tg-text-hint">streak</span>
+            </button>
+            <button type="button" onClick={() => setPanel('apps')} className="flex flex-col items-center gap-0.5 border-x border-tg-border/25 active:opacity-70 transition-opacity">
+              <span className="text-[17px] font-bold text-tg-text tabular-nums leading-tight">{enabledAppCount}</span>
+              <span className="text-[11px] text-tg-text-hint">apps</span>
+            </button>
+            <button type="button" onClick={() => setPanel('api-hub')} className="flex flex-col items-center gap-0.5 active:opacity-70 transition-opacity">
+              <span className="text-[17px] font-bold text-tg-text tabular-nums leading-tight">{ui.geminiKeys.length}</span>
+              <span className="text-[11px] text-tg-text-hint">keys</span>
+            </button>
+          </div>
+        </div>
+
+        {/* Search settings */}
+        <div className="flex items-center gap-2.5 rounded-2xl border border-tg-border/25 bg-tg-bg-secondary px-3.5 py-2.5 focus-within:border-tg-blue/50 transition-colors">
+          <Search className="w-4 h-4 text-tg-text-hint shrink-0" />
+          <input
+            value={settingsQuery}
+            onChange={(e) => setSettingsQuery(e.target.value)}
+            placeholder="Search settings"
+            className="flex-1 min-w-0 bg-transparent text-sm text-tg-text placeholder:text-tg-text-hint/70 focus:outline-none"
+          />
+          {settingsQuery && (
+            <button type="button" onClick={() => setSettingsQuery('')} aria-label="Clear search" className="text-tg-text-hint active:opacity-70">
+              <X className="w-4 h-4" />
+            </button>
+          )}
+        </div>
+
+        {!searchQuery && (
+          <div className="grid grid-cols-2 gap-2.5">
+            {quickSettings.map((item) => (
+              <button
+                key={item.id}
+                type="button"
+                onClick={item.onClick}
+                className={`relative flex flex-col items-start gap-2 rounded-2xl border p-3 text-left transition-colors active:scale-[0.99] ${
+                  item.active
+                    ? 'border-tg-blue/60 bg-tg-blue/[0.07]'
+                    : 'border-tg-border/25 bg-tg-bg-secondary'
+                }`}
+              >
+                <span className={`w-8 h-8 rounded-xl flex items-center justify-center shrink-0 ${item.bg}`}>
+                  <item.Icon className="w-4 h-4 text-white" />
+                </span>
+                <span className="min-w-0 w-full pr-4">
+                  <span className={`block text-[13px] font-semibold truncate ${item.active ? 'text-tg-blue' : 'text-tg-text'}`}>
+                    {item.label}
+                  </span>
+                  <span className="block text-[11px] text-tg-text-hint truncate mt-0.5">{item.desc}</span>
+                </span>
+                <ChevronRight
+                  className={`absolute top-3.5 right-2.5 w-3.5 h-3.5 ${
+                    item.active ? 'text-tg-blue/70' : 'text-tg-text-hint/50'
+                  }`}
+                />
+              </button>
+            ))}
+          </div>
+        )}
+
+        {appearanceCard}
 
         {/* MORE / Search results */}
         {searchQuery ? (
@@ -1340,6 +1469,7 @@ export default function SettingsScreen() {
         >
           Log out
         </button>
+      </div>
       </div>
 
       {/* Edit Profile */}
@@ -1455,8 +1585,10 @@ export default function SettingsScreen() {
       </BottomSheet>
 
       {/* Live Preview Appearance Sheet (Screenshot 6) */}
-      <BottomSheet open={panel === 'appearance'} onClose={() => setPanel(null)} title="Theme & Appearance" maxWidth="sm:max-w-md">
-        <div className="p-5 space-y-4">
+      <BottomSheet open={panel === 'appearance'}
+        desktopPane onClose={() => setPanel(null)} title="Theme & Appearance" maxWidth="sm:max-w-md">
+        <div className="hidden max-w-[820px] p-4 pt-3 xl:block xl:p-6 xl:pt-2">{appearanceCard}</div>
+        <div className="p-5 space-y-4 xl:hidden">
           <div className="bg-tg-bg-tertiary border border-tg-border rounded-2xl p-3 space-y-2">
             <div className="flex justify-start">
               <div className="bg-tg-bg-secondary border border-tg-border rounded-2xl rounded-bl-[4px] px-3 py-2 text-xs text-tg-text">
@@ -1495,7 +1627,8 @@ export default function SettingsScreen() {
       </BottomSheet>
 
       {/* Notifications Panel */}
-      <BottomSheet open={panel === 'notifications'} onClose={() => setPanel(null)} title="Notifications & Sounds" maxWidth="sm:max-w-md">
+      <BottomSheet open={panel === 'notifications'}
+        desktopPane onClose={() => setPanel(null)} title="Notifications & Sounds" maxWidth="sm:max-w-md">
         <div className="p-5 space-y-3">
           {[
             { key: 'notifySound' as const, label: 'In-App Sounds', val: ui.notifySound },
@@ -1691,7 +1824,8 @@ export default function SettingsScreen() {
       </BottomSheet>
 
       {/* Privacy Panel */}
-      <BottomSheet open={panel === 'privacy'} onClose={() => setPanel(null)} title="Last Seen & Online" maxWidth="sm:max-w-md">
+      <BottomSheet open={panel === 'privacy'}
+        desktopPane onClose={() => setPanel(null)} title="Last Seen & Online" maxWidth="sm:max-w-md">
         <div className="p-5 space-y-2">
           {(['everybody', 'contacts', 'nobody'] as const).map((opt) => (
             <button
@@ -1711,7 +1845,8 @@ export default function SettingsScreen() {
       </BottomSheet>
 
       {/* Data & Storage Panel */}
-      <BottomSheet open={panel === 'storage'} onClose={() => setPanel(null)} title="Data & Storage" maxWidth="sm:max-w-md">
+      <BottomSheet open={panel === 'storage'}
+        desktopPane onClose={() => setPanel(null)} title="Data & Storage" maxWidth="sm:max-w-md">
         <div className="p-5 space-y-3">
           <div className="flex items-center justify-between py-2 border-b border-tg-border">
             <span className="text-tg-text text-sm">Auto-download Photos</span>
@@ -1814,6 +1949,7 @@ export default function SettingsScreen() {
       {/* Chat Wallpaper Panel */}
       <BottomSheet
         open={panel === 'wallpaper'}
+        desktopPane
         onClose={() => setPanel(null)}
         title="Chat Wallpaper"
         description="Choose a preset pattern or upload your own photo"
@@ -1962,6 +2098,7 @@ export default function SettingsScreen() {
       {/* Khmer Font Panel */}
       <BottomSheet
         open={panel === 'khmerFont'}
+        desktopPane
         onClose={() => { setPanel(null); setFontSearch(''); }}
         title="Khmer Font"
         description="English stays modern Google Sans · Khmer uses your selected Google Font"
@@ -2025,7 +2162,8 @@ export default function SettingsScreen() {
       </BottomSheet>
 
       {/* Language Panel */}
-      <BottomSheet open={panel === 'language'} onClose={() => setPanel(null)} title="Language" maxWidth="sm:max-w-md">
+      <BottomSheet open={panel === 'language'}
+        desktopPane onClose={() => setPanel(null)} title="Language" maxWidth="sm:max-w-md">
         <div className="p-5 space-y-2">
           {LANGUAGES.map((lang) => (
             <button
@@ -2047,6 +2185,7 @@ export default function SettingsScreen() {
       {/* GitHub & ERP Integration Panel */}
       <BottomSheet
         open={panel === 'github'}
+        desktopPane
         onClose={() => setPanel(null)}
         title="GitHub & ERP Authentication"
         maxWidth="sm:max-w-md"
@@ -2166,6 +2305,7 @@ export default function SettingsScreen() {
       {/* AI Voice Calling Panel */}
       <BottomSheet
         open={panel === 'aiCall'}
+        desktopPane
         onClose={() => setPanel(null)}
         title="AI Voice Call"
         maxWidth="sm:max-w-md"
@@ -2324,6 +2464,7 @@ export default function SettingsScreen() {
       {/* Discipline Streak BottomSheet */}
       <BottomSheet
         open={panel === 'streak'}
+        desktopPane
         onClose={() => {
           setStreakAction(null);
           setStreakTrigger(null);
@@ -3038,6 +3179,7 @@ export default function SettingsScreen() {
       {/* App Management BottomSheet */}
       <BottomSheet
         open={panel === 'apps'}
+        desktopPane
         onClose={() => setPanel(null)}
         title="App Management"
         maxWidth="sm:max-w-md"
@@ -3114,7 +3256,8 @@ export default function SettingsScreen() {
       </BottomSheet>
 
       {/* Cloudflare AI Panel */}
-      <BottomSheet open={panel === 'api-hub'} onClose={() => setPanel(null)} title="API Hub (Gemini Keys)" maxWidth="sm:max-w-md">
+      <BottomSheet open={panel === 'api-hub'}
+        desktopPane onClose={() => setPanel(null)} title="API Hub (Gemini Keys)" maxWidth="sm:max-w-md">
         <div className="p-4 space-y-3">
           <div className="flex items-center justify-between">
             <p className="text-xs text-tg-text-hint">
@@ -3241,7 +3384,8 @@ export default function SettingsScreen() {
         </div>
       </BottomSheet>
 
-      <BottomSheet open={panel === 'cloudflare'} onClose={() => setPanel(null)} title="Cloudflare AI" maxWidth="sm:max-w-md">
+      <BottomSheet open={panel === 'cloudflare'}
+        desktopPane onClose={() => setPanel(null)} title="Cloudflare AI" maxWidth="sm:max-w-md">
         <div className="p-4 space-y-4">
           <p className="text-xs text-tg-text-hint leading-relaxed">
             Configure your Cloudflare Workers AI credentials to enable character auto-generation and Flux avatar portraits.
@@ -3292,7 +3436,8 @@ export default function SettingsScreen() {
       </BottomSheet>
 
       {/* Help & FAQ Panel */}
-      <BottomSheet open={panel === 'help'} onClose={() => setPanel(null)} title="Help & FAQ" maxWidth="sm:max-w-md">
+      <BottomSheet open={panel === 'help'}
+        desktopPane onClose={() => setPanel(null)} title="Help & FAQ" maxWidth="sm:max-w-md">
         <div className="p-5 space-y-3">
           <p className="text-tg-text-secondary text-sm leading-relaxed">
             Connected directly to Telegram servers via MTProto WebSocket. Sessions are encrypted and stored locally in your browser.

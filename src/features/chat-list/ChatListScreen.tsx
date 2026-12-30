@@ -771,6 +771,7 @@ export default function ChatListScreen() {
   }, [loadDialogs]);
 
   const handleLoadMore = useCallback(async () => {
+    if (searchQuery.trim()) return;
     if (loadingMoreRef.current || !hasMore || dialogs.length === 0 || !isMTProtoConfigured()) return;
     loadingMoreRef.current = true;
     setLoadingMore(true);
@@ -796,9 +797,10 @@ export default function ChatListScreen() {
       loadingMoreRef.current = false;
       setLoadingMore(false);
     }
-  }, [hasMore, dialogs, appendDialogs, setLoadingMore, setHasMore]);
+  }, [hasMore, dialogs, searchQuery, appendDialogs, setLoadingMore, setHasMore]);
 
   useEffect(() => {
+    if (searchQuery.trim()) return;
     const sentinel = sentinelRef.current;
     if (!sentinel) return;
 
@@ -813,7 +815,7 @@ export default function ChatListScreen() {
 
     observer.observe(sentinel);
     return () => observer.disconnect();
-  }, [handleLoadMore]);
+  }, [handleLoadMore, searchQuery]);
 
   useEffect(() => {
     // Initial load
@@ -956,6 +958,34 @@ export default function ChatListScreen() {
     }
     return out;
   }, [filtered, searchQuery]);
+
+  // Single flat entry list so row components keep their identity while searching.
+  const listEntries = useMemo(() => {
+    type ListEntry =
+      | { type: 'header'; key: string; label: string }
+      | { type: 'row'; key: string; dialog: RealDialogItem; showDivider: boolean };
+    if (searchQuery.trim()) {
+      return filtered.map<ListEntry>((dialog, idx) => ({
+        type: 'row',
+        key: dialog.id,
+        dialog,
+        showDivider: idx < filtered.length - 1,
+      }));
+    }
+    const out: ListEntry[] = [];
+    for (const section of sections) {
+      out.push({ type: 'header', key: `hdr_${section.key}`, label: section.label });
+      section.items.forEach((dialog, idx) => {
+        out.push({
+          type: 'row',
+          key: dialog.id,
+          dialog,
+          showDivider: idx < section.items.length - 1,
+        });
+      });
+    }
+    return out;
+  }, [filtered, sections, searchQuery]);
 
   const renderDialogRow = (dialog: RealDialogItem, showDivider: boolean) => (
     <div key={dialog.id}>
@@ -1364,31 +1394,30 @@ export default function ChatListScreen() {
               </svg>
             </div>
             <p className="text-tg-text font-semibold text-base">
-              {tab === 'all' ? 'No chats yet' : `No ${tab} yet`}
+              {searchQuery.trim()
+                ? `No chats found for “${searchQuery.trim()}”`
+                : tab === 'all' ? 'No chats yet' : `No ${tab} yet`}
             </p>
           </div>
         )}
         {filtered.length > 0 && (
           <div>
-            {searchQuery.trim()
-              ? filtered.map((dialog, idx) => renderDialogRow(dialog, idx < filtered.length - 1))
-              : sections.map((section) => (
-                  <div key={section.key}>
-                    <div className="px-4 pt-3 pb-1">
-                      <span className="text-[11px] font-semibold uppercase tracking-wider text-tg-text-hint">
-                        {section.label}
-                      </span>
-                    </div>
-                    {section.items.map((dialog, idx) =>
-                      renderDialogRow(dialog, idx < section.items.length - 1)
-                    )}
-                  </div>
-                ))}
+            {listEntries.map((entry) =>
+              entry.type === 'header' ? (
+                <div key={entry.key} className="px-4 pt-3 pb-1">
+                  <span className="text-[11px] font-semibold uppercase tracking-wider text-tg-text-hint">
+                    {entry.label}
+                  </span>
+                </div>
+              ) : (
+                renderDialogRow(entry.dialog, entry.showDivider)
+              )
+            )}
           </div>
         )}
 
         {/* ── Infinite Scroll Sentinel / Load More ── */}
-        {filtered.length > 0 && (
+        {filtered.length > 0 && !searchQuery.trim() && (
           <div ref={sentinelRef} className="py-4 flex flex-col items-center justify-center">
             {isLoadingMore ? (
               <div className="flex items-center gap-2 text-tg-text-hint text-xs py-2">

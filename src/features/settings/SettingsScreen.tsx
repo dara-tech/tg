@@ -1912,7 +1912,7 @@ export default function SettingsScreen() {
                 onClick={async () => {
                   const { pushToCloud } = await import('@/services/cloudSync.service');
                   const ok = await pushToCloud(true);
-                  toast(ok ? 'Synced to Saved Messages!' : 'Sync skipped or too large', ok ? 'success' : 'info');
+                  toast(ok ? 'Synced to Saved Messages!' : 'Sync failed — check connection', ok ? 'success' : 'info');
                 }}
                 className="py-2 px-3 rounded-xl bg-tg-blue/10 hover:bg-tg-blue/20 text-tg-blue text-xs font-semibold flex items-center justify-center gap-1.5 active:scale-[0.98] transition-all cursor-pointer"
               >

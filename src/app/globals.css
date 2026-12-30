@@ -717,44 +717,59 @@ body:has([data-camera-screen]),
   --tg-bubble-rgb: var(--tg-blue-rgb);
 }
 
-[data-theme='cyber'] {
+/* =========================================
+   RANDOM PALETTE THEME (AUTO-GENERATED)
+   Providers injects the generated tokens for [data-theme='random'] via a
+   runtime <style> element; the values below are the static fallback.
+   ========================================= */
+
+[data-theme='random'] {
   color-scheme: dark;
 
-  --tg-bg: #0A0B0D;
-  --tg-bg-rgb: 10 11 13;
-  --tg-bg-secondary: #121316;
-  --tg-bg-secondary-rgb: 18 19 22;
-  --tg-bg-tertiary: #070809;
-  --tg-bg-tertiary-rgb: 7 8 9;
+  --tg-bg: #0B0A12;
+  --tg-bg-rgb: 11 10 18;
+  --tg-bg-secondary: #14122A;
+  --tg-bg-secondary-rgb: 20 18 42;
+  --tg-bg-tertiary: #08070D;
+  --tg-bg-tertiary-rgb: 8 7 13;
 
-  --tg-surface: #16171B;
-  --tg-surface-rgb: 22 23 27;
+  --tg-surface: #221F33;
+  --tg-surface-rgb: 34 31 51;
 
-  --tg-text: #F5F6F8;
-  --tg-text-rgb: 245 246 248;
-  --tg-text-secondary: #9CA3AF;
-  --tg-text-secondary-rgb: 156 163 175;
-  --tg-text-hint: #6B7280;
-  --tg-text-hint-rgb: 107 114 128;
+  --tg-text: #F5F3FF;
+  --tg-text-rgb: 245 243 255;
+  --tg-text-secondary: #A5A1C2;
+  --tg-text-secondary-rgb: 165 161 194;
+  --tg-text-hint: #6E6A8A;
+  --tg-text-hint-rgb: 110 106 138;
 
-  --tg-border: #262B36;
-  --tg-border-rgb: 38 43 54;
-  --tg-bubble: #0369A1;
-  --tg-bubble-rgb: 3 105 161;
+  --tg-border: #2B2840;
+  --tg-border-rgb: 43 40 64;
+
+  --tg-blue: #8B5CF6;
+  --tg-blue-rgb: 139 92 246;
+  --tg-blue-dark: #7C3AED;
+  --tg-blue-dark-rgb: 124 58 237;
+
+  --tg-bubble: var(--tg-blue);
+  --tg-bubble-rgb: var(--tg-blue-rgb);
 }
 
-/* Cyber Noir ambience: flat graphite with a single faint top light */
-[data-theme='cyber'] body,
-[data-theme='cyber'] #app,
-[data-theme='cyber'] main,
-[data-theme='cyber'] .bg-tg-bg {
-  background-color: #0A0B0D !important;
-  background-image: linear-gradient(180deg, rgba(255, 255, 255, 0.022) 0%, rgba(255, 255, 255, 0) 220px);
+/* Ambience: tinted canvas with accent glows drawn from the live palette */
+[data-theme='random'] body,
+[data-theme='random'] #app,
+[data-theme='random'] main,
+[data-theme='random'] .bg-tg-bg {
+  background-color: var(--tg-bg) !important;
+  background-image:
+    radial-gradient(120% 55% at 18% -10%, rgb(var(--tg-blue-rgb) / 0.20) 0%, rgb(var(--tg-blue-rgb) / 0) 62%),
+    radial-gradient(110% 50% at 86% -8%, rgb(var(--tg-blue-dark-rgb) / 0.22) 0%, rgb(var(--tg-blue-dark-rgb) / 0) 62%),
+    linear-gradient(180deg, var(--tg-bg-secondary) 0%, var(--tg-bg) 260px);
 }
 
-[data-theme='cyber'] ::selection {
-  background: rgba(125, 211, 252, 0.25);
-  color: #F5F6F8;
+[data-theme='random'] ::selection {
+  background: rgb(var(--tg-blue-rgb) / 0.32);
+  color: var(--tg-text);
 }
 
 /* Hide scrollbars globally while preserving scrollability */
@@ -846,191 +861,6 @@ nav a, nav a * {
 [data-theme='bento'] .h-9.rounded-full.bg-tg-surface {
   background: #1C1C1E !important;
   border: 1px solid rgba(255, 255, 255, 0.08) !important;
-}
-
-/* =========================================
-   AURORA GLASS THEME (FROSTED INK CHROME)
-   =========================================
-   Chrome surfaces (header, tab dock, composer, date chip, search)
-   get a translucent frosted treatment; content surfaces stay flat
-   translucent fills so long lists keep scrolling smoothly. */
-
-[data-theme='liquid'] {
-  color-scheme: dark;
-
-  --tg-bg: #060911;
-  --tg-bg-rgb: 6 9 17;
-  --tg-bg-secondary: #0B1220;
-  --tg-bg-secondary-rgb: 11 18 32;
-  --tg-bg-tertiary: #080D16;
-  --tg-bg-tertiary-rgb: 8 13 22;
-
-  --tg-surface: #141D2E;
-  --tg-surface-rgb: 20 29 46;
-
-  --tg-text: #EEF2FF;
-  --tg-text-rgb: 238 242 255;
-  --tg-text-secondary: #9AA7BD;
-  --tg-text-secondary-rgb: 154 167 189;
-  --tg-text-hint: #5C6B82;
-  --tg-text-hint-rgb: 92 107 130;
-
-  --tg-border: #1C2940;
-  --tg-border-rgb: 28 41 64;
-
-  --tg-blue: #0D9488;
-  --tg-blue-rgb: 13 148 136;
-  --tg-blue-dark: #0B7A70;
-  --tg-blue-dark-rgb: 11 122 112;
-
-  --tg-bubble: #4F46E5;
-  --tg-bubble-rgb: 79 70 229;
-}
-
-/* Ambience: deep ink with teal and indigo aurora light so the frost reads as glass */
-[data-theme='liquid'] body,
-[data-theme='liquid'] #app,
-[data-theme='liquid'] main,
-[data-theme='liquid'] .bg-tg-bg {
-  background-color: #060911 !important;
-  background-image:
-    radial-gradient(120% 55% at 20% -12%, rgba(45, 212, 191, 0.12) 0%, rgba(45, 212, 191, 0) 62%),
-    radial-gradient(110% 50% at 85% -8%, rgba(99, 102, 241, 0.15) 0%, rgba(99, 102, 241, 0) 62%),
-    linear-gradient(180deg, #080C15 0%, #060911 260px);
-}
-
-/* Top chrome: transparent, no separator line — header matches screen body */
-[data-theme='liquid'] header,
-[data-theme='liquid'] .safe-top,
-[data-theme='liquid'] [class*="safe-top"] {
-  background: transparent !important;
-  backdrop-filter: none !important;
-  -webkit-backdrop-filter: none !important;
-  border-bottom: none !important;
-}
-
-/* Bottom tab bar: heavier frost, soft ink hairline from the nav style */
-[data-theme='liquid'] nav,
-[data-theme='liquid'] nav.border-t,
-[data-theme='liquid'] nav[class*="border-t"] {
-  background: rgba(11, 17, 30, 0.68) !important;
-  backdrop-filter: blur(30px) saturate(170%) !important;
-  -webkit-backdrop-filter: blur(30px) saturate(170%) !important;
-}
-
-/* Cards & grouped surfaces: flat translucent ink, no per-row blur */
-[data-theme='liquid'] .rounded-2xl.border,
-[data-theme='liquid'] .rounded-2xl.bg-tg-bg-secondary {
-  border: 1px solid var(--tg-border) !important;
-  background-color: rgba(14, 21, 36, 0.72) !important;
-}
-
-/* Interior dividers stay ink hairlines */
-[data-theme='liquid'] .border-tg-border,
-[data-theme='liquid'] .border-tg-border\/20,
-[data-theme='liquid'] .border-tg-border\/35,
-[data-theme='liquid'] .border-tg-border\/40 {
-  border-color: rgba(28, 41, 64, 0.7) !important;
-}
-
-/* Incoming bubble: clear glass on ink */
-[data-theme='liquid'] [data-align='start'] [data-slot='bubble-surface'] {
-  background-color: rgba(255, 255, 255, 0.07) !important;
-  color: var(--tg-text) !important;
-  border: 1px solid var(--tg-border) !important;
-}
-
-/* Outgoing bubble: indigo glass with a teal aurora rim */
-[data-theme='liquid'] [data-align='end'] [data-slot='bubble-surface'] {
-  background-color: rgb(var(--tg-bubble-rgb) / 0.82) !important;
-  color: #FFFFFF !important;
-  border: 1px solid rgb(var(--tg-blue-rgb) / 0.40) !important;
-}
-
-/* Bubble tails match their glass surfaces */
-[data-theme='liquid'] [data-align='end'] [data-slot='bubble-tail'] path {
-  fill: rgb(var(--tg-bubble-rgb) / 0.82) !important;
-}
-[data-theme='liquid'] [data-align='start'] [data-slot='bubble-tail'] path {
-  fill: rgb(23 26 35) !important;
-}
-
-/* Reply quote line inside bubbles */
-[data-theme='liquid'] [data-align='end'] .border-l-2 {
-  border-left: 2px solid rgba(255, 255, 255, 0.45) !important;
-}
-[data-theme='liquid'] [data-align='start'] .border-l-2 {
-  border-left: 2px solid var(--tg-blue) !important;
-}
-
-/* Reaction pills */
-[data-theme='liquid'] [data-slot='bubble-reactions'] button {
-  background-color: rgba(14, 21, 36, 0.8) !important;
-  border: 1px solid var(--tg-border) !important;
-  color: var(--tg-text-secondary) !important;
-}
-[data-theme='liquid'] [data-slot='bubble-reactions'] button.bg-tg-blue,
-[data-theme='liquid'] [data-slot='bubble-reactions'] button.bg-white\/25 {
-  background-color: rgb(var(--tg-blue-rgb) / 0.2) !important;
-  border: 1px solid rgb(var(--tg-blue-rgb) / 0.4) !important;
-  color: var(--tg-text) !important;
-}
-
-/* Date divider chip */
-[data-theme='liquid'] .bg-tg-bg-secondary\/90 {
-  background-color: rgba(8, 13, 23, 0.64) !important;
-  backdrop-filter: blur(18px) saturate(150%) !important;
-  -webkit-backdrop-filter: blur(18px) saturate(150%) !important;
-  border: 1px solid var(--tg-border) !important;
-  color: var(--tg-text-secondary) !important;
-  font-weight: 600 !important;
-}
-
-/* Composer pill */
-[data-theme='liquid'] form .rounded-\[22px\] {
-  background-color: rgba(14, 21, 36, 0.72) !important;
-  backdrop-filter: blur(24px) saturate(150%) !important;
-  -webkit-backdrop-filter: blur(24px) saturate(150%) !important;
-  border: 1px solid var(--tg-border) !important;
-}
-
-/* Search pills */
-[data-theme='liquid'] .h-9.rounded-full.bg-tg-surface,
-[data-theme='liquid'] .h-9.rounded-full.bg-tg-surface.border {
-  background-color: rgba(14, 21, 36, 0.72) !important;
-  backdrop-filter: blur(20px) saturate(150%) !important;
-  -webkit-backdrop-filter: blur(20px) saturate(150%) !important;
-  border: 1px solid var(--tg-border) !important;
-}
-
-[data-theme='liquid'] ::selection {
-  background: rgba(45, 212, 191, 0.28);
-  color: #EEF2FF;
-}
-
-/* Respect iOS Reduce Transparency: drop the frost, keep solid ink */
-@media (prefers-reduced-transparency: reduce) {
-  [data-theme='liquid'] header,
-  [data-theme='liquid'] .safe-top,
-  [data-theme='liquid'] [class*="safe-top"] {
-    background: transparent !important;
-    backdrop-filter: none !important;
-    -webkit-backdrop-filter: none !important;
-  }
-  [data-theme='liquid'] nav,
-  [data-theme='liquid'] nav.border-t,
-  [data-theme='liquid'] nav[class*="border-t"] {
-    background: #0B1220 !important;
-    backdrop-filter: none !important;
-    -webkit-backdrop-filter: none !important;
-  }
-  [data-theme='liquid'] .bg-tg-bg-secondary\/90,
-  [data-theme='liquid'] form .rounded-\[22px\],
-  [data-theme='liquid'] .h-9.rounded-full.bg-tg-surface {
-    backdrop-filter: none !important;
-    -webkit-backdrop-filter: none !important;
-    background-color: #141D2E !important;
-  }
 }
 
 /* =========================================
@@ -1586,16 +1416,7 @@ textarea,
   );
   --hl-bar-shadow: 0 0 10px var(--hl);
 }
-[data-theme='liquid'] .dialog-row-hl {
-  --hl-wash: linear-gradient(
-    135deg,
-    color-mix(in srgb, var(--hl) 38%, transparent) 0%,
-    color-mix(in srgb, var(--hl) 13%, transparent) 62%,
-    transparent 100%
-  );
-  --hl-bar-shadow: 0 0 12px var(--hl);
-}
-[data-theme='cyber'] .dialog-row-hl {
+[data-theme='emerald'] .dialog-row-hl {
   --hl-wash: linear-gradient(
     135deg,
     color-mix(in srgb, var(--hl) 34%, transparent) 0%,
@@ -1604,11 +1425,11 @@ textarea,
   );
   --hl-bar-shadow: 0 0 10px var(--hl);
 }
-[data-theme='emerald'] .dialog-row-hl {
+[data-theme='random'] .dialog-row-hl {
   --hl-wash: linear-gradient(
     135deg,
-    color-mix(in srgb, var(--hl) 34%, transparent) 0%,
-    color-mix(in srgb, var(--hl) 11%, transparent) 62%,
+    color-mix(in srgb, var(--hl) 36%, transparent) 0%,
+    color-mix(in srgb, var(--hl) 12%, transparent) 62%,
     transparent 100%
   );
   --hl-bar-shadow: 0 0 10px var(--hl);
@@ -1685,28 +1506,20 @@ textarea,
     rgba(9, 9, 11, 0.26) 100%
   );
 }
-[data-theme='liquid'] .dialog-row-hl-img {
-  --img-scrim: linear-gradient(
-    90deg,
-    rgba(6, 9, 17, 0.88) 0%,
-    rgba(6, 9, 17, 0.62) 52%,
-    rgba(6, 9, 17, 0.26) 100%
-  );
-}
-[data-theme='cyber'] .dialog-row-hl-img {
-  --img-scrim: linear-gradient(
-    90deg,
-    rgba(10, 11, 13, 0.88) 0%,
-    rgba(10, 11, 13, 0.62) 52%,
-    rgba(10, 11, 13, 0.26) 100%
-  );
-}
 [data-theme='emerald'] .dialog-row-hl-img {
   --img-scrim: linear-gradient(
     90deg,
     rgba(7, 18, 14, 0.88) 0%,
     rgba(7, 18, 14, 0.62) 52%,
     rgba(7, 18, 14, 0.26) 100%
+  );
+}
+[data-theme='random'] .dialog-row-hl-img {
+  --img-scrim: linear-gradient(
+    90deg,
+    rgb(var(--tg-bg-rgb) / 0.9) 0%,
+    rgb(var(--tg-bg-rgb) / 0.64) 52%,
+    rgb(var(--tg-bg-rgb) / 0.28) 100%
   );
 }
 

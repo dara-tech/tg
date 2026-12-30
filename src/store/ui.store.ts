@@ -1,8 +1,9 @@
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
+import { newRandomThemeSeed } from '@/app/randomTheme';
 
 export type AccentId = 'blue' | 'purple' | 'emerald' | 'orange' | 'rose' | 'slate';
-export type BgThemeId = 'white' | 'clay' | 'cream' | 'zen' | 'manga' | 'bento' | 'cyber' | 'liquid' | 'emerald' | 'dark' | 'black' | 'sblack';
+export type BgThemeId = 'white' | 'clay' | 'cream' | 'zen' | 'manga' | 'bento' | 'emerald' | 'dark' | 'black' | 'sblack' | 'random';
 export type NavStyleId = 'pill' | 'classic' | 'card' | 'dock' | 'minimal';
 export type BubbleStyleId = 'modern' | 'squircle' | 'sharp' | 'pill' | 'glass';
 
@@ -148,16 +149,16 @@ export const BG_THEMES: Record<BgThemeId, { name: string; subtitle: string; shor
   cream: { name: 'Warm Cream',    subtitle: 'Paper & Linen',         short: 'Cream', preview: '#FAF7F2', isDark: false },
   manga: { name: 'Manga UI',      subtitle: 'Ink & Screentone',      short: 'Manga', preview: 'linear-gradient(135deg, #000000 50%, #FFFFFF 50%)', isDark: false },
   bento: { name: 'Bento Grid',    subtitle: 'Modular Frosted Glass', short: 'Bento', preview: 'linear-gradient(135deg, #27272A 0%, #09090B 100%)', isDark: true },
-  cyber: { name: 'Cyber Noir',    subtitle: 'Graphite & Ice Blue',    short: 'Cyber', preview: 'linear-gradient(135deg, #0A0B0D 0%, #1B2530 55%, #0E7490 100%)', isDark: true },
-  liquid:{ name: 'Aurora Glass',  subtitle: 'Ink, Teal & Indigo',     short: 'Aurora', preview: 'linear-gradient(135deg, #060911 0%, #0D9488 55%, #4F46E5 100%)', isDark: true },
   emerald:{ name: 'Emerald Night', subtitle: 'Deep Green & Mint',      short: 'Emerald', preview: 'linear-gradient(135deg, #07120E 0%, #0E3B2C 55%, #0E9168 100%)', isDark: true },
   dark:  { name: 'Dark Slate',    subtitle: 'Modern Charcoal',       short: 'Slate', preview: '#0F172A', isDark: true },
   black: { name: 'OLED Black',    subtitle: 'Pitch Dark',            short: 'Black',  preview: '#000000', isDark: true },
   sblack:{ name: 'sblack',        subtitle: 'X Lights Out Pure Black',short: 'sblack', preview: '#000000', isDark: true },
+  random:{ name: 'Random Palette', subtitle: 'Auto-Mixed Colors',     short: 'Random', preview: 'conic-gradient(from 210deg, #0EA5E9, #8B5CF6, #EC4899, #F59E0B, #10B981, #0EA5E9)', isDark: true },
 };
 
 interface UIState {
   theme: BgThemeId;
+  randomSeed: number;
   accent: AccentId;
   navStyle: NavStyleId;
   bubbleStyle: BubbleStyleId;
@@ -190,6 +191,7 @@ interface UIState {
   cfAccountId: string;
   cfApiToken: string;
   setTheme: (t: BgThemeId) => void;
+  shuffleRandomTheme: () => void;
   setAccent: (a: AccentId) => void;
   setNavStyle: (s: NavStyleId) => void;
   setBubbleStyle: (s: BubbleStyleId) => void;
@@ -227,6 +229,7 @@ export const useUIStore = create<UIState>()(
   persist(
     (set) => ({
       theme: 'black',
+      randomSeed: newRandomThemeSeed(),
       accent: 'purple',
       navStyle: 'minimal',
       bubbleStyle: 'modern',
@@ -258,7 +261,13 @@ export const useUIStore = create<UIState>()(
       activeGeminiKeyId: null,
       cfAccountId: typeof process !== 'undefined' ? process.env.NEXT_PUBLIC_CF_ACCOUNT_ID || '' : '',
       cfApiToken: typeof process !== 'undefined' ? process.env.NEXT_PUBLIC_CF_API_TOKEN || '' : '',
-      setTheme: (theme) => set({ theme }),
+      setTheme: (theme) =>
+        set((s) => ({
+          theme,
+          // Entering the Random theme always rolls a fresh palette.
+          ...(theme === 'random' && s.theme !== 'random' ? { randomSeed: newRandomThemeSeed() } : {}),
+        })),
+      shuffleRandomTheme: () => set({ randomSeed: newRandomThemeSeed() }),
       setAccent: (accent) => set({ accent }),
       setNavStyle: (navStyle) => set({ navStyle }),
       setBubbleStyle: (bubbleStyle) => set({ bubbleStyle }),
@@ -337,17 +346,24 @@ export const useUIStore = create<UIState>()(
     }),
     {
       name: 'tg-ui',
-      version: 2,
+      version: 3,
       migrate: (persistedState: any, version: number) => {
         if (version < 2 && persistedState) {
           if (persistedState.navStyle === 'pill') {
             persistedState.navStyle = 'minimal';
           }
         }
+        if (version < 3 && persistedState) {
+          // Retired themes fall back to the default dark theme.
+          if (persistedState.theme === 'cyber' || persistedState.theme === 'liquid') {
+            persistedState.theme = 'black';
+          }
+        }
         return persistedState as UIState;
       },
       partialize: (s) => ({
         theme: s.theme,
+        randomSeed: s.randomSeed,
         accent: s.accent,
         navStyle: s.navStyle,
         khmerFont: s.khmerFont,

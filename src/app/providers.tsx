@@ -7,7 +7,10 @@ import { MTProtoProvider } from '@/providers/MTProtoProvider';
 import { ToastContainer }  from '@/components/ui/Toast';
 import { ActiveCallOverlay } from '@/components/call/ActiveCallOverlay';
 import { ACCENT_COLORS, BG_THEMES, BUBBLE_COLOR_PRESETS, KHMER_FONTS, useUIStore } from '@/store/ui.store';
+import { generateRandomPalette, randomThemeCss } from './randomTheme';
 import { runAutoBackupIfDue } from '@/services/backup.service';
+
+const RANDOM_THEME_STYLE_ID = 'tg-random-theme';
 
 function hexToRgb(hex: string): string {
   const clean = hex.replace('#', '');
@@ -17,6 +20,7 @@ function hexToRgb(hex: string): string {
 
 export function Providers({ children }: { children: React.ReactNode }) {
   const theme = useUIStore((s) => s.theme);
+  const randomSeed = useUIStore((s) => s.randomSeed);
   const accent = useUIStore((s) => s.accent);
   const bubbleColor = useUIStore((s) => s.bubbleColor);
   const khmerFont = useUIStore((s) => s.khmerFont);
@@ -29,6 +33,18 @@ export function Providers({ children }: { children: React.ReactNode }) {
     document.body.style.removeProperty('background-color');
 
     const isDark = Boolean(BG_THEMES[safeTheme]?.isDark);
+    const randomPalette = safeTheme === 'random' ? generateRandomPalette(randomSeed) : null;
+    let randomStyle = document.getElementById(RANDOM_THEME_STYLE_ID) as HTMLStyleElement | null;
+    if (randomPalette) {
+      if (!randomStyle) {
+        randomStyle = document.createElement('style');
+        randomStyle.id = RANDOM_THEME_STYLE_ID;
+        document.head.appendChild(randomStyle);
+      }
+      randomStyle.textContent = randomThemeCss(randomPalette);
+    } else if (randomStyle) {
+      randomStyle.textContent = '';
+    }
     const themeBg =
       safeTheme === 'zen' ? '#FAF9F6' :
       safeTheme === 'white' ? '#FFFFFF' :
@@ -36,10 +52,9 @@ export function Providers({ children }: { children: React.ReactNode }) {
       safeTheme === 'clay' ? '#F1F5F9' :
       safeTheme === 'manga' ? '#FFFFFF' :
       safeTheme === 'bento' ? '#09090B' :
-      safeTheme === 'cyber' ? '#0A0B0D' :
-      safeTheme === 'liquid' ? '#060911' :
       safeTheme === 'emerald' ? '#07120E' :
       safeTheme === 'dark' ? '#0F172A' :
+      randomPalette ? randomPalette.bg :
       '#000000';
 
     // 1. Capacitor Native Status Bar: Light style = Dark text/icons (for light backgrounds); Dark style = Light text/icons
@@ -74,22 +89,6 @@ export function Providers({ children }: { children: React.ReactNode }) {
       root.style.setProperty('--tg-blue-dark-rgb', '9 9 11');
       root.style.setProperty('--tg-bubble', '#18181B');
       root.style.setProperty('--tg-bubble-rgb', '24 24 27');
-    } else if (safeTheme === 'cyber') {
-      // Cyber Noir: single ice-blue accent, deep teal outgoing bubbles
-      root.style.setProperty('--tg-blue', '#7DD3FC');
-      root.style.setProperty('--tg-blue-rgb', '125 211 252');
-      root.style.setProperty('--tg-blue-dark', '#38BDF8');
-      root.style.setProperty('--tg-blue-dark-rgb', '56 189 248');
-      root.style.setProperty('--tg-bubble', '#0369A1');
-      root.style.setProperty('--tg-bubble-rgb', '3 105 161');
-    } else if (safeTheme === 'liquid') {
-      // Aurora Glass: teal control accent with indigo outgoing bubbles, glass handled in CSS
-      root.style.setProperty('--tg-blue', '#0D9488');
-      root.style.setProperty('--tg-blue-rgb', '13 148 136');
-      root.style.setProperty('--tg-blue-dark', '#0B7A70');
-      root.style.setProperty('--tg-blue-dark-rgb', '11 122 112');
-      root.style.setProperty('--tg-bubble', '#4F46E5');
-      root.style.setProperty('--tg-bubble-rgb', '79 70 229');
     } else if (safeTheme === 'emerald') {
       // Emerald Night: single emerald accent regardless of selected accent color
       root.style.setProperty('--tg-blue', '#0E9168');
@@ -98,6 +97,15 @@ export function Providers({ children }: { children: React.ReactNode }) {
       root.style.setProperty('--tg-blue-dark-rgb', '10 122 86');
       root.style.setProperty('--tg-bubble', '#0E9168');
       root.style.setProperty('--tg-bubble-rgb', '14 145 104');
+    } else if (safeTheme === 'random') {
+      // Random Palette: the injected palette stylesheet owns every token,
+      // including the accent — clear inline overrides from previous themes.
+      root.style.removeProperty('--tg-blue');
+      root.style.removeProperty('--tg-blue-rgb');
+      root.style.removeProperty('--tg-blue-dark');
+      root.style.removeProperty('--tg-blue-dark-rgb');
+      root.style.removeProperty('--tg-bubble');
+      root.style.removeProperty('--tg-bubble-rgb');
     } else {
       const colors = ACCENT_COLORS[accent] ?? ACCENT_COLORS.purple;
       root.style.setProperty('--tg-blue', colors.primary);
@@ -108,7 +116,7 @@ export function Providers({ children }: { children: React.ReactNode }) {
       root.style.setProperty('--tg-bubble', colors.primary);
       root.style.setProperty('--tg-bubble-rgb', hexToRgb(colors.primary));
     }
-  }, [theme, accent]);
+  }, [theme, accent, randomSeed]);
 
   useEffect(() => {
     let cancelled = false;

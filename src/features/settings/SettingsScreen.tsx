@@ -36,7 +36,9 @@ import {
   PhoneCall,
   LayoutGrid,
   User,
+  Shuffle,
 } from 'lucide-react';
+import { randomThemePreview } from '@/app/randomTheme';
 import { speakText } from '@/services/tts.service';
 import {
   ensureRetentionPhotosLoaded,
@@ -894,7 +896,7 @@ export default function SettingsScreen() {
     { id: 'notifications', label: 'Notifications', desc: ui.notifySound ? 'Sounds on' : 'Muted', Icon: Bell, bg: 'bg-amber-500', active: false, onClick: () => setPanel('notifications') },
     { id: 'privacy', label: 'Privacy & Security', desc: ui.lastSeenPrivacy, Icon: Shield, bg: 'bg-emerald-500', active: false, onClick: () => setPanel('privacy') },
     { id: 'storage', label: 'Data & Storage', desc: ui.autoDownloadPhotos ? 'Auto-download' : 'Manual', Icon: Database, bg: 'bg-cyan-500', active: false, onClick: () => setPanel('storage') },
-    { id: 'appearance', label: 'Appearance', desc: safeTheme === 'emerald' || safeTheme === 'liquid' ? BG_THEMES[safeTheme].name : ACCENT_COLORS[safeAccent].name, Icon: Palette, bg: 'bg-blue-500', active: themeExpanded, onClick: openAppearance },
+    { id: 'appearance', label: 'Appearance', desc: safeTheme === 'emerald' || safeTheme === 'random' ? BG_THEMES[safeTheme].name : ACCENT_COLORS[safeAccent].name, Icon: Palette, bg: 'bg-blue-500', active: themeExpanded, onClick: openAppearance },
     { id: 'aiCall', label: 'AI Voice Calling', desc: AI_PERSONAS[ui.aiPersona as AIPersona]?.name || 'Telegram AI', Icon: PhoneCall, bg: 'bg-violet-500', active: false, onClick: () => setPanel('aiCall') },
     { id: 'api-hub', label: 'API Hub', desc: ui.geminiKeys.length > 0 ? `${activeKeyCount}/${ui.geminiKeys.length} active` : 'Not configured', Icon: Key, bg: 'bg-indigo-600', active: false, onClick: () => setPanel('api-hub') },
   ];
@@ -933,7 +935,7 @@ export default function SettingsScreen() {
               <div>
                 <p className="text-tg-text text-sm font-semibold">Theme &amp; Appearance</p>
                 <p className="text-tg-blue text-xs">
-                  {ACCENT_COLORS[safeAccent].name} · {BG_THEMES[safeTheme].name}
+                  {safeTheme === 'random' ? 'Auto colors' : ACCENT_COLORS[safeAccent].name} · {BG_THEMES[safeTheme].name}
                 </p>
               </div>
             </div>
@@ -954,7 +956,9 @@ export default function SettingsScreen() {
           <div className="hidden xl:block">
             <p className="text-tg-text text-sm font-semibold">Accent Color</p>
             <p className="text-tg-text-hint text-xs">
-              {ACCENT_COLORS[safeAccent].name} · {BG_THEMES[safeTheme].name}
+              {safeTheme === 'random'
+                ? 'Auto — the Random theme generates its own accent'
+                : `${ACCENT_COLORS[safeAccent].name} · ${BG_THEMES[safeTheme].name}`}
             </p>
           </div>
 
@@ -1004,10 +1008,14 @@ export default function SettingsScreen() {
               {(Object.keys(BG_THEMES) as BgThemeId[]).map((id) => {
                 const active = safeTheme === id;
                 const t = BG_THEMES[id];
+                const preview = id === 'random' ? randomThemePreview(ui.randomSeed) : t.preview;
                 return (
                   <button
                     key={id}
-                    onClick={() => ui.setTheme(id)}
+                    onClick={() => {
+                      if (id === 'random' && active) ui.shuffleRandomTheme();
+                      else ui.setTheme(id);
+                    }}
                     className="flex flex-col items-center gap-1.5 focus:outline-none"
                   >
                     <div
@@ -1020,7 +1028,7 @@ export default function SettingsScreen() {
                     >
                       <div
                         className="w-full h-full rounded-full flex items-center justify-center relative"
-                        style={{ background: t.preview, borderRadius: '9999px' }}
+                        style={{ background: preview, borderRadius: '9999px' }}
                       >
                         {active && (
                           <div className="w-4 h-4 rounded-full bg-tg-blue text-white flex items-center justify-center ">
@@ -1036,6 +1044,16 @@ export default function SettingsScreen() {
                 );
               })}
             </div>
+            {safeTheme === 'random' && (
+              <button
+                type="button"
+                onClick={() => ui.shuffleRandomTheme()}
+                className="w-full h-9 rounded-full bg-tg-blue/15 border border-tg-blue/25 text-tg-blue text-xs font-semibold flex items-center justify-center gap-1.5 active:scale-[0.98] transition-transform"
+              >
+                <Shuffle className="w-3.5 h-3.5" />
+                Shuffle colors
+              </button>
+            )}
           </div>
 
           <div className="pt-3 border-t border-tg-border/20 space-y-2.5">

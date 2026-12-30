@@ -42,6 +42,7 @@ export const YouTubeFeedView = memo(function YouTubeFeedView({
   hasMore = true,
 }: YouTubeFeedViewProps) {
   const sentinelRef = useRef<HTMLDivElement>(null);
+  const isLoading = isSearching || isLoadingFeed;
 
   // IntersectionObserver for seamless infinite scrolling
   useEffect(() => {
@@ -66,6 +67,18 @@ export const YouTubeFeedView = memo(function YouTubeFeedView({
 
   return (
     <div className="px-3.5 py-2.5 w-full xl:px-6">
+      {/* Inline progress instead of flashing the whole grid */}
+      {isLoading && displayedVideos.length > 0 && (
+        <div className="flex items-center gap-2 pb-3 px-0.5">
+          <Loader2 className="w-3.5 h-3.5 text-red-500 animate-spin shrink-0" />
+          <span className="text-xs text-tg-text-hint font-medium">
+            {isSearching
+              ? 'កំពុងស្វែងរកវីដេអូ YouTube...'
+              : 'កំពុងផ្ទុកវីដេអូពេញនិយម...'}
+          </span>
+        </div>
+      )}
+
       {/* Live Search Indicator */}
       {liveResults !== null && (
         <div className="flex items-center justify-between pb-3 px-0.5">
@@ -81,7 +94,7 @@ export const YouTubeFeedView = memo(function YouTubeFeedView({
         </div>
       )}
 
-      {isSearching || isLoadingFeed ? (
+      {isLoading && displayedVideos.length === 0 ? (
         <FeedSkeleton
           count={6}
           label={

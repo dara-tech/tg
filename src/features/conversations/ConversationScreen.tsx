@@ -1,7 +1,7 @@
 'use client';
 import { useState, useRef, useEffect, useLayoutEffect, useMemo, useCallback } from 'react';
 import { useParams, useRouter } from 'next/navigation';
-import { ArrowDown, Bell, BellOff, Copy, Forward, Pin, Share2, Trash2, User, X, Bot } from 'lucide-react';
+import { ArrowDown, Bell, BellOff, Copy, Forward, Loader2, Pin, Share2, Trash2, User, X, Bot } from 'lucide-react';
 import { Avatar }        from '@/components/ui/Avatar';
 import { BubbleGroup }   from '@/components/ui/bubble';
 import { BottomSheet }   from '@/components/ui/BottomSheet';
@@ -449,7 +449,10 @@ export default function ConversationScreen() {
     typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('search') === '1'
   );
   const [searchQuery, setSearchQuery] = useState('');
-  const [remoteSearchResults, setRemoteSearchResults] = useState<Msg[] | null>(null);
+  const [remoteSearch, setRemoteSearch] = useState<{ q: string; msgs: Msg[] } | null>(null);
+  const [isSearchPending, setIsSearchPending] = useState(false);
+  const searchActiveRef = useRef(false);
+  searchActiveRef.current = Boolean(searchQuery.trim());
   const [menuOpen, setMenuOpen] = useState(false);
   const [muted, setMuted] = useState(chatMeta.isMuted);
   const handleToggleMute = async () => {
@@ -593,6 +596,7 @@ export default function ConversationScreen() {
 
   useEffect(() => {
     const handleKeyboard = () => {
+      if (searchActiveRef.current) return;
       // Mobile keyboards resize the viewport asynchronously; pin twice, no animation.
       setTimeout(() => scrollToBottom('instant'), 50);
       setTimeout(() => scrollToBottom('instant'), 230);
@@ -747,7 +751,7 @@ export default function ConversationScreen() {
   const lastMessage = messages[messages.length - 1];
   const lastMessageId = lastMessage?.id ?? 0;
   useLayoutEffect(() => {
-    if (!lastMessageId) return;
+    if (!lastMessageId || searchActiveRef.current) return;
     if (!stickToBottomRef.current && !lastMessage?.out) return;
     const el = scrollRef.current;
     if (!el) return;
@@ -758,7 +762,7 @@ export default function ConversationScreen() {
   }, [id, lastMessageId]);
 
   const loadOlderMessages = useCallback(async () => {
-    if (!isMTProtoConfigured() || !id || loadingOlderRef.current || !hasMoreOlderRef.current || messagesRef.current.length === 0) return;
+    if (!isMTProtoConfigured() || !id || searchQuery.trim() || loadingOlderRef.current || !hasMoreOlderRef.current || messagesRef.current.length === 0) return;
     const el = scrollRef.current;
     if (!el) return;
 
@@ -802,7 +806,7 @@ export default function ConversationScreen() {
       loadingOlderRef.current = false;
       setLoadingOlder(false);
     }
-  }, [id]);
+  }, [id, searchQuery]);
 
   // Seamless scroll anchoring: maintain exact visible position when older messages are prepended
   useLayoutEffect(() => {
@@ -822,12 +826,12 @@ export default function ConversationScreen() {
 
   // If initial batch doesn't fill the screen, load older messages automatically
   useEffect(() => {
-    if (loading || loadingOlder || !hasMoreOlder || messages.length === 0) return;
+    if (loading || loadingOlder || !hasMoreOlder || messages.length === 0 || searchQuery.trim()) return;
     const el = scrollRef.current;
     if (el && el.scrollHeight <= el.clientHeight + 100) {
       loadOlderMessages();
     }
-  }, [loading, loadingOlder, hasMoreOlder, messages.length, loadOlderMessages]);
+  }, [loading, loadingOlder, hasMoreOlder, messages.length, searchQuery, loadOlderMessages]);
 
   useEffect(() => {
     const contentEl = contentRef.current;
@@ -835,7 +839,7 @@ export default function ConversationScreen() {
     if (!contentEl || !el || typeof ResizeObserver === 'undefined') return;
 
     const observer = new ResizeObserver(() => {
-      if (!stickToBottomRef.current) return;
+      if (!stickToBottomRef.current || searchActiveRef.current) return;
       // Pin synchronously inside the resize callback so growth (media, fonts) never
       // paints one frame above the bottom.
       if (el) el.scrollTop = el.scrollHeight;
@@ -853,13 +857,13 @@ export default function ConversationScreen() {
     setShowScrollBottom(distFromBottom > 240);
 
     // Only allow older message loading AFTER initial scroll to bottom has completed!
-    if (initialScrolledRef.current && el.scrollTop < 120 && hasMoreOlder && !loadingOlderRef.current) {
+    if (initialScrolledRef.current && !searchQuery.trim() && el.scrollTop < 120 && hasMoreOlder && !loadingOlderRef.current) {
       loadOlderMessages();
     }
   };
 
   useEffect(() => {
-    if (!partnerAction || !stickToBottomRef.current) return;
+    if (!partnerAction || !stickToBottomRef.current || searchActiveRef.current) return;
     scrollToBottom('instant');
   }, [partnerAction, scrollToBottom]);
 
@@ -999,18 +1003,23 @@ export default function ConversationScreen() {
   useEffect(() => {
     const q = searchQuery.trim();
     if (!searchOpen || q.length < 2 || !id || id.startsWith('ai_') || !isMTProtoConfigured()) {
-      setRemoteSearchResults(null);
+      setRemoteSearch(null);
+      setIsSearchPending(false);
       return;
     }
     let cancelled = false;
+    setIsSearchPending(true);
     const timer = setTimeout(() => {
       const hash = accessHashRef.current && accessHashRef.current !== '0' ? accessHashRef.current : '0';
       searchPeerMessages(id, hash, q, 50)
         .then((res) => {
-          if (!cancelled) setRemoteSearchResults(mapSearchResults(res, id));
+          if (!cancelled) setRemoteSearch({ q: q.toLowerCase(), msgs: mapSearchResults(res, id) });
         })
         .catch(() => {
-          if (!cancelled) setRemoteSearchResults(null);
+          if (!cancelled) setRemoteSearch(null);
+        })
+        .finally(() => {
+          if (!cancelled) setIsSearchPending(false);
         });
     }, 300);
     return () => {
@@ -1020,11 +1029,11 @@ export default function ConversationScreen() {
   }, [searchQuery, searchOpen, id]);
 
   const visibleMessages = useMemo(() => {
-    if (!searchQuery.trim()) return messages;
-    if (remoteSearchResults) return remoteSearchResults;
-    const q = searchQuery.toLowerCase();
+    const q = searchQuery.trim().toLowerCase();
+    if (!q) return messages;
+    if (remoteSearch && remoteSearch.q === q) return remoteSearch.msgs;
     return messages.filter((m) => m.text.toLowerCase().includes(q));
-  }, [messages, searchQuery, remoteSearchResults]);
+  }, [messages, searchQuery, remoteSearch]);
 
   const topicFilteredMessages = useMemo(() => {
     if (!activeTopic) return visibleMessages;
@@ -1795,13 +1804,18 @@ export default function ConversationScreen() {
 
       {searchOpen && (
         <div className="px-3 py-2 bg-tg-bg border-b border-tg-border/35 flex items-center gap-2 shrink-0">
-          <input
-            autoFocus
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-            placeholder="Search in conversation..."
-            className="flex-1 bg-tg-surface rounded-xl px-3 py-2 text-sm text-tg-text placeholder:text-tg-text-hint focus:outline-none"
-          />
+          <div className="flex-1 relative flex items-center">
+            <input
+              autoFocus
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              placeholder="Search in conversation..."
+              className="w-full bg-tg-surface rounded-xl pl-3 pr-9 py-2 text-sm text-tg-text placeholder:text-tg-text-hint focus:outline-none"
+            />
+            {isSearchPending && (
+              <Loader2 className="absolute right-3 w-4 h-4 text-tg-blue animate-spin pointer-events-none" />
+            )}
+          </div>
           <button onClick={() => { setSearchOpen(false); setSearchQuery(''); }} className="text-tg-blue text-xs font-medium px-2">
             Done
           </button>
@@ -1834,7 +1848,18 @@ export default function ConversationScreen() {
           <MessageSkeletonList />
         )}
         {!loading && groups.length === 0 && (
-          <p className="text-tg-text-hint text-sm text-center mt-12">No messages yet</p>
+          searchQuery.trim() ? (
+            isSearchPending ? (
+              <p className="text-tg-text-hint text-sm text-center mt-12 flex items-center justify-center gap-2">
+                <Loader2 className="w-4 h-4 animate-spin text-tg-blue" />
+                <span>Searching…</span>
+              </p>
+            ) : (
+              <p className="text-tg-text-hint text-sm text-center mt-12">No results for &ldquo;{searchQuery.trim()}&rdquo;</p>
+            )
+          ) : (
+            <p className="text-tg-text-hint text-sm text-center mt-12">No messages yet</p>
+          )
         )}
         {groups.map((group, gIdx) => (
           <div key={`group-${group.runs[0]?.messages[0]?.id ?? gIdx}`}>

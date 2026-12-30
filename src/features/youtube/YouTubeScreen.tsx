@@ -47,6 +47,12 @@ export default function YouTubeScreen() {
   const [isSearching, setIsSearching] = useState(false);
   const [isResolving, setIsResolving] = useState(false);
   const [liveResults, setLiveResults] = useState<YouTubeVideo[] | null>(null);
+  const searchSeqRef = useRef(0);
+
+  const cancelSearch = useCallback(() => {
+    searchSeqRef.current += 1;
+    setIsSearching(false);
+  }, []);
 
   // Determine current active view (declared before effects to avoid TDZ ReferenceError)
   // 'bar' is the minimized mini player, so it does not occupy the watch view.
@@ -216,7 +222,8 @@ export default function YouTubeScreen() {
       scrollToTop();
       return;
     }
-    if (liveResults !== null) {
+    if (liveResults !== null || isSearching) {
+      cancelSearch();
       setLiveResults(null);
       scrollToTop();
       return;
@@ -229,6 +236,8 @@ export default function YouTubeScreen() {
     currentVideo,
     playerMode,
     liveResults,
+    isSearching,
+    cancelSearch,
     closePlayer,
     scrollToTop,
     router,
@@ -243,19 +252,21 @@ export default function YouTubeScreen() {
         setSelectedChannel(null);
       } else if (currentVideo && playerMode !== 'closed') {
         closePlayer();
-      } else if (liveResults !== null) {
+      } else if (liveResults !== null || isSearching) {
+        cancelSearch();
         setLiveResults(null);
       }
     };
 
     window.addEventListener('popstate', handlePopState);
     return () => window.removeEventListener('popstate', handlePopState);
-  }, [isSearchOpen, selectedChannel, currentVideo, playerMode, liveResults, closePlayer]);
+  }, [isSearchOpen, selectedChannel, currentVideo, playerMode, liveResults, isSearching, cancelSearch, closePlayer]);
 
   // ── Category Feed Loader ──
   const loadCategoryFeed = useCallback(async (cat: CategoryFilter, isShuffle: boolean = false) => {
     if (cat === 'favorites' || cat === 'history' || cat === 'following') return;
     setIsLoadingFeed(true);
+    setCategoryVideos([]);
     setFeedPage(0);
     setHasMore(true);
     try {
@@ -313,11 +324,17 @@ export default function YouTubeScreen() {
       const query = rawQuery.trim();
       if (!query) return;
 
+      searchSeqRef.current += 1;
+      const seq = searchSeqRef.current;
+      setIsSearching(false);
+      setIsResolving(false);
+
       const videoId = extractYouTubeId(query);
       if (videoId) {
         setIsResolving(true);
         try {
           const meta = await fetchYouTubeMetadata(videoId);
+          if (searchSeqRef.current !== seq) return;
           const newVideo: YouTubeVideo = {
             id: videoId,
             title: meta?.title || `YouTube Video (${videoId})`,
@@ -331,25 +348,29 @@ export default function YouTubeScreen() {
         } catch {
           // ignore
         } finally {
-          setIsResolving(false);
+          if (searchSeqRef.current === seq) setIsResolving(false);
         }
         return;
       }
 
+      // Settle the header, tabs and keyboard once on submit; progress shows inline in the feed
+      setIsSearchOpen(false);
       setIsSearching(true);
+      setSelectedChannel(null);
       closePlayer();
+      scrollToTop();
       try {
         const results = await searchYouTubeVideos(query);
+        if (searchSeqRef.current !== seq) return;
         setLiveResults(results);
-        setIsSearchOpen(false);
         scrollToTop();
       } catch {
         // ignore
       } finally {
-        setIsSearching(false);
+        if (searchSeqRef.current === seq) setIsSearching(false);
       }
     },
-    [handlePlayVideo, scrollToTop]
+    [handlePlayVideo, scrollToTop, closePlayer]
   );
 
   // ── Displayed Videos ──
@@ -398,6 +419,7 @@ export default function YouTubeScreen() {
           onSearchSubmit={handleSearchSubmit}
           onShuffle={() => loadCategoryFeed(activeCategory, true)}
           onLogoClick={() => {
+            cancelSearch();
             closePlayer();
             setSelectedChannel(null);
             setLiveResults(null);
@@ -412,6 +434,7 @@ export default function YouTubeScreen() {
           <CategoryTabs
             activeCategory={activeCategory}
             onSelectCategory={(cat) => {
+              cancelSearch();
               setActiveCategory(cat);
               setLiveResults(null);
               setFeedPage(0);
@@ -538,6 +561,7 @@ export default function YouTubeScreen() {
           isSearching={isSearching}
           liveResults={liveResults}
           onResetSearch={() => {
+            cancelSearch();
             setLiveResults(null);
             setFeedPage(0);
             setHasMore(true);

@@ -10,7 +10,7 @@ export function FeedSkeleton({ count = 6, label }: { count?: number; label?: str
           <span>{label}</span>
         </div>
       )}
-      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+      <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4 gap-3.5">
         {Array.from({ length: count }).map((_, i) => (
           <div
             key={i}

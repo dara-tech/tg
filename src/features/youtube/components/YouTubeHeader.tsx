@@ -38,6 +38,7 @@ export const YouTubeHeader = memo(function YouTubeHeader({
 
   const searchBoxRef = useRef<HTMLDivElement>(null);
   const searchInputRef = useRef<HTMLInputElement>(null);
+  const suggestSeqRef = useRef(0);
 
   // Focus input when search opens
   useEffect(() => {
@@ -59,29 +60,32 @@ export const YouTubeHeader = memo(function YouTubeHeader({
     return () => document.removeEventListener('mousedown', handleClickOutside);
   }, []);
 
-  // Fetch search suggestions debounced
+  // Fetch search suggestions debounced; never pop the dropdown during a search
   useEffect(() => {
     const q = inputValue.trim();
-    if (q.length < 2 || extractYouTubeId(q)) {
+    suggestSeqRef.current += 1;
+    if (!isSearchOpen || isSearchingOrResolving || q.length < 2 || extractYouTubeId(q)) {
       setSuggestions([]);
+      setShowSuggestions(false);
       return;
     }
 
+    const seq = suggestSeqRef.current;
     const timer = setTimeout(async () => {
       const list = await fetchSearchSuggestions(q);
+      if (suggestSeqRef.current !== seq) return;
       setSuggestions(list);
-      if (list.length > 0) {
-        setShowSuggestions(true);
-      }
+      if (list.length > 0) setShowSuggestions(true);
     }, 180);
 
     return () => clearTimeout(timer);
-  }, [inputValue]);
+  }, [inputValue, isSearchOpen, isSearchingOrResolving]);
 
   const handleSubmit = useCallback(
     (text?: string) => {
       const query = (text ?? inputValue).trim();
       if (!query) return;
+      suggestSeqRef.current += 1;
       setShowSuggestions(false);
       onSearchSubmit(query);
     },
@@ -113,7 +117,7 @@ export const YouTubeHeader = memo(function YouTubeHeader({
   // ── Mode 1: Search Input Active ──
   if (isSearchOpen) {
     return (
-      <div className="px-3.5 py-2.5 xl:px-6 flex items-center gap-2 relative" ref={searchBoxRef}>
+      <div className="px-3.5 py-2 xl:px-6 flex items-center gap-2 relative" ref={searchBoxRef}>
         <button
           onClick={() => {
             setIsSearchOpen(false);

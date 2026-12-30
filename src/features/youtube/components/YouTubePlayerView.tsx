@@ -18,6 +18,8 @@ import {
 } from 'lucide-react';
 import { toast } from '@/components/ui/Toast';
 import { type YouTubeVideo } from '@/store/youtube.store';
+import { fetchYouTubeSummary } from '@/services/youtube.service';
+import { sendRealTextMessage } from '@/services/telegram.real';
 import { PlayerLoadingOverlay } from './YouTubeSkeletons';
 import {
   unlockAndStartBackgroundAudio,
@@ -27,6 +29,7 @@ import {
   stopLockScreenAudio,
   isLockScreenAudioActive,
   subscribeLockScreenAudio,
+  setPlaybackPosition,
 } from '@/services/youtubeBackgroundAudio.service';
 
 interface YouTubePlayerViewProps {
@@ -34,6 +37,10 @@ interface YouTubePlayerViewProps {
   upNextVideos: YouTubeVideo[];
   isFavorite: boolean;
   onToggleFavorite: () => void;
+  isLiked: boolean;
+  onToggleLike: () => void;
+  isSubscribed: boolean;
+  onToggleSubscribe: () => void;
   onClosePlayer: () => void;
   onMinimizePlayer?: () => void;
   onPlayNextVideo: (video: YouTubeVideo) => void;
@@ -43,7 +50,7 @@ interface YouTubePlayerViewProps {
     id?: string;
     url?: string;
   }) => void;
-  dialogs: Array<{ id: string; title: string }>;
+  dialogs: Array<{ id: string; title: string; accessHash?: string }>;
   playerContainerRef?: React.RefObject<HTMLDivElement | null>;
 }
 
@@ -52,6 +59,10 @@ export const YouTubePlayerView = memo(function YouTubePlayerView({
   upNextVideos,
   isFavorite,
   onToggleFavorite,
+  isLiked,
+  onToggleLike,
+  isSubscribed,
+  onToggleSubscribe,
   onClosePlayer,
   onMinimizePlayer,
   onPlayNextVideo,
@@ -62,12 +73,12 @@ export const YouTubePlayerView = memo(function YouTubePlayerView({
   const iframeRef = useRef<HTMLIFrameElement>(null);
   const [isVideoLoading, setIsVideoLoading] = useState(true);
   const [isMuted, setIsMuted] = useState(true);
-  const [liked, setLiked] = useState(false);
   const [aiSummary, setAiSummary] = useState<string | null>(null);
   const [isAiLoading, setIsAiLoading] = useState(false);
   const [showShareModal, setShowShareModal] = useState(false);
   const [copied, setCopied] = useState(false);
   const [sharedSuccess, setSharedSuccess] = useState<string | null>(null);
+  const [sendingTo, setSendingTo] = useState<string | null>(null);
   const [isLockScreenAudio, setIsLockScreenAudio] = useState(() => isLockScreenAudioActive());
 
   useEffect(() => {
@@ -104,7 +115,6 @@ export const YouTubePlayerView = memo(function YouTubePlayerView({
   useEffect(() => {
     setIsVideoLoading(true);
     setIsMuted(true);
-    setLiked(false);
     setAiSummary(null);
     setShowShareModal(false);
 
@@ -136,12 +146,16 @@ export const YouTubePlayerView = memo(function YouTubePlayerView({
     };
   }, [currentVideo.id]);
 
-  // Autoplay next related video when current YouTube embed finishes (playerState === 0)
+  // Autoplay next related video when current YouTube embed finishes (playerState === 0),
+  // and track playback position so Lock Screen Audio resumes near the same spot.
   useEffect(() => {
     const onMessage = (e: MessageEvent) => {
       if (typeof e.data !== 'string' || !e.origin.includes('youtube.com')) return;
       try {
         const data = JSON.parse(e.data);
+        if (data?.event === 'infoDelivery' && typeof data?.info?.currentTime === 'number') {
+          setPlaybackPosition(data.info.currentTime);
+        }
         const state =
           data?.event === 'infoDelivery'
             ? data?.info?.playerState
@@ -191,27 +205,15 @@ export const YouTubePlayerView = memo(function YouTubePlayerView({
     }
     setIsAiLoading(true);
     try {
-      const res = await fetch('/api/ai/enhance', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          text: `Provide a quick 3-bullet summary in Khmer for this YouTube video: "${currentVideo.title}" by "${currentVideo.channel}".`,
-          mode: 'professional',
-        }),
-      });
-
-      if (res.ok) {
-        const data = await res.json();
-        setAiSummary(
-          data.enhanced ||
-            data.reply ||
-            '• វីដេអូពេញនិយម\n• ខ្លឹមសារល្អ\n• សាកសមស្ដាប់ពេលធ្វើការ'
-        );
-      } else {
-        setAiSummary(
+      const summary = await fetchYouTubeSummary(
+        currentVideo.id,
+        currentVideo.title,
+        currentVideo.channel
+      );
+      setAiSummary(
+        summary ||
           `• វីដេអូពេញនិយមដោយ ${currentVideo.channel}\n• គុណភាពសំឡេង និងរូបភាពច្បាស់ HD\n• ផ្ដល់ចំណេះដឹង និងការកម្សាន្តល្អ`
-        );
-      }
+      );
     } catch {
       setAiSummary(
         `• វីដេអូពេញនិយមដោយ ${currentVideo.channel}\n• ផ្ដល់ចំណេះដឹង និងការកម្សាន្តល្អ`
@@ -227,21 +229,36 @@ export const YouTubePlayerView = memo(function YouTubePlayerView({
     setTimeout(() => setCopied(false), 2000);
   };
 
-  const handleSendToChat = (dialogTitle: string) => {
-    setSharedSuccess(dialogTitle);
-    setTimeout(() => {
-      setSharedSuccess(null);
-      setShowShareModal(false);
-    }, 1500);
+  const handleSendToChat = async (dialog: { id: string; title: string; accessHash?: string }) => {
+    if (sendingTo) return;
+    setSendingTo(dialog.id);
+    try {
+      const link = `https://www.youtube.com/watch?v=${currentVideo.id}`;
+      await sendRealTextMessage(
+        dialog.id,
+        `🎬 ${currentVideo.title}\n${currentVideo.channel}\n${link}`,
+        dialog.accessHash || '0'
+      );
+      setSharedSuccess(dialog.title);
+      setTimeout(() => {
+        setSharedSuccess(null);
+        setShowShareModal(false);
+      }, 1500);
+    } catch {
+      toast('Could not send. Check your connection.', 'error');
+    } finally {
+      setSendingTo(null);
+    }
   };
 
   return (
     <div
       ref={playerContainerRef}
-      className="flex-1 flex flex-col w-full"
+      className="flex-1 flex flex-col w-full xl:grid xl:grid-cols-[minmax(0,1fr)_380px] xl:items-start xl:gap-8 xl:px-8 xl:pt-5 xl:max-w-[1600px] xl:mx-auto xl:pb-8"
     >
+      <div className="xl:min-w-0">
       {/* ── Top 16:9 Video Player ── */}
-      <div className="relative aspect-video w-full bg-black overflow-hidden  border-b border-tg-border/20">
+      <div className="relative aspect-video w-full bg-black overflow-hidden  border-b border-tg-border/20 xl:rounded-2xl xl:border xl:border-tg-border/30">
         {/* Buffering / Loading Overlay */}
         {isVideoLoading && !isLockScreenAudio && (
           <PlayerLoadingOverlay
@@ -333,7 +350,7 @@ export const YouTubePlayerView = memo(function YouTubePlayerView({
       </div>
 
       {/* ── Video Title & Channel Info ── */}
-      <div className="p-4 space-y-3.5 border-b border-tg-border/15">
+      <div className="p-4 space-y-3.5 border-b border-tg-border/15 xl:border-b-0 xl:px-1">
         <div>
           <h2 className="text-[17px] font-bold text-tg-text leading-snug tracking-tight">
             {currentVideo.title}
@@ -383,14 +400,14 @@ export const YouTubePlayerView = memo(function YouTubePlayerView({
           </div>
 
           <button
-            onClick={onToggleFavorite}
+            onClick={onToggleSubscribe}
             className={`px-4 py-2 rounded-full text-xs font-bold transition-all  active:scale-95 flex items-center gap-1.5 ${
-              isFavorite
+              isSubscribed
                 ? 'bg-tg-surface border border-tg-border/40 text-tg-text hover:bg-tg-surface/80'
                 : 'bg-tg-text text-tg-bg hover:opacity-90'
             }`}
           >
-            {isFavorite ? (
+            {isSubscribed ? (
               <>
                 <Check className="w-3.5 h-3.5 text-emerald-400" />
                 <span>Subscribed</span>
@@ -419,15 +436,15 @@ export const YouTubePlayerView = memo(function YouTubePlayerView({
           </button>
 
           <button
-            onClick={() => setLiked(!liked)}
+            onClick={onToggleLike}
             className={`px-3.5 py-1.5 rounded-full border text-xs font-medium flex items-center gap-1.5 active:scale-95 transition-transform shrink-0  ${
-              liked
+              isLiked
                 ? 'bg-tg-blue/15 border-tg-blue/30 text-tg-blue font-semibold'
                 : 'bg-tg-surface border-tg-border/30 text-tg-text hover:bg-tg-surface/80'
             }`}
           >
-            <ThumbsUp className={`w-3.5 h-3.5 ${liked ? 'fill-current' : ''}`} />
-            <span>{liked ? 'Liked' : 'Like'}</span>
+            <ThumbsUp className={`w-3.5 h-3.5 ${isLiked ? 'fill-current' : ''}`} />
+            <span>{isLiked ? 'Liked' : 'Like'}</span>
           </button>
 
           <button
@@ -528,11 +545,16 @@ export const YouTubePlayerView = memo(function YouTubePlayerView({
                 {dialogs.slice(0, 8).map((d) => (
                   <button
                     key={d.id}
-                    onClick={() => handleSendToChat(d.title)}
-                    className="w-full px-2.5 py-1.5 rounded-xl text-left text-xs text-tg-text hover:bg-tg-bg-secondary flex items-center justify-between group transition-colors"
+                    onClick={() => handleSendToChat(d)}
+                    disabled={Boolean(sendingTo)}
+                    className="w-full px-2.5 py-1.5 rounded-xl text-left text-xs text-tg-text hover:bg-tg-bg-secondary flex items-center justify-between group transition-colors disabled:opacity-60"
                   >
                     <span className="truncate">{d.title}</span>
-                    <Send className="w-3.5 h-3.5 text-tg-text-hint group-hover:text-tg-blue transition-colors" />
+                    {sendingTo === d.id ? (
+                      <Loader2 className="w-3.5 h-3.5 text-tg-blue animate-spin" />
+                    ) : (
+                      <Send className="w-3.5 h-3.5 text-tg-text-hint group-hover:text-tg-blue transition-colors" />
+                    )}
                   </button>
                 ))}
               </div>
@@ -544,9 +566,10 @@ export const YouTubePlayerView = memo(function YouTubePlayerView({
           </div>
         )}
       </div>
+      </div>
 
       {/* ── Up Next / Related Videos ── */}
-      <div className="p-4 space-y-3">
+      <div className="p-4 space-y-3 xl:sticky xl:top-4 xl:max-h-[calc(100vh-120px)] xl:overflow-y-auto xl:pb-2 scrollbar-hide">
         <h3 className="text-xs font-bold uppercase tracking-wider text-tg-text-hint">
           Up Next · វីដេអូបន្ទាប់
         </h3>

@@ -1,7 +1,7 @@
 'use client';
 import { useState, useMemo, useEffect, useRef, useCallback } from 'react';
 import { useRouter } from 'next/navigation';
-import { useYouTubeStore, type YouTubeVideo } from '@/store/youtube.store';
+import { useYouTubeStore, type YouTubeVideo, type YouTubeChannel } from '@/store/youtube.store';
 import { useDialogsStore } from '@/store/dialogs.store';
 import {
   extractYouTubeId,
@@ -10,6 +10,8 @@ import {
   fetchDynamicCategoryVideos,
   fetchCategoryVideosPage,
   fetchYouTubeChannelDetails,
+  fetchRelatedVideos,
+  fetchChannelVideos,
 } from '@/services/youtube.service';
 import { unlockAndStartBackgroundAudio } from '@/services/youtubeBackgroundAudio.service';
 
@@ -30,6 +32,12 @@ export default function YouTubeScreen() {
     favorites,
     toggleFavorite,
     isFavorite,
+    history,
+    channels,
+    toggleLike,
+    isLiked,
+    toggleChannelSubscription,
+    isChannelSubscribed,
   } = useYouTubeStore();
 
   const dialogs = useDialogsStore((s) => s.dialogs);
@@ -63,6 +71,26 @@ export default function YouTubeScreen() {
   } | null>(null);
   const [channelVideos, setChannelVideos] = useState<YouTubeVideo[]>([]);
   const [isLoadingChannel, setIsLoadingChannel] = useState(false);
+  const [relatedVideos, setRelatedVideos] = useState<YouTubeVideo[]>([]);
+
+  // Real related videos from YouTube for the currently playing video
+  useEffect(() => {
+    const id = currentVideo?.id;
+    if (!id) {
+      setRelatedVideos([]);
+      return;
+    }
+    let cancelled = false;
+    setRelatedVideos([]);
+    fetchRelatedVideos(id)
+      .then((vids) => {
+        if (!cancelled) setRelatedVideos(vids);
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [currentVideo?.id]);
 
   // Scroll and Player Refs
   const scrollContainerRef = useRef<HTMLDivElement>(null);
@@ -134,7 +162,7 @@ export default function YouTubeScreen() {
 
       try {
         const [vids, channelDetails] = await Promise.all([
-          searchYouTubeVideos(channel.name),
+          fetchChannelVideos(channel.id || '', channel.url || '', channel.name),
           fetchYouTubeChannelDetails(channel.id || '', channel.name),
         ]);
 
@@ -226,7 +254,7 @@ export default function YouTubeScreen() {
 
   // ── Category Feed Loader ──
   const loadCategoryFeed = useCallback(async (cat: CategoryFilter, isShuffle: boolean = false) => {
-    if (cat === 'favorites') return;
+    if (cat === 'favorites' || cat === 'history' || cat === 'following') return;
     setIsLoadingFeed(true);
     setFeedPage(0);
     setHasMore(true);
@@ -246,7 +274,15 @@ export default function YouTubeScreen() {
 
   // ── Infinite Scroll: Load More Videos ──
   const handleLoadMore = useCallback(async () => {
-    if (isLoadingMore || isLoadingFeed || activeCategory === 'favorites' || liveResults !== null || !hasMore) {
+    if (
+      isLoadingMore ||
+      isLoadingFeed ||
+      activeCategory === 'favorites' ||
+      activeCategory === 'history' ||
+      activeCategory === 'following' ||
+      liveResults !== null ||
+      !hasMore
+    ) {
       return;
     }
 
@@ -317,23 +353,32 @@ export default function YouTubeScreen() {
   );
 
   // ── Displayed Videos ──
+  const isLocalCategory =
+    activeCategory === 'favorites' ||
+    activeCategory === 'history' ||
+    activeCategory === 'following';
+
   const displayedVideos = useMemo(() => {
     if (liveResults !== null) return liveResults;
+    if (activeCategory === 'history') return history;
     if (activeCategory === 'favorites') return favorites;
+    if (activeCategory === 'following') return [];
     return categoryVideos;
-  }, [liveResults, activeCategory, favorites, categoryVideos]);
+  }, [liveResults, activeCategory, favorites, history, categoryVideos]);
 
   // ── Up Next Recommendations (Watch Mode) ──
+  // Real YouTube related videos when available; the loaded category feed otherwise.
   const upNextVideos = useMemo(() => {
     if (!currentVideo) return [];
-    return categoryVideos.filter((v) => v.id !== currentVideo.id);
-  }, [currentVideo, categoryVideos]);
+    const pool = relatedVideos.length > 0 ? relatedVideos : categoryVideos;
+    return pool.filter((v) => v.id !== currentVideo.id && v.id).slice(0, 12);
+  }, [currentVideo, relatedVideos, categoryVideos]);
 
   return (
     <div
       ref={scrollContainerRef}
       onScroll={() => {
-        if (!scrollContainerRef.current || isLoadingMore || isLoadingFeed || activeCategory === 'favorites' || liveResults !== null || !hasMore) {
+        if (!scrollContainerRef.current || isLoadingMore || isLoadingFeed || isLocalCategory || liveResults !== null || !hasMore) {
           return;
         }
         const { scrollTop, scrollHeight, clientHeight } = scrollContainerRef.current;
@@ -341,7 +386,7 @@ export default function YouTubeScreen() {
           handleLoadMore();
         }
       }}
-      className="flex-1 flex flex-col h-full bg-tg-bg overflow-y-auto scrollbar-hide pb-28 select-none"
+      className="flex-1 flex flex-col h-full bg-tg-bg overflow-y-auto scrollbar-hide pb-28 xl:pb-8 select-none"
     >
       {/* ── Top Unified Sticky Header ── */}
       <div className="safe-top border-b border-tg-border/20 sticky top-0 bg-tg-bg/95 backdrop-blur-md z-30">
@@ -373,6 +418,8 @@ export default function YouTubeScreen() {
               setHasMore(true);
             }}
             savedCount={favorites.length}
+            historyCount={history.length}
+            followingCount={channels.length}
           />
         )}
       </div>
@@ -384,6 +431,18 @@ export default function YouTubeScreen() {
           videos={channelVideos}
           isLoading={isLoadingChannel}
           onPlayVideo={handlePlayVideo}
+          isSubscribed={isChannelSubscribed({
+            id: selectedChannel.id,
+            name: selectedChannel.name,
+          })}
+          onToggleSubscribe={() =>
+            toggleChannelSubscription({
+              id: selectedChannel.id,
+              name: selectedChannel.name,
+              avatar: selectedChannel.avatar,
+              subscribers: selectedChannel.subscribers,
+            })
+          }
         />
       ) : isWatchView && currentVideo ? (
         <YouTubePlayerView
@@ -391,6 +450,19 @@ export default function YouTubeScreen() {
           upNextVideos={upNextVideos}
           isFavorite={isFavorite(currentVideo.id)}
           onToggleFavorite={() => toggleFavorite(currentVideo)}
+          isLiked={isLiked(currentVideo.id)}
+          onToggleLike={() => toggleLike(currentVideo.id)}
+          isSubscribed={isChannelSubscribed({
+            id: currentVideo.channelId,
+            name: currentVideo.channel,
+          })}
+          onToggleSubscribe={() =>
+            toggleChannelSubscription({
+              id: currentVideo.channelId,
+              name: currentVideo.channel,
+              avatar: currentVideo.channelAvatar,
+            })
+          }
           onClosePlayer={() => {
             closePlayer();
             scrollToTop();
@@ -404,6 +476,60 @@ export default function YouTubeScreen() {
           dialogs={dialogs}
           playerContainerRef={playerContainerRef}
         />
+      ) : activeCategory === 'following' && liveResults === null ? (
+        <div className="px-3.5 py-4 xl:px-6 w-full">
+          {channels.length === 0 ? (
+            <div className="py-16 text-center text-tg-text-hint space-y-2">
+              <p className="text-sm font-semibold text-tg-text">No subscriptions yet</p>
+              <p className="text-xs max-w-xs mx-auto">
+                Open any video's channel and tap Subscribe to follow it here.
+              </p>
+            </div>
+          ) : (
+            <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-3.5">
+              {channels.map((channel: YouTubeChannel) => (
+                <div
+                  key={channel.id || channel.name}
+                  className="rounded-2xl border border-tg-border/25 bg-tg-surface/60 p-3.5 flex items-center gap-3"
+                >
+                  <div
+                    onClick={() => openChannel(channel)}
+                    className="flex items-center gap-3 min-w-0 flex-1 cursor-pointer group"
+                  >
+                    {channel.avatar ? (
+                      <img
+                        src={channel.avatar}
+                        alt={channel.name}
+                        className="w-10 h-10 min-w-[40px] rounded-full object-cover ring-1 ring-tg-border/30 bg-tg-surface"
+                        onError={(e) => {
+                          e.currentTarget.style.display = 'none';
+                        }}
+                      />
+                    ) : (
+                      <div className="w-10 h-10 min-w-[40px] rounded-full bg-gradient-to-tr from-rose-500 to-amber-500 text-white font-bold text-sm flex items-center justify-center">
+                        {channel.name.charAt(0).toUpperCase()}
+                      </div>
+                    )}
+                    <div className="min-w-0">
+                      <p className="text-sm font-semibold text-tg-text truncate group-hover:text-tg-blue transition-colors">
+                        {channel.name}
+                      </p>
+                      <p className="text-[11px] text-tg-text-hint truncate">
+                        {channel.subscribers || 'Subscribed'}
+                      </p>
+                    </div>
+                  </div>
+                  <button
+                    onClick={() => toggleChannelSubscription(channel)}
+                    className="px-3 py-1.5 rounded-full bg-tg-surface border border-tg-border/40 text-[11px] font-semibold text-tg-text-hint hover:text-rose-400 hover:border-rose-400/40 active:scale-95 transition-all shrink-0"
+                  >
+                    Unfollow
+                  </button>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
       ) : (
         <YouTubeFeedView
           displayedVideos={displayedVideos}
@@ -423,7 +549,7 @@ export default function YouTubeScreen() {
           onPlayVideo={handlePlayVideo}
           onOpenChannel={openChannel}
           onLoadMore={handleLoadMore}
-          hasMore={hasMore}
+          hasMore={isLocalCategory ? false : hasMore}
         />
       )}
     </div>

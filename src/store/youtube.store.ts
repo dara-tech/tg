@@ -16,6 +16,18 @@ export interface YouTubeVideo {
 
 export type YouTubePlayerMode = 'closed' | 'pip' | 'bar' | 'expanded';
 
+export interface YouTubeChannel {
+  id?: string;
+  name: string;
+  avatar?: string;
+  subscribers?: string;
+}
+
+const sameChannel = (a: YouTubeChannel, b: { id?: string; name: string }) =>
+  a.id && b.id
+    ? a.id === b.id
+    : a.name.trim().toLowerCase() === b.name.trim().toLowerCase();
+
 interface YouTubeState {
   currentVideo: YouTubeVideo | null;
   playerMode: YouTubePlayerMode;
@@ -23,6 +35,8 @@ interface YouTubeState {
   isAudioOnly: boolean;
   favorites: YouTubeVideo[];
   history: YouTubeVideo[];
+  likedVideoIds: string[];
+  channels: YouTubeChannel[];
 
   // Actions
   playVideo: (video: YouTubeVideo, mode?: YouTubePlayerMode) => void;
@@ -33,6 +47,10 @@ interface YouTubeState {
   closePlayer: () => void;
   toggleFavorite: (video: YouTubeVideo) => void;
   isFavorite: (videoId: string) => boolean;
+  toggleLike: (videoId: string) => void;
+  isLiked: (videoId: string) => boolean;
+  toggleChannelSubscription: (channel: YouTubeChannel) => void;
+  isChannelSubscribed: (channel: { id?: string; name: string }) => boolean;
   clearHistory: () => void;
 }
 
@@ -45,6 +63,8 @@ export const useYouTubeStore = create<YouTubeState>()(
       isAudioOnly: false,
       favorites: [],
       history: [],
+      likedVideoIds: [],
+      channels: [],
 
       playVideo: (video, mode = 'pip') => {
         set((state) => {
@@ -92,6 +112,34 @@ export const useYouTubeStore = create<YouTubeState>()(
         return get().favorites.some((v) => v.id === videoId);
       },
 
+      toggleLike: (videoId) => {
+        set((state) => ({
+          likedVideoIds: state.likedVideoIds.includes(videoId)
+            ? state.likedVideoIds.filter((id) => id !== videoId)
+            : [videoId, ...state.likedVideoIds],
+        }));
+      },
+
+      isLiked: (videoId) => {
+        return get().likedVideoIds.includes(videoId);
+      },
+
+      toggleChannelSubscription: (channel) => {
+        set((state) => {
+          const exists = state.channels.some((c) => sameChannel(c, channel));
+          return {
+            channels: exists
+              ? state.channels.filter((c) => !sameChannel(c, channel))
+              : [channel, ...state.channels],
+          };
+        });
+      },
+
+      isChannelSubscribed: (channel) => {
+        if (!channel?.id && !channel?.name) return false;
+        return get().channels.some((c) => sameChannel(c, channel));
+      },
+
       clearHistory: () => set({ history: [] }),
     }),
     {
@@ -99,6 +147,8 @@ export const useYouTubeStore = create<YouTubeState>()(
       partialize: (state) => ({
         favorites: state.favorites,
         history: state.history,
+        likedVideoIds: state.likedVideoIds,
+        channels: state.channels,
       }),
     }
   )

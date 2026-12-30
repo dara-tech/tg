@@ -113,7 +113,7 @@ export const YouTubeHeader = memo(function YouTubeHeader({
   // ── Mode 1: Search Input Active ──
   if (isSearchOpen) {
     return (
-      <div className="px-3.5 py-2.5 flex items-center gap-2 relative" ref={searchBoxRef}>
+      <div className="px-3.5 py-2.5 xl:px-6 flex items-center gap-2 relative" ref={searchBoxRef}>
         <button
           onClick={() => {
             setIsSearchOpen(false);
@@ -171,7 +171,7 @@ export const YouTubeHeader = memo(function YouTubeHeader({
 
         {/* Autocomplete Suggestions Dropdown */}
         {showSuggestions && suggestions.length > 0 && (
-          <div className="absolute top-[48px] left-3.5 right-3.5 z-40 bg-tg-surface border border-tg-border/40 rounded-2xl  overflow-hidden py-1">
+          <div className="absolute top-[48px] left-3.5 right-3.5 xl:left-6 xl:right-6 z-40 bg-tg-surface border border-tg-border/40 rounded-2xl  overflow-hidden py-1">
             {suggestions.map((s, idx) => (
               <div
                 key={idx}
@@ -195,7 +195,7 @@ export const YouTubeHeader = memo(function YouTubeHeader({
   // ── Mode 2: Channel View (Shows Back Button) ──
   if (selectedChannel) {
     return (
-      <div className="px-3.5 py-2.5 flex items-center justify-between gap-3">
+      <div className="px-3.5 py-2.5 xl:px-6 flex items-center justify-between gap-3">
         <div className="flex items-center gap-2.5 min-w-0">
           <button
             onClick={onBack}

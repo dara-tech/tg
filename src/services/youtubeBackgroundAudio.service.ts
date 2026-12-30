@@ -8,6 +8,16 @@ let autoStartedForBackground = false;
 let currentActiveVideo: YouTubeVideo | null = null;
 let activeCommandHandler: ((command: 'playVideo' | 'pauseVideo' | 'stopVideo') => void) | null = null;
 let listeners: Array<(active: boolean) => void> = [];
+// Last playback position reported by the YouTube iframe, in seconds. Used to
+// resume the audio stream near where video playback stopped when the screen
+// locks or Lock Screen Audio is enabled.
+let lastKnownTimeSec = 0;
+
+export function setPlaybackPosition(seconds: number): void {
+  if (Number.isFinite(seconds) && seconds >= 0) {
+    lastKnownTimeSec = Math.min(seconds, 86400);
+  }
+}
 
 // A brief silent WAV played inside a user gesture "unlocks" the shared audio element,
 // so the automatic screen-off start can call play() without another tap. Safari on iOS
@@ -91,6 +101,8 @@ export function startLockScreenAudio(video: YouTubeVideo): void {
 
   const streamUrl = `${effectiveOrigin}/api/youtube/stream?id=${video.id}`;
 
+  const resumeAt = lastKnownTimeSec;
+
   if (activeVideoId !== video.id) {
     audio.src = streamUrl;
     activeVideoId = video.id;
@@ -98,6 +110,23 @@ export function startLockScreenAudio(video: YouTubeVideo): void {
 
   isAudioActive = true;
   notifyListeners(true);
+
+  // The stream starts from byte 0; seek to the last known video position once
+  // metadata loads (byte-range seeking works now that the endpoint serves 206s).
+  if (resumeAt > 3) {
+    const seekOnce = () => {
+      audio.removeEventListener('loadedmetadata', seekOnce);
+      if (Math.abs(audio.currentTime - resumeAt) > 2) {
+        try {
+          audio.currentTime = resumeAt;
+        } catch {}
+      }
+    };
+    audio.addEventListener('loadedmetadata', seekOnce);
+    if (audio.readyState >= 1) {
+      setTimeout(seekOnce, 0);
+    }
+  }
 
   audio.play().catch((err) => {
     console.warn('[LockScreen Audio] Audio play notice:', err);

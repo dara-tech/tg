@@ -4,7 +4,7 @@ import path from 'path';
 import fs from 'fs';
 import os from 'os';
 import { exec } from 'child_process';
-import { Ytdl, chooseFormat, Quality } from '@distube/ytdl-core';
+import { Ytdl, chooseFormat, Quality, CaptionFormat } from '@distube/ytdl-core';
 import type { Plugin, ViteDevServer } from 'vite';
 
 function apiDevMiddleware(env: Record<string, string>): Plugin {
@@ -217,6 +217,196 @@ function apiDevMiddleware(env: Record<string, string>): Plugin {
             res.statusCode = 200;
             res.setHeader('Content-Type', 'application/json');
             res.end(JSON.stringify({ channel: null }));
+          }
+          return;
+        }
+
+        if (url.pathname === '/api/youtube/related' && req.method === 'GET') {
+          const id = url.searchParams.get('id') || '';
+          res.setHeader('Content-Type', 'application/json');
+          if (!id || !/^[a-zA-Z0-9_-]{11}$/.test(id)) {
+            res.statusCode = 400;
+            res.end(JSON.stringify({ error: 'Valid YouTube ID is required', videos: [] }));
+            return;
+          }
+          try {
+            const ytdl = new Ytdl();
+            const related = await ytdl.getRelated(`https://www.youtube.com/watch?v=${id}`, {
+              signal: AbortSignal.timeout(9000),
+            });
+            const fmtDur = (sec?: number) => {
+              if (!sec || !Number.isFinite(sec) || sec <= 0) return undefined;
+              const h = Math.floor(sec / 3600);
+              const m = Math.floor((sec % 3600) / 60);
+              const s = Math.floor(sec % 60);
+              return h > 0 ? `${h}:${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}` : `${m}:${String(s).padStart(2, '0')}`;
+            };
+            const fmtViews = (n?: number) => {
+              if (!n || !Number.isFinite(n)) return undefined;
+              if (n >= 1e9) return `${(n / 1e9).toFixed(1).replace(/\.0$/, '')}B views`;
+              if (n >= 1e6) return `${(n / 1e6).toFixed(1).replace(/\.0$/, '')}M views`;
+              if (n >= 1e3) return `${(n / 1e3).toFixed(1).replace(/\.0$/, '')}K views`;
+              return `${n} views`;
+            };
+            const pickThumb = (thumbs?: any[]) => {
+              if (!thumbs || !thumbs.length) return '';
+              const sorted = [...thumbs].sort((a, b) => (b?.width || 0) - (a?.width || 0));
+              return sorted[0]?.url || '';
+            };
+            const videos = related
+              .filter((v) => v.id && v.id !== id)
+              .slice(0, 16)
+              .map((v: any) => ({
+                id: v.id,
+                title: v.title || 'YouTube Video',
+                channel: v.author?.name || 'YouTube',
+                channelAvatar: pickThumb(v.author?.thumbnails as any),
+                channelId: v.author?.id || '',
+                channelUrl: v.author?.url || '',
+                duration: v.isLive ? 'LIVE' : fmtDur(v.lengthSeconds),
+                views: fmtViews(v.viewCount),
+                thumbnail: `https://i.ytimg.com/vi/${v.id}/hqdefault.jpg`,
+              }));
+            res.statusCode = 200;
+            res.end(JSON.stringify({ videos }));
+          } catch (err: any) {
+            console.warn('[Dev YouTube Related]', err?.message);
+            res.statusCode = 200;
+            res.end(JSON.stringify({ videos: [] }));
+          }
+          return;
+        }
+
+        if (url.pathname === '/api/youtube/channel-videos' && req.method === 'GET') {
+          const id = url.searchParams.get('id') || '';
+          const rawUrl = url.searchParams.get('url') || '';
+          res.setHeader('Content-Type', 'application/json');
+          let target = '';
+          if (id && /^UC[\w-]{22}$/.test(id)) {
+            target = `https://www.youtube.com/channel/${id}`;
+          } else if (rawUrl) {
+            const clean = rawUrl.trim();
+            const normalized = clean.startsWith('http') ? clean : `https://www.youtube.com${clean.startsWith('/') ? '' : '/'}${clean}`;
+            if (/youtube\.com\/(channel|@)/.test(normalized)) target = normalized;
+          }
+          if (!target) {
+            res.statusCode = 200;
+            res.end(JSON.stringify({ videos: [] }));
+            return;
+          }
+          try {
+            const ytdl = new Ytdl();
+            const playlist = await ytdl.getPlaylist(target, {
+              limit: 24,
+              signal: AbortSignal.timeout(15000),
+            });
+            const fmtDur = (sec?: number) => {
+              if (!sec || !Number.isFinite(sec) || sec <= 0) return undefined;
+              const h = Math.floor(sec / 3600);
+              const m = Math.floor((sec % 3600) / 60);
+              const s = Math.floor(sec % 60);
+              return h > 0 ? `${h}:${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}` : `${m}:${String(s).padStart(2, '0')}`;
+            };
+            const videos = playlist.videos.map((v: any) => ({
+              id: v.id,
+              title: v.title || 'YouTube Video',
+              channel: v.author?.name || 'YouTube',
+              channelAvatar: (v.author?.thumbnails?.slice(-1)[0]?.url) || '',
+              channelId: v.author?.id || '',
+              channelUrl: v.author?.url || '',
+              duration: v.isLive ? 'LIVE' : fmtDur(v.lengthSeconds),
+              views: v.viewCount ? `${v.viewCount} views` : undefined,
+              thumbnail: `https://i.ytimg.com/vi/${v.id}/hqdefault.jpg`,
+            }));
+            res.statusCode = 200;
+            res.end(JSON.stringify({ videos }));
+          } catch (err: any) {
+            console.warn('[Dev YouTube Channel Videos]', err?.message);
+            res.statusCode = 200;
+            res.end(JSON.stringify({ videos: [] }));
+          }
+          return;
+        }
+
+        if (url.pathname === '/api/youtube/summary' && req.method === 'GET') {
+          const id = url.searchParams.get('id') || '';
+          res.setHeader('Content-Type', 'application/json');
+          if (!id || !/^[a-zA-Z0-9_-]{11}$/.test(id)) {
+            res.statusCode = 400;
+            res.end(JSON.stringify({ error: 'Valid YouTube ID is required' }));
+            return;
+          }
+          const apiKey = env.GEMINI_API_KEY || env.NEXT_PUBLIC_GEMINI_API_KEY;
+          if (!apiKey) {
+            res.statusCode = 503;
+            res.end(JSON.stringify({ error: 'GEMINI_API_KEY is not configured' }));
+            return;
+          }
+          try {
+            const ytdl = new Ytdl();
+            const info = await ytdl.getInfo(`https://www.youtube.com/watch?v=${id}`, {
+              signal: AbortSignal.timeout(12000),
+            });
+            const details: any = info.videoDetails;
+            let transcript = '';
+            const tracks = info.captionTracks;
+            if (tracks.length) {
+              const track =
+                tracks.find((t) => t.languageCode === 'en' && !t.isAutoGenerated) ||
+                tracks.find((t) => t.languageCode === 'en') ||
+                tracks.find((t) => t.languageCode === 'km') ||
+                tracks.find((t) => t.isDefault) ||
+                tracks[0];
+              try {
+                const vtt = await ytdl.getCaptions(info, {
+                  lang: track.languageCode,
+                  format: CaptionFormat.Vtt,
+                  signal: AbortSignal.timeout(8000),
+                });
+                const seen = new Set<string>();
+                const out: string[] = [];
+                for (const raw of vtt.split(/\r?\n/)) {
+                  if (!raw.trim() || /^WEBVTT/.test(raw) || /-->/.test(raw) || /^\d+$/.test(raw.trim())) continue;
+                  const line = raw.replace(/<[^>]+>/g, '').trim();
+                  if (!line || seen.has(line)) continue;
+                  seen.add(line);
+                  out.push(line);
+                }
+                transcript = out.join(' ').slice(0, 14000);
+              } catch {}
+            }
+            const prompt = transcript
+              ? `Summarize this YouTube video transcript for a Telegram chat.\nVideo title: "${details.title}". Channel: "${details.author?.name || 'YouTube'}".\nTranscript:\n"""\n${transcript}\n"""\nWrite a clear summary in Khmer with 3-5 bullet points. Each bullet starts with "• " and is one short sentence (max 18 words). Mention the concrete topics covered. Return ONLY the bullets, no intro or outro.`
+              : `A viewer is watching a YouTube video in a Telegram app.\nVideo title: "${details.title}". Channel: "${details.author?.name || 'YouTube'}". Keywords: ${(details.keywords || []).slice(0, 6).join(', ') || 'none'}. Description: "${(details.description || '').slice(0, 600)}".\nWrite 3-4 bullet points in Khmer telling the viewer what this video covers and whether it is worth watching. Each bullet starts with "• " and is at most 18 words. This is based on the public description, not the full content. Return ONLY the bullets.`;
+            const geminiRes = await fetch(
+              `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${apiKey}`,
+              {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                  contents: [{ parts: [{ text: prompt }] }],
+                  generationConfig: { temperature: 0.4, maxOutputTokens: 500 },
+                }),
+              }
+            );
+            if (!geminiRes.ok) {
+              res.statusCode = 502;
+              res.end(JSON.stringify({ error: await geminiRes.text() }));
+              return;
+            }
+            const data: any = await geminiRes.json();
+            const summary = data.candidates?.[0]?.content?.parts?.[0]?.text?.trim() || '';
+            if (!summary) {
+              res.statusCode = 502;
+              res.end(JSON.stringify({ error: 'Empty summary' }));
+              return;
+            }
+            res.statusCode = 200;
+            res.end(JSON.stringify({ summary, hasTranscript: Boolean(transcript) }));
+          } catch (err: any) {
+            console.warn('[Dev YouTube Summary]', err?.message);
+            res.statusCode = 500;
+            res.end(JSON.stringify({ error: err?.message || 'Summary failed' }));
           }
           return;
         }

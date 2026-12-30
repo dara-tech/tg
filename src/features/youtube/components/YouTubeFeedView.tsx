@@ -65,7 +65,7 @@ export const YouTubeFeedView = memo(function YouTubeFeedView({
   }, [onLoadMore, hasMore, isLoadingMore, isLoadingFeed]);
 
   return (
-    <div className="px-3.5 py-2.5 w-full">
+    <div className="px-3.5 py-2.5 w-full xl:px-6">
       {/* Live Search Indicator */}
       {liveResults !== null && (
         <div className="flex items-center justify-between pb-3 px-0.5">
@@ -100,7 +100,7 @@ export const YouTubeFeedView = memo(function YouTubeFeedView({
           </p>
         </div>
       ) : (
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+        <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4 gap-3.5">
           {displayedVideos.map((video) => {
             const isFav = isFavorite(video.id);
             const isCurrent = currentVideoId === video.id;

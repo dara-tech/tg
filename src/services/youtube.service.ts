@@ -1,4 +1,5 @@
 import type { YouTubeVideo } from '@/store/youtube.store';
+import { generateTextWithGemini } from '@/services/aiEnhance.service';
 
 /**
  * Extracts YouTube Video ID from any format:
@@ -348,4 +349,89 @@ export async function fetchDynamicCategoryVideos(
 
   const fallback = FALLBACK_VIDEOS[category] || FALLBACK_VIDEOS['all'];
   return fallback;
+}
+
+/**
+ * Real "Up Next" videos from YouTube's related list (InnerTube `next` request).
+ */
+export async function fetchRelatedVideos(videoId: string): Promise<YouTubeVideo[]> {
+  try {
+    const res = await fetch(`/api/youtube/related?id=${encodeURIComponent(videoId)}`);
+    const contentType = res.headers.get('content-type') || '';
+    if (res.ok && contentType.includes('application/json')) {
+      const data = await res.json();
+      if (Array.isArray(data.videos)) {
+        return data.videos.filter((v: YouTubeVideo) => v.id !== videoId);
+      }
+    }
+  } catch {
+    // ignore
+  }
+  return [];
+}
+
+/**
+ * Real channel uploads via ytdl getPlaylist, falling back to a name search.
+ */
+export async function fetchChannelVideos(
+  channelId: string = '',
+  channelUrl: string = '',
+  channelName: string = ''
+): Promise<YouTubeVideo[]> {
+  if (channelId || channelUrl) {
+    try {
+      const params = new URLSearchParams();
+      if (channelId) params.set('id', channelId);
+      if (channelUrl) params.set('url', channelUrl);
+      const res = await fetch(`/api/youtube/channel-videos?${params.toString()}`);
+      const contentType = res.headers.get('content-type') || '';
+      if (res.ok && contentType.includes('application/json')) {
+        const data = await res.json();
+        if (Array.isArray(data.videos) && data.videos.length > 0) {
+          return data.videos;
+        }
+      }
+    } catch {
+      // ignore
+    }
+  }
+
+  if (!channelName) return [];
+  const results = await searchYouTubeVideos(channelName);
+  return results.filter(
+    (v) => !channelId || !v.channelId || v.channelId === channelId
+  );
+}
+
+/**
+ * AI summary of a YouTube video. Prefers the server endpoint (which reads the
+ * real transcript), then falls back to a direct Gemini call from user metadata.
+ */
+export async function fetchYouTubeSummary(
+  videoId: string,
+  title: string,
+  channel: string
+): Promise<string | null> {
+  try {
+    const res = await fetch(`/api/youtube/summary?id=${encodeURIComponent(videoId)}`);
+    const contentType = res.headers.get('content-type') || '';
+    if (res.ok && contentType.includes('application/json')) {
+      const data = await res.json();
+      if (data.summary) return data.summary;
+    }
+  } catch {
+    // ignore
+  }
+
+  try {
+    return await generateTextWithGemini(
+      `A viewer is watching a YouTube video in a Telegram app.
+Video title: "${title}". Channel: "${channel}".
+Write 3-4 bullet points in Khmer summarizing what a viewer can expect from this video (topics, style, whether it is worth watching). Each bullet starts with "• " and is at most 18 words. Base it on the title and channel only; return ONLY the bullets.`,
+      400,
+      0.4
+    );
+  } catch {
+    return null;
+  }
 }

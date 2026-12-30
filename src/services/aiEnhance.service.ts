@@ -42,6 +42,43 @@ function getClientGeminiKey(): string {
   return '';
 }
 
+/** One-shot Gemini text generation with key rotation, used by note/summary helpers. */
+export async function generateTextWithGemini(
+  prompt: string,
+  maxOutputTokens = 800,
+  temperature = 0.5
+): Promise<string> {
+  const apiKey = getClientGeminiKey();
+  if (!apiKey) {
+    throw new Error('Gemini API Key missing. Please configure it in Settings.');
+  }
+
+  const body = JSON.stringify({
+    contents: [{ parts: [{ text: prompt }] }],
+    generationConfig: { temperature, maxOutputTokens },
+  });
+  const makeReq = (key: string) =>
+    fetch(
+      `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${key}`,
+      { method: 'POST', headers: { 'Content-Type': 'application/json' }, body }
+    );
+
+  let res = await makeReq(apiKey);
+  if (res.status === 429) {
+    const nextKey = useUIStore.getState().rotateGeminiKey();
+    if (nextKey && nextKey !== apiKey) {
+      res = await makeReq(nextKey);
+    }
+  }
+
+  if (!res.ok) {
+    throw new Error(`Gemini API error: ${res.statusText || res.status}`);
+  }
+
+  const data = await res.json();
+  return data.candidates?.[0]?.content?.parts?.[0]?.text?.trim() || '';
+}
+
 async function enhanceDirectWithGemini(req: EnhanceRequest): Promise<string> {
   const apiKey = getClientGeminiKey();
   if (!apiKey) {

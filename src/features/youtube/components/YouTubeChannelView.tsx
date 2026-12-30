@@ -28,6 +28,8 @@ interface YouTubeChannelViewProps {
   videos: YouTubeVideo[];
   isLoading: boolean;
   onPlayVideo: (video: YouTubeVideo) => void;
+  isSubscribed: boolean;
+  onToggleSubscribe: () => void;
 }
 
 type ChannelTab = 'videos' | 'home' | 'about';
@@ -38,10 +40,11 @@ export const YouTubeChannelView = memo(function YouTubeChannelView({
   videos,
   isLoading,
   onPlayVideo,
+  isSubscribed,
+  onToggleSubscribe,
 }: YouTubeChannelViewProps) {
   const [activeTab, setActiveTab] = useState<ChannelTab>('videos');
   const [videoSort, setVideoSort] = useState<VideoSort>('latest');
-  const [isSubscribed, setIsSubscribed] = useState(false);
   const [copiedLink, setCopiedLink] = useState(false);
   const [activeMenuVideoId, setActiveMenuVideoId] = useState<string | null>(null);
 
@@ -92,9 +95,9 @@ export const YouTubeChannelView = memo(function YouTubeChannelView({
   }, [channel.avatar, videos]);
 
   return (
-    <div className="flex-1 flex flex-col w-full pb-10">
+    <div className="flex-1 flex flex-col w-full pb-10 xl:pb-8 xl:max-w-[1400px] xl:mx-auto">
       {/* ── Channel Banner / Cover (Cinematic YouTube Panoramic Ratio) ── */}
-      <div className="relative aspect-[16/6] sm:aspect-[16/5] w-full bg-zinc-950 overflow-hidden border-b border-tg-border/20">
+      <div className="relative aspect-[16/6] sm:aspect-[16/5] xl:aspect-[16/3] w-full bg-zinc-950 overflow-hidden border-b border-tg-border/20 xl:mt-4 xl:rounded-2xl xl:border xl:border-tg-border/20">
         {coverImage ? (
           <>
             <img
@@ -162,7 +165,7 @@ export const YouTubeChannelView = memo(function YouTubeChannelView({
         {/* ── Channel Action Buttons: Subscribe & Share ── */}
         <div className="flex items-center gap-2 pt-1 max-w-md mx-auto w-full">
           <button
-            onClick={() => setIsSubscribed(!isSubscribed)}
+            onClick={onToggleSubscribe}
             className={`flex-1 py-2.5 rounded-full text-xs font-bold transition-all  active:scale-[0.98] flex items-center justify-center gap-2 ${
               isSubscribed
                 ? 'bg-tg-surface border border-tg-border/40 text-tg-text hover:bg-tg-surface/80'
@@ -387,7 +390,7 @@ export const YouTubeChannelView = memo(function YouTubeChannelView({
             </div>
           ) : (
             /* ── Authentic YouTube Channel Video Cards ── */
-            <div className="space-y-4">
+            <div className="grid grid-cols-1 xl:grid-cols-2 gap-4">
               {sortedVideos.map((video) => (
                 <div
                   key={video.id}

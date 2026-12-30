@@ -244,18 +244,24 @@ function applyNightLift(data: Uint8ClampedArray, count: number, meanLuma: number
   return data;
 }
 
+interface StackOptions {
+  nightLift: boolean;
+  denoiseCap: number;
+}
+
 /**
- * Hand-held night stacking:
+ * Hand-held multi-frame stacking:
  * 1. Sub-pixel global alignment to the sharpest frame (edge-map NCC pyramid).
  * 2. Bilinear warping and robust brightness normalization.
  * 3. Noise-adaptive temporal weighting that suppresses ghosts and moving subjects.
  * 4. Edge-preserving bilateral cleanup of residual chroma/luma noise.
- * 5. Adaptive tone lift for dark results.
+ * 5. Optional adaptive tone lift for dark results.
  */
-export function stackNightBuffers(
+function stackAlignedFrames(
   frames: Uint8ClampedArray[],
   width: number,
-  height: number
+  height: number,
+  options: StackOptions
 ): Uint8ClampedArray {
   const count = width * height;
   const out = new Uint8ClampedArray(count * 4);
@@ -263,7 +269,7 @@ export function stackNightBuffers(
   if (!n) return out;
   if (n === 1) {
     out.set(frames[0]);
-    return applyNightLift(out, count, estimateMeanLuma(out, count));
+    return options.nightLift ? applyNightLift(out, count, estimateMeanLuma(out, count)) : out;
   }
 
   const lumas: Uint8Array[] = [];
@@ -350,7 +356,7 @@ export function stackNightBuffers(
   }
 
   const denoiseStrength = Math.min(
-    0.55,
+    options.denoiseCap,
     Math.max(0, (0.18 + noiseSigma / 45) * Math.sqrt(4 / n))
   );
   if (denoiseStrength > 0.03) {
@@ -363,7 +369,28 @@ export function stackNightBuffers(
     );
   }
   const meanLuma = denoiseStrength > 0.03 ? estimateMeanLuma(out, count) : sumLuma / Math.max(1, count);
-  return applyNightLift(out, count, meanLuma);
+  return options.nightLift ? applyNightLift(out, count, meanLuma) : out;
+}
+
+/** Night stacking: aligned frame fusion followed by adaptive tone lift for dark results. */
+export function stackNightBuffers(
+  frames: Uint8ClampedArray[],
+  width: number,
+  height: number
+): Uint8ClampedArray {
+  return stackAlignedFrames(frames, width, height, { nightLift: true, denoiseCap: 0.55 });
+}
+
+/**
+ * Hand-held shot stabilization: align a short burst to its sharpest frame and
+ * fuse motion-consistent pixels, without the night tone lift.
+ */
+export function stabilizeHandheldBuffers(
+  frames: Uint8ClampedArray[],
+  width: number,
+  height: number
+): Uint8ClampedArray {
+  return stackAlignedFrames(frames, width, height, { nightLift: false, denoiseCap: 0.35 });
 }
 
 function estimateMeanLuma(data: Uint8ClampedArray, count: number): number {

@@ -1,4 +1,9 @@
-import { fuseExposureBuffers, makeVirtualExposure, stackNightBuffers } from './computational';
+import {
+  fuseExposureBuffers,
+  makeVirtualExposure,
+  stabilizeHandheldBuffers,
+  stackNightBuffers,
+} from './computational';
 import {
   applyDetailSharpen,
   applyFilmToImageData,
@@ -22,14 +27,16 @@ const ctx: any = self;
 ctx.onmessage = (ev: MessageEvent) => {
   const msg = ev.data;
   try {
-    if (msg.type === 'night' || msg.type === 'hdr') {
+    if (msg.type === 'night' || msg.type === 'hdr' || msg.type === 'steady') {
       const frames = (msg.frames as ArrayBuffer[]).map((b) => new Uint8ClampedArray(b));
       const width = msg.width as number;
       const height = msg.height as number;
       const out =
         msg.type === 'night'
           ? stackNightBuffers(frames, width, height)
-          : fuseExposureBuffers(frames, width, height, Boolean(msg.preAligned));
+          : msg.type === 'steady'
+            ? stabilizeHandheldBuffers(frames, width, height)
+            : fuseExposureBuffers(frames, width, height, Boolean(msg.preAligned));
       ctx.postMessage(
         { id: msg.id, ok: true, buffer: out.buffer, width, height },
         [out.buffer]

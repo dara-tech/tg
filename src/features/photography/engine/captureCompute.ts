@@ -1,6 +1,7 @@
 import {
   fuseExposureBuffers,
   makeVirtualExposure,
+  stabilizeHandheldBuffers,
   stackNightBuffers,
 } from './computational';
 import {
@@ -103,6 +104,29 @@ export async function computeNightStack(
     return new Uint8ClampedArray(reply.buffer as ArrayBuffer);
   } catch {
     return stackNightBuffers(
+      frames.map((f) => f.data),
+      width,
+      height
+    );
+  }
+}
+
+/** Align + fuse a hand-held burst to its sharpest frame off the main thread; falls back inline. */
+export async function computeSteadyStack(
+  frames: ImageData[],
+  width: number,
+  height: number
+): Promise<Uint8ClampedArray> {
+  try {
+    const reply = await callWorker({
+      type: 'steady',
+      frames: frames.map((f) => f.data.buffer),
+      width,
+      height,
+    });
+    return new Uint8ClampedArray(reply.buffer as ArrayBuffer);
+  } catch {
+    return stabilizeHandheldBuffers(
       frames.map((f) => f.data),
       width,
       height

@@ -94,8 +94,10 @@ import {
   computePortrait,
   computeReflectionRemoval,
   computeRelight,
+  computeSteadyStack,
   computeSuperRes,
 } from './engine/captureCompute';
+import { STAB_CROP_MARGIN, SoftStabilizer } from './engine/softStabilizer';
 import {
   analyzeCompositionLive,
   analyzeScene,
@@ -136,7 +138,16 @@ import { uploadAndSendMedia } from '@/services/telegram.real';
 import type { NormalizedDialog } from '@/store/dialogs.store';
 
 type CameraMode = 'PHOTO' | 'RECOMPOSE' | '3D_CAMERA' | 'DEPTH';
-type DevelopStage = 'film' | 'hdr' | 'night' | 'burst' | 'long' | 'stack' | 'motion' | 'ai';
+type DevelopStage =
+  | 'film'
+  | 'hdr'
+  | 'night'
+  | 'burst'
+  | 'long'
+  | 'stack'
+  | 'motion'
+  | 'steady'
+  | 'ai';
 type ShootMode = 'photo' | 'video';
 
 interface RecordedClip {
@@ -218,12 +229,15 @@ function videoOutputDims(quality: VideoQuality, aspect: number) {
 }
 
 // Paints exactly what the viewfinder shows: cover-crop to the frame aspect, then digital zoom.
+// When a stabilization correction is supplied the crop window shrinks by the safety margin and
+// slides inside it (offset = correction × margin), so the window never leaves the source frame.
 function drawVideoCoverFrame(
   ctx: CanvasRenderingContext2D,
   video: HTMLVideoElement,
   outW: number,
   outH: number,
-  zoom: number
+  zoom: number,
+  stab?: { x: number; y: number } | null
 ) {
   const vw = video.videoWidth;
   const vh = video.videoHeight;
@@ -243,7 +257,25 @@ function drawVideoCoverFrame(
   const sh = baseSh / z;
   const sx = (vw - sw) / 2;
   const sy = (vh - sh) / 2;
-  ctx.drawImage(video, sx, sy, sw, sh, 0, 0, outW, outH);
+  if (!stab) {
+    ctx.drawImage(video, sx, sy, sw, sh, 0, 0, outW, outH);
+    return;
+  }
+  const marginX = sw * STAB_CROP_MARGIN;
+  const marginY = sh * STAB_CROP_MARGIN;
+  const cx = Math.max(-1, Math.min(1, stab.x));
+  const cy = Math.max(-1, Math.min(1, stab.y));
+  ctx.drawImage(
+    video,
+    sx + marginX + cx * marginX,
+    sy + marginY + cy * marginY,
+    sw - marginX * 2,
+    sh - marginY * 2,
+    0,
+    0,
+    outW,
+    outH
+  );
 }
 
 function applyVideoStabilization(track: MediaStreamTrack | null, on: boolean) {
@@ -265,6 +297,8 @@ const LONG_FRAMES = 10;
 const FOCUS_FRAMES = 5;
 const BURST_FRAMES = 6;
 const MOTION_FRAMES = 3;
+const STEADY_FRAMES = 4;
+const STEADY_MAX_DIM = 1920;
 // Keep the working frame bounded so film rendering / multi-frame merging stay snappy even when
 // the camera stream or an ImageCapture still is far larger than the screen.
 const CAPTURE_MAX_DIM = 2560;
@@ -1728,6 +1762,31 @@ export default function PhotographyScreen() {
     };
   };
 
+  /**
+   * Hand-held photo stabilization: grab a quick burst from the live feed, align
+   * every frame to the sharpest one and fuse the motion-consistent pixels.
+   */
+  const captureSteadyBase = async (aspect: number): Promise<PixelFrame | null> => {
+    setDevelopStage('steady');
+    const frames: ImageData[] = [];
+    for (let i = 0; i < STEADY_FRAMES; i++) {
+      if (i > 0) await waitForNextFrame(120);
+      setDevelopDetail(`${frames.length} / ${STEADY_FRAMES} steady frames`);
+      const frame = grabWorkingFrame(aspect, STEADY_MAX_DIM);
+      if (!frame) {
+        if (frames.length === 0) return null;
+        break;
+      }
+      frames.push(frame);
+    }
+    if (!frames.length) return null;
+    const { width, height } = frames[0];
+    if (frames.length === 1) return { data: frames[0].data, width, height };
+    setDevelopDetail(`Aligning ${frames.length} frames...`);
+    const merged = await computeSteadyStack(frames, width, height);
+    return { data: merged, width, height };
+  };
+
   const renderFilmVariant = async (
     base: PixelFrame,
     cw: number,
@@ -1867,6 +1926,7 @@ export default function PhotographyScreen() {
 
       let base: PixelFrame | null = null;
       let motionPicked = false;
+      let steadyPicked = false;
       let burstInfo: { count: number; score: number } | null = null;
 
       // Auto highlight guard (ETTR): pull sensor exposure when bright lights are clipping
@@ -1914,10 +1974,31 @@ export default function PhotographyScreen() {
             burstInfo = { count: bestMoment.count, score: bestMoment.score };
           }
         } else if (currentLook.motion) {
-          const stabilized = await captureBestOfBase(currentLook.aspect, MOTION_FRAMES, 'motion');
-          if (stabilized) {
-            base = stabilized.frame;
-            motionPicked = true;
+          if (videoStabRef.current) {
+            const steady = await captureSteadyBase(currentLook.aspect);
+            if (steady) {
+              base = steady;
+              steadyPicked = true;
+            }
+          } else {
+            const stabilized = await captureBestOfBase(currentLook.aspect, MOTION_FRAMES, 'motion');
+            if (stabilized) {
+              base = stabilized.frame;
+              motionPicked = true;
+            }
+          }
+        } else if (videoStabRef.current && !currentLook.raw) {
+          const steady = await captureSteadyBase(currentLook.aspect);
+          if (steady) {
+            base = steady;
+            steadyPicked = true;
+          } else {
+            setDevelopDetail('Capturing...');
+            base = await captureBoundedStill(currentLook.aspect, CAPTURE_MAX_DIM);
+            if (!base) {
+              toast('Camera is not ready', 'error');
+              return;
+            }
           }
         } else {
           setDevelopDetail('Capturing...');
@@ -2050,7 +2131,9 @@ export default function PhotographyScreen() {
                   ? burstInfo?.count ?? BURST_FRAMES
                   : motionPicked
                     ? MOTION_FRAMES
-                    : 1;
+                    : steadyPicked
+                      ? STEADY_FRAMES
+                      : 1;
       setCaptureStats({ totalMs, frames, mode: captureMode });
       console.debug('[capture] timing', {
         mode: captureMode,
@@ -2193,6 +2276,7 @@ export default function PhotographyScreen() {
       else if (captureMode === 'stack') prefixParts.push('Focus stack');
       else if (captureMode === 'burst' && burstInfo) prefixParts.push(`Best moment ${burstInfo.count}f`);
       else if (motionPicked) prefixParts.push('Motion stabilized');
+      else if (steadyPicked) prefixParts.push(`Steady ${STEADY_FRAMES}f`);
       if (guardPullEv > 0.05) prefixParts.push(`HTP ${signedValue(-guardPullEv, 1)} EV`);
       if (currentLook.raw) prefixParts.push('ProRAW');
       if (currentLook.log) prefixParts.push('LOG');
@@ -2363,6 +2447,8 @@ export default function PhotographyScreen() {
       let lastPaint = 0;
       const targetCanvas = canvas;
       const targetCtx = canvasCtx;
+      // Real software stabilization for the recorded clip (locked while recording).
+      const stabilizer = videoStabRef.current ? new SoftStabilizer() : null;
       const vAny = video as HTMLVideoElement & {
         requestVideoFrameCallback?: (cb: () => void) => number;
         cancelVideoFrameCallback?: (handle: number) => void;
@@ -2370,7 +2456,15 @@ export default function PhotographyScreen() {
       const paintFrame = () => {
         const v = videoRef.current;
         if (!v || v.readyState < 2 || !v.videoWidth || !v.videoHeight) return;
-        drawVideoCoverFrame(targetCtx, v, targetCanvas.width, targetCanvas.height, digitalZoomRef.current);
+        const stab = stabilizer ? stabilizer.update(v) : null;
+        drawVideoCoverFrame(
+          targetCtx,
+          v,
+          targetCanvas.width,
+          targetCanvas.height,
+          digitalZoomRef.current,
+          stab
+        );
         lastPaint = performance.now();
       };
       const onFrame = () => {
@@ -4146,7 +4240,9 @@ export default function PhotographyScreen() {
                             ? 'Focus stacking...'
                             : developStage === 'motion'
                               ? 'Stabilizing motion...'
-                              : developStage === 'ai'
+                              : developStage === 'steady'
+                                ? 'Stabilizing shot...'
+                                : developStage === 'ai'
                                 ? 'AI processing...'
                                 : 'Developing film...'}
                 </span>
@@ -4344,6 +4440,23 @@ export default function PhotographyScreen() {
                     {look.bracket && !look.raw && (
                       <span className="text-[8px] font-bold leading-none">3</span>
                     )}
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={handleToggleStab}
+                    disabled={look.raw}
+                    aria-label="Hand-held stabilization"
+                    aria-pressed={videoStab && !look.raw}
+                    title={look.raw ? 'Stabilization is unavailable with ProRAW' : 'Hand-held stabilization'}
+                    className={`${quickChip} ${
+                      videoStab && !look.raw
+                        ? 'bg-[#F5F5F7] text-black font-bold'
+                        : 'bg-[#18181B] text-[#A1A1A6]'
+                    } ${look.raw ? 'opacity-40' : ''}`}
+                  >
+                    <Waves className="w-3.5 h-3.5 shrink-0" />
+                    <span className="truncate">Steady</span>
                   </button>
                 </div>
               )}

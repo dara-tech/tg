@@ -26,6 +26,7 @@ export default function YouTubeScreen() {
     playerMode,
     playVideo,
     closePlayer,
+    setPlayerMode,
     favorites,
     toggleFavorite,
     isFavorite,
@@ -40,7 +41,8 @@ export default function YouTubeScreen() {
   const [liveResults, setLiveResults] = useState<YouTubeVideo[] | null>(null);
 
   // Determine current active view (declared before effects to avoid TDZ ReferenceError)
-  const isWatchView = Boolean(currentVideo && playerMode !== 'closed');
+  // 'bar' is the minimized mini player, so it does not occupy the watch view.
+  const isWatchView = Boolean(currentVideo && (playerMode === 'pip' || playerMode === 'expanded'));
 
   // Feed state
   const [activeCategory, setActiveCategory] = useState<CategoryFilter>('all');
@@ -391,6 +393,10 @@ export default function YouTubeScreen() {
           onToggleFavorite={() => toggleFavorite(currentVideo)}
           onClosePlayer={() => {
             closePlayer();
+            scrollToTop();
+          }}
+          onMinimizePlayer={() => {
+            setPlayerMode('bar');
             scrollToTop();
           }}
           onPlayNextVideo={handlePlayVideo}

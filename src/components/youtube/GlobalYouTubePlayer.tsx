@@ -15,6 +15,8 @@ import {
   startLockScreenAudio,
   stopLockScreenAudio,
   isLockScreenAudioActive,
+  pauseBackgroundAudio,
+  resumeBackgroundAudio,
 } from '@/services/youtubeBackgroundAudio.service';
 
 export function GlobalYouTubePlayer() {
@@ -33,8 +35,8 @@ export function GlobalYouTubePlayer() {
 
   // If user is currently ON the YouTube page, the YouTube page itself plays the video at the top!
   // We do NOT want a duplicate floating player or black modal overlay.
-  const isOnYouTubeScreen =
-    location.pathname === '/youtube' || location.pathname === '/tools';
+  // The minimized bar is the exception: the watch view is closed then, so it stays visible.
+  const isOnYouTubeScreen = location.pathname === '/youtube' && playerMode !== 'bar';
 
   const pipIframeRef = useRef<HTMLIFrameElement>(null);
 
@@ -63,6 +65,22 @@ export function GlobalYouTubePlayer() {
   if (!currentVideo || playerMode === 'closed' || isOnYouTubeScreen) {
     return null;
   }
+
+  const handleTogglePlayback = () => {
+    const next = !isPlaying;
+    togglePlay();
+    if (playerMode === 'bar' || isAudioOnly) {
+      if (next) resumeBackgroundAudio();
+      else pauseBackgroundAudio();
+    } else {
+      try {
+        pipIframeRef.current?.contentWindow?.postMessage(
+          JSON.stringify({ event: 'command', func: next ? 'playVideo' : 'pauseVideo', args: '' }),
+          '*'
+        );
+      } catch {}
+    }
+  };
 
   const embedUrl = `https://www.youtube-nocookie.com/embed/${currentVideo.id}?autoplay=1&enablejsapi=1&modestbranding=1&rel=0&playsinline=1`;
 
@@ -103,7 +121,7 @@ export function GlobalYouTubePlayer() {
 
           <div className="flex items-center gap-1 shrink-0">
             <button
-              onClick={togglePlay}
+              onClick={handleTogglePlayback}
               className="w-8 h-8 rounded-full bg-tg-blue text-white flex items-center justify-center active:scale-95 transition-all "
               aria-label={isPlaying ? 'Pause' : 'Play'}
             >

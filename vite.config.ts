@@ -4,7 +4,7 @@ import path from 'path';
 import fs from 'fs';
 import os from 'os';
 import { exec } from 'child_process';
-import { Ytdl } from '@distube/ytdl-core';
+import { Ytdl, chooseFormat, Quality } from '@distube/ytdl-core';
 import type { Plugin, ViteDevServer } from 'vite';
 
 function apiDevMiddleware(env: Record<string, string>): Plugin {
@@ -221,7 +221,81 @@ function apiDevMiddleware(env: Record<string, string>): Plugin {
           return;
         }
 
-        if ((url.pathname === '/api/music/convert' || url.pathname === '/api/youtube/stream') && req.method === 'GET') {
+        if (url.pathname === '/api/youtube/stream' && req.method === 'GET') {
+          const id = url.searchParams.get('id') || '';
+          if (!id || !/^[a-zA-Z0-9_-]{11}$/.test(id)) {
+            res.statusCode = 400;
+            res.setHeader('Content-Type', 'application/json');
+            res.end(JSON.stringify({ error: 'Valid YouTube ID is required' }));
+            return;
+          }
+
+          const parseRange = (header: string | undefined, total?: number) => {
+            if (!header) return null;
+            const m = /^bytes=(\d*)-(\d*)$/.exec(header.trim());
+            if (!m) return null;
+            const [, rawStart, rawEnd] = m;
+            if (rawStart === '' && rawEnd === '') return null;
+            if (rawStart === '') {
+              const suffix = Number(rawEnd);
+              if (!total || !Number.isFinite(suffix) || suffix <= 0) return null;
+              return { start: Math.max(0, total - suffix), end: total - 1 };
+            }
+            const start = Number(rawStart);
+            if (!Number.isFinite(start)) return null;
+            let end = rawEnd === '' ? undefined : Number(rawEnd);
+            if (total !== undefined) end = Math.min(end ?? total - 1, total - 1);
+            if (end === undefined || end < start) return null;
+            return { start, end };
+          };
+
+          try {
+            const ytdl = new Ytdl();
+            const info = await ytdl.getInfo(`https://www.youtube.com/watch?v=${id}`);
+            const format = chooseFormat(info.formats, { quality: Quality.HighestAudio, filter: { hasAudio: true, hasVideo: false } });
+            const total = typeof format.contentLength === 'number' ? format.contentLength : undefined;
+            const mimeType = String(format.mimeType || 'audio/mp4').split(';')[0];
+            const range = parseRange(req.headers.range as string | undefined, total);
+
+            if (range && total) {
+              const end = range.end;
+              res.statusCode = 206;
+              res.setHeader('Content-Type', mimeType);
+              res.setHeader('Accept-Ranges', 'bytes');
+              res.setHeader('Content-Range', `bytes ${range.start}-${end}/${total}`);
+              res.setHeader('Content-Length', String(end - range.start + 1));
+              res.setHeader('Access-Control-Allow-Origin', '*');
+              const stream = ytdl.download(info, { format, range: { start: range.start, end } });
+              stream.pipe(res);
+              stream.on('error', (err: any) => {
+                console.warn('[YouTube Stream] Range pipe error:', err?.message);
+                try { res.destroy(); } catch {}
+              });
+              return;
+            }
+
+            res.statusCode = 200;
+            res.setHeader('Content-Type', mimeType);
+            res.setHeader('Accept-Ranges', 'bytes');
+            if (total) res.setHeader('Content-Length', String(total));
+            res.setHeader('Access-Control-Allow-Origin', '*');
+            const stream = ytdl.download(info, { format });
+            stream.pipe(res);
+            stream.on('error', (err: any) => {
+              console.warn('[YouTube Stream] Pipe error:', err?.message);
+              try { res.destroy(); } catch {}
+            });
+          } catch (err: any) {
+            console.error('[YouTube Stream] Error:', err);
+            if (!res.headersSent) {
+              res.statusCode = 500;
+              res.end('Stream failed');
+            }
+          }
+          return;
+        }
+
+        if (url.pathname === '/api/music/convert' && req.method === 'GET') {
           const id = url.searchParams.get('id') || '';
           if (!id || !/^[a-zA-Z0-9_-]{11}$/.test(id)) {
             res.statusCode = 400;

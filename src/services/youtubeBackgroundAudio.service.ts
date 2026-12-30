@@ -3,9 +3,17 @@ import type { YouTubeVideo } from '@/store/youtube.store';
 let bgAudio: HTMLAudioElement | null = null;
 let activeVideoId: string | null = null;
 let isAudioActive = false;
+let audioUnlocked = false;
+let autoStartedForBackground = false;
 let currentActiveVideo: YouTubeVideo | null = null;
 let activeCommandHandler: ((command: 'playVideo' | 'pauseVideo' | 'stopVideo') => void) | null = null;
 let listeners: Array<(active: boolean) => void> = [];
+
+// A brief silent WAV played inside a user gesture "unlocks" the shared audio element,
+// so the automatic screen-off start can call play() without another tap. Safari on iOS
+// rejects programmatic play() on an element that was never activated by the user.
+const SILENT_WAV =
+  'data:audio/wav;base64,UklGRkQAAABXQVZFZm10IBAAAAABAAEAgD4AAAB9AAACABAAZGF0YSAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA==';
 
 export function subscribeLockScreenAudio(fn: (active: boolean) => void) {
   listeners.push(fn);
@@ -27,6 +35,35 @@ export function getOrCreateAudio(): HTMLAudioElement {
     bgAudio.setAttribute('x-webkit-airplay', 'allow');
   }
   return bgAudio!;
+}
+
+/** Must be called from a user gesture (video tap); silently unlocks later play() calls. */
+export function unlockAudioPlayback(): void {
+  if (audioUnlocked || typeof window === 'undefined' || isAudioActive) return;
+  try {
+    const audio = getOrCreateAudio();
+    audio.src = SILENT_WAV;
+    audio.play().then(
+      () => {
+        audioUnlocked = true;
+        if (!isAudioActive && audio.src === SILENT_WAV) {
+          try {
+            audio.pause();
+            audio.removeAttribute('src');
+            audio.load();
+          } catch {}
+        }
+      },
+      () => {
+        if (!isAudioActive) {
+          try {
+            audio.removeAttribute('src');
+            audio.load();
+          } catch {}
+        }
+      }
+    );
+  } catch {}
 }
 
 /**
@@ -152,6 +189,7 @@ export function stopLockScreenAudio(): void {
   }
   isAudioActive = false;
   activeVideoId = null;
+  autoStartedForBackground = false;
   notifyListeners(false);
 
   if ('mediaSession' in navigator) {
@@ -171,10 +209,42 @@ function handleVisibility() {
     // When screen locks or app moves to background:
     // If user has not started Lock Screen Audio yet, automatically start audio stream so playback doesn't stop!
     if (!isAudioActive && currentActiveVideo) {
+      autoStartedForBackground = true;
+      // Silence the video embed so only the audio stream plays while off-screen.
+      activeCommandHandler?.('pauseVideo');
       startLockScreenAudio(currentActiveVideo);
     } else if (bgAudio && bgAudio.paused && isAudioActive) {
       bgAudio.play().catch(() => {});
     }
+  } else if (autoStartedForBackground) {
+    // Back on screen: hand playback back to the video player instead of doubling audio.
+    autoStartedForBackground = false;
+    stopLockScreenAudio();
+    activeCommandHandler?.('playVideo');
+  }
+}
+
+export function pauseBackgroundAudio(): void {
+  activeCommandHandler?.('pauseVideo');
+  if (!isAudioActive) return;
+  try {
+    bgAudio?.pause();
+  } catch {}
+  if ('mediaSession' in navigator) {
+    try {
+      navigator.mediaSession.playbackState = 'paused';
+    } catch {}
+  }
+}
+
+export function resumeBackgroundAudio(): void {
+  activeCommandHandler?.('playVideo');
+  if (!isAudioActive) return;
+  bgAudio?.play().catch(() => {});
+  if ('mediaSession' in navigator) {
+    try {
+      navigator.mediaSession.playbackState = 'playing';
+    } catch {}
   }
 }
 
@@ -189,6 +259,8 @@ export function unlockAndStartBackgroundAudio(
   if (onCommand) {
     activeCommandHandler = onCommand;
   }
+
+  unlockAudioPlayback();
 
   document.removeEventListener('visibilitychange', handleVisibility);
   document.addEventListener('visibilitychange', handleVisibility);

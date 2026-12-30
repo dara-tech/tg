@@ -35,6 +35,7 @@ interface YouTubePlayerViewProps {
   isFavorite: boolean;
   onToggleFavorite: () => void;
   onClosePlayer: () => void;
+  onMinimizePlayer?: () => void;
   onPlayNextVideo: (video: YouTubeVideo) => void;
   onOpenChannel: (channel: {
     name: string;
@@ -52,6 +53,7 @@ export const YouTubePlayerView = memo(function YouTubePlayerView({
   isFavorite,
   onToggleFavorite,
   onClosePlayer,
+  onMinimizePlayer,
   onPlayNextVideo,
   onOpenChannel,
   dialogs,
@@ -310,7 +312,7 @@ export const YouTubePlayerView = memo(function YouTubePlayerView({
         {/* Top Overlay Controls */}
         <div className="absolute top-2 left-2 right-2 flex items-center justify-between pointer-events-none z-10">
           <button
-            onClick={onClosePlayer}
+            onClick={onMinimizePlayer ?? onClosePlayer}
             className="w-8 h-8 rounded-full bg-black/60 backdrop-blur-md flex items-center justify-center text-white/90 hover:text-white hover:bg-black/80 transition-all border border-white/10 pointer-events-auto "
             title="Minimize player"
             aria-label="Minimize"

@@ -21,6 +21,7 @@ export const PhotographyScreen = lazy(() => import('@/features/photography/Photo
 export const PhotosScreen = lazy(() => import('@/features/photography/PhotosScreen'));
 export const DriveScreen = lazy(() => import('@/features/drive/DriveScreen'));
 export const MusicScreen = lazy(() => import('@/features/music/MusicScreen'));
+export const NearbyScreen = lazy(() => import('@/features/nearby/NearbyScreen'));
 export const HabitSavingScreen = lazy(() => import('@/features/habits/HabitSavingScreen'));
 export const FitnessScreen = lazy(() => import('@/features/fitness/FitnessScreen'));
 export const NotesScreen = lazy(() => import('@/features/notes/NotesScreen'));

@@ -2228,6 +2228,217 @@ export async function fetchRealContacts(): Promise<RealContactItem[]> {
   });
 }
 
+export interface NearbyUserItem {
+  id: number;
+  accessHash: string;
+  name: string;
+  username: string;
+  online: boolean;
+  statusLabel: string;
+  color: string;
+  letters: string;
+  hasPhoto: boolean;
+  photoId?: string;
+  distance?: number;
+}
+
+export interface NearbyGroupItem {
+  id: number;
+  accessHash: string;
+  title: string;
+  address: string;
+  lat?: number;
+  long?: number;
+  members?: number;
+  color: string;
+  letters: string;
+  hasPhoto: boolean;
+  photoId?: string;
+  distance?: number;
+}
+
+function nearbyStatusLabel(status?: { _?: string }): string {
+  switch (status?._) {
+    case 'userStatusOnline':
+      return 'online';
+    case 'userStatusRecently':
+      return 'last seen recently';
+    case 'userStatusLastWeek':
+      return 'last seen within a week';
+    case 'userStatusLastMonth':
+      return 'last seen within a month';
+    default:
+      return '';
+  }
+}
+
+/**
+ * Telegram "People Nearby" via contacts.getLocated.
+ * Deliberately omits `background` and `self_expires` so the caller's own
+ * location is never published — Telegram only returns users and geogroups
+ * around the given point.
+ */
+export async function fetchNearby(
+  lat: number,
+  long: number,
+  accuracyRadius = 10
+): Promise<{ users: NearbyUserItem[]; groups: NearbyGroupItem[] }> {
+  const radius = Math.max(1, Math.min(100, Math.round(accuracyRadius || 10)));
+  const res = await call<{
+    updates?: Array<{
+      _?: string;
+      peers?: Array<{
+        peer?: { _?: string; user_id?: string | number; channel_id?: string | number; chat_id?: string | number };
+        distance?: number;
+      }>;
+    }>;
+    users?: Array<{
+      _?: string;
+      id: string | number;
+      access_hash?: string;
+      deleted?: boolean;
+      min?: boolean;
+      first_name?: string;
+      last_name?: string;
+      username?: string;
+      status?: { _?: string };
+      photo?: { _?: string; photo_id?: string | number };
+    }>;
+    chats?: Array<{
+      _?: string;
+      id: string | number;
+      title?: string;
+      access_hash?: string;
+      megagroup?: boolean;
+      has_geo?: boolean;
+      photo?: { _?: string; photo_id?: string | number };
+      participants_count?: number;
+    }>;
+  }>('contacts.getLocated', {
+    geo_point: { _: 'inputGeoPoint', lat, long, accuracy_radius: radius },
+  });
+
+  const distances = new Map<string, number>();
+  for (const upd of res.updates ?? []) {
+    if (upd?._ !== 'updatePeerLocated') continue;
+    for (const pl of upd.peers ?? []) {
+      const p = pl?.peer;
+      const key =
+        p?.user_id != null
+          ? `u_${p.user_id}`
+          : p?.channel_id != null
+            ? `c_${p.channel_id}`
+            : p?.chat_id != null
+              ? `g_${p.chat_id}`
+              : '';
+      if (key && typeof pl.distance === 'number') distances.set(key, pl.distance);
+    }
+  }
+
+  const users: NearbyUserItem[] = [];
+  for (const u of res.users ?? []) {
+    if (u._ === 'userEmpty' || u.deleted || u.min) continue;
+    const numId = Number(u.id) || 0;
+    if (!numId) continue;
+    const accessHash = u.access_hash ? String(u.access_hash) : '0';
+    if (accessHash !== '0') registerPeerAccessHash(numId, accessHash);
+    const name =
+      [u.first_name, u.last_name].filter(Boolean).join(' ') ||
+      (u.username ? `@${u.username}` : `User ${u.id}`);
+    const photoId = u.photo?.photo_id ? String(u.photo.photo_id) : undefined;
+    users.push({
+      id: numId,
+      accessHash,
+      name,
+      username: u.username ? `@${u.username}` : '',
+      online: u.status?._ === 'userStatusOnline',
+      statusLabel: nearbyStatusLabel(u.status),
+      color: getAvatarColor(numId),
+      letters: getInitials(name) || 'U',
+      hasPhoto: Boolean(photoId),
+      photoId,
+      distance: distances.get(`u_${u.id}`),
+    });
+  }
+
+  const rawGroups = (res.chats ?? []).filter(
+    (c) => c._ === 'channel' && (Boolean(c.megagroup) || Boolean(c.has_geo))
+  );
+  for (const c of rawGroups) {
+    if (c.id && c.access_hash) registerPeerAccessHash(c.id, c.access_hash);
+    if (c.id && c.megagroup) megagroupIds.add(Number(c.id));
+  }
+
+  const FULL_FETCH_LIMIT = 12;
+  const fullInfo = new Map<
+    string,
+    { address: string; lat?: number; long?: number; members?: number }
+  >();
+  await Promise.all(
+    rawGroups.slice(0, FULL_FETCH_LIMIT).map(async (c) => {
+      try {
+        const full = await withTimeout(
+          call<{
+            chats?: Array<{
+              _?: string;
+              about?: string;
+              participants_count?: number;
+              location?: { _?: string; address?: string; geo_point?: { lat?: number; long?: number } };
+            }>;
+          }>('channels.getFullChannel', {
+            channel: { _: 'inputChannel', channel_id: Number(c.id), access_hash: String(c.access_hash || '0') },
+          }),
+          6000,
+          'getFullChannel timed out'
+        );
+        const fc = full?.chats?.[0];
+        if (!fc) return;
+        const loc = fc.location;
+        const hasLoc = Boolean(loc && loc._ !== 'channelLocationEmpty');
+        const address = (hasLoc && loc?.address) || fc.about || '';
+        fullInfo.set(String(c.id), {
+          address: address.replace(/\s+/g, ' ').trim(),
+          lat: hasLoc && typeof loc?.geo_point?.lat === 'number' ? loc.geo_point.lat : undefined,
+          long: hasLoc && typeof loc?.geo_point?.long === 'number' ? loc.geo_point.long : undefined,
+          members:
+            typeof fc.participants_count === 'number' && fc.participants_count > 0
+              ? fc.participants_count
+              : undefined,
+        });
+      } catch {
+        // Best-effort metadata: the geogroup still lists without address/members.
+      }
+    })
+  );
+
+  const groups: NearbyGroupItem[] = rawGroups.map((c) => {
+    const numId = Number(c.id) || 0;
+    const title = c.title || `Group ${c.id}`;
+    const photoId = c.photo?.photo_id ? String(c.photo.photo_id) : undefined;
+    const extra = fullInfo.get(String(c.id));
+    return {
+      id: numId,
+      accessHash: c.access_hash ? String(c.access_hash) : '0',
+      title,
+      address: extra?.address || '',
+      lat: extra?.lat,
+      long: extra?.long,
+      members:
+        extra?.members ??
+        (typeof c.participants_count === 'number' && c.participants_count > 0
+          ? c.participants_count
+          : undefined),
+      color: getAvatarColor(numId),
+      letters: getInitials(title) || 'G',
+      hasPhoto: Boolean(photoId),
+      photoId,
+      distance: distances.get(`c_${c.id}`),
+    };
+  });
+
+  return { users, groups };
+}
+
 export async function searchGlobal(q: string): Promise<RealDialogItem[]> {
   const res = await call<{
     users?: Array<{ id: string | number; first_name?: string; last_name?: string; access_hash?: string; status?: { _: string } }>;

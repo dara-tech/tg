@@ -201,6 +201,14 @@ export const TOOLS_APPS: ToolAppItem[] = [
     route: '/store',
   },
   {
+    id: 'nearby',
+    name: 'People Nearby',
+    khmerName: 'អ្នកនៅជិត',
+    iconSrc: '/icons/people-nearby.svg',
+    hoverColor: 'group-hover:text-emerald-500',
+    route: '/nearby',
+  },
+  {
     id: 'missions',
     name: 'Missions',
     khmerName: 'បេសកកម្ម',
@@ -291,7 +299,8 @@ export default function ToolsScreen() {
         (app.id === 'timesheet' && ('timesheet'.includes(q) || 'attendance'.includes(q) || 'monthly'.includes(q) || 'nchads'.includes(q) || 'time'.includes(q) || 'sheet'.includes(q) || 'work'.includes(q) || 'excel'.includes(q) || 'pdf'.includes(q))) ||
         (app.id === 'ai-call' && ('voice'.includes(q) || 'companion'.includes(q) || 'speak'.includes(q) || 'bopha'.includes(q))) ||
         (app.id === 'ai-translate' && ('khmer'.includes(q) || 'grammar'.includes(q) || 'language'.includes(q) || 'translate'.includes(q))) ||
-        (app.id === 'voice-transcribe' && ('voice'.includes(q) || 'audio'.includes(q) || 'record'.includes(q) || 'speech'.includes(q) || 'transcribe'.includes(q)))
+        (app.id === 'voice-transcribe' && ('voice'.includes(q) || 'audio'.includes(q) || 'record'.includes(q) || 'speech'.includes(q) || 'transcribe'.includes(q))) ||
+        (app.id === 'nearby' && ('people nearby'.includes(q) || 'nearby'.includes(q) || 'near'.includes(q) || 'around'.includes(q) || 'location'.includes(q) || 'geogroup'.includes(q) || 'who'.includes(q) || 'local'.includes(q) || 'radar'.includes(q)))
     );
   }, [searchQuery, disabledApps]);
 

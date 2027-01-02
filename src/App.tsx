@@ -52,6 +52,7 @@ import {
   PhotosScreen,
   DriveScreen,
   MusicScreen,
+  NearbyScreen,
   HabitSavingScreen,
   FitnessScreen,
   NotesScreen,
@@ -393,6 +394,7 @@ export default function App() {
                 <Route path="/antigravity" element={<AntigravityRemoteScreen />} />
                 <Route path="/bank" element={<Navigate to="/erp" replace />} />
                 <Route path="/music" element={<MusicScreen />} />
+                <Route path="/nearby" element={<NearbyScreen />} />
                 <Route path="/drive" element={<DriveScreen />} />
                 <Route path="/habits" element={<HabitSavingScreen />} />
                 <Route path="/fitness" element={<FitnessScreen />} />
